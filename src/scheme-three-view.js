@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=114;
+ var MODEL_BUILD=117;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -721,7 +721,56 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
   // with r147 — the hex of a colour as it was given (no sRGB → linear), the picture out in sRGB, the light without the
   // «physical» division by π —, so the scheme looks the same with either library (a pack of schemes runs on both).
   var NEW3=Number(T.REVISION)>=152,LIGHT_K=Number(T.REVISION)>=155?Math.PI:1;if(NEW3&&T.ColorManagement)T.ColorManagement.enabled=false;
-  var allElems=P.elements||[],secOff=SEC_OFF[String(P.objectId||"")+"|"+key]||(SEC_OFF[String(P.objectId||"")+"|"+key]=new Set());
+  // The data of an assembly sheet of the КМД (holes, cuts, plates across, positions, bevels — c.drill, c.cuts, c.plates,
+  // c.place, c.bevels) belongs only to the member the sheet draws: one sheet goes by its mark to every member of that mark,
+  // and the same mark is the column of another volume and the lattice of the column — «053-2026 КМД л.1-6 (Колонны)», the
+  // column К1 of КМ1 13 840 mm, lay on 323 members «К1»: the columns of КМ2 and КМ3, the upper part I50Ш3, the angles and
+  // channels of the lattice 1,2 m long — its plates drawn along them 13 m out, 936 clashes on the engineer's link
+  // (28.11.2026, «проверь что там с монтажной схемой по км», «я кмд загрузил»). A sheet whose length is known (the length
+  // of its view of plates, of a view of positions, of a view of holes) and none of them is the member's length (±8 %, at
+  // least 200 mm) is not of this member: the member is built by the КМ alone — `kmdOwn`, `KMD_KEYS`.
+  var KMD_KEYS=["drill","cuts","plates","place","bevels"],kmdSeen=new WeakMap();
+  function kmdLenOf(c){var n=function(v){v=Number(v);return isFinite(v)?v:null};
+   if(c.geometryType==="column"&&n(c.z0)!=null&&n(c.z1)!=null)return Math.abs(n(c.z1)-n(c.z0));
+   var dx=(n(c.x2)||0)-(n(c.x)||0),dy=(n(c.y2)||0)-(n(c.y)||0),za=n(c.z1)!=null?n(c.z1):n(c.z0),zb=n(c.z2)!=null?n(c.z2):za;
+   return Math.hypot(dx,dy,za!=null&&zb!=null?zb-za:0)}
+  // Each sheet of the data by its own length (pack 430): the data of one member comes from several КМД sheets — the
+  // column sheet «053 КМД л.1-6» (plates and positions 13 840, a section 7-7 of holes 1 270) and the node «055 КМД
+  // У102-2» (cuts) — and any one length used to keep all of them: by the 1 270 the column sheet passed onto 88 channels
+  // [30П of the lattice 1,2 m, the node cuts onto every К1. Now a sheet stays on the member when its plates or a row of
+  // its positions are of the member's length (a section of holes is a part of the view: it decides only on a sheet with
+  // no plates and positions); rows of positions of another length go; a part of no known length stays only with a kept
+  // sheet of its own name, or when nothing of the member is known — `kmdPrune`.
+  function kmdNear(l,L){l=Number(l);return l>0&&Math.abs(l-L)<=Math.max(200,l*.08)}
+  function kmdPrune(c){
+   if(!c||typeof c!=="object"||!KMD_KEYS.some(function(k){return c[k]}))return c;
+   var L=kmdLenOf(c);if(!(L>0))return c;
+   var sh=function(v){return v&&(v.sheet||(Array.isArray(v)&&v[0]&&v[0].sheet))||""},S={},at=function(n){return S[n]||(S[n]={main:false,mainOk:false,dr:false,drOk:false})};
+   var rows=c.place&&Array.isArray(c.place.rows)?c.place.rows:null;
+   if(c.plates&&Number(c.plates.length_mm)>0){var g=at(sh(c.plates));g.main=true;if(kmdNear(c.plates.length_mm,L))g.mainOk=true}
+   if(rows)rows.forEach(function(x){if(x&&Number(x.of_mm)>0){var g=at(sh(c.place));g.main=true;if(kmdNear(x.of_mm,L))g.mainOk=true}});
+   if(Array.isArray(c.drill))c.drill.forEach(function(v){if(v&&Number(v.length_mm)>0){var g=at(sh(v)||sh(c.drill));g.dr=true;if(kmdNear(v.length_mm,L))g.drOk=true}});
+   var names=Object.keys(S);if(!names.length)return c;
+   var own=function(n){var g=S[n];return g?(g.main?g.mainOk:g.drOk):null},anyOwn=names.some(function(n){return own(n)});
+   // a part whose sheet decided keeps that verdict; a part of a sheet with no length known (cuts of a node sheet) stays
+   // only when it has no sheet name and something of the member is kept
+   var keepPart=function(n){var o=own(n);if(o!==null)return o;if(!anyOwn)return false;return !n};
+   var r=Object.assign({},c),cut=false;
+   if(c.plates&&!keepPart(sh(c.plates))){delete r.plates;cut=true}
+   if(c.place){if(!keepPart(sh(c.place))){delete r.place;cut=true}
+    else if(rows){var ok=rows.filter(function(x){return x&&(!(Number(x.of_mm)>0)||kmdNear(x.of_mm,L))});
+     if(ok.length!==rows.length){r.place=Object.assign({},c.place,{rows:ok});cut=true}}}
+   if(Array.isArray(c.drill)){var dk=c.drill.filter(function(v){return v&&keepPart(sh(v)||sh(c.drill))});
+    if(dk.length!==c.drill.length){cut=true;if(dk.length)r.drill=dk;else delete r.drill}}
+   ["cuts","bevels"].forEach(function(k){if(c[k]&&!keepPart(sh(c[k]))){delete r[k];cut=true}});
+   if(!cut)return c;
+   if(!KMD_KEYS.some(function(k){return r[k]}))r.kmd_foreign=true;else r.kmd_part=true;
+   return r}
+  function kmdOwn(list){if(!Array.isArray(list))return list;var any=false,out=list.map(function(c){
+    if(!c||typeof c!=="object")return c;var r=kmdSeen.get(c);if(r){if(r!==c)any=true;return r}
+    r=kmdPrune(c);kmdSeen.set(c,r);if(r!==c)any=true;return r});
+   return any?out:list}
+  var allElems=kmdOwn(P.elements||[]),secOff=SEC_OFF[String(P.objectId||"")+"|"+key]||(SEC_OFF[String(P.objectId||"")+"|"+key]=new Set());
   // (a section switched off — АР / КМ … on the bar — is hidden, not left out of the build: the model is built of all
   // the members, and the meshes of the hidden section are made invisible — `secShow` in `rebatch`. Built without the
   // steel, the АР lost the girts, purlins and columns it stands on, and a part of its panels went with them — the
@@ -9507,7 +9556,7 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
     // (a girder on seats cut aslant at its ends: the whole section between the cuts, its ends addSeats draws)
     var seatEnds=[segments[0][0].clone(),segments[segments.length-1][1].clone()],sbv=segments.length===1?seatBevels(c):null;
     if(sbv){var su=seatEnds[1].clone().sub(seatEnds[0]).normalize();segments=[[seatEnds[0].clone().add(su.clone().multiplyScalar(sbv[0]?sbv[0][0]:0)),seatEnds[1].clone().sub(su.clone().multiplyScalar(sbv[1]?sbv[1][0]:0))]]}
-    stairFootParts(c,extra);addDrill(c,extra);addPlates(c,extra);addGussets(c,extra);addCuts(c,extra,[segments[0][0],cutTop||segments[segments.length-1][1]]);addPlaced(c,extra);addSeats(c,extra,seatEnds);
+    stairFootParts(c,extra);addDrill(c,extra);var kmd0=extra.length;addPlates(c,extra);addGussets(c,extra);addCuts(c,extra,[segments[0][0],cutTop||segments[segments.length-1][1]]);addPlaced(c,extra);for(var kq=kmd0;kq<extra.length;kq++)if(extra[kq].userData.plate)extra[kq].userData.kmd=true;addSeats(c,extra,seatEnds);
     extra.forEach(function(m){m.userData.memberId=id;steel.add(m);allMeshes.push(m);if(!meshesById.has(id))meshesById.set(id,[]);meshesById.get(id).push(m)});
     segments.forEach(function(points){
      if(!sectionOf(c.profile_name||c.profileName,c.profile_standard))conventional.add(id);
@@ -11361,6 +11410,25 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
   // inside — nodeDetail. Before the nodes: the anchors are drawn with them; the plates are found by their tag, so the
   // model from the disk gets it too. The count in data-plate-inside.
   var plateClip=new Map();
+  // A plate of the КМД of a member (its assembly sheet — addPlates, addGussets, addCuts, addPlaced: userData.kmd) that
+  // goes into a part of another member the 3D builds by the КМ — the bracket of a girt, the traverse of the upper part of
+  // the column — is that same part drawn the second time: the КМ one stays (its bolts, its girder), the sheet's goes —
+  // «053-2026 КМД л.1-6», column П1-1 (К1 КМ1): the brackets поз. 30 at +2,040 … +11,320 and the traverse поз. 18, 25
+  // under the upper part I50Ш3 were drawn over the КМ «столик ригеля» and the traverse of I50Ш3, 240 clashes on the
+  // engineer's link (28.11.2026). Deeper than 1,5 mm, by the boxes of both parts — `kmdDupes`, `data-kmd-dupes`.
+  function kmdDupes(){
+   var mine=allMeshes.filter(function(m){return m.userData&&m.userData.kmd&&m.parent&&m.geometry});if(!mine.length){root.setAttribute("data-kmd-dupes","0");return}
+   var obbOf=function(m){if(!m.geometry.boundingBox)m.geometry.computeBoundingBox();m.updateMatrixWorld(true);var lb=m.geometry.boundingBox,e=m.matrixWorld.elements,c=lb.getCenter(new T.Vector3()).applyMatrix4(m.matrixWorld),h=lb.getSize(new T.Vector3()).multiplyScalar(.5),ax=[],hx=[];
+     [[e[0],e[1],e[2]],[e[4],e[5],e[6]],[e[8],e[9],e[10]]].forEach(function(v,i){var a=new T.Vector3(v[0],v[1],v[2]),l=a.length();if(l<1e-9){a.set(i===0?1:0,i===1?1:0,i===2?1:0);l=0}else a.divideScalar(l);ax.push(a);hx.push(h.getComponent(i)*l)});return{c:c,a:ax,h:hx}};
+   var depth=function(A,B){var d=B.c.clone().sub(A.c),axes=A.a.concat(B.a),best=1e9;
+    A.a.forEach(function(a){B.a.forEach(function(b){var x=a.clone().cross(b);if(x.lengthSq()>1e-8)axes.push(x.normalize())})});
+    for(var i=0;i<axes.length;i++){var L=axes[i],ra=0,rb=0;for(var k=0;k<3;k++){ra+=A.h[k]*Math.abs(A.a[k].dot(L));rb+=B.h[k]*Math.abs(B.a[k].dot(L))}var o=ra+rb-Math.abs(d.dot(L));if(o<best)best=o;if(best<=.0015)return best}return best};
+   var bx=new T.Box3(),boxes=mine.map(function(m){return{m:m,b:new T.Box3().setFromObject(m),o:obbOf(m)}}),all=new T.Box3();boxes.forEach(function(q){all.union(q.b)});
+   var others=[];allMeshes.forEach(function(m){var u=m.userData;if(!u||u.kmd||!m.parent||!m.geometry||!m.isMesh||u.bolt||u.nut||u.washer||u.weld||u.edges||u.seam||u.screw||u.anchor||u.wood)return;
+    var c=dataById.get(String(u.memberId));if(!c||(c.ft||"")!=="")return;bx.setFromObject(m);if(!bx.intersectsBox(all))return;others.push({m:m,b:bx.clone(),id:String(u.memberId)})});
+   var gone=[];boxes.forEach(function(q){var id=String(q.m.userData.memberId);
+    if(others.some(function(r){if(r.id===id||!r.b.intersectsBox(q.b))return false;return depth(q.o,r.o||(r.o=obbOf(r.m)))>.0015}))gone.push(q.m)});
+   gone.forEach(dropPiece);root.setAttribute("data-kmd-dupes",String(gone.length))}
   function platesInside(){
    // (a plate moved inside already — the model taken from the disk: it keeps its cut, the anchors drawn again by it, not at the
    // old place — К5 by В, the posts Ст1 of the openings by А, 5 bases different from the built model)
@@ -11407,7 +11475,7 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
    root.setAttribute("data-plate-inside",String(n));root.setAttribute("data-plate-edge",String(edgeN));return n
   }
   function buildNodes(){
-   clearNodes();platesInside();nodes=computeNodes();
+   clearNodes();kmdDupes();platesInside();nodes=computeNodes();
    nodeIndex();
    nodes.forEach(function(n){
     n.fix=nodeFix(n);
@@ -16728,7 +16796,7 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    // scheme was built again — the engineer, 27.11.2026 «все зависло»)
    if(P.editGlobal&&!editSess&&!P.report&&typeof P.onTrimFix==="function"&&built&&!building)editStart("select");
    lastFull=false;
-   allElems=P.elements||[];secFilter();paintSecs();
+   allElems=kmdOwn(P.elements||[]);secFilter();paintSecs();
    // The page opened again over the built model waits for its own first picture (its loading screen stayed forever:
    // the model was drawn behind it, but only the first opening was told so).
    firstPaint=false;

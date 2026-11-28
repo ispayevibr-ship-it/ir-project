@@ -45,6 +45,13 @@ function markIndexOf(texts){
  const m=/цифров\S*\s+(?:обозначени|марк)\S*.{0,160}?буквенн\S*\s+индекс\S*\s*[«"“„]?\s*([А-ЯЁA-Z]{1,3})\s*[»"”]?/iu.exec(all);
  return m?m[1].toUpperCase():null
 }
+// The letter of the shipping marks of a КМД mounting scheme named after it (053-2026 КМД М1.1 «Монтажная схема "П"»: the
+// parts «1-1», «21-2» on it are П1-1, П21-2 of the assembly sheets «Колонна П1-1, П2-1»).
+function partIndexOf(texts){
+ const all=texts.map(t=>String(t.str||"")).join(" ").replace(/\s+/g," ");
+ const m=/монтажн\S*\s+схем\S*\s*[«"“„]\s*([А-ЯЁA-Z]{1,3})\s*[»"”]/iu.exec(all);
+ return m?m[1].toUpperCase():null
+}
 const notMark=(mark,aMarks)=>/^А\d/u.test(mark)?!aMarks||REBAR.test(mark):NOT_MARK.test(mark);
 // Prefix of a shipping mark → element kind, by ГОСТ 26047 and КМД practice (src/ai-kmd-rules.js).
 const {KIND_BY_CODE,schemeTitleKind,markCode}=require("./ai-kmd-rules");
@@ -1266,7 +1273,7 @@ function flagSections(placements,flags,toX,toY,scale){
 }
 function extractScheme({segments=[],texts=[],glyphs=[],page=1,kinds=DEFAULT_KINDS}={}){
  texts=joinSplitMarks(texts);
- const aMarks=aMarksOn(texts),markIndex=markIndexOf(texts);
+ const aMarks=aMarksOn(texts),markIndex=markIndexOf(texts),partIndex=partIndexOf(texts);
  const hyMarks=!arSheetOf(texts),core=m=>{if(!hyMarks)return m;const h=MARK_HYPHEN.exec(m);return h&&!HYPHEN_DOC.test(h[1])?h[1]+h[2]:m};
  const hyName=m=>{if(!hyMarks)return m;const h=MARK_HYPHEN.exec(m);return h&&!HYPHEN_DOC.test(h[1])?h[1]+"-"+h[2]:m};
  // The height of the sizes of the sheet (four and five digits are sizes).
@@ -1570,6 +1577,36 @@ function extractScheme({segments=[],texts=[],glyphs=[],page=1,kinds=DEFAULT_KIND
     n.set(key(t),(n.get(key(t))||0)+1)
    }
    for(const [k,c] of n)if(c>=2&&c*2>=all.get(k))slantMarks.add(k)
+  }
+  // Parts of the columns of a КМД set in tiers on its mounting scheme (053-2026 КМД М1.1 «Монтажная схема "П"»: «1-1»
+  // over «1-2» over «1-3» on shelves, one leader to the column at 05/Б; the engineer, 28.11.2026, «Привязка по МС»): the
+  // place of each shipping mark П1-1, П1-2, П1-3 — the axes its leader ends at. No members of the scheme (the КМ ones are
+  // placed): the places of the assembly sheets of those marks (src/ai-montage-plan.js kmdByPlace).
+  const parts=[];if(partIndex){
+   const TIER=/^(\d{1,3})-(\d{1,2})$/u,key=t=>String(t.str||"").trim().replace(/\s+/gu,"");
+   const boxes=local.filter(t=>!usedTexts.has(t)&&Math.abs(Number(t.angle)||0)<5&&TIER.test(key(t))).map(t=>({t,b:textBox(t),s:key(t),h:Math.max(1,Number(t.size)||2)}));
+   // (a stack: one over another, starting within one and a half heights, the next line within 2.6 heights)
+   const seen=new Set(),stacks=[];
+   for(const o of boxes){if(seen.has(o))continue;const st=[o];seen.add(o);
+    for(let grown=true;grown;){grown=false;for(const q of boxes){if(seen.has(q))continue;
+     if(st.some(p=>Math.abs(p.b.x0-q.b.x0)<=p.h*1.6&&Math.abs(p.b.y1-q.b.y1)<=p.h*2.6)){st.push(q);seen.add(q);grown=true}}}
+    stacks.push(st)}
+   const named=(ls,v)=>ls.filter(l=>l.name).sort((a,b)=>Math.abs(a.pt-v)-Math.abs(b.pt-v))[0],reach=Math.max(snap,1500/scale);
+   for(const st of stacks){
+    // (the leader leaves the shelf of one of the stack and ends at the column; the strokes between the lines of the stack
+    // end at the stack itself: the end farthest from the stack, near a line of the grid both ways)
+    const cx=st.reduce((a,o)=>a+o.b.cx,0)/st.length,cy=st.reduce((a,o)=>a+o.b.cy,0)/st.length;
+    // (an axis first — not the edge of the sheet's sizes 500 off it —, a line of the sizes near, an axis within 1.5 m)
+    const pick=(ls,v)=>nearestLine(ls.filter(l=>l.name),v,snap)||nearestLine(ls,v,snap)||nearestLine(ls.filter(l=>l.name),v,reach);
+    let tg=null,lx=null,ly=null;
+    for(const g of st.map(o=>targetOf(o.t)).filter(g=>g.leader).sort((a,b)=>Math.hypot(b.x-cx,b.y-cy)-Math.hypot(a.x-cx,a.y-cy))){
+     const X=pick(linesX,g.x),Y=pick(linesY,g.y);if(X&&Y){tg=g;lx=X;ly=Y;break}}
+    if(!tg)continue;
+    const ax=named(linesX,lx.pt),ay=named(linesY,ly.pt);if(!ax||!ay)continue;
+    for(const o of st){usedTexts.add(o.t);
+     parts.push({mark:partIndex+o.s,tier:Number(TIER.exec(o.s)[2]),x_mm:lx.mm,y_mm:ly.mm,axis_x:ax.name,axis_y:ay.name,dx_mm:lx.mm-ax.mm,dy_mm:ly.mm-ay.mm,at_mm:[Math.round(toX(tg.x)),Math.round(toY(tg.y))],page,
+      sheet_point_pt:{x:Math.round(tg.x*10)/10,y:Math.round(tg.y*10)/10}})}
+   }
   }
   const letterCount=new Map();for(const t of labels){const k=String(t.str||"").trim();if(/^[а-я]$/u.test(k)&&!usedTexts.has(t))letterCount.set(k,(letterCount.get(k)||0)+1)}
   for(const t of labels){
@@ -2078,7 +2115,7 @@ function extractScheme({segments=[],texts=[],glyphs=[],page=1,kinds=DEFAULT_KIND
    axesX:vAxes.map(a=>a.name),axesY:hAxes.map(a=>a.name),spansX:sx.spans,spansY:sy.spans,
    sizeX:xMm[xMm.length-1],sizeY:yMm[yMm.length-1],
    secondaryX:linesX.filter(l=>!l.name).map(l=>l.mm),secondaryY:linesY.filter(l=>!l.name).map(l=>l.mm),
-   placements,...(bases.length?{bases}:{}),...(footprints.length?{footprints}:{}),...(group.local?{local:true}:{}),...(group.strip?{strip:true}:{}),...(group.framed?{framed:{w_mm:group.framed.w_mm,h_mm:group.framed.h_mm,levels_mm:titleLevels(title),extent:extentOf(placements,group.framed)}}:{}),warnings})
+   placements,...(bases.length?{bases}:{}),...(parts.length?{parts}:{}),...(footprints.length?{footprints}:{}),...(group.local?{local:true}:{}),...(group.strip?{strip:true}:{}),...(group.framed?{framed:{w_mm:group.framed.w_mm,h_mm:group.framed.h_mm,levels_mm:titleLevels(title),extent:extentOf(placements,group.framed)}}:{}),warnings})
  }
  schemes.sort((a,b)=>a.bbox.x0-b.bbox.x0);
  return{page,schemes}
@@ -2102,4 +2139,4 @@ function titleFor(titles,bbox){
  return best?.str||"Схема без названия"
 }
 
-module.exports={extractScheme,joinSplitMarks,fixReadSizes,leaderTarget,buildIndex,findBubble,markIndexOf,axisFromBubble,dimensionScale,dimensionsOf,flightsOf,climbOf,levelMarksNear,nodeBoxes,titleLevels,columnSymbol,textBox,textFrame,memberLine,buildLineIndex,DEFAULT_KINDS,KIND_NAMES,notMark,aMarksOn};
+module.exports={extractScheme,partIndexOf,joinSplitMarks,fixReadSizes,leaderTarget,buildIndex,findBubble,markIndexOf,axisFromBubble,dimensionScale,dimensionsOf,flightsOf,climbOf,levelMarksNear,nodeBoxes,titleLevels,columnSymbol,textBox,textFrame,memberLine,buildLineIndex,DEFAULT_KINDS,KIND_NAMES,notMark,aMarksOn};

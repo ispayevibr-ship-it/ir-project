@@ -2361,6 +2361,7 @@ function buildPlan(draft,ai=null,heights={},opts={}){
  if(!docTypes.has("АР")){const off=new Set(unique.filter(e=>ST.byKey.get(e.type_key)?.needs==="АР"));
   for(const e of off)skipped.push({mark:e.mark,page:e.page,reason:"Нужен раздел АР — сэндвич-панели и доборные элементы ставятся по АР"});
   if(off.size)unique.splice(0,unique.length,...unique.filter(e=>!off.has(e)))}
+ kmdByPlace(unique,draft,merged);
  seatBases(unique,draft,merged,catalog);
  seatColumnLattices(unique,merged,catalog);
  seatWallRails(unique,merged,catalog);
@@ -2691,6 +2692,79 @@ function instanceStatus(e){
 }
 // Column bases: a base drawn on a base scheme («Бк 4» with its leader) belongs to the column standing at that place (within
 // 1.5 m: a base of two branches is drawn at one branch) of the same volume. Its anchors come from the base sheet.
+// The assembly sheets of a КМД set go to the members standing where its mounting scheme puts their marks (053-2026 КМД
+// М1.1: «1-1» at 05/Б — the sheet «Колонна П1-1, П2-1» — src/ai-scheme-extract.js `parts`; the engineer, 28.11.2026,
+// «Привязка по МС»). By the mark of the КМ alone the data of one sheet went to every member of that mark: «Колонна П1-1»
+// of the column at 05/Б to all 8 К1 of rows Б and Л (and its «Св. двутавр К1» read as the mark К1). A column of the КМ
+// standing at the place of a stack of parts takes the sheet of the part of its length (the tier: П1-1 13 880 for a
+// branch 13 840 of the lower part; the upper part 7 960 has two sheets, П1-2 5 575 and П1-3 2 434 — none of its length:
+// left by the КМ); a member with the data of a sheet of such marks not at its place loses it.
+const KMD_KEYS=["drill","cuts","plates","place","bevels"];
+function stampMarks(name){
+ const out=new Set(),str=String(name||"").replace(/[–—]/gu,"-");
+ for(const m of str.matchAll(/([А-ЯЁA-Z]{1,3})(\d{1,4})\s*-\s*(?:([А-ЯЁA-Z]{1,3})(\d{1,4})|(\d{1,2}))/gu)){
+  if(m[3]&&m[3]===m[1]&&Number(m[4])>Number(m[2])&&Number(m[4])-Number(m[2])<=60){for(let n=Number(m[2]);n<=Number(m[4]);n++)out.add(m[1]+n)}
+  else if(m[5]!==undefined)out.add(m[1]+m[2]+"-"+m[5])}
+ for(const m of str.matchAll(/(?<![А-ЯЁA-Zа-яё\d-])([А-ЯЁA-Z]{1,3})(\d{1,4})(?![\d-])/gu))out.add(m[1]+m[2]);
+ return out
+}
+function kmdByPlace(elements,draft,merged){
+ const pages=draft.pages||[],parts=[];
+ for(const p of pages)for(const s of p.schemes||[])for(const q of s.parts||[])parts.push(q);
+ if(!parts.length||!merged?.posX)return;
+ const where=p=>(p.sourceName||"PDF")+", лист "+(p.pdfPage||p.page);
+ // the assembly sheets by the marks of their stamps (a sheet «Колонна П21» is that of the parts П21-1, П21-2 too)
+ const sheets=pages.filter(p=>p.docType==="КМД сборочные").map(p=>({p,w:where(p),marks:stampMarks(p.sheet?.stamp?.name)}));
+ const partSet=new Set(parts.map(q=>normMark(q.mark))),base=m=>String(m).replace(/-\d{1,2}$/u,"");
+ const placedSheet=new Set(sheets.filter(o=>[...o.marks].some(m=>partSet.has(normMark(m))||[...partSet].some(q=>base(q)===normMark(m)))).map(o=>o.w));
+ if(!placedSheet.size)return;
+ // stacks: the parts of one number at one place
+ const pos=(map,name)=>{const v=map.get(String(name));return Number.isFinite(Number(v))?Number(v):null};
+ const stacks=new Map();
+ for(const q of parts){const X=pos(merged.posX,q.axis_x),Y=pos(merged.posY,q.axis_y);if(X===null||Y===null)continue;
+  const rx=Array.isArray(q.at_mm)?q.at_mm[0]-(q.x_mm-(q.dx_mm||0)):(q.dx_mm||0),ry=Array.isArray(q.at_mm)?q.at_mm[1]-(q.y_mm-(q.dy_mm||0)):(q.dy_mm||0);
+  const k=base(q.mark)+"|"+q.axis_x+"|"+q.axis_y;if(!stacks.has(k))stacks.set(k,{x:X+rx,y:Y+ry,marks:new Set()});stacks.get(k).marks.add(q.mark)}
+ const sub=new Map(),bundle=mark=>{
+  if(sub.has(mark))return sub.get(mark);
+  const own=sheets.filter(o=>o.marks.has(mark)||o.marks.has(base(mark)));let b=null;
+  if(own.length){const cat=buildCatalog({pages:own.map(o=>o.p)}),list=[...cat.values()],me=list.find(e=>normMark(e.mark)===normMark(mark))||null;
+   b={mark,sheets:own.map(o=>o.w)};for(const k of KMD_KEYS){const e=me?.[k]?me:list.find(x=>x[k]);if(e)b[k]=e[k]}
+   const L=[me?.plates?.length_mm,...(me?.place?.rows||[]).map(r=>r.of_mm),me?.length_mm,...list.map(x=>x.plates?.length_mm)].map(Number).find(v=>v>0);b.length_mm=L||null}
+  sub.set(mark,b);return b};
+ const near=(l,L)=>l>0&&Math.abs(l-L)<=Math.max(200,l*.08);
+ // each column of the КМ to its nearest stack (a branch of a two-branch column stands 625 mm off the axis, the label at
+ // its middle: up to 1.6 m; stacks 1 m apart — П24 at 08−1000 and П25 at 08 — split by the nearest)
+ const cols=elements.filter(e=>e.geometry_type==="column"&&Number.isFinite(e.x_mm)&&Number.isFinite(e.y_mm));
+ // a column is its members of one mark within 1.6 m of each other (two branches 1 250 apart and the upper part); the
+ // leader of a stack ends at one branch or between them — the column goes to the stack nearest to any of its members
+ const grp=new Map(cols.map(e=>[e,e])),root=e=>{while(grp.get(e)!==e)e=grp.get(e);return e};
+ for(let i=0;i<cols.length;i++)for(let j=i+1;j<cols.length;j++){const a=cols[i],b=cols[j];
+  if(normMark(a.mark)===normMark(b.mark)&&Math.hypot(a.x_mm-b.x_mm,a.y_mm-b.y_mm)<=1600)grp.set(root(a),root(b))}
+ const groups=new Map();for(const e of cols){const r=root(e);if(!groups.has(r))groups.set(r,[]);groups.get(r).push(e)}
+ const at=new Map();
+ for(const g of groups.values()){let best=null;
+  for(const st of stacks.values())for(const e of g){const d=Math.hypot(st.x-e.x_mm,st.y-e.y_mm);if(d<=1600&&(!best||d<best.d))best={st,d}}
+  if(best)for(const e of g){at.set(e,best.st);(best.st.cols=best.st.cols||[]).push(e)}}
+ // the tier of a part is the level of the member at its place counted from the bottom: «-1» the lowest (both branches
+ // of the lower part), «-2» the next; the upper part 13 240…21 200 is the tiers 2 and 3 of the КМД in one member —
+ // the sheet of tier 2 (5 575) is not of its length and it keeps the КМ
+ const levelOf=(st,e)=>{const zs=[...new Set(st.cols.map(c=>Math.round(Math.min(c.z0_mm||0,c.z1_mm||0)/200)))].sort((a,b)=>a-b);
+  return zs.indexOf(Math.round(Math.min(e.z0_mm||0,e.z1_mm||0)/200))+1};
+ let given=0,dropped=0;
+ for(const e of elements){
+  const has=KMD_KEYS.some(k=>e[k]);
+  let pick=null;const st=at.get(e);
+  if(st){const L=Math.abs((e.z1_mm||0)-(e.z0_mm||0)),lv=levelOf(st,e);
+   for(const m of [...st.marks].sort()){const t=Number((/-(\d{1,2})$/u.exec(m)||[])[1]);if(t&&t!==lv)continue;
+    const b=bundle(m);if(b&&near(b.length_mm,L)&&KMD_KEYS.some(k=>b[k])){pick=b;break}}
+  }
+  if(pick){for(const k of KMD_KEYS){if(pick[k])e[k]=pick[k];else delete e[k]}e.kmd_mark=pick.mark;given++;continue}
+  if(!has)continue;
+  let cut=false;for(const k of KMD_KEYS){const v=e[k];if(!v)continue;const sh=Array.isArray(v)?v[0]?.sheet:v.sheet;if(placedSheet.has(sh)){delete e[k];cut=true}}
+  if(cut)dropped++
+ }
+ return{given,dropped}
+}
 function seatBases(elements,draft,merged,catalog){
  const points=[];
  for(const p of draft.pages||[]){
@@ -3063,4 +3137,4 @@ function seatTrusses(elements,catalog){
   e.note=[e.note,"Ферма по геометрической схеме"+(moved?", отметка низа — как у соседних ферм":"")+" — проверьте"].filter(Boolean).join("; ")
  }
 }
-module.exports={arScheme,snapBand,overRun,arTrims,frameProfiles,depthOf,instanceStatus,sheetNodes,jointNote,platesBySpec,gussetsBySpec,gussetHoles,typeFor,deckFrames,sectionHeight,seatFramed,seatColumnLattices,seatWallRails,buildPlan,buildCatalog,markKey,scopeOf,volumeOf,mergeGrids,groupFor,normMark,GROUPS,cumulative,seatBases,seatOnChords,raiseVerticalBraces,trimGuardPosts,sectionOutliers,roofProfiles,roofLine,roofOnColumns,purlinsOnBeams,hangTracks,relevelNeighbours,oneLadder};
+module.exports={kmdByPlace,stampMarks,arScheme,snapBand,overRun,arTrims,frameProfiles,depthOf,instanceStatus,sheetNodes,jointNote,platesBySpec,gussetsBySpec,gussetHoles,typeFor,deckFrames,sectionHeight,seatFramed,seatColumnLattices,seatWallRails,buildPlan,buildCatalog,markKey,scopeOf,volumeOf,mergeGrids,groupFor,normMark,GROUPS,cumulative,seatBases,seatOnChords,raiseVerticalBraces,trimGuardPosts,sectionOutliers,roofProfiles,roofLine,roofOnColumns,purlinsOnBeams,hangTracks,relevelNeighbours,oneLadder};
