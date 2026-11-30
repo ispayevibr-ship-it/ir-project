@@ -94,13 +94,13 @@ body{margin:0;font:12pt/1.4 "Times New Roman",Times,serif;color:#000}
 .sl,.sr{font-size:10.5pt;line-height:1.25;font-weight:bold}.sr{text-align:right}
 .lg{text-align:center}.blank .logo{display:block;max-height:27mm;max-width:50mm;object-fit:contain}
 .det{margin-top:1.5mm;text-align:center;font-size:10pt;line-height:1.3}
-.top{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin-bottom:18px}
-.num{font-size:11pt;min-width:60mm;max-width:85mm}.num .no{font-weight:bold;text-decoration:underline}.closing{margin-top:22px;font-weight:bold;text-indent:0}.sign td{font-weight:bold}.num .ab{margin-top:2mm;font-size:10pt}.to{width:80mm;white-space:pre-line}
+.top{margin-bottom:16px}
+.num{font-size:11pt;margin-top:5mm}.num .no{font-weight:bold;text-decoration:underline}.closing{margin-top:22px;font-weight:bold;text-indent:0}.sign td{font-weight:bold}.num .ab{margin-top:2mm;font-size:10pt}.to{margin-left:auto;max-width:105mm;text-align:right;white-space:pre-line}
 h1{font-size:12pt;text-align:center;margin:6px 0 12px}
 p{margin:0 0 4px;text-indent:12.5mm}li p,li{text-indent:0}ul,ol{margin:0 0 4px;padding-left:12.5mm}
 .sign{width:100%;margin-top:8px;border-collapse:collapse}.sign td{vertical-align:bottom;padding:0}.sign .r{text-align:right;white-space:nowrap}
 .ex{margin-top:30px;font-size:9pt;line-height:1.3}
-</style></head><body>${blank}<div class="top"><div class="num"><span class="no">${esc(numberText(L))}</span>${replyText(L)?"<br>"+esc(replyText(L)):""}${about.length?`<div class="ab">${about.map(esc).join("<br>")}</div>`:""}</div><div class="to">${esc(lines(L.to).join("\n"))}</div></div>
+</style></head><body>${blank}<div class="top"><div class="to">${esc(lines(L.to).join("\n"))}</div><div class="num"><span class="no">${esc(numberText(L))}</span>${replyText(L)?"<br>"+esc(replyText(L)):""}${about.length?`<div class="ab">${about.map(esc).join("<br>")}</div>`:""}</div></div>
 ${L.title?`<h1>${esc(L.title)}</h1>`:""}${blocksHtml(L.blocks||[])}${needClosing(L)?'<p class="closing">С уважением,</p>':""}${sign}${ex.length?`<div class="ex">${ex.map(esc).join("<br>")}</div>`:""}</body></html>`
  }
 
@@ -131,7 +131,11 @@ ${L.title?`<h1>${esc(L.title)}</h1>`:""}${blocksHtml(L.blocks||[])}${needClosing
    for(const l of details)body.push(para(run(l,{sz:20}),{jc:"center",after:0,before:l===details[0]?60:0}));
    body.push(para("",{after:240}))}
   const reply=replyText(L);
-  body.push(table([4300,WIDTH-4300-4800,4800],[[para(run(numberText(L),{sz:22,b:true,u:true}),{jc:"left",after:0})+(reply?para(run(reply,{sz:22}),{jc:"left",after:0}):"")+aboutLines(L).map((l,i)=>para(run(l,{sz:20}),{jc:"left",after:0,before:i?0:100})).join(""),"<w:p/>",lines(L.to).map(l=>para(run(l),{jc:"left",after:0})).join("")||"<w:p/>"]],{v:"bottom"}));
+  // Сверху справа — кому (инженер, 30.11.2026: как в письмах компании), под ним номер, «на №», объект и договор.
+  for(const l of lines(L.to))body.push(para(run(l),{jc:"right",after:0}));
+  body.push(para(run(numberText(L),{sz:22,b:true,u:true}),{jc:"left",after:0,before:lines(L.to).length?280:0}));
+  if(reply)body.push(para(run(reply,{sz:22}),{jc:"left",after:0}));
+  aboutLines(L).forEach((l,i)=>body.push(para(run(l,{sz:20}),{jc:"left",after:0,before:i?0:100})));
   body.push(para("",{after:200}));
   if(L.title)body.push(para(run(L.title,{b:true}),{jc:"center",after:200}));
   for(const b of L.blocks||[]){

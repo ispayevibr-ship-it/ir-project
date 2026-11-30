@@ -123,8 +123,8 @@
    return`<div class="letters-page"><div class="marks-top"><button class="back" id="ltrToList">← К списку писем</button><div><h1>${esc(d.title||"Новое письмо")}</h1><p>${esc(d.object_name||object?.name||"")} · Исх. № ${esc(d.number||"б/н")}</p></div><span class="ltr-saved" data-saved>${dirty?"Не сохранено":"Сохранено"}</span></div>
    <div class="ltr-note ${noteKind}" data-note>${esc(note)}</div>
    <div class="ltr-edit"><div class="ltr-side">
-    <div class="ltr-card"><div class="ltr-grid two">${f("number","Исх. №")}${f("date","Дата",{type:"date"})}${f("reply_number","На ваш №",{ph:"если ответ"})}${f("reply_date","от",{type:"date"})}</div>
-    <label class="ltr-lbl">Кому (адресат)<textarea data-f="to" rows="4" placeholder="Директору ТОО «…»&#10;Иванову И.И." ${ed}>${esc(d.to||"")}</textarea></label>
+    <div class="ltr-card"><label class="ltr-lbl">Кому (адресат)<textarea data-f="to" rows="4" placeholder="Директору ТОО «…»&#10;Иванову И.И." ${ed}>${esc(d.to||"")}</textarea></label>
+    <div class="ltr-grid two">${f("number","Исх. №")}${f("date","Дата",{type:"date"})}${f("reply_number","На ваш №",{ph:"если ответ"})}${f("reply_date","от",{type:"date"})}</div>
     <label class="ltr-lbl">Объект<textarea data-f="object_name" rows="2" ${ed}>${esc(d.object_name||"")}</textarea></label>${f("contract","Договор",{ph:"№ … от …",cls:"ltr-lbl"})}
     ${f("email","Эл. почта получателя",{ph:"name@company.kz; можно несколько через ;",cls:"ltr-lbl"})}${f("cc","Копия",{ph:"необязательно",cls:"ltr-lbl"})}</div>
     <div class="ltr-card"><label class="ltr-lbl">Должность подписанта<textarea data-f="sign_position" rows="2" ${ed}>${esc(d.sign_position||"")}</textarea></label>${f("sign_name","ФИО подписанта",{cls:"ltr-lbl"})}
