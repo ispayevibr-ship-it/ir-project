@@ -2718,12 +2718,15 @@ function kmdByPlace(elements,draft,merged){
  const partSet=new Set(parts.map(q=>normMark(q.mark))),base=m=>String(m).replace(/-\d{1,2}$/u,"");
  const placedSheet=new Set(sheets.filter(o=>[...o.marks].some(m=>partSet.has(normMark(m))||[...partSet].some(q=>base(q)===normMark(m)))).map(o=>o.w));
  if(!placedSheet.size)return;
- // stacks: the parts of one number at one place
+ // stacks: the parts at one place
  const pos=(map,name)=>{const v=map.get(String(name));return Number.isFinite(Number(v))?Number(v):null};
  const stacks=new Map();
  for(const q of parts){const X=pos(merged.posX,q.axis_x),Y=pos(merged.posY,q.axis_y);if(X===null||Y===null)continue;
   const rx=Array.isArray(q.at_mm)?q.at_mm[0]-(q.x_mm-(q.dx_mm||0)):(q.dx_mm||0),ry=Array.isArray(q.at_mm)?q.at_mm[1]-(q.y_mm-(q.dy_mm||0)):(q.dy_mm||0);
-  const k=base(q.mark)+"|"+q.axis_x+"|"+q.axis_y;if(!stacks.has(k))stacks.set(k,{x:X+rx,y:Y+ry,marks:new Set()});stacks.get(k).marks.add(q.mark)}
+  // (by the place, not by the number: at 05/Л the scheme says П5-1, П6-2, П5-3 one over another — the sheet «П5-2, П6-2»
+  // of the tier 2 is of that column too; keyed by the number, П6-2 made a stack of its own at the same point and the
+  // column went to the first, «П5», with no tier 2)
+  const k=q.axis_x+"|"+q.axis_y+"|"+Math.round(rx/100)+"|"+Math.round(ry/100);if(!stacks.has(k))stacks.set(k,{x:X+rx,y:Y+ry,marks:new Set()});stacks.get(k).marks.add(q.mark)}
  const sub=new Map(),bundle=mark=>{
   if(sub.has(mark))return sub.get(mark);
   const own=sheets.filter(o=>o.marks.has(mark)||o.marks.has(base(mark)));let b=null;
@@ -2757,6 +2760,18 @@ function kmdByPlace(elements,draft,merged){
   if(st){const L=Math.abs((e.z1_mm||0)-(e.z0_mm||0)),lv=levelOf(st,e);
    for(const m of [...st.marks].sort()){const t=Number((/-(\d{1,2})$/u.exec(m)||[])[1]);if(t&&t!==lv)continue;
     const b=bundle(m);if(b&&near(b.length_mm,L)&&KMD_KEYS.some(k=>b[k])){pick=b;break}}
+   // a sheet shorter than the member, of its tier: the lower piece of a member of several tiers (the upper part
+   // 13 240…21 200 of a column — the sheet «Колонна П1-2» 13 240…18 815, the tier 3 not drawn yet): it stays on its
+   // piece, from the bottom of the member up by its own length, the levels of its views by that piece (top_mm) —
+   // `span_mm` on each part of its data; the 3D keeps it by the length of the piece (scheme-three-view.js kmdPrune)
+   if(!pick){for(const m of [...st.marks].sort()){const t=Number((/-(\d{1,2})$/u.exec(m)||[])[1]);if(t!==lv)continue;
+    const b=bundle(m),l=Number(b?.length_mm);if(!(l>0)||!(l<L-200)||!KMD_KEYS.some(k=>b[k]))continue;
+    const z0=Math.min(e.z0_mm||0,e.z1_mm||0),top=z0+l,span=[z0,top],has=v=>v.top_mm!==null&&v.top_mm!==undefined&&Number.isFinite(Number(v.top_mm));
+    const tag=v=>!v||typeof v!=="object"?v:Array.isArray(v)?v.map(x=>x&&typeof x==="object"?{...x,span_mm:span}:x):{...v,span_mm:span};
+    pick={...b,span};for(const k of KMD_KEYS)if(b[k])pick[k]=tag(b[k]);
+    if(pick.plates&&!has(pick.plates))pick.plates.top_mm=top;
+    if(pick.place?.rows)pick.place.rows=pick.place.rows.map(r=>r&&!has(r)?{...r,top_mm:top}:r);
+    if(Array.isArray(pick.drill))pick.drill=pick.drill.map(v=>v&&!has(v)&&Math.abs(Number(v.length_mm)-l)<=Math.max(200,l*.08)?{...v,top_mm:top}:v);break}}
   }
   if(pick){for(const k of KMD_KEYS){if(pick[k])e[k]=pick[k];else delete e[k]}e.kmd_mark=pick.mark;given++;continue}
   if(!has)continue;

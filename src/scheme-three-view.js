@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=117;
+ var MODEL_BUILD=119;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -747,9 +747,12 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
    var L=kmdLenOf(c);if(!(L>0))return c;
    var sh=function(v){return v&&(v.sheet||(Array.isArray(v)&&v[0]&&v[0].sheet))||""},S={},at=function(n){return S[n]||(S[n]={main:false,mainOk:false,dr:false,drOk:false})};
    var rows=c.place&&Array.isArray(c.place.rows)?c.place.rows:null;
-   if(c.plates&&Number(c.plates.length_mm)>0){var g=at(sh(c.plates));g.main=true;if(kmdNear(c.plates.length_mm,L))g.mainOk=true}
-   if(rows)rows.forEach(function(x){if(x&&Number(x.of_mm)>0){var g=at(sh(c.place));g.main=true;if(kmdNear(x.of_mm,L))g.mainOk=true}});
-   if(Array.isArray(c.drill))c.drill.forEach(function(v){if(v&&Number(v.length_mm)>0){var g=at(sh(v)||sh(c.drill));g.dr=true;if(kmdNear(v.length_mm,L))g.drOk=true}});
+   // a sheet laid on a piece of the member (span_mm — the tier 2 «Колонна П1-2» 13 240…18 815 on the upper part
+   // 13 240…21 200 of a column, src/ai-montage-plan.js kmdByPlace): measured by the length of its piece
+   var Lp=function(v){var s=v&&v.span_mm;return Array.isArray(s)&&s.length===2&&Number(s[1])>Number(s[0])&&Number(s[1])-Number(s[0])<=L+200?Number(s[1])-Number(s[0]):L};
+   if(c.plates&&Number(c.plates.length_mm)>0){var g=at(sh(c.plates));g.main=true;if(kmdNear(c.plates.length_mm,Lp(c.plates)))g.mainOk=true}
+   if(rows)rows.forEach(function(x){if(x&&Number(x.of_mm)>0){var g=at(sh(c.place));g.main=true;if(kmdNear(x.of_mm,Lp(x.span_mm?x:c.place)))g.mainOk=true}});
+   if(Array.isArray(c.drill))c.drill.forEach(function(v){if(v&&Number(v.length_mm)>0){var g=at(sh(v)||sh(c.drill));g.dr=true;if(kmdNear(v.length_mm,Lp(v)))g.drOk=true}});
    var names=Object.keys(S);if(!names.length)return c;
    var own=function(n){var g=S[n];return g?(g.main?g.mainOk:g.drOk):null},anyOwn=names.some(function(n){return own(n)});
    // a part whose sheet decided keeps that verdict; a part of a sheet with no length known (cuts of a node sheet) stays
@@ -758,7 +761,7 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
    var r=Object.assign({},c),cut=false;
    if(c.plates&&!keepPart(sh(c.plates))){delete r.plates;cut=true}
    if(c.place){if(!keepPart(sh(c.place))){delete r.place;cut=true}
-    else if(rows){var ok=rows.filter(function(x){return x&&(!(Number(x.of_mm)>0)||kmdNear(x.of_mm,L))});
+    else if(rows){var ok=rows.filter(function(x){return x&&(!(Number(x.of_mm)>0)||kmdNear(x.of_mm,Lp(x.span_mm?x:c.place)))});
      if(ok.length!==rows.length){r.place=Object.assign({},c.place,{rows:ok});cut=true}}}
    if(Array.isArray(c.drill)){var dk=c.drill.filter(function(v){return v&&keepPart(sh(v)||sh(c.drill))});
     if(dk.length!==c.drill.length){cut=true;if(dk.length)r.drill=dk;else delete r.drill}}
@@ -11427,8 +11430,25 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
    var others=[];allMeshes.forEach(function(m){var u=m.userData;if(!u||u.kmd||!m.parent||!m.geometry||!m.isMesh||u.bolt||u.nut||u.washer||u.weld||u.edges||u.seam||u.screw||u.anchor||u.wood)return;
     var c=dataById.get(String(u.memberId));if(!c||(c.ft||"")!=="")return;bx.setFromObject(m);if(!bx.intersectsBox(all))return;others.push({m:m,b:bx.clone(),id:String(u.memberId)})});
    var gone=[];boxes.forEach(function(q){var id=String(q.m.userData.memberId);
-    if(others.some(function(r){if(r.id===id||!r.b.intersectsBox(q.b))return false;return depth(q.o,r.o||(r.o=obbOf(r.m)))>.0015}))gone.push(q.m)});
-   gone.forEach(dropPiece);root.setAttribute("data-kmd-dupes",String(gone.length))}
+    // (and into a part of its own member the КМ builds — a gusset of a brace, not the body, whose box is not its shape:
+    // the sheet of the tier 2 «Колонна П9-2» on the upper part at 05/Е put its plate into the gusset of the brace at the
+    // web, 7,5 mm — 6 clashes on the stand 30.11.2026; one part is drawn once, the КМ wins)
+    if(others.some(function(r){if(r.id===id&&!r.m.userData.part||!r.b.intersectsBox(q.b))return false;return depth(q.o,r.o||(r.o=obbOf(r.m)))>.0015}))gone.push(q.m)});
+   // (a part of a sheet laid on a piece of its member — span_mm, the tier 2 on the upper part — that comes out of the
+   // piece: the gussets of «Колонна П1-2» 13 240…18 815 stood at +19,662, 7,6 mm in the I50Ш3, 4 clashes on the stand)
+   var spanOut=0;boxes.forEach(function(q){if(gone.indexOf(q.m)>=0)return;var c=dataById.get(String(q.m.userData.memberId));if(!c)return;
+    var sp=[c.plates,c.place].map(function(v){return v&&v.span_mm}).filter(function(v){return Array.isArray(v)&&v.length===2})[0];if(!sp)return;
+    var y=fromWorld(q.b.getCenter(new T.Vector3())).z;if(y<Number(sp[0])-50||y>Number(sp[1])+50){gone.push(q.m);spanOut++}});
+   root.setAttribute("data-kmd-span-out",String(spanOut));
+   // (a plate of one sheet across both branches of a column — the cross plates of «053-2026 КМД л.1-6» лист 7, П7-1/П8-1,
+   // at +11,950 on 04/Л and 07/Л — comes with the sheet to each branch and was drawn twice, 12 mm one in the other, two
+   // clashes on the engineer's link 30.11.2026 after «Привязка по МС»: of two КМД plates of one sheet of different members
+   // going one into the other the second goes, the first stays — `kmdShared`)
+   var sheetOf=function(m){var c=dataById.get(String(m.userData.memberId));return c&&c.sheet?String(c.sheet):""},shared=0;
+   boxes.forEach(function(q,i){if(gone.indexOf(q.m)>=0)return;var id=String(q.m.userData.memberId),sh=sheetOf(q.m);if(!sh)return;
+    for(var j=0;j<i;j++){var r=boxes[j];if(gone.indexOf(r.m)>=0||String(r.m.userData.memberId)===id||sheetOf(r.m)!==sh||!r.b.intersectsBox(q.b))continue;
+     if(depth(q.o,r.o)>.0015){gone.push(q.m);shared++;return}}});
+   gone.forEach(dropPiece);root.setAttribute("data-kmd-dupes",String(gone.length));root.setAttribute("data-kmd-shared",String(shared))}
   function platesInside(){
    // (a plate moved inside already — the model taken from the disk: it keeps its cut, the anchors drawn again by it, not at the
    // old place — К5 by В, the posts Ст1 of the openings by А, 5 bases different from the built model)
