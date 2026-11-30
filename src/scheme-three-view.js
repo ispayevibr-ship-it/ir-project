@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=119;
+ var MODEL_BUILD=123;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -11814,6 +11814,41 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
    var h=raycaster.intersectObjects(equipment.children,false)[0];
    return h&&cranes[h.object.userData.crane]?{k:cranes[h.object.userData.crane],part:cranePart(h),d:h.distance}:null
   }
+  // ---- The cap over the top of a wall (накрывка у желоба, облицовка верха стены — wallCap) is built by the 3D over each wall
+  // panel and kept in the list of that panel: a click on it chose the panel of 1 m (Пс-34 at 010 by Б) and lit only the
+  // cap over it — the engineer, 30.11.2026 «почему не вся фасонка выбирается?». A press on such a cap lights its whole run:
+  // all the cap pieces along the same wall line, touching one another (the end caps with them), and shows its card — its
+  // length, level and the panels under it. capRun, showCap; data-cap-run.
+  function capRun(o){
+   if(!o||!o.userData||!o.userData.wallCap)return[];var caps=[];
+   allMeshes.forEach(function(m){if(m&&m.isMesh&&m.parent&&m.userData&&m.userData.wallCap&&m.visible!==false){m.updateMatrixWorld(true);var b=new T.Box3().setFromObject(m),sz=b.getSize(new T.Vector3());caps.push({m:m,b:b,ax:sz.x>=sz.z?"x":"z",long:Math.max(sz.x,sz.z)>.3})}});
+   var me=caps.find(function(c){return c.m===o});if(!me)return[];
+   var ax=me.ax,seen=new Set([me]),q=[me];
+   while(q.length){var a=q.pop(),ab=a.b.clone().expandByScalar(.025);caps.forEach(function(c){if(seen.has(c))return;if(c.long&&a.long&&c.ax!==ax)return;if(!c.long&&!a.long)return;if(!ab.intersectsBox(c.b))return;
+    // (along the run, not across: the long leaves of a cap of the wall beyond the corner left out)
+    if(c.long&&c.ax!==ax)return;seen.add(c);q.push(c)})}
+   return Array.from(seen).map(function(c){return c.m})
+  }
+  var capRunN=0;
+  var capHover=new T.Group(),capHoverKey=null;scene.add(capHover);
+  function capHoverAt(o){var k=o?o.uuid:null;if(k===capHoverKey)return;capHoverKey=k;capHover.children.slice().forEach(function(x){capHover.remove(x)});
+   if(o)capRun(o).forEach(function(m){var g=new T.Mesh(m.geometry,litMat(hoverMat,m,3));g.matrixAutoUpdate=false;g.matrix.copy(m.matrixWorld);g.renderOrder=2;capHover.add(g)});invalidate()}
+  function showCap(o){
+   var ms=capRun(o);if(!ms.length)return false;clearBoltPick();
+   ms.forEach(function(m){var g=new T.Mesh(m.geometry,boltPickMat);g.matrixAutoUpdate=false;g.matrix.copy(m.matrixWorld);g.renderOrder=3;boltPick.add(g)});
+   var bb=new T.Box3();ms.forEach(function(m){bb.expandByObject(m)});var sz=bb.getSize(new T.Vector3()),len=Math.max(sz.x,sz.z);
+   var ids=[];ms.forEach(function(m){var id=String(m.userData.memberId==null?"":m.userData.memberId);if(id&&ids.indexOf(id)<0&&dataById.get(id))ids.push(id)});
+   var gut=ms.some(function(m){return m.userData.gutter}),name=gut?"Накрывка у желоба":"Накрывка верха стены";
+   selectedNode=null;clearExplode();nodePanel.hidden=false;nodePanel.classList.toggle("compact",narrowField());nodePanel.classList.remove("min");
+   var a=fromWorld(bb.min),b=fromWorld(bb.max);
+   nodePanel.innerHTML='<div class="ir-three-place-head"><b>'+escapeHtml(name)+'</b><button type="button" data-node="close" title="Закрыть">×</button></div>'+
+    '<div class="ir-three-node-meta"><span>Длина <b>'+(len).toFixed(2).replace(".",",")+' м</b></span><span>Верх <b>'+level(b.z)+'</b></span><span>Панелей под ней <b>'+ids.length+'</b></span></div>'+
+    (ids.length?'<div class="ir-three-node-list">'+ids.map(function(id){var c=dataById.get(id);return '<button type="button" data-node-member="'+escapeHtml(id)+'"><i class="planned"></i><b>'+escapeHtml(c.mark||"—")+'</b><span>'+escapeHtml(c.mark_name||c.type_name||"")+'</span></button>'}).join("")+'</div>':"");
+   nodePanel.querySelector('[data-node="close"]').onclick=function(){nodePanel.hidden=true;clearBoltPick()};
+   nodePanel.querySelectorAll("[data-node-member]").forEach(function(x){x.onclick=function(){clearBoltPick();choose(x.dataset.nodeMember)}});
+   capRunN=ms.length;try{root.setAttribute("data-cap-run",String(ms.length))}catch(e){}
+   paintNodesFrame();invalidate();return true
+  }
   function showCrane(hit){
    selectedNode=null;clearExplode();var k=hit.k,runs=k.runs.filter(Boolean);
    nodePanel.hidden=false;
@@ -15974,6 +16009,8 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
    if(bt&&(!hit||bt.d<=hit.d+.01)&&(!cr||bt.d<cr.d)){showBolt(bt);return}
    if(cr&&(!hit||cr.d<hit.d)){showCrane(cr);return}
    // (the piece clicked — for the card: a trim built by the 3D can be taken away there, trimFixes)
+   // (a cap over the top of a wall — its whole run and its card, not the panel under it: showCap)
+   if(!editSess&&hit&&hit.o&&hit.o.userData&&hit.o.userData.wallCap&&!(e.ctrlKey||e.shiftKey||e.metaKey)){multi.clear();choose("");if(showCap(hit.o))return}
    lastPick=hit&&hit.o?{id:String(hit.id),o:hit.o,point:hit.point.clone()}:null;
    if(!selectedNode&&nodePanel)nodePanel.hidden=true;
    if(editSess&&hit&&(e.ctrlKey||e.shiftKey||e.metaKey)){multiToggle(hit.id);return}
@@ -15989,11 +16026,13 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
   }
   function hoverNow(){
    var e=pendingHover;pendingHover=null;screenRay(e);var hit=hitMember(),cr=hitCrane(),bt=hitBolt(),onBolt=bt&&(!hit||bt.d<=hit.d+.01)&&(!cr||bt.d<cr.d),near=!onBolt&&cr&&(!hit||cr.d<hit.d),next=hit&&!near&&!onBolt?hit.id:"";
+   // (a cap over a wall top lit as its whole run under the cursor, not the panel under it — showCap)
+   var capO=!editSess&&next&&hit.o&&hit.o.userData&&hit.o.userData.wallCap?hit.o:null;if(capO)next="";capHoverAt(capO);
    if(next!==hover){hover=next;paintHighlight()}
    {var pe=!onBolt&&!near?pieceEnd(hit):null,cu=pe?(pe.move?"move":pe.ax==="z"?"ns-resize":"ew-resize"):"";if(renderer.domElement.style.cursor!==cu)renderer.domElement.style.cursor=cu}
    var tip=onBolt?boltTitle(bt.b)+". Щёлкните — подробнее":near?craneKinds[cr.k.kind]+" (условно, в КМ его нет): "+cr.part+". Щёлкните — подробнее":"";if(renderer.domElement.title!==tip)renderer.domElement.title=tip
   }
-  function leave(){pendingHover=null;if(hover){hover="";paintHighlight()}if(placing){marker.visible=false;cursor.hidden=true;drawPoints(null);invalidate()}}
+  function leave(){pendingHover=null;capHoverAt(null);if(hover){hover="";paintHighlight()}if(placing){marker.visible=false;cursor.hidden=true;drawPoints(null);invalidate()}}
   function onKey(e){
    if(e.key!=="Escape"&&e.key!=="Enter")return;
    invalidate();
@@ -16092,7 +16131,7 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
   // order of drawing only made it look raised aslant over the roof and the railing — the engineer 20.11.2026 «когда
   // нажимаешь показать сверху, он ее выше поднимает, но не ставит поверх металла»)
   var liftCentre=null;
-  function liftOver(id,dry){id=String(id);var c=dataById.get(id);if(!c||c.ft!=="trim")return null;liftOver.why=[];
+  function liftOver(id,dry,full,only){id=String(id);var c=dataById.get(id);if(!c||c.ft!=="trim")return null;liftOver.why=[];
    var ms=(meshesById.get(id)||[]).filter(function(m){var u=m&&m.userData||{};return m&&m.isMesh&&!m.isInstancedMesh&&m.parent&&m.visible&&!u.edges&&!u.seam&&m.geometry&&m.geometry.attributes.position});if(!ms.length)return null;
    var a=new T.Vector3(),b=new T.Vector3(),d=new T.Vector3(),U=new T.Box3(),pts=[],seen=new Set(),dirs=[],total=0;
    ms.forEach(function(m){m.updateMatrixWorld(true);U.union(new T.Box3().setFromObject(m));var g=m.geometry,P=g.attributes.position,ix=g.index,k,cnt=ix?ix.count:P.count;
@@ -16129,25 +16168,57 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    var LIFT_MAX=.012,SOFT=.003,cand=[],whyAll=[];dirs.forEach(function(n){liftOver.why=[];var wt=needAlong(n,true),wh=needAlong(n,false);if(wh>SOFT)wh=0;whyAll=whyAll.concat(liftOver.why);var w=Math.max(wt,wh);if(w>0)cand.push({n:n,w:Math.ceil(w*1000-1e-6)/1000})});
    if(!cand.length){liftOver.why=[];return{mm:0}}
    cand.sort(function(x,y){return x.w-y.w});
+   // («Этот поверх» — full: the whole profile over the trim under it, each shelf off by what lies on its face, all at once:
+   // the abutment поз. 39 along 08 over the trim of the roof corner had its flat shelf over it and its upright shelf under
+   // it, the other trim seen above the flat shelf by the wall — the engineer 30.11.2026 «сделал чтобы показ сверху был, а
+   // видишь как в итоге показывается»)
+   if(full){var sum=new T.Vector3();cand.forEach(function(x){if(!cand.some(function(y){return y!==x&&y.n.dot(x.n)>.97&&y.w>x.w}))sum.addScaledVector(x.n,x.w)});
+    var sw=sum.length();if(sw>1e-6&&cand.length>1)cand.unshift({n:sum.clone().divideScalar(sw),w:Math.ceil(sw*1000-1e-6)/1000,all:true})}
    var whoOf=function(l){var o=[];l.forEach(function(s2){var k=String(s2).split(":")[0],c2=dataById.get(k),nm=c2?String(c2.mark||c2.title||"элемент"):"элемент";if(o.indexOf(nm)<0)o.push(nm)});return o};
    // (tried there: no trim still met along the same way)
    var clear=function(n,w){var sh=n.clone().multiplyScalar(w);ms.forEach(function(m){m.position.add(sh);m.updateMatrixWorld(true)});var p2=pts;pts=pts.map(function(p){return p.clone().add(sh)});var U2=near;near=U.clone().translate(sh).expandByScalar(.01);
     var bad=false;try{liftOver.why=[];bad=needAlong(n,true)>0}finally{ms.forEach(function(m){m.position.sub(sh);m.updateMatrixWorld(true)});pts=p2;near=U2}return!bad};
-   var best=null;for(var ci=0;ci<cand.length&&cand[ci].w<=LIFT_MAX;ci++)if(clear(cand[ci].n,cand[ci].w)){best=cand[ci];break}
+   var best=null;for(var ci=0;ci<cand.length&&cand[ci].w<=LIFT_MAX*(cand[ci].all?1.5:1);ci++)if(clear(cand[ci].n,cand[ci].w)||cand[ci].all){best=cand[ci];break}
    liftOver.why=whyAll;
    if(!best)return{mm:-Math.round(cand[0].w*1000),stuck:true,who:whoOf(whyAll)};
    var p0=new T.Box3().setFromObject(ms[0]).getCenter(new T.Vector3()),q0=fromWorld(p0),q1=fromWorld(p0.clone().addScaledVector(best.n,best.w));
    if(!dry)panelSend({x:Math.round(q0.x),y:Math.round(q0.y),z:Math.round(q0.z),action:"move",dx:Math.round(q1.x-q0.x),dy:Math.round(q1.y-q0.y),dz:Math.round(q1.z-q0.z),member_id:id,whole:1});
    return{mm:Math.round(best.w*1000),d:[Math.round(q1.x-q0.x),Math.round(q1.y-q0.y),Math.round(q1.z-q0.z)]}}
   function boxMM(m){m.updateMatrixWorld(true);var bb=new T.Box3().setFromObject(m),lo={x:Infinity,y:Infinity,z:Infinity},hi={x:-Infinity,y:-Infinity,z:-Infinity};[[bb.min.x,bb.min.y,bb.min.z],[bb.max.x,bb.max.y,bb.max.z]].forEach(function(p){var q=fromWorld(new T.Vector3(p[0],p[1],p[2]));["x","y","z"].forEach(function(k){lo[k]=Math.min(lo[k],q[k]);hi[k]=Math.max(hi[k],q[k])})});return{lo:lo,hi:hi,c:{x:(lo.x+hi.x)/2,y:(lo.y+hi.y)/2,z:(lo.z+hi.z)/2}}}
-  var pairN=0;
+  var pairN=0,overN=[0,0];
+  // (the one on top — «Этот поверх» — lies over the other with its whole profile: every shelf off by what is on its face
+  // (liftOver full, dry), in place, and drawn a step in front; overN: [pressed, with a part left under the other])
+  function overLift(mA){var id=String(mA.userData.memberId);overN[0]++;
+   // (the one on top stays on the panel — it is screwed to it, never lifted or carried aside: the engineer 30.11.2026 «фасонка
+   // должна лежать плотно на сэндвиче, она прикручивается, она не может выходить вот так вверх», «он его вбок откидывает»;
+   // drawn a step in front, the flat shelf of the other cut back under it — trimPair)
+   var ms=(meshesById.get(id)||[]).filter(function(m){return m&&m.parent&&m.geometry});
+   ms.forEach(function(m){var mt=m.material;if(m.isMesh&&mt&&!Array.isArray(mt)&&!(mt.userData&&mt.userData.ordered))m.material=orderedMat(mt,1,-2)});
+   try{var r2=liftOver(id,true,true);if(r2&&r2.mm>0)overN[1]++}catch(x){}
+   root.setAttribute("data-trim-over",overN.join("/"))}
   function trimPair(f){var mA=fixTarget({x:f.x,y:f.y,z:f.z,member_id:f.member_id}),mB=f.b?fixTarget({x:f.b[0],y:f.b[1],z:f.b[2],member_id:f.member2}):null;if(!mA||!mB||mA===mB)return false;
    var sA=pieceSpan(mA),sB=pieceSpan(mB);if(sA.ax===sB.ax)return false;var aA=sA.ax,aB=sB.ax,BA=boxMM(mA),BB=boxMM(mB);
    var endA=Math.abs(BB.c[aA]-BA.hi[aA])<Math.abs(BB.c[aA]-BA.lo[aA])?"hi":"lo",endB=Math.abs(BA.c[aB]-BB.hi[aB])<Math.abs(BA.c[aB]-BB.lo[aB])?"hi":"lo";
    var cA=Object.assign({},BA.c),cB=Object.assign({},BB.c),stretch=function(m,a,lo,hi,c){return applyFix({x:c.x,y:c.y,z:c.z,action:"ends",ax:a,lo:lo,hi:hi,member_id:String(m.userData.memberId)})};
    // (this one to the far face of the other)
    if(!stretch(mA,aA,endA==="lo"?BB.lo[aA]:BA.lo[aA],endA==="hi"?BB.hi[aA]:BA.hi[aA],cA))return false;
-   if(f.action==="over"){var ok=stretch(mB,aB,endB==="lo"?BA.hi[aB]:BB.lo[aB],endB==="hi"?BA.lo[aB]:BB.hi[aB],cB);if(ok)pairN++;return ok}
+   // (every shelf of this one to there, not only the piece clicked: the flat shelf of the abutment поз. 39 by 08 was cut
+   // back 237 mm short of the trim under it, its upright shelf stretched alone — the other trim seen there by the wall)
+   if(f.action==="over"){var e0=endA==="lo"?BA.lo[aA]:BA.hi[aA],tgt=endA==="lo"?BB.lo[aA]:BB.hi[aA];
+    (meshesById.get(String(mA.userData.memberId))||[]).forEach(function(m){if(m===mA||!m.isMesh||!m.parent||m.userData.edges||!editKind(m))return;var sp=pieceSpan(m);if(sp.ax!==aA)return;var b=boxMM(m),e1=endA==="lo"?b.lo[aA]:b.hi[aA];
+     if(Math.abs(e1-e0)>400||(endA==="lo"?e1<=tgt:e1>=tgt))return;stretch(m,aA,endA==="lo"?tgt:b.lo[aA],endA==="hi"?tgt:b.hi[aA],b.c)})}
+   // (the other under it: its shelves across to the far face of this one, its flat shelf — lying on the panel as this one's —
+   // only to the near edge of this one: a lap, the sheet under the sheet over it and not seen; the edge of the gable trim
+   // 11868 by 08/Б stood above the flat shelf of the abutment поз. 39 — the engineer 30.11.2026 «тот край выше чем этот,
+   // поэтому его видно сквозь»)
+   // (this one across by all its shelves at that end — the piece clicked may be its upright shelf, 2 mm thick)
+   if(f.action==="over"){var UA={lo:Object.assign({},BA.lo),hi:Object.assign({},BA.hi)};(meshesById.get(String(mA.userData.memberId))||[]).forEach(function(m){if(!m.isMesh||!m.parent||m.userData.edges||!editKind(m)||pieceSpan(m).ax!==aA)return;var b=boxMM(m);if(b.hi[aA]<BB.lo[aA]-400||b.lo[aA]>BB.hi[aA]+400)return;UA.lo[aB]=Math.min(UA.lo[aB],b.lo[aB]);UA.hi[aB]=Math.max(UA.hi[aB],b.hi[aB])});
+    var idB=String(mB.userData.memberId),farB=endB==="lo"?UA.lo[aB]:UA.hi[aB],nearB=endB==="lo"?UA.hi[aB]:UA.lo[aB],e0B=endB==="lo"?BB.lo[aB]:BB.hi[aB],ok=false;
+    var flat=function(m){var n=panelNormal(m);return Math.abs(n.y)>.8};
+    (meshesById.get(idB)||[]).slice().forEach(function(m){if(!m.isMesh||!m.parent||m.userData.edges||!editKind(m))return;var sp=pieceSpan(m);if(sp.ax!==aB)return;var b=boxMM(m),e1=endB==="lo"?b.lo[aB]:b.hi[aB];if(Math.abs(e1-e0B)>400)return;
+     // (each piece by itself, along its shelf — «whole», «one» as a pull of one shelf by the mouse)
+     var t=flat(m)?nearB:farB;if(applyFix({x:b.c.x,y:b.c.y,z:b.c.z,action:"ends",ax:aB,lo:endB==="lo"?t:b.lo[aB],hi:endB==="hi"?t:b.hi[aB],whole:1,one:1,member_id:idB}))ok=true});
+    if(ok){pairN++;overLift(mA)}return ok}
    if(!stretch(mB,aB,endB==="lo"?BA.lo[aB]:BB.lo[aB],endB==="hi"?BA.hi[aB]:BB.hi[aB],cB))return false;
    var C={x:(cA.x+cB.x)/2,y:(cA.y+cB.y)/2,z:(cA.z+cB.z)/2};C[aA]=cB[aA];C[aB]=cA[aB];var Cw=toWorld(C.x,C.y,C.z);
    var u=function(a,sg){var o={x:C.x,y:C.y,z:C.z},q=Object.assign({},o);q[a]+=sg*1000;return toWorld(q.x,q.y,q.z).sub(toWorld(o.x,o.y,o.z)).normalize()};
@@ -16298,11 +16369,20 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    ghostGuide(c0,toWorld(q.x,q.y,q.z),k);ghostTag(e,moveWords(d),stop);invalidate()}
   // (an end pulled: the pieces stretched to the new end, blue, the old ones pale; the tag — the new length)
   function ghostPull(e,d,lo,hi,pieces){var g=dragGhost;if(!g)return;g.grp.visible=true;g.grp.children.slice().forEach(function(c){g.grp.remove(c);ghostDrop(c)});
-   var k=null;(pieces||[d.o]).forEach(function(m){m.updateMatrixWorld(true);var b=new T.Box3().setFromObject(m),sp=pieceSpan(m),pq=function(v){var q={x:d.pt.x,y:d.pt.y,z:d.pt.z};q[d.ax]=v;return toWorld(q.x,q.y,q.z)},
-     dv=(d.end==="lo"?lo-d.lo:hi-d.hi),A=pq(d.end==="lo"?sp.lo+dv:sp.lo),B=pq(d.end==="lo"?sp.hi:sp.hi+dv),dl=B.clone().sub(A);
-    k=Math.abs(dl.x)>=Math.abs(dl.y)&&Math.abs(dl.x)>=Math.abs(dl.z)?"x":Math.abs(dl.y)>=Math.abs(dl.z)?"y":"z";b.min[k]=Math.min(A[k],B[k]);b.max[k]=Math.max(A[k],B[k]);
-    var sz=b.getSize(new T.Vector3()),bx=new T.Mesh(new T.BoxGeometry(Math.max(sz.x,.002),Math.max(sz.y,.002),Math.max(sz.z,.002)),d.stop?ghostStopMat:ghostMat);bx.position.copy(b.getCenter(new T.Vector3()));bx.renderOrder=11;bx.userData.own=1;g.grp.add(bx);
-    var ed=new T.LineSegments(new T.EdgesGeometry(bx.geometry),ghostEdge);ed.position.copy(bx.position);ed.renderOrder=12;ed.userData.own=1;g.grp.add(ed)});
+   // (the piece itself on its own line — its section, slope and place —, only the pulled end moving: the copy was a box
+   // round the piece stretched along one axis of the grid, and a trim up a slope stood off the roof into the air, at
+   // another angle — the engineer, 30.11.2026 «когда вытягиваю, она так показывается в редакторе»)
+   var axW={x:new T.Vector3(1,0,0),y:new T.Vector3(0,0,1),z:new T.Vector3(0,1,0)}[d.ax]||new T.Vector3(1,0,0),grow=d.end==="lo"?d.lo-lo:hi-d.hi;
+   (pieces||[d.o]).forEach(function(m){if(!m.geometry)return;m.updateMatrixWorld(true);if(!m.geometry.boundingBox)m.geometry.computeBoundingBox();
+    var lb=m.geometry.boundingBox,sz=lb.getSize(new T.Vector3()),i=sz.x>=sz.y&&sz.x>=sz.z?0:sz.y>=sz.z?1:2,cc=lb.getCenter(new T.Vector3()),h=sz.getComponent(i)/2;
+    var e0=cc.clone(),e1=cc.clone();e0.setComponent(i,cc.getComponent(i)-h);e1.setComponent(i,cc.getComponent(i)+h);
+    var w0=e0.clone().applyMatrix4(m.matrixWorld),w1=e1.clone().applyMatrix4(m.matrixWorld),Lw=w0.distanceTo(w1);if(Lw<1e-4)return;
+    var q0=fromWorld(w0)[d.ax],q1=fromWorld(w1)[d.ax],pullHi=d.end==="lo"?q1<q0:q1>q0,dir=w1.clone().sub(w0).divideScalar(Lw),c=Math.abs(dir.dot(axW));
+    var dL=c>.05?grow/1000/c:0,s=Math.max(.001,(Lw+dL)/Lw),fix=pullHi?e0:e1;
+    var M=new T.Matrix4().makeTranslation(fix.x,fix.y,fix.z),S=new T.Matrix4().makeScale(i===0?s:1,i===1?s:1,i===2?s:1),Mb=new T.Matrix4().makeTranslation(-fix.x,-fix.y,-fix.z);
+    var mw=m.matrixWorld.clone().multiply(M).multiply(S).multiply(Mb);
+    var bx=new T.Mesh(m.geometry,d.stop?ghostStopMat:ghostMat);bx.matrixAutoUpdate=false;bx.matrix.copy(mw);bx.renderOrder=11;g.grp.add(bx);
+    var ed=new T.LineSegments(new T.EdgesGeometry(m.geometry,30),ghostEdge);ed.matrixAutoUpdate=false;ed.matrix.copy(mw);ed.renderOrder=12;ed.userData.own=1;g.grp.add(ed)});
    var pq0=function(v){var q={x:d.pt.x,y:d.pt.y,z:d.pt.z};q[d.ax]=v;return toWorld(q.x,q.y,q.z)};ghostGuide(pq0(d.end==="lo"?d.lo:d.hi),pq0(d.end==="lo"?lo:hi),{x:"x",y:"y",z:"z"}[d.ax]);
    ghostTag(e,"длина "+Math.round(hi-lo).toLocaleString("ru-RU")+" мм",d.stop);invalidate()}
   function pullPieces(d){var l=[d.o];if(!dragWhole||d.one)return l;var e0=d.end==="lo"?d.lo:d.hi;(meshesById.get(d.id)||[]).forEach(function(m){if(m===d.o||!m.isMesh||!m.parent||m.userData.edges)return;var sp=pieceSpan(m);if(sp.ax===d.ax&&Math.abs((d.end==="lo"?sp.lo:sp.hi)-e0)<=5)l.push(m)});return l}
@@ -17545,7 +17625,7 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
   // 100 mm in height) — both to the vertical plane between them, a mitre; any other end — the vertical plane through the
   // end of its line. The geometry copied first (the kept model holds the box as built).
   function trimPlumbEnds(){
-   var list=[],n=0,mirN=0;
+   var list=[],n=0,mirN=0,skewN=0;
    allMeshes.forEach(function(m){var u=m.userData&&m.userData.plumb;if(!u||!m.parent||!m.geometry||!m.geometry.attributes.position)return;m.updateMatrixWorld(true);
     var ax=[new T.Vector3(),new T.Vector3(),new T.Vector3()];m.matrixWorld.extractBasis(ax[0],ax[1],ax[2]);ax.forEach(function(v){v.normalize()});
     var hz=new T.Vector3(ax[2].x,0,ax[2].z);if(hz.lengthSq()<1e-9)return;hz.normalize();
@@ -17571,10 +17651,14 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
      if(!c.paired&&e0.y<-.01&&dc&&dc.lay&&dc.lay.trim==="gable"){nr=e0.clone();var tm=null;
       roofEnds.forEach(function(r){if(r.b.distanceToPoint(c.P)>.3)return;if(Math.abs(r.d.dot(e0))<.995)return;var t=-Infinity;r.v.forEach(function(q){t=Math.max(t,q.clone().sub(c.P).dot(e0))});if(Math.abs(t)<.08&&(tm===null||Math.abs(t)<Math.abs(tm)))tm=t});
       c.s=tm===null?0:tm;mirN++}
+     // (any other free end — of no pair at the ridge — stays square to the trim: plumb, the end of an abutment up the slope
+     // to the existing building stood cut aslant, pointed at the eave and askew at the corner — the engineer 30.11.2026
+     // «что за кривые обрезы углов, откуда они?»; the program cuts no corner itself, rule trim-corners-no-auto-mitre)
+     else if(!c.paired){if(Math.abs(ax[2].dot(nr))<.9994)skewN++;return}
      var dh=ax[2].dot(nr),lh=ax[0].dot(nr),nh=ax[1].dot(nr);if(Math.abs(dh)<.05)return;
      for(var i=0;i<ps.count;i++){var z=ps.getZ(i);if(Math.abs(z-sg*u.L/2)>1e-5)continue;ps.setZ(i,z+((-u.ll/2-ps.getX(i))*lh-ps.getY(i)*nh+c.s)/dh)}});
     ps.needsUpdate=true;g.computeBoundingBox();g.computeBoundingSphere();m.geometry=g;m.userData.plumbed=true;n++});
-   root.setAttribute("data-trim-plumb",String(n)+"/"+mirN)
+   root.setAttribute("data-trim-plumb",String(n)+"/"+mirN);root.setAttribute("data-trim-square",String(skewN))
   }
   // ---- What is left open or doubled in the walls of the АР as drawn (chat 13.11.2026).
   // 1. A hole over a panel between the panels beside it («про эти щели уже раз 5 точно говорил» — ИР-71535 О10 by Н: over
@@ -18092,7 +18176,10 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
   // nowhere). Not an abutment moved by the engineer by hand. data-abut-pitch.
   var abutPitchN=0;
   function abutLeafPitch(){
-   abutPitchN=0;var roofs=[],hand=new Set((Array.isArray(P.trimFixes)?P.trimFixes:[]).map(function(f){return String(f&&f.member_id)}));
+   // (a trim edited by hand by its ends or pieces lies on the roof too — off the panel only when carried up by the engineer, a
+   // «move» with a rise: the abutment поз. 39 (11902) along 08 pulled by hand stood level over Пк-16 1:10, 12 mm off at its
+   // edge — the engineer 30.11.2026 «фасонка должна лежать плотно на сэндвиче, она прикручивается», «в многих местах так»)
+   abutPitchN=0;var abutDupN=0;var roofs=[],hand=new Set((Array.isArray(P.trimFixes)?P.trimFixes:[]).filter(function(f){return f&&f.action==="move"&&Math.abs(number(f.dz))>.5}).map(function(f){return String(f.member_id)}));
    dataById.forEach(function(c,id){if(c.ft!=="panel"||!c.lay||c.lay.panel!=="roof")return;(meshesById.get(id)||[]).forEach(function(m){var u=m.userData||{};if(m.isMesh&&m.parent&&!u.seam&&!u.edges&&!u.gutter&&!u.drain&&m.geometry){m.updateMatrixWorld(true);roofs.push({m:m,b:new T.Box3().setFromObject(m)})}})});
    if(!roofs.length)return 0;var rc=new T.Raycaster(),down=new T.Vector3(0,-1,0);
    // (the top of a box panel by its plane — its top face as laid —, other shapes by a ray)
@@ -18105,23 +18192,35 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    dataById.forEach(function(c,id){if(c.ft!=="trim"||!c.lay||c.lay.trim!=="abutment"||hand.has(String(id)))return;
     var ms=(meshesById.get(id)||[]).filter(function(m){var u=m.userData||{};return m.isMesh&&m.parent&&!u.edges&&!u.seam&&m.geometry&&m.geometry.type==="BoxGeometry"&&m.geometry.parameters});if(ms.length<2)return;
     ms.forEach(function(m){var q=m.geometry.parameters;if(q.width<.08||q.height>.004||q.depth<.3)return;m.updateMatrixWorld(true);var yv=new T.Vector3().setFromMatrixColumn(m.matrixWorld,1).normalize();if(Math.abs(yv.y)<.95)return;
-     var oc=new T.Vector3();ms.forEach(function(o){if(o!==m)oc.add(new T.Box3().setFromObject(o).getCenter(new T.Vector3()))});oc.multiplyScalar(1/(ms.length-1));
+     // (the bend by the upright shelf — the other pieces lying flat not counted: a shelf pulled by hand in two pieces drew
+     // the middle onto the roof side and turned the shelf about its free edge, into the roof)
+     var oc=new T.Vector3(),on=0;ms.forEach(function(o){if(o===m)return;o.updateMatrixWorld(true);if(Math.abs(new T.Vector3().setFromMatrixColumn(o.matrixWorld,1).normalize().y)>.5)return;oc.add(new T.Box3().setFromObject(o).getCenter(new T.Vector3()));on++});if(!on)return;oc.multiplyScalar(1/on);
      if(!m.geometry.boundingBox)m.geometry.computeBoundingBox();var c0=m.geometry.boundingBox.getCenter(new T.Vector3());var L=function(x,z,Wm){return new T.Vector3(c0.x+x,c0.y-q.height/2*Math.sign(yv.y),c0.z+z).applyMatrix4(Wm||m.matrixWorld)};
      var sI=L(q.width/2,0).distanceTo(oc)<L(-q.width/2,0).distanceTo(oc)?1:-1,ns=Math.max(3,Math.ceil(q.depth/.5)),gi=[],go=[];
-     for(var i=0;i<=ns;i++){var z=q.depth*(Math.min(ns-.5,Math.max(.5,i))/ns-.5),A=L(sI*(q.width/2-.04),z),B=L(-sI*(q.width/2-.01),z),ta=topAt(A),tb=topAt(B);if(ta===null||tb===null)continue;gi.push(A.y-ta);go.push(B.y-tb)}
-     if(gi.length<3)return;var med=function(a){var b=a.slice().sort(function(x,y){return x-y});return b[b.length>>1]},dI=med(gi),dO=med(go);if(dI>.004||dO-dI<.002||dO-dI>.06)return;
+     for(var i=0;i<=ns;i++){var z=q.depth*(Math.min(ns-.5,Math.max(.5,i))/ns-.5),A=L(sI*(q.width/2-.04),z),B=L(-sI*(q.width/2-.01),z),ta=topAt(A),tb=topAt(B);if(ta===null||tb===null||ta>A.y+.03||tb>B.y+.03)continue;gi.push(A.y-ta);go.push(B.y-tb)}
+     if(gi.length<3)return;var med=function(a){var b=a.slice().sort(function(x,y){return x-y});return b[b.length>>1]},dI=med(gi),dO=med(go);
+     // (the gap at the bend itself, from the two probes — a second flat piece of the shelf left level over the pitched one by
+     // the engineer's pulls stood 4,5 mm up at the inner probe 40 mm off the bend, 0,5 mm at the bend, and was not laid)
+     if(dI-(dO-dI)*.04/(q.width-.05)>.004||dO-dI<.002||dO-dI>.06)return;
      var ang=Math.atan((dO-dI)/(q.width-.05)),Pv=L(sI*q.width/2,0),ax=new T.Vector3().setFromMatrixColumn(m.matrixWorld,2).normalize(),M0=m.matrix.clone(),best=null;
      [ang,-ang].forEach(function(a){var R=new T.Matrix4().makeTranslation(Pv.x,Pv.y,Pv.z).multiply(new T.Matrix4().makeRotationAxis(ax,a)).multiply(new T.Matrix4().makeTranslation(-Pv.x,-Pv.y,-Pv.z)),Wm=R.multiply(m.matrixWorld.clone());
       var O=L(-sI*(q.width/2-.01),0,Wm);if(!best||O.y<best.y)best={y:O.y,W:Wm}});
      var pinv=m.parent.matrixWorld.clone().invert(),loc=pinv.multiply(best.W);loc.decompose(m.position,m.quaternion,m.scale);m.updateMatrixWorld(true);
      // (the shelf half a millimetre over the roof at its least gap, into it nowhere)
-     var mn=Infinity;for(var j=0;j<=ns;j++){var z2=q.depth*(Math.min(ns-.5,Math.max(.5,j))/ns-.5);[-1,0,1].forEach(function(f){var Wp=L(f*(q.width/2-.01),z2),t=topAt(Wp);if(t!==null)mn=Math.min(mn,Wp.y-t)})}
+     var mn=Infinity;for(var j=0;j<=ns;j++){var z2=q.depth*(Math.min(ns-.5,Math.max(.5,j))/ns-.5);[-1,0,1].forEach(function(f){var Wp=L(f*(q.width/2-.01),z2),t=topAt(Wp);if(t!==null&&t<Wp.y+.03)mn=Math.min(mn,Wp.y-t)})}
      // (then the whole trim up or down to half a millimetre over the roof at its least gap — the inner edge stood 1,3 mm in
      // the high end of Пк-18 —, up to 6 mm; else as it was)
      var dy=.0005-mn;if(!(Math.abs(dy)<=.006)){M0.decompose(m.position,m.quaternion,m.scale);m.updateMatrixWorld(true);return}
      if(Math.abs(dy)>.0001)(meshesById.get(id)||[]).forEach(function(o){if(!o.parent)return;o.position.y+=dy;o.updateMatrixWorld(true)});
-     abutPitchN++})});
-   try{root.setAttribute("data-abut-pitch",String(abutPitchN))}catch(e){}return abutPitchN
+     abutPitchN++});
+    // (a flat piece lying wholly in the plane of another of the same shelf, inside it — a copy left by the engineer's pulls
+    // of one shelf, now on the slope with it — drawn once: two of one body in one place counted as metal in metal, 16 mm)
+    var fl=ms.filter(function(m){return m.parent&&Math.abs(new T.Vector3().setFromMatrixColumn(m.matrixWorld,1).normalize().y)>.95});
+    fl.forEach(function(m){if(!m.parent)return;var bm=new T.Box3().setFromObject(m),ym=new T.Vector3().setFromMatrixColumn(m.matrixWorld,1).normalize(),cm=bm.getCenter(new T.Vector3());
+     var cover=fl.some(function(o){if(o===m||!o.parent)return false;var bo=new T.Box3().setFromObject(o).expandByScalar(.002);if(!bo.containsBox(bm))return false;var yo=new T.Vector3().setFromMatrixColumn(o.matrixWorld,1).normalize();if(Math.abs(yo.dot(ym))<.9999)return false;
+      return Math.abs(cm.clone().sub(new T.Vector3().setFromMatrixPosition(o.matrixWorld)).dot(yo))<.001&&new T.Box3().setFromObject(o).getSize(new T.Vector3()).length()>bm.getSize(new T.Vector3()).length()-.001});
+     if(!cover)return;m.parent.remove(m);var li=(meshesById.get(id)||[]).indexOf(m);if(li>=0)meshesById.get(id).splice(li,1);var ai=allMeshes.indexOf(m);if(ai>=0)allMeshes.splice(ai,1);abutDupN++})});
+   try{root.setAttribute("data-abut-pitch",String(abutPitchN)+"/"+abutDupN)}catch(e){}return abutPitchN
   }
   // A window sill (поз. 28) under a window standing on the floor — the stained glass ВтА-1 by row К at 09 from −0,080, its
   // sill planned at −0,080 too: no wall under it, the glazing on the plinth, the sill lay on nothing along its whole length
@@ -19131,8 +19230,12 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    var cutAt=function(X,n,pl,ks){var g=X.m.geometry.clone(),ps=g.attributes.position,inv=new T.Matrix4().copy(X.m.matrixWorld).invert(),v=new T.Vector3(),ln=X.l.dot(n),moved=0,far=0;if(Math.abs(ln)<.15)return false;
     for(var i=0;i<ps.count;i++){v.fromBufferAttribute(ps,i).applyMatrix4(X.m.matrixWorld);var d=(v.dot(n)-pl)*ks;if(d<0){var s=-d*ks/ln;far=Math.max(far,Math.abs(s));v.addScaledVector(X.l,s);moved++;v.applyMatrix4(inv);ps.setXYZ(i,v.x,v.y,v.z)}}
     if(!moved||far>.6||moved===ps.count)return false;ps.needsUpdate=true;g.computeBoundingBox();g.computeBoundingSphere();X.m.geometry=g;X.m.userData.uncrossed=true;return true};
+   // (two trims the engineer laid one over the other by «Этот поверх» — the pair is joined by its own rule, trimPair: the
+   // end of поз. 39 (11902) he pulled to 5 140 over the gable trim 11868 at 08/Б was cut here back to 5 368, its far
+   // face, at every building — the engineer, 30.11.2026 «после обновления схемы мои сохраненные скидываются»)
+   var overPair=new Set();(Array.isArray(P.trimFixes)?P.trimFixes:[]).forEach(function(f){if(f&&f.action==="over"&&f.member2!=null){overPair.add(f.member_id+"|"+f.member2);overPair.add(f.member2+"|"+f.member_id)}});
    for(var pass=0;pass<3;pass++){var did=0;
-    for(var i=0;i<ms.length;i++)for(var j=i+1;j<ms.length;j++){var A=ms[i],B=ms[j];if(A.id===B.id&&A.tag===B.tag)continue;
+    for(var i=0;i<ms.length;i++)for(var j=i+1;j<ms.length;j++){var A=ms[i],B=ms[j];if(A.id===B.id&&A.tag===B.tag)continue;if(overPair.size&&overPair.has(A.id+"|"+B.id))continue;
      // (after the engineer's edits — only where his trim crosses another, and his is the one over; a corner trim is never cut)
      if(hand&&(!(A.m.userData.engineerFix||B.m.userData.engineerFix)||A.tag==="w"||B.tag==="w"))continue;var hit=cross(A,B);if(!hit)continue;
      var ea=A.half-Math.abs(hit.M.clone().sub(A.c).dot(A.l)),eb=B.half-Math.abs(hit.M.clone().sub(B.c).dot(B.l));
