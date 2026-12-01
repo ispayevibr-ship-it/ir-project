@@ -66,7 +66,7 @@
   ".sx-dev-neg{color:var(--bad);font-weight:700}.sx-dev-pos{color:var(--good);font-weight:700}",
   ".sx-note{border-left:4px solid var(--accent)}.sx-note-t{white-space:pre-wrap;font-size:13px;line-height:1.5}",
   ".sx-rc{margin-top:5px;padding:5px 8px;border-radius:7px;background:var(--soft);font-size:11.5px;white-space:pre-wrap}.sx-rc b{font-weight:700}",
-  ".sx-ext{display:inline-block;margin-top:3px;padding:1px 7px;border-radius:999px;background:#fff3e0;color:#a2570b;font-style:normal;font-size:10.5px;font-weight:700}html.ir-dark .sx-ext{background:#4a3214;color:#ffcf8a}",
+  ".sx-ext{display:flex;align-items:center;gap:6px;width:fit-content;max-width:100%;margin-top:4px;padding:3px 9px 3px 6px;border-radius:6px;border-left:3px solid #e08a1e;background:#fff7ec;color:#6f4210;font-style:normal;font-size:11px;font-weight:600;line-height:1.3}.sx-ext svg{flex:0 0 auto;width:14px;height:14px;color:#d27d14}.sx-ext span{min-width:0;overflow-wrap:anywhere}.sx-ext i{display:block;font-style:normal;font-size:8.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#b47328}html.ir-dark .sx-ext{background:#3a2814;color:#ffd9a6;border-left-color:#f0a040}html.ir-dark .sx-ext i,html.ir-dark .sx-ext svg{color:#f0a040}",
   ".sx-g-track.ext .sx-g-bar{background:repeating-linear-gradient(135deg,var(--plan) 0 6px,transparent 6px 10px);border-style:dashed}",
   ".sx-empty{padding:30px;text-align:center;color:var(--muted)}",
   ".sx-foot{max-width:1280px;margin:0 auto;padding:0 20px 24px;color:var(--muted);font-size:11px;text-align:right}",
@@ -107,7 +107,7 @@
    const label=w<7?"":x.service?(a.completed?"выполнено":""):(a.plan>0?pct(a.factPct):"");
    const fc=!x.service&&a.forecastMs!=null&&a.forecastMs>x.end?'<div class="sx-g-fc" style="left:'+r.toFixed(3)+'%;width:'+Math.max(0,pos(a.forecastMs+DAY)-r).toFixed(3)+'%" title="Прогноз окончания '+esc(fmtMs(a.forecastMs))+'"><i></i></div>':"";
    const tip=x.name+": "+fmtMs(x.start)+" — "+fmtMs(x.end)+(x.service?"":(a.plan>0?", выполнено "+pct(a.factPct):""));
-   return'<div class="sx-g-label"><b>'+esc((i+1)+". "+x.name)+'</b>'+(x.external?'<em class="sx-ext">Выполняет: '+esc(x.executor||"Генподрядчик")+'</em>':"")+'<span>'+esc(x.service?"Услуга":(x.code||"—"))+'</span><span>'+esc(fmtMs(x.start)+" — "+fmtMs(x.end))+'</span></div>'+
+   return'<div class="sx-g-label"><b>'+esc((i+1)+". "+x.name)+'</b>'+(x.external?'<em class="sx-ext"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-5h6v5M9 10h.01M15 10h.01"/></svg><span><i>Исполнитель</i>'+esc(x.executor||"Генподрядчик")+'</span></em>':"")+'<span>'+esc(x.service?"Услуга":(x.code||"—"))+'</span><span>'+esc(fmtMs(x.start)+" — "+fmtMs(x.end))+'</span></div>'+
     '<div class="sx-g-track'+(x.external?' ext':'')+' tone-'+esc(a.tone||"neutral")+'">'+grid+todayLine+
     '<div class="sx-g-bar" style="left:'+l.toFixed(3)+'%;width:'+w.toFixed(3)+'%" title="'+esc(tip)+'"><div class="sx-g-fact" style="width:'+fill.toFixed(2)+'%"></div><em>'+esc(label)+'</em></div>'+fc+'</div>'
   }).join("");
@@ -118,7 +118,7 @@
   const head='<tr><th>№</th><th>Вид работы</th><th>Шифр</th><th>Срок</th><th>План</th><th>Выполнено</th><th>Осталось</th><th>План на сегодня</th><th>Отклонение</th><th>Нужно в день</th><th>Прогноз окончания</th><th>Статус</th></tr>';
   const rows=items.map((x,i)=>{
    const a=x.a||{},days=x.start!=null&&x.end!=null&&x.end>=x.start?Math.floor((x.end-x.start)/DAY)+1:0;
-   const base='<td class="n">'+(i+1)+'</td><td><b>'+esc(x.name)+'</b>'+(x.external?'<em class="sx-ext">Выполняет: '+esc(x.executor||"Генподрядчик")+'</em>':"")+(a.note?'<small>'+esc(a.note)+'</small>':"")+(x.comment?'<div class="sx-rc"><b>Комментарий:</b> '+esc(x.comment)+'</div>':"")+'</td><td class="cd">'+esc(x.service?"Услуга":(x.code||"—"))+'</td>'+
+   const base='<td class="n">'+(i+1)+'</td><td><b>'+esc(x.name)+'</b>'+(x.external?'<em class="sx-ext"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-5h6v5M9 10h.01M15 10h.01"/></svg><span><i>Исполнитель</i>'+esc(x.executor||"Генподрядчик")+'</span></em>':"")+(a.note?'<small>'+esc(a.note)+'</small>':"")+(x.comment?'<div class="sx-rc"><b>Комментарий:</b> '+esc(x.comment)+'</div>':"")+'</td><td class="cd">'+esc(x.service?"Услуга":(x.code||"—"))+'</td>'+
     '<td class="c">'+esc(fmtMs(x.start))+' —<br>'+esc(fmtMs(x.end))+(days?'<small>'+days+' дн.</small>':"")+'</td>';
    const st='<td><span class="sx-st">'+esc(a.status||"—")+'</span></td>';
    if(x.service)return'<tr class="tone-'+esc(a.tone||"neutral")+'">'+base+'<td colspan="7">'+(a.completed?"Выполнено"+(a.doneDate?" "+esc(fmtIso(a.doneDate)):""):"Не выполнено")+'</td>'+st+'</tr>';
