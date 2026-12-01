@@ -107,7 +107,7 @@ console.log("Chat with Claude: panel, channels and hot files OK");
 // 01.12.2026 «чтобы грузилась фоном и не мешала»: the loading of the scheme is a corner card, the page under it works.
 {const css=fs.readFileSync("src/scheme-page.css","utf8"),js=fs.readFileSync("src/scheme-page.js","utf8");
  assert(css.includes(".ir-scheme-loading:not(.full){inset:auto;left:50%;top:50%")&&css.includes("pointer-events:none}")&&js.includes('element.classList.add("full")'),"corner loading card, error over the page");
- assert(js.includes("document.querySelector(\".scheme-three-stage\")")&&js.includes("setBar(element,shown,what);place();return true"),"loading card in the middle of the 3D field");
+ assert(js.includes('document.getElementById("schemeCanvas")')&&js.includes("setBar(element,shown,what);place();return true"),"loading card in the middle of the 3D field");
  assert(js.includes("t.irTabWindow.open(r);return"),"recognition from the scheme window in a window of its own");
  console.log("Scheme loading: corner card OK")}
 // One loading sign over the 3D: the stand-in «Подготавливаем 3D…» is not shown under the card of the scheme (01.12.2026)
@@ -116,7 +116,7 @@ console.log("Chat with Claude: panel, channels and hot files OK");
 // One card: an older build of the scheme shows no «Перестроение» while a newer opening shows its card (01.12.2026)
 {const fs=require("node:fs"),p=require("node:path");for(const f of ["src/scheme-page.js","src/ir-runtime.js"]){const t=fs.readFileSync(p.join(__dirname,"..",f),"utf8");
  if(!t.includes('if(!box||!(share<1)||document.getElementById("irSchemeLoading")){bar?.remove();return}'))throw Error("two loading cards: "+f)}}
-// The loading covers the visible 3D field with a plain background, the card in its middle (01.12.2026 «сделай фон и сверху загрузка как раньше»)
+// The loading covers the visible 3D field with a plain background, the card in its middle (01.12.2026 «сделай фон и сверху загрузка как раньше»); inside #schemeCanvas so it scrolls with the field («если вниз и вверх двигать видно вверх схемы»)
 {const fs=require("node:fs"),p=require("node:path");const css=fs.readFileSync(p.join(__dirname,"../src/ir-styles.css"),"utf8"),js=fs.readFileSync(p.join(__dirname,"../src/ir-runtime.js"),"utf8");
- if(!css.includes(".ir-scheme-loading:not(.full).cover{transform:none;display:flex;align-items:center;justify-content:center;background:#e4ebf3}"))throw Error("no cover background");
- if(!js.includes('element.classList.add("cover")'))throw Error("loading does not cover the 3D field")}
+ if(!css.includes(".ir-scheme-loading:not(.full).inbox{position:absolute;inset:0;left:0;top:0;width:auto;height:auto;transform:none;z-index:30;display:flex;align-items:center;justify-content:center;background:#e4ebf3}"))throw Error("no cover background");
+ if(!js.includes('element.classList.add("inbox")'))throw Error("loading does not cover the 3D field")}

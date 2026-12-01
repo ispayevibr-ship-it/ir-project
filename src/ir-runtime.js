@@ -1215,16 +1215,13 @@ const irSchemeLoading=(()=>{
   active={id,route,element};
   let shown=.02,closing=false;
   const current=()=>active?.id===id&&active.element===element;
-  // (in the middle of the visible part of the 3D field, not of the window — the engineer 01.12.2026 «сюда в центр выведи»:
-  // in the window's middle it lay on the bar of the 3D buttons when the page was scrolled)
+  // Inside the 3D field itself, over all of it with a plain background, the card in its middle (the engineer 01.12.2026
+  // «сделай фон и сверху загрузка как раньше»; a cover placed over the field by the program lagged behind the page while
+  // the model was built — «если вниз и вверх двигать видно вверх схемы»): it scrolls with the field by itself.
   const place=()=>{if(!current()||element.classList.contains("full"))return;
-   const v=document.querySelector(".ir-three-viewport")||document.querySelector(".scheme-three-stage");if(!v)return;
-   const r=v.getBoundingClientRect(),t=Math.max(r.top,0),b=Math.min(r.bottom,innerHeight),l=Math.max(r.left,0),rr=Math.min(r.right,innerWidth);
-   if(b-t<120||rr-l<200){element.classList.remove("cover");element.style.left=element.style.top=element.style.width=element.style.height="";return}
-   // (the visible 3D field covered by a plain background, the card in its middle — the engineer 01.12.2026 «сделай фон и
-   // сверху загрузка как раньше»: the half-built model on black showed through; the list and buttons stay usable)
-   element.classList.add("cover");
-   element.style.left=Math.round(l)+"px";element.style.top=Math.round(t)+"px";element.style.width=Math.round(rr-l)+"px";element.style.height=Math.round(b-t)+"px"};
+   const box=document.getElementById("schemeCanvas");
+   if(box){if(element.parentNode!==box)box.appendChild(element);element.classList.add("inbox");return}
+   if(!element.isConnected){element.classList.remove("inbox");document.body.appendChild(element)}};
   window.addEventListener("scroll",place,true);window.addEventListener("resize",place);
   const cancel=()=>{if(current()){element.remove();active=null}window.removeEventListener("scroll",place,true);window.removeEventListener("resize",place)};
   return {
