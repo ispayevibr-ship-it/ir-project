@@ -121,7 +121,7 @@
    if(x.service)return'<tr class="tone-'+esc(a.tone||"neutral")+'">'+base+'<td colspan="7">'+(a.completed?"Выполнено"+(a.doneDate?" "+esc(fmtIso(a.doneDate)):""):"Не выполнено")+'</td>'+st+'</tr>';
    const u=x.unit||"ед.",has=a.plan>0,dev=num(a.deviation),v=n=>nfmt(n)+" "+u;
    const need=Number.isFinite(a.need)?(a.need>0?v(a.need):"—"):(a.remain>0?"срок истёк":"—");
-   return'<tr class="tone-'+esc(a.tone||"neutral")+'">'+base+'<td class="n">'+esc(has?v(a.plan):"—")+'</td><td class="n">'+esc(v(a.fact))+(has?'<small>'+pct(a.factPct)+'</small>':"")+'</td><td class="n">'+esc(has?v(a.remain):"—")+'</td>'+
+   return'<tr class="tone-'+esc(a.tone||"neutral")+'">'+base+'<td class="n">'+esc(has?v(a.plan):"—")+(has&&a.own?'<small>задан вручную</small>':"")+'</td><td class="n">'+esc(v(a.fact))+(has?'<small>'+pct(a.factPct)+'</small>':"")+'</td><td class="n">'+esc(has?v(a.remain):"—")+'</td>'+
     '<td class="n">'+(has?pct(a.planPct):"—")+'</td><td class="n '+(has?(dev<-3?"sx-dev-neg":dev>=0?"sx-dev-pos":""):"")+'">'+(has?(dev>=0?"+":"")+pct(dev):"—")+'</td>'+
     '<td class="n">'+esc(need)+'</td><td class="c">'+esc(a.forecast||"—")+'</td>'+st+'</tr>'
   }).join("");

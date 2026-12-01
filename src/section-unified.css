@@ -85,3 +85,4 @@ html body #app :is(.acted-head,.penalties-head,.deliveries-head,.reports-titleba
 .schedule-row-comment{display:flex;gap:8px;margin:0 16px 8px 64px;border:1px solid #e0e7ec;padding:7px 10px;background:#f5f8fb;border-radius:7px;font-size:10px;line-height:1.45;color:#24435c}
 .schedule-row-comment b{flex:none;color:#18364b;font-weight:700}.schedule-row-comment span{white-space:pre-wrap}
 .schedule-dialog textarea{width:100%;box-sizing:border-box;resize:vertical;padding:8px 10px;border:1px solid #d8e1e7;border-radius:7px;font:inherit;font-weight:400}
+.schedule-plan-hint{color:#87919f;font-weight:500;font-size:9px}
