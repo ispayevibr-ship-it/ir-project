@@ -94,3 +94,8 @@ console.log("Chat with Claude: panel, channels and hot files OK");
  assert(js.includes('querySelectorAll(".ir-ms-scroll")].map(el=>[el.scrollTop,el.scrollLeft])')&&js.includes("splitBind();"),"redraw keeps scrolls");
  assert(js.includes("data-ms-gutter")&&js.includes("ir-ms-split-size")&&css.includes(".ir-ms-gutter")&&css.includes("resize:vertical"),"file list stretches");
  console.log("Drawings: scroll kept, file list stretches OK")}
+// 01.12.2026: the scheme is not shown at the start — its window reopens hidden and builds in the background, shows on open.
+{const ts=files["src/tabs-shell.js"],ipc=files["src/ai-ipc.js"];
+ assert(ts.includes("openWindow(r,isScheme(r))")&&ts.includes("isScheme(item.route)?noScheme(item.route)")&&ts.includes("hidden:hidden===true"),"scheme window reopens hidden");
+ assert(ipc.includes("show:hidden!==true")&&ipc.includes("was.show()")&&ipc.includes("!w.isVisible())w.destroy()"),"hidden scheme window shows on open, closes with its opener");
+ console.log("Scheme at start: background, shown on open OK")}
