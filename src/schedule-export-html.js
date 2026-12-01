@@ -157,7 +157,7 @@
   const r2=x=>nfmt(Math.round(x*100)/100),ton=(label,v,done)=>v.t>0?m(label,r2(v.t)+" т",done+" "+r2(v.f)+" т · остаток "+r2(Math.max(0,v.t-v.f))+" т"):"";
   const mount=tons(/монтаж/i),fab=tons(/изготов/i);
   return'<div class="sx-sum">'+ton("Общий тоннаж к монтажу",mount,"смонтировано")+ton("Общий тоннаж к изготовлению",fab,"изготовлено")+doneTile()+
-   m("Отставание, дней",maxLag>0?maxLag+" дн.":"0",maxLag>0?"наибольшее"+(lagName?": "+lagName:""):"отставания нет",maxLag>0?"bad":"")+
+   m("Отставание, дней",maxLag>0?maxLag+" дн.":"0",maxLag>0?"":"отставания нет",maxLag>0?"bad":"")+
    m("Общий период",lo!=null&&hi!=null?Math.floor((hi-lo)/DAY)+1+" дн.":"—",lo!=null&&hi!=null?fmtMs(lo)+" — "+fmtMs(hi):"")+m("До общего срока",hi==null?"—":left?left+" дн.":"срок наступил",hi!=null?"на "+fmtMs(today):"")+'</div>'
  }
  const safe=v=>JSON.stringify(v).replace(/</g,"\\u003c").replace(/\u2028/g,"\\u2028").replace(/\u2029/g,"\\u2029");
