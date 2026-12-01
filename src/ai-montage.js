@@ -1134,7 +1134,15 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   return view(oid,draftRow(oid,draftId))
  }
  function undo(id,draftId){
-  const oid=assertUnlocked(id),row=draftRow(oid,draftId),placed=row.data?.placed;
+  const oid=assertUnlocked(id);let row=draftRow(oid,draftId),placed=row.data?.placed;
+  // A new analysis has no placement yet: the last placement of the object, from whichever analysis it was (the engineer,
+  // 01.12.2026: «ничего не происходит когда нажимаю отменить расстановку» — after a new analysis the button looked only
+  // at it, the placement of the analysis before stayed).
+  if(!placed?.batch){
+   const rows=database.listEntity(oid,"ai-scheme-draft").filter(r=>r.record_type==="pdf_scheme_draft"&&r.data?.placed?.batch);
+   const last=rows.reduce((a,b)=>!a||String(b.data.placed.at||"")>String(a.data.placed.at||"")?b:a,null);
+   if(last){row=last;placed=last.data.placed}
+  }
   if(!placed?.batch)throw Error("Расстановка не найдена");
   const restored=new Set((placed.undo?.updated||[]).map(u=>String(u.id)));
   let removed=0,marksRemoved=0;

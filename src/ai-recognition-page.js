@@ -407,7 +407,7 @@ window.irAiRecognitionPage=async function(objectId){
     (plan.problems.length?'<ul class="ir-ms-problems">'+plan.problems.map(p=>'<li>'+esc(p)+'</li>').join("")+'</ul>':'')+
     '<p class="ir-ms-result">Элементов по чертежам: <b>'+plan.elements+'</b>'+Object.entries(plan.groups).map(([k,v])=>' · '+esc(k)+' '+v).join("")+'</p>'+
     '<p class="muted">Программа сверит их со схемой: новые добавит, изменит только те, у которых по чертежам изменились координаты, отметки или узлы, одинаковые не трогает (статус монтажа сохраняется), исчезнувшие марки удаляются. Элементы, добавленные вручную, не трогаются. Марок, которых нет в ведомости, программа добавит её сама (вид работ «Монтаж металлоконструкций (из PDF)»), сетку осей — тоже, если её нет.</p>'+
-    '<div class="ir-ms-row"><button class="primary big" data-ms-placeit '+(busy||!plan.ready||!canEdit||locked?'disabled':'')+'>Расставить на монтажной схеме</button>'+clearButton()+'</div>'+
+    '<div class="ir-ms-row"><button class="primary big" data-ms-placeit '+(busy||!plan.ready||!canEdit||locked?'disabled':'')+'>Расставить на монтажной схеме</button><button data-ms-undo '+(busy||!canEdit||locked?'disabled':'')+' title="Отменить последнюю расстановку объекта, из какого бы анализа она ни была">Отменить последнюю расстановку</button>'+clearButton()+'</div>'+
     skippedHtml(plan.skipped,plan.skippedCount)
   }
   if(locked)body='<div class="ir-ms-card warn"><b>🔒 Схема запрещена к редактированию</b><p>'+(locked.data?.by?esc(locked.data.by)+'. ':'')+'Расстановка, её отмена и очистка не выполняются, пока запрет не снимут кнопкой «Разрешить редактирование» на схеме.</p></div>'+body;
