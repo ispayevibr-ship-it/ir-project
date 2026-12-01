@@ -179,7 +179,7 @@
   const today=o.today??(()=>{const d=new Date();return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())})();
   const html=build({...o,today,company,kk});
   const object=o.object||{},name=fileSafe(object.short_name||object.name||"Объект");
-  const fileName="График работ — "+name+" — "+fmtMs(today).replaceAll(".","-")+".html";
+  const fileName=["График работ",fileSafe(company.name||""),name].map(x=>x.replace(/[.\s]+$/,"")).filter(Boolean).join(". ")+".html";
   const result=await irProject.reportExport.html(html,fileName);
   if(result&&typeof window.irProjectNotice==="function")window.irProjectNotice("График работ сохранён в HTML. Файл только для просмотра, печатается на А4 (альбом).","success");
   return result
