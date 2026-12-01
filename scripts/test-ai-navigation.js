@@ -99,3 +99,8 @@ console.log("Chat with Claude: panel, channels and hot files OK");
  assert(ts.includes("openWindow(r,isScheme(r))")&&ts.includes("isScheme(item.route)?noScheme(item.route)")&&ts.includes("hidden:hidden===true"),"scheme window reopens hidden");
  assert(ipc.includes("show:hidden!==true")&&ipc.includes("was.show()")&&ipc.includes("!w.isVisible())w.destroy()"),"hidden scheme window shows on open, closes with its opener");
  console.log("Scheme at start: background, shown on open OK")}
+// 01.12.2026 «опять грузится»: a reload of the program window does not ask for the open windows again; a hidden one is not shown or focused.
+{const ts=files["src/tabs-shell.js"],ipc=files["src/ai-ipc.js"];
+ assert(ts.includes('sessionStorage.getItem("ir-shell-started")')&&ts.includes("if(!isDetached&&reloaded)ownWrite(ownWas)"),"reload does not reopen windows");
+ assert(ipc.includes("if(hidden===true)return true;")&&ipc.includes("||!win.isVisible())return false;"),"hidden window not shown by a second ask or a refocus");
+ console.log("Scheme window: not brought forward by a reload OK")}

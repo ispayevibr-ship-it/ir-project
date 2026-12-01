@@ -27,7 +27,7 @@ function registerAll({ipcMain,getUserDataPath,safeStorage,netFetch,dialog:native
  // src/ir-dialog-guard.js: after each confirm() and on a click into a field while the page has no focus).
  let account=null;
  const refocus=(win,contents,force)=>{
-  if(!win||win.isDestroyed()||win.isMinimized())return false;
+  if(!win||win.isDestroyed()||win.isMinimized()||!win.isVisible())return false; // (focus would show a window building hidden)
   const page=contents||win.webContents;
   if(!force&&win.isFocused()&&page.isFocused())return false;
   win.blur();win.focus();page.focus();return true
@@ -143,7 +143,7 @@ function registerAll({ipcMain,getUserDataPath,safeStorage,netFetch,dialog:native
   const r=String(route||"");if(r.length>350||!/^\/objects(?:\/object\/\d+(?:\/[a-z0-9_-]+)*)?$/i.test(r))return false;
   const {BrowserWindow,app}=require("electron"),path=require("path"),fs=require("fs"),dir=app.getAppPath();
   // (one window to a page: asked again — the open one comes forward, not a second scheme built beside it)
-  const was=ownWindows.get(r);if(was&&!was.isDestroyed()){try{if(was.isMinimized())was.restore();was.show();was.focus()}catch{}return true}
+  const was=ownWindows.get(r);if(was&&!was.isDestroyed()){if(hidden===true)return true;try{if(was.isMinimized())was.restore();was.show();was.focus()}catch{}return true}
   const icon=path.join(dir,"assets","icon.ico"),id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   // hidden (01.12.2026): the scheme window reopened at the start builds in the background and shows when the engineer
   // opens the scheme (asked again — above); closed with the window that opened it, so it never keeps the program alive.

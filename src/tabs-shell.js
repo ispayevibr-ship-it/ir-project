@@ -810,7 +810,11 @@
  restoring=true;
  const ownWas=isDetached?{}:ownRead(),lastAt=Math.max(Number(previous?.at)||0,...Object.values(ownWas).map(v=>Number(v?.at)||0)),
   fresh=!previous?.at||Date.now()-lastAt<RESTORE_MS;
- if(!isDetached){ownWrite({});if(fresh)setTimeout(()=>{for(const[r,v]of Object.entries(ownWas))if(routeValid(r)&&Date.now()-(Number(v?.at)||0)<RESTORE_MS)openWindow(r,isScheme(r))},1500)}
+ // (only at the start of the program: a reload of this window — «Обновить» — finds the windows still open; asking for them
+ // again brought the scheme window forward with its loading over the page, the engineer 01.12.2026 «опять грузится»)
+ const reloaded=(()=>{try{const was=sessionStorage.getItem("ir-shell-started")==="1";sessionStorage.setItem("ir-shell-started","1");return was}catch{return false}})();
+ if(!isDetached&&reloaded)ownWrite(ownWas);
+ else if(!isDetached){ownWrite({});if(fresh)setTimeout(()=>{for(const[r,v]of Object.entries(ownWas))if(routeValid(r)&&Date.now()-(Number(v?.at)||0)<RESTORE_MS)openWindow(r,isScheme(r))},1500)}
  if(routeValid(initialHash))createTab(initialHash,true);
  else if(!isDetached&&fresh&&Array.isArray(previous?.tabs)&&previous.tabs.length){
   for(const item of previous.tabs.slice(0,MAX_TABS))createTab(isScheme(item.route)?noScheme(item.route):item.route,false,item.id&&/^[a-z0-9-]{1,80}$/i.test(item.id)?item.id:null);
