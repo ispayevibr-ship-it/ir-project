@@ -72,3 +72,16 @@ html body #app :is(.acted-head,.penalties-head,.deliveries-head,.reports-titleba
 .schedule-head-actions>.schedule-export:hover{background:#eef5fb!important;border-color:#9fbfd8!important}
 .schedule-head-actions>.schedule-export svg{width:14px;height:14px;flex:none}
 @media(max-width:900px){.schedule-head>.schedule-head-actions{grid-column:1/-1!important;justify-content:flex-end!important}}
+
+/* «Комментарий к графику» — общий над таблицей и у строки (1.12.322, инженер 01.12.2026 «комментарий к графику сделай») */
+.schedule-note{margin:0 0 14px;padding:12px 14px;background:#fff;border:1px solid #dce5eb;border-left:4px solid #1769e0;border-radius:10px}
+.schedule-note>label{display:block;margin:0 0 6px;color:#18364b;font-size:10px;font-weight:750}
+.schedule-note textarea{width:100%;min-height:44px;resize:vertical;box-sizing:border-box;padding:8px 10px;border:1px solid #d8e1e7;border-radius:7px;font:inherit;font-size:10px;line-height:1.45;color:#18364b;background:#fbfdfe}
+.schedule-note textarea:focus{outline:2px solid rgba(23,105,224,.25);border-color:#8fb6e8}
+.schedule-note-text{white-space:pre-wrap;color:#24435c;font-size:10px;line-height:1.5}
+.schedule-note-bar{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:6px;min-height:0}
+.schedule-note-bar span{color:#2e9d5b;font-size:9px;font-weight:600}
+.schedule-note-bar button{height:28px;padding:0 12px;border:0;border-radius:7px;background:#1769e0;color:#fff;font-size:9px;font-weight:700;cursor:pointer}
+.schedule-row-comment{display:flex;gap:8px;margin:0 16px 8px 64px;border:1px solid #e0e7ec;padding:7px 10px;background:#f5f8fb;border-radius:7px;font-size:10px;line-height:1.45;color:#24435c}
+.schedule-row-comment b{flex:none;color:#18364b;font-weight:700}.schedule-row-comment span{white-space:pre-wrap}
+.schedule-dialog textarea{width:100%;box-sizing:border-box;resize:vertical;padding:8px 10px;border:1px solid #d8e1e7;border-radius:7px;font:inherit;font-weight:400}

@@ -47,7 +47,7 @@
   ".sx-m.good b{color:var(--good)}.sx-m.bad b{color:var(--bad)}",
   ".sx-g{display:grid;grid-template-columns:240px 1fr;align-items:stretch}",
   ".sx-g-head{display:contents}.sx-g-corner{border-bottom:1px solid var(--line)}",
-  ".sx-g-months{position:relative;height:26px;border-bottom:1px solid var(--line)}.sx-g-month{position:absolute;top:0;bottom:0;border-left:1px solid var(--line);padding:5px 0 0 5px;color:var(--muted);font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden}",
+  ".sx-g-months{position:relative;height:44px;border-bottom:1px solid var(--line)}.sx-g-month{position:absolute;top:0;bottom:0;border-left:1px solid var(--line);padding:5px 0 0 5px;color:var(--muted);font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden}",
   ".sx-g-label{padding:7px 10px 7px 0;border-bottom:1px solid var(--line);min-width:0}.sx-g-label b{display:block;font-size:12.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sx-g-label span{display:block;color:var(--muted);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
   ".sx-g-track{position:relative;border-bottom:1px solid var(--line);min-height:44px}",
   ".sx-g-grid{position:absolute;top:0;bottom:0;border-left:1px dashed var(--line)}",
@@ -55,7 +55,7 @@
   ".sx-g-fact{position:absolute;left:0;top:0;bottom:0;background:var(--neutral)}.tone-good .sx-g-fact{background:var(--good)}.tone-warn .sx-g-fact{background:var(--warn)}.tone-bad .sx-g-fact{background:var(--bad)}",
   ".sx-g-bar em{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:10.5px;font-weight:800;color:var(--ink);text-shadow:0 0 3px var(--card)}",
   ".sx-g-fc{position:absolute;top:21px;height:0;border-top:2px dashed var(--bad)}.sx-g-fc i{position:absolute;right:-5px;top:-6px;width:10px;height:10px;border-radius:50%;background:var(--bad)}",
-  ".sx-g-today{position:absolute;top:0;bottom:0;width:0;border-left:2px solid var(--today);z-index:2}.sx-g-today-l{position:absolute;top:4px;transform:translateX(-50%);background:var(--today);color:#fff;font-size:10px;font-weight:800;padding:1px 6px;border-radius:6px;white-space:nowrap;z-index:3}",
+  ".sx-g-today{position:absolute;top:0;bottom:0;width:0;border-left:2px solid var(--today);z-index:2}.sx-g-today-l{position:absolute;top:23px;transform:translateX(-50%);background:var(--today);color:#fff;font-size:10px;font-weight:800;padding:1px 6px;border-radius:6px;white-space:nowrap;z-index:3}",
   ".sx-legend{display:flex;flex-wrap:wrap;gap:16px;margin-top:12px;color:var(--muted);font-size:11.5px}.sx-legend span{display:inline-flex;align-items:center;gap:6px}.sx-legend i{display:inline-block;width:18px;height:10px;border-radius:3px}",
   ".sx-tw{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:12px}th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}",
   "th{color:var(--muted);font-size:11px;font-weight:700;background:var(--soft);white-space:nowrap}td.n{text-align:right;white-space:nowrap}td.c{white-space:nowrap}td b{font-weight:700}td small{display:block;color:var(--muted);font-size:11px;margin-top:2px}",
@@ -63,6 +63,8 @@
   ".tone-good .sx-st{background:rgba(46,157,91,.13);color:var(--good)}.tone-warn .sx-st{background:rgba(217,154,22,.15);color:#a8740a}.tone-bad .sx-st{background:rgba(210,74,60,.13);color:var(--bad)}",
   "html.ir-dark .tone-warn .sx-st{color:#f0c060}",
   ".sx-dev-neg{color:var(--bad);font-weight:700}.sx-dev-pos{color:var(--good);font-weight:700}",
+  ".sx-note{border-left:4px solid var(--accent)}.sx-note-t{white-space:pre-wrap;font-size:13px;line-height:1.5}",
+  ".sx-rc{margin-top:5px;padding:5px 8px;border-radius:7px;background:var(--soft);font-size:11.5px;white-space:pre-wrap}.sx-rc b{font-weight:700}",
   ".sx-empty{padding:30px;text-align:center;color:var(--muted)}",
   ".sx-foot{max-width:1280px;margin:0 auto;padding:0 20px 24px;color:var(--muted);font-size:11px;text-align:right}",
   "@media(max-width:820px){.sx-sum{grid-template-columns:repeat(2,minmax(0,1fr))}.sx-g{grid-template-columns:120px 1fr}main{padding:12px 8px}.sx-card{padding:10px}.sx-top-in{flex-wrap:wrap;gap:9px;padding:7px 10px}.sx-logo{max-height:26px;max-width:90px}.sx-name{flex-basis:calc(100% - 140px)}.sx-date{order:3;padding:5px 11px;font-size:12px}.sx-lang{margin-left:auto}}",
@@ -103,17 +105,17 @@
    const fc=!x.service&&a.forecastMs!=null&&a.forecastMs>x.end?'<div class="sx-g-fc" style="left:'+r.toFixed(3)+'%;width:'+Math.max(0,pos(a.forecastMs+DAY)-r).toFixed(3)+'%" title="Прогноз окончания '+esc(fmtMs(a.forecastMs))+'"><i></i></div>':"";
    const tip=x.name+": "+fmtMs(x.start)+" — "+fmtMs(x.end)+(x.service?"":(a.plan>0?", выполнено "+pct(a.factPct):""));
    return'<div class="sx-g-label"><b>'+esc((i+1)+". "+x.name)+'</b><span>'+esc(x.service?"Услуга":(x.code||"—"))+' · '+esc(fmtMs(x.start)+" — "+fmtMs(x.end))+'</span></div>'+
-    '<div class="sx-g-track tone-'+esc(a.tone||"neutral")+'">'+grid+(i===0&&todayIn?'<div class="sx-g-today-l" style="left:'+pos(today).toFixed(3)+'%">Сегодня</div>':"")+todayLine+
+    '<div class="sx-g-track tone-'+esc(a.tone||"neutral")+'">'+grid+todayLine+
     '<div class="sx-g-bar" style="left:'+l.toFixed(3)+'%;width:'+w.toFixed(3)+'%" title="'+esc(tip)+'"><div class="sx-g-fact" style="width:'+fill.toFixed(2)+'%"></div><em>'+esc(label)+'</em></div>'+fc+'</div>'
   }).join("");
-  return'<section class="sx-card"><h2>Диаграмма графика</h2><div class="sx-g"><div class="sx-g-corner"></div><div class="sx-g-months">'+monthHtml+'</div>'+rows+'</div>'+
+  return'<section class="sx-card"><h2>Диаграмма графика</h2><div class="sx-g"><div class="sx-g-corner"></div><div class="sx-g-months">'+monthHtml+(todayIn?'<div class="sx-g-today-l" style="left:'+pos(today).toFixed(3)+'%">Сегодня</div>':"")+'</div>'+rows+'</div>'+
    '<div class="sx-legend"><span><i style="background:var(--plan);border:1px solid var(--planb)"></i>Плановый срок</span><span><i style="background:var(--good)"></i>Выполнено — по графику</span><span><i style="background:var(--warn)"></i>Есть риск</span><span><i style="background:var(--bad)"></i>Отставание / срок истёк</span><span><i style="border-top:2px dashed var(--bad);height:0;border-radius:0"></i>Прогноз окончания позже срока</span>'+(todayIn?'<span><i style="width:2px;height:12px;background:var(--today)"></i>Сегодня, '+esc(fmtMs(today))+'</span>':"")+'</div></section>'
  }
  function table(items){
   const head='<tr><th>№</th><th>Вид работы</th><th>Шифр</th><th>Срок</th><th>План</th><th>Выполнено</th><th>Осталось</th><th>План на сегодня</th><th>Отклонение</th><th>Нужно в день</th><th>Прогноз окончания</th><th>Статус</th></tr>';
   const rows=items.map((x,i)=>{
    const a=x.a||{},days=x.start!=null&&x.end!=null&&x.end>=x.start?Math.floor((x.end-x.start)/DAY)+1:0;
-   const base='<td class="n">'+(i+1)+'</td><td><b>'+esc(x.name)+'</b>'+(a.note?'<small>'+esc(a.note)+'</small>':"")+'</td><td class="c">'+esc(x.service?"Услуга":(x.code||"—"))+'</td>'+
+   const base='<td class="n">'+(i+1)+'</td><td><b>'+esc(x.name)+'</b>'+(a.note?'<small>'+esc(a.note)+'</small>':"")+(x.comment?'<div class="sx-rc"><b>Комментарий:</b> '+esc(x.comment)+'</div>':"")+'</td><td class="c">'+esc(x.service?"Услуга":(x.code||"—"))+'</td>'+
     '<td class="c">'+esc(fmtMs(x.start))+' —<br>'+esc(fmtMs(x.end))+(days?'<small>'+days+' дн.</small>':"")+'</td>';
    const st='<td><span class="sx-st">'+esc(a.status||"—")+'</span></td>';
    if(x.service)return'<tr class="tone-'+esc(a.tone||"neutral")+'">'+base+'<td colspan="7">'+(a.completed?"Выполнено"+(a.doneDate?" "+esc(fmtIso(a.doneDate)):""):"Не выполнено")+'</td>'+st+'</tr>';
@@ -149,7 +151,8 @@
    '<span class="sx-date">'+CALENDAR+'График на '+esc(dateText)+'г.</span>'+
    (o.kk?'<button type="button" class="sx-btn sx-lang" id="ir-export-lang" title="Қазақша" aria-label="Қазақша" aria-pressed="false" lang="kk">ҚАЗ</button>':"")+
    '<button type="button" class="sx-btn" id="ir-export-theme" title="Тёмная тема" aria-label="Тёмная тема" aria-pressed="false">'+MOON+'</button></div></header>';
-  const content=items.length?summary(items,today)+gantt(items,today)+table(items):'<section class="sx-card"><div class="sx-empty">График работ пока не заполнен</div></section>';
+  const note=String(o.comment||"").trim(),noteHtml=note?'<section class="sx-card sx-note"><h2>Комментарий к графику</h2><div class="sx-note-t">'+esc(note)+'</div></section>':"";
+  const content=items.length?summary(items,today)+noteHtml+gantt(items,today)+table(items):noteHtml+'<section class="sx-card"><div class="sx-empty">График работ пока не заполнен</div></section>';
   const body=bar+'<main><h1>График работ</h1><p class="sx-sub">'+(company.name?esc(company.name)+" · ":"")+'План, факт, темп выполнения и прогноз по срокам на '+esc(dateText)+'г.</p>'+content+'</main>'+
    '<div class="sx-foot"><span>Выгружено из IR Project</span> <span>'+esc(new Date().toLocaleString("ru-RU"))+'</span> · <span>Только для просмотра</span></div>';
   const scripts='<script nonce="'+nonce+'">(function(){var b=document.getElementById("ir-export-theme"),k='+JSON.stringify(THEME_KEY)+',moon='+JSON.stringify(MOON)+',sun='+JSON.stringify(SUN)+';'+
