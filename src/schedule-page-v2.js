@@ -42,13 +42,13 @@
    if(d.external===true){
     const u=d.unit||"ед.",plan=num(d.plan_volume),hasFact=d.fact_volume!==undefined&&d.fact_volume!=="",fact=hasFact?Math.max(0,num(d.fact_volume)):(plan>0?plan*clamp(num(d.fact_pct),0,100)/100:0),factPct=plan>0?clamp(fact/plan*100,0,100):0,remain=plan>0?Math.max(0,plan-fact):0;
     const totalDays=start!==null&&end!==null&&end>=start?Math.max(1,Math.floor((end-start)/DAY)+1):0,elapsed=totalDays?(today<start?0:today>end?totalDays:Math.floor((today-start)/DAY)+1):0,planPct=totalDays?clamp(elapsed/totalDays*100,0,100):0,deviation=factPct-planPct,daysLeft=end===null?0:(today>end?0:Math.max(0,Math.ceil((end-today)/DAY))),need=plan>0?(daysLeft>0?remain/daysLeft:remain>0?Infinity:0):NaN;
-    const who=d.executor||"Генподрядчик";let tone="neutral",status="Не начато",note=`Выполняет ${who}. ${plan>0?"Выполненный объём вписывается в строке графика, процент считает график.":"Задайте плановый объём — тогда график посчитает процент выполнения."}`;
-    if(factPct>=99.999){tone="good";status="Выполнено";note=`Выполнено (${who}).`}
-    else if(end!==null&&today>end){tone="bad";status="Срок истёк";note=`${who}: плановый срок прошёл, выполнено ${nfmt(fact)} ${u}${plan>0?` (${nfmt(Math.round(factPct*10)/10)}%)`:""}.`}
-    else if(start!==null&&today<start){status="Ещё не начато";note=`${who}: по графику начало ${fmt(d.start_date)}.`}
+    const who=d.executor||"Генподрядчик";let tone="neutral",status="Не начато",note=plan>0?"":"Задайте плановый объём — тогда график посчитает процент выполнения.";
+    if(factPct>=99.999){tone="good";status="Выполнено";note=""}
+    else if(end!==null&&today>end){tone="bad";status="Срок истёк";note=`Плановый срок прошёл, выполнено ${nfmt(fact)} ${u}${plan>0?` (${nfmt(Math.round(factPct*10)/10)}%)`:""}.`}
+    else if(start!==null&&today<start){status="Ещё не начато";note=`Начало по графику ${fmt(d.start_date)}.`}
     else if(deviation>=-3){tone="good";status="По графику"}
-    else if(deviation>=-10){tone="warn";status="Есть риск";note=`${who}: отставание от плана ${nfmt(Math.round(Math.abs(deviation)*10)/10)} п.п.`}
-    else{tone="bad";status="Отставание";note=`${who}: отставание от плана ${nfmt(Math.round(Math.abs(deviation)*10)/10)} п.п.`}
+    else if(deviation>=-10){tone="warn";status="Есть риск";note=`Отставание от плана ${nfmt(Math.round(Math.abs(deviation)*10)/10)} п.п.`}
+    else{tone="bad";status="Отставание";note=`Отставание от плана ${nfmt(Math.round(Math.abs(deviation)*10)/10)} п.п.`}
     const r1=x=>Math.round(x*10)/10;return{external:true,executor:who,unit:u,plan,own:plan>0,fact,remain,workedDays:0,avg:0,need:Number.isFinite(need)?Math.round(need*100)/100:need,daysLeft,planPct:r1(planPct),factPct:r1(factPct),deviation:r1(deviation),forecast:"—",forecastMs:null,end,tone,status,note}
    }
    if(m.accounting_type==="service"){
