@@ -18,11 +18,6 @@
  const sections={"reports":"Ежедневные отчёты","marks":"Ведомость марок","fasteners":"Ведомость метизов","executive-docs":"Исполнительная документация","letters":"Исходящие письма","trash":"Корзина","work-types":"Виды работ","schedule":"График работ","deliveries":"Поставки","scheme":"Монтажная схема","ai-recognition":"ИИ-распознавание","extra-works":"Доп. работы","acted-days":"Актированные дни","penalties":"Штрафы","finance":"Финансы","photos":"Фотографии объекта"};
  const routeValid=route=>typeof route==="string"&&route.length<350&&/^\/objects(?:\/object\/\d+(?:\/[a-z0-9_-]+)*)?$/i.test(route);
  const cleanRoute=route=>routeValid(route)?route:"/objects";
- // The montage scheme is not built at the start of the program (the engineer, 01.12.2026: «чтобы при открытие монтажная
- // схема сразу не загружалась», «пусть фоново может грузится, пока не нажму открыть»): its window reopens hidden and builds
- // in the background, shown when he opens the scheme; a tab left on it opens on its object.
- const isScheme=route=>/^\/objects\/object\/\d+\/scheme(?:\/|$)/i.test(String(route||""));
- const noScheme=route=>String(route).replace(/\/scheme(?:\/.*)?$/i,"");
  const newId=()=>String(Date.now().toString(36))+"-"+(++serial).toString(36);
  const routeLabel=route=>{
   if(route==="/objects")return"Все объекты";
@@ -670,10 +665,9 @@
   try{const child=tab.frame.contentWindow;trail.pop();tab.goingBack=true;child.location.hash=trail[trail.length-1];return true}catch{tab.goingBack=false;return false}
  }
  // (a window of its own process first — ai-settings:window-open; an older program without it — window.open, as before)
- function openWindow(route,hidden){
+ function openWindow(route){
   const own=api?.ai?.invoke;
-  if(typeof own==="function"){Promise.resolve(own("ai-settings:window-open",{route:cleanRoute(route),hidden:hidden===true})).then(ok=>{if(!ok&&!hidden)openPopup(route)},()=>{if(!hidden)openPopup(route)});return true}
-  if(hidden)return false;
+  if(typeof own==="function"){Promise.resolve(own("ai-settings:window-open",{route:cleanRoute(route)})).then(ok=>{if(!ok)openPopup(route)},()=>openPopup(route));return true}
   return openPopup(route)
  }
  function openPopup(route){
@@ -810,10 +804,10 @@
  restoring=true;
  const ownWas=isDetached?{}:ownRead(),lastAt=Math.max(Number(previous?.at)||0,...Object.values(ownWas).map(v=>Number(v?.at)||0)),
   fresh=!previous?.at||Date.now()-lastAt<RESTORE_MS;
- if(!isDetached){ownWrite({});if(fresh)setTimeout(()=>{for(const[r,v]of Object.entries(ownWas))if(routeValid(r)&&Date.now()-(Number(v?.at)||0)<RESTORE_MS)openWindow(r,isScheme(r))},1500)}
+ if(!isDetached){ownWrite({});if(fresh)setTimeout(()=>{for(const[r,v]of Object.entries(ownWas))if(routeValid(r)&&Date.now()-(Number(v?.at)||0)<RESTORE_MS)openWindow(r)},1500)}
  if(routeValid(initialHash))createTab(initialHash,true);
  else if(!isDetached&&fresh&&Array.isArray(previous?.tabs)&&previous.tabs.length){
-  for(const item of previous.tabs.slice(0,MAX_TABS))createTab(isScheme(item.route)?noScheme(item.route):item.route,false,item.id&&/^[a-z0-9-]{1,80}$/i.test(item.id)?item.id:null);
+  for(const item of previous.tabs.slice(0,MAX_TABS))createTab(item.route,false,item.id&&/^[a-z0-9-]{1,80}$/i.test(item.id)?item.id:null);
   if(order.length)selectTab(frames.has(previous.active)?previous.active:order[0])
  }
  if(!order.length)createTab("/objects");

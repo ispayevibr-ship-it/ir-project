@@ -148,26 +148,6 @@ window.irAiRecognitionPage=async function(objectId){
    dlg.querySelector(".ir-ms-preview-body").innerHTML='<img alt="Лист '+page+'" src="'+r.dataUrl+'">'}
   catch(e){dlg.querySelector(".ir-ms-preview-body").innerHTML='<p class="ir-ms-error">'+esc(e.message||e)+'</p>'}
  }
- // The file list stretches (01.12.2026 «сделай растягивать окно»): the bar between the panes sets its width, the bottom
- // corner of the table its height; both are remembered on this computer.
- const SPLIT_KEY="ir-ms-split-size";
- const splitSize=()=>{try{const v=JSON.parse(localStorage.getItem(SPLIT_KEY)||"{}");return{w:Number(v.w)||0,h:Number(v.h)||0}}catch{return{w:0,h:0}}};
- const splitSave=v=>{try{localStorage.setItem(SPLIT_KEY,JSON.stringify({...splitSize(),...v}))}catch{}};
- const splitStyle=()=>{const {w}=splitSize();return w?'grid-template-columns:'+Math.round(w)+'px 10px minmax(0,1fr)':''};
- function splitBind(){
-  const box=app.querySelector(".ir-ms-split-drag"),bar=box&&box.querySelector("[data-ms-gutter]"),files=box&&box.querySelector(".ir-ms-files");
-  if(!box||!bar||!files)return;
-  const list=files.querySelector(".ir-ms-scroll"),{h}=splitSize();
-  if(list&&h)list.style.height=Math.round(h)+"px";
-  if(list)list.addEventListener("mouseup",()=>{const hh=list.offsetHeight;if(list.style.height&&hh>100)splitSave({h:hh})});
-  bar.addEventListener("pointerdown",e=>{
-   e.preventDefault();const x0=e.clientX,w0=files.getBoundingClientRect().width,full=box.getBoundingClientRect().width;
-   const clamp=w=>Math.max(320,Math.min(full-300,w));let w=w0;
-   const move=ev=>{w=clamp(w0+ev.clientX-x0);box.style.gridTemplateColumns=Math.round(w)+'px 10px minmax(0,1fr)'};
-   const up=()=>{window.removeEventListener("pointermove",move);window.removeEventListener("pointerup",up);document.body.classList.remove("ir-ms-dragging");splitSave({w})};
-   document.body.classList.add("ir-ms-dragging");window.addEventListener("pointermove",move);window.addEventListener("pointerup",up)});
-  bar.addEventListener("dblclick",()=>{splitSave({w:0,h:0});box.style.gridTemplateColumns="";if(list)list.style.height=""});
- }
  function drawingsPage(){
   const missing=pdfs.filter(d=>!typed(d)).length,counts={};for(const d of pdfs)if(typed(d))counts[d.kind]=(counts[d.kind]||0)+1;
   const doc=pdfs.find(d=>String(d.id)===String(selected)),entry=doc&&sheetCache.get(String(doc.id));
@@ -203,7 +183,7 @@ window.irAiRecognitionPage=async function(objectId){
     '</tbody></table></div>')+'</div>'
   }
   const ready=!missing&&pdfs.some(d=>typed(d)&&d.kind!=="Не анализировать");
-  return'<div class="ir-ms-split ir-ms-split-drag" style="'+splitStyle()+'">'+files+'<div class="ir-ms-gutter" data-ms-gutter title="Потяните, чтобы сделать таблицу файлов шире или уже"></div>'+sheets+'</div>'+
+  return'<div class="ir-ms-split">'+files+sheets+'</div>'+
    '<div class="ir-ms-next">'+(ready?'':'<span class="ir-ms-hint">'+(pdfs.length?'Укажите тип для всех чертежей':'Загрузите чертежи')+'</span>')+
    '<button class="primary" data-ms-go="analyze" '+(ready?'':'disabled')+'>Далее: анализ →</button></div>'
  }
@@ -539,20 +519,12 @@ window.irAiRecognitionPage=async function(objectId){
  function render(){
   if(!alive())return;
   const page={drawings:drawingsPage,analyze:analyzePage,claude:claudePage,place:placePage,journal:journalPage}[tab]();
-  // The redraw keeps every scroll where it was (01.12.2026: a type or work type picked low in the file list threw it to the top).
-  const keep=[...app.querySelectorAll(".ir-ms-scroll")].map(el=>[el.scrollTop,el.scrollLeft]),ups=[];
-  for(let el=app;el;el=el.parentElement)if(el.scrollTop||el.scrollLeft)ups.push([el,el.scrollTop,el.scrollLeft]);
-  const se=document.scrollingElement,page0=se?[se.scrollTop,se.scrollLeft]:null;
   app.innerHTML='<div class="ir-ms"><header class="ir-ms-hero"><div><button type="button" class="back ir-ms-back" data-ms-back>← Монтажная схема</button><small>IR PROJECT AI</small><h1>Монтажная схема из PDF</h1><p>'+esc(object.name)+'</p></div>'+
    '<button class="ir-ms-claude '+(engine?.installed?'on':'')+'" data-ms-settings>'+(engine?.provider==="admin"?'Claude администратора':engine?.installed?'Claude подключён':'Claude не подключён')+'</button></header>'+
    '<nav class="ir-ms-tabs">'+TABS.map(([key,title],i)=>{const st=tabState(key);
     return'<button type="button" data-ms-tab="'+key+'" class="'+(tab===key?'active ':'')+(st.done?'done':'')+'"><span class="ir-ms-num">'+(key==="journal"?"≡":st.done?"✓":i+1)+'</span><span><b>'+esc(title)+'</b><small>'+esc(st.note)+'</small></span></button>'}).join("")+'</nav>'+
    (error?'<div class="ir-ms-error" role="alert">'+esc(error)+'</div>':'')+
    '<section class="ir-ms-content">'+page+'</section></div>';
-  app.querySelectorAll(".ir-ms-scroll").forEach((el,i)=>{if(keep[i]){el.scrollTop=keep[i][0];el.scrollLeft=keep[i][1]}});
-  for(const [el,t,l] of ups){el.scrollTop=t;el.scrollLeft=l}
-  if(se&&page0){se.scrollTop=page0[0];se.scrollLeft=page0[1]}
-  splitBind();
   const on=(sel,fn,type)=>app.querySelectorAll(sel).forEach(el=>el.addEventListener(type||(el.tagName==="SELECT"||el.tagName==="INPUT"?"change":"click"),fn));
   on("[data-ms-tab]",e=>go(e.currentTarget.dataset.msTab));
   on("[data-ms-go]",e=>go(e.currentTarget.dataset.msGo));

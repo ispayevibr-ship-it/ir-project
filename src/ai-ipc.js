@@ -139,22 +139,18 @@ function registerAll({ipcMain,getUserDataPath,safeStorage,netFetch,dialog:native
   const map={"update-available":i=>({type:"available",...i}),"update-not-available":i=>({type:"current",...i}),"download-progress":p=>({type:"progress",percent:Math.round(p.percent),transferred:p.transferred,total:p.total}),"update-downloaded":i=>({type:"downloaded",version:i.version}),"error":e=>({type:"error",message:e&&e.message})};
   for(const n of Object.keys(map)){ev.removeAllListeners(n);ev.on(n,x=>all(map[n](x||{})))}
  }catch(error){console.warn("IR Project: update status to all windows",error&&error.message)}},0);
- handle("ai-settings:window-open",(e,{route,hidden}={})=>{
+ handle("ai-settings:window-open",(e,{route}={})=>{
   const r=String(route||"");if(r.length>350||!/^\/objects(?:\/object\/\d+(?:\/[a-z0-9_-]+)*)?$/i.test(r))return false;
   const {BrowserWindow,app}=require("electron"),path=require("path"),fs=require("fs"),dir=app.getAppPath();
   // (one window to a page: asked again — the open one comes forward, not a second scheme built beside it)
   const was=ownWindows.get(r);if(was&&!was.isDestroyed()){try{if(was.isMinimized())was.restore();was.show();was.focus()}catch{}return true}
   const icon=path.join(dir,"assets","icon.ico"),id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-  // hidden (01.12.2026): the scheme window reopened at the start builds in the background and shows when the engineer
-  // opens the scheme (asked again — above); closed with the window that opened it, so it never keeps the program alive.
-  const w=new BrowserWindow({show:hidden!==true,width:1280,height:820,icon:fs.existsSync(icon)?icon:undefined,autoHideMenuBar:true,titleBarStyle:"hidden",
+  const w=new BrowserWindow({width:1280,height:820,icon:fs.existsSync(icon)?icon:undefined,autoHideMenuBar:true,titleBarStyle:"hidden",
    titleBarOverlay:{color:"#f7f7f7",symbolColor:"#1f2937",height:38},
    webPreferences:{preload:path.join(dir,"preload.js"),contextIsolation:true,nodeIntegration:false,spellcheck:false,backgroundThrottling:false}});
   try{w.setMenuBarVisibility(false)}catch{}
   w.loadURL("irapp://app/src/tabs-shell.html?detached="+encodeURIComponent(id)+"&own=1#"+r);
   ownWindows.set(r,w);w.on("closed",()=>{if(ownWindows.get(r)===w)ownWindows.delete(r)});
-  if(hidden===true){const opener=BrowserWindow.fromWebContents(e.sender);
-   if(opener)opener.once("closed",()=>{try{if(!w.isDestroyed()&&!w.isVisible())w.destroy()}catch{}})}
   return true
  });
  // Text of the clipboard from the main process: in the tab frames Chromium's own paste (Ctrl+V, navigator.clipboard)
