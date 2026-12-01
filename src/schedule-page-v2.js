@@ -49,6 +49,7 @@
     const who=d.executor||"Генподрядчик";let tone="neutral",status="Не начато",note=plan>0?"":"Задайте плановый объём — тогда график посчитает процент выполнения.";
     if(factPct>=99.999){tone="good";status="Выполнено";note=""}
     else if(end!==null&&today>end){tone="bad";status="Срок истёк";note=`Плановый срок прошёл, выполнено ${nfmt(fact)} ${u}${plan>0?` (${nfmt(Math.round(factPct*10)/10)}%)`:""}.`}
+    else if(start!==null&&today<start&&fact>0){tone="good";status="Раньше срока";note=`Начато раньше срока: по графику начало ${fmt(d.start_date)}.`}
     else if(start!==null&&today<start){status="Ещё не начато";note=`Начало по графику ${fmt(d.start_date)}.`}
     else if(deviation>=-3){tone="good";status="По графику"}
     else if(deviation>=-10){tone="warn";status="Есть риск";note=`Отставание ${totalDays?Math.round(Math.max(0,-deviation)/100*totalDays)+" дн. ":""}(${nfmt(Math.round(Math.abs(deviation)*10)/10)} п.п.)`}
@@ -75,6 +76,8 @@
    if(plan<=0){status="Нет плана";note=m.has_marks?"В ведомости марок нет планового объёма для этого вида работ.":"Не указан объём выполняемой работы."}
    else if(factPct>=99.999){tone="good";status="Выполнено";note="Плановый объём выполнен."}
    else if(end!==null&&today>end&&remain>0){tone="bad";status="Срок истёк";note=`До выполнения плана осталось ${nfmt(remain)} ${unit}; плановый срок уже завершён.`}
+   // начато раньше срока — зелёным (инженер 01.12.2026 «что изготовлено раньше срока или в срок зеленым»)
+   else if(start!==null&&today<start&&fact>0){tone="good";status="Раньше срока";note=`Начато раньше срока: по графику начало ${fmt(d.start_date)}.`}
    else if(start!==null&&today<start){status="Ещё не начато";note=`Работы по графику начинаются ${fmt(d.start_date)}.`}
    else if(deviation>=-3){tone="good";status="По графику";note=avg>0?`Текущий средний темп — ${nfmt(avg)} ${unit}/день.`:"Работы идут в пределах планового графика."}
    else if(deviation>=-10){tone="warn";status="Есть риск";note=`Отставание ${totalDays?Math.round(Math.max(0,-deviation)/100*totalDays)+" дн. ":""}(${nfmt(Math.round(Math.abs(deviation)*10)/10)} п.п.); требуется темп ${Number.isFinite(need)?nfmt(Math.round(need*100)/100)+" "+unit+"/день":"срок истёк"}.`}
