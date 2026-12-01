@@ -92,5 +92,6 @@ html body #app :is(.acted-head,.penalties-head,.deliveries-head,.reports-titleba
 .schedule-who label:has(input:checked){border-color:#1769e0;background:#eaf2fd;color:#145fbf}
 .schedule-who input{margin:0}
 .schedule-ext{display:grid;gap:10px;margin:0 0 10px}
+.schedule-dialog [hidden]{display:none!important}
 .schedule-ext-badge{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:999px;background:#fff3e0;color:#a2570b;font-style:normal;font-size:9px;font-weight:700}
 .schedule-analysis-ext{border-left-style:dashed}
