@@ -1133,6 +1133,22 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    (gridDiffs.length?" (расхождения с PDF: "+gridDiffs.slice(0,6).join("; ")+(gridDiffs.length>6?"…":"")+")":"")})});
   return view(oid,draftRow(oid,draftId))
  }
+ function undoByMarks(oid){
+  const rows=database.listEntity(oid,"scheme").filter(isElement),when=b=>parseInt(String(b).slice(4),36)||0;
+  const batch=rows.map(r=>r.data?.missing_in_analysis).filter(Boolean).reduce((a,b)=>!a||when(b)>when(a)?b:a,"");
+  if(!batch)return null;
+  const own="PDF-"+batch.slice(4)+"-",made=rows.filter(r=>r.data?.import_batch===batch&&String(r.title||"").startsWith(own)&&!r.data?.engineer_edited&&!r.data?.engineer_confirmed);
+  if(trash&&made.length)try{trash.capture(oid,"scheme",made.map(r=>r.id),{title:"Отмена расстановки",kind:"records"})}catch(error){console.warn("IR Project: trash",error.message)}
+  let back=0,removed=0;
+  writes(database=>{
+   for(const r of rows){if(r.data?.missing_in_analysis!==batch)continue;
+    const next={...r.data,instance_status:"computed",preliminary:false};delete next.missing_in_analysis;delete next.instance_reasons;
+    if(database.updateEntity(oid,"scheme",r.id,{record_type:r.record_type||"scheme_column",title:r.title,data:next}))back++}
+   for(const r of made)if(database.deleteEntity(oid,"scheme",r.id))removed++
+  });
+  const row=lastDraft(oid);if(row)saveDraft(oid,row,{log:logged(row.data||{},{step:"undo",text:"Расстановка отменена по меткам схемы: снята метка «нет в анализе» у "+back+", удалено новых "+removed})});
+  return{removed,back}
+ }
  function undo(id,draftId){
   const oid=assertUnlocked(id);let row=draftRow(oid,draftId),placed=row.data?.placed;
   // A new analysis has no placement yet: the last placement of the object, from whichever analysis it was (the engineer,
@@ -1143,6 +1159,10 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    const last=rows.reduce((a,b)=>!a||String(b.data.placed.at||"")>String(a.data.placed.at||"")?b:a,null);
    if(last){row=last;placed=last.data.placed}
   }
+  // No stored placement at all (a new «Анализ» wrote over the analysis it came from): the last placement is undone by
+  // its marks on the scheme — the elements it marked «нет в новом анализе» lose the mark, the ones it made (position
+  // «PDF-<batch>-NNNN») go to the trash. Their state before it is not kept: they become «вычислено по чертежам».
+  if(!placed?.batch){const r=undoByMarks(oid);if(r)return{...r,view:view(oid,draftRow(oid,draftId))}}
   if(!placed?.batch)throw Error("Расстановка не найдена");
   const restored=new Set((placed.undo?.updated||[]).map(u=>String(u.id)));
   let removed=0,marksRemoved=0;
