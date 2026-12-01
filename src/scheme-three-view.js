@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=123;
+ var MODEL_BUILD=125;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -1082,8 +1082,13 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
   // (pack 427: the highlight at the depth of the lit mesh itself, a few units in front of it — not the fixed slope factor
   // −5…−6: at a grazing view that pulled the selected trim through the corner trim lying a mm or two in front of it, the
   // engineer 27.11.2026 «опять фасонку видно»)
-  var litMats=new Map();function litMat(mat,m,du){var b=m&&m.material;b=Array.isArray(b)?b[0]:b;var f=b&&b.polygonOffset?Number(b.polygonOffsetFactor)||0:0,u=b&&b.polygonOffset?Number(b.polygonOffsetUnits)||0:0,k=mat.uuid+"|"+f+"|"+u+"|"+du;
-   if(!litMats.has(k)){var c=mat.clone();c.polygonOffset=true;c.polygonOffsetFactor=f;c.polygonOffsetUnits=u-du;litMats.set(k,c)}return litMats.get(k)}
+  // (a trim lit — its faces seen at a grazing angle along a wall or a roof (the upright of an abutment, its shelf on the
+  // slope): the lit copy a step of slope in front as well, not only 3 units — on the engineer's video card the orange of the
+  // upright of поз. 39 along 08 faded into its own green farther along the wall, the shelf of поз. 39 along Ж not lit at all;
+  // the engineer, 30.11.2026 «по факту одно и тоже, по виду разное» — trimLit)
+  var litMats=new Map();function litMat(mat,m,du){var b=m&&m.material;b=Array.isArray(b)?b[0]:b;var f=b&&b.polygonOffset?Number(b.polygonOffsetFactor)||0:0,u=b&&b.polygonOffset?Number(b.polygonOffsetUnits)||0:0;
+   var tr=du<4&&m&&m.isMesh&&editKind(m)==="trim",df=tr?1:0;if(tr)du=du+3;var k=mat.uuid+"|"+f+"|"+u+"|"+du+"|"+df;
+   if(!litMats.has(k)){var c=mat.clone();c.polygonOffset=true;c.polygonOffsetFactor=f-df;c.polygonOffsetUnits=u-du;litMats.set(k,c)}return litMats.get(k)}
   var zAxis=new T.Vector3(0,0,1),failures=0,conventional=new Set();
   function baseColor(c){
    if(colorMode==="status"){var at=arTint(c);if(at!==null)return at;return(statusColors[c.status]||statusColors.planned)[0]}
@@ -6573,13 +6578,13 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
     // (a higher wall right past the eave — not free)
     var tip=h.clone().multiplyScalar(e+.15).add(side.clone().multiplyScalar((s0+s1)/2));
     if(walls.some(function(w){return tip.x>w.min.x-.05&&tip.x<w.max.x+.05&&tip.z>w.min.z-.05&&tip.z<w.max.z+.05&&w.max.y>bb.min.y+.3}))return;
-    runs.push({h:h,side:side,e:e,y:bb.min.y,s0:s0,s1:s1,id:String(c.id)});
+    runs.push({h:h,side:side,e:e,y:bb.min.y,s0:s0,s1:s1,id:String(c.id),ids:[String(c.id)]});
    });
    // (one run per eave: the panels in any order, the same slope, the eave line within 100, the underside within 150)
    runs.sort(function(a,b){return a.s0-b.s0});
    var merged=[];
    runs.forEach(function(q){var r=null;merged.some(function(m){if(m.h.dot(q.h)>.99&&Math.abs(m.e-q.e)<.1&&Math.abs(m.y-q.y)<.15&&q.s0<m.s1+.3&&q.s1>m.s0-.3){r=m;return true}return false});
-    if(!r)merged.push(q);else{r.s0=Math.min(r.s0,q.s0);r.s1=Math.max(r.s1,q.s1);r.e=Math.max(r.e,q.e);r.y=Math.min(r.y,q.y)}});
+    if(!r)merged.push(q);else{if(r.ids.indexOf(q.id)<0)r.ids.push(q.id);r.s0=Math.min(r.s0,q.s0);r.s1=Math.max(r.s1,q.s1);r.e=Math.max(r.e,q.e);r.y=Math.min(r.y,q.y)}});
    runs=merged.filter(function(r){return r.s1-r.s0>=2});
    if(!runs.length)return;
    // (the gutter to the outer face of the trims at the ends of its eave — the eave trim and the gable trim over it go past
@@ -6596,7 +6601,7 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
    var add=function(id,geo,at,X,Y,Z){var m=new T.Mesh(geo,drainMat);m.position.copy(at);m.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(X,Y,Z));
     m.userData.memberId=id;m.userData.fixed=true;m.userData.footing=true;m.userData.sheet=true;m.userData.drain=true;steel.add(m);allMeshes.push(m);(meshesById.get(id)||meshesById.set(id,[]).get(id)).push(m);return m};
    runs.forEach(function(r){
-    var W=.185,D=.12,t=.0006,L=r.s1-r.s0,top=r.y+.03,cx=r.e+W/2-.04,sm=(r.s0+r.s1)/2;
+    var W=.185,D=.12,t=.0006,L=r.s1-r.s0,top=r.y+.03,cx=r.e+W/2-.04,sm=(r.s0+r.s1)/2,n0=allMeshes.length;
     var at=function(along,s,y){var v=r.h.clone().multiplyScalar(along).add(r.side.clone().multiplyScalar(s));v.y=y;return v};
     // (the gutter: bottom, two sides, the outer side 20 lower, the end caps)
     add(r.id,new T.BoxGeometry(W,t,L),at(cx,sm,top-D),r.h,up,r.side);
@@ -6630,6 +6635,8 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
     if(wf!==null&&px-R-wf>.01)for(var cy=C.y+.4;cy<B.y-.3;cy+=1.8){
      add(r.id,new T.TorusGeometry(R+.007,.006,6,20),at(px,sm,cy),r.h,r.side,up.clone().negate());
      add(r.id,new T.BoxGeometry(px-R-.013-wf,.025,.004),at((wf+px-R-.013)/2,sm,cy),r.h,up,r.side)}
+    // (the gutter, its funnel and pipe one element of its own to a click — drainRun, showDrain)
+    var dr={L:L,top:top,ids:r.ids.slice(),pipe:Math.max(0,B.y-yg),outer:true};for(var di=n0;di<allMeshes.length;di++)if(allMeshes[di].userData.drain)allMeshes[di].userData.drainRun=dr;
     drainN++
    });
    if(root)root.setAttribute("data-gutter-trim-ends",String(gutterTrimEnds))
@@ -11832,21 +11839,55 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
   var capRunN=0;
   var capHover=new T.Group(),capHoverKey=null;scene.add(capHover);
   function capHoverAt(o){var k=o?o.uuid:null;if(k===capHoverKey)return;capHoverKey=k;capHover.children.slice().forEach(function(x){capHover.remove(x)});
-   if(o)capRun(o).forEach(function(m){var g=new T.Mesh(m.geometry,litMat(hoverMat,m,3));g.matrixAutoUpdate=false;g.matrix.copy(m.matrixWorld);g.renderOrder=2;capHover.add(g)});invalidate()}
+   if(o)(o.userData.drain?drainGroup(o):capRun(o)).forEach(function(m){var g=new T.Mesh(m.geometry,litMat(hoverMat,m,3));g.matrixAutoUpdate=false;g.matrix.copy(m.matrixWorld);g.renderOrder=2;capHover.add(g)});invalidate()}
   function showCap(o){
    var ms=capRun(o);if(!ms.length)return false;clearBoltPick();
    ms.forEach(function(m){var g=new T.Mesh(m.geometry,boltPickMat);g.matrixAutoUpdate=false;g.matrix.copy(m.matrixWorld);g.renderOrder=3;boltPick.add(g)});
    var bb=new T.Box3();ms.forEach(function(m){bb.expandByObject(m)});var sz=bb.getSize(new T.Vector3()),len=Math.max(sz.x,sz.z);
    var ids=[];ms.forEach(function(m){var id=String(m.userData.memberId==null?"":m.userData.memberId);if(id&&ids.indexOf(id)<0&&dataById.get(id))ids.push(id)});
-   var gut=ms.some(function(m){return m.userData.gutter}),name=gut?"Накрывка у желоба":"Накрывка верха стены";
+   // (its name by what it is — the cap of the parapet by поз. 38 of node 30 АР ч.1 л.8, which the 3D puts on the top of the
+   // wall along the gutter where no cap of АР lies; «Накрывка у желоба» read as a new trim of the program — the engineer,
+   // 30.11.2026 «какая это накрывка? с чего вдруг?»)
+   var name="Накрывка парапета, поз. 38";
    selectedNode=null;clearExplode();nodePanel.hidden=false;nodePanel.classList.toggle("compact",narrowField());nodePanel.classList.remove("min");
    var a=fromWorld(bb.min),b=fromWorld(bb.max);
    nodePanel.innerHTML='<div class="ir-three-place-head"><b>'+escapeHtml(name)+'</b><button type="button" data-node="close" title="Закрыть">×</button></div>'+
     '<div class="ir-three-node-meta"><span>Длина <b>'+(len).toFixed(2).replace(".",",")+' м</b></span><span>Верх <b>'+level(b.z)+'</b></span><span>Панелей под ней <b>'+ids.length+'</b></span></div>'+
+    '<p class="ir-three-place-note">По узлу 30 АР ч.1 л.8 — на верх стены вдоль желоба, где своей накрывки в АР не поставлено.</p>'+
     (ids.length?'<div class="ir-three-node-list">'+ids.map(function(id){var c=dataById.get(id);return '<button type="button" data-node-member="'+escapeHtml(id)+'"><i class="planned"></i><b>'+escapeHtml(c.mark||"—")+'</b><span>'+escapeHtml(c.mark_name||c.type_name||"")+'</span></button>'}).join("")+'</div>':"");
    nodePanel.querySelector('[data-node="close"]').onclick=function(){nodePanel.hidden=true;clearBoltPick()};
    nodePanel.querySelectorAll("[data-node-member]").forEach(function(x){x.onclick=function(){clearBoltPick();choose(x.dataset.nodeMember)}});
    capRunN=ms.length;try{root.setAttribute("data-cap-run",String(ms.length))}catch(e){}
+   paintNodesFrame();invalidate();return true
+  }
+  // ---- A gutter of the outer drain (roofDrains), its funnel and pipe — built by the 3D with the roof panel over it and kept in
+  // its list: a click on the gutter chose the roof panel (Пк-18 at 010 by А) — the engineer, 30.11.2026 «этот желоб не могу как
+  // элемент смотреть». A press on any drain part lights the whole drain — the gutter, the funnel, the pipe and the clamps
+  // (one drainRun; else the drain parts touching it) — and shows its card. drainGroup, showDrain; data-drain-pick.
+  function drainGroup(o){
+   if(!o||!o.userData||!o.userData.drain)return[];var dr=o.userData.drainRun;
+   if(dr)return allMeshes.filter(function(m){return m&&m.isMesh&&m.parent&&m.userData&&m.userData.drainRun===dr});
+   var all=allMeshes.filter(function(m){return m&&m.isMesh&&m.parent&&m.userData&&m.userData.drain&&!m.userData.drainRun}).map(function(m){m.updateMatrixWorld(true);return{m:m,b:new T.Box3().setFromObject(m)}});
+   var me=all.find(function(c){return c.m===o});if(!me)return[o];var seen=new Set([me]),q=[me];
+   while(q.length){var a=q.pop(),ab=a.b.clone().expandByScalar(.03);all.forEach(function(c){if(!seen.has(c)&&ab.intersectsBox(c.b)){seen.add(c);q.push(c)}})}
+   return Array.from(seen).map(function(c){return c.m})
+  }
+  var drainPickN=0;
+  function showDrain(o){
+   var ms=drainGroup(o);if(!ms.length)return false;clearBoltPick();capHoverAt(null);
+   ms.forEach(function(m){var g=new T.Mesh(m.geometry,boltPickMat);g.matrixAutoUpdate=false;g.matrix.copy(m.matrixWorld);g.renderOrder=3;boltPick.add(g)});
+   var dr=o.userData.drainRun,bb=new T.Box3();ms.forEach(function(m){bb.expandByObject(m)});var a=fromWorld(bb.min),b=fromWorld(bb.max);
+   var ids=dr?dr.ids.filter(function(id){return dataById.get(id)}):[];if(!dr)ms.forEach(function(m){var id=String(m.userData.memberId==null?"":m.userData.memberId);if(id&&ids.indexOf(id)<0&&dataById.get(id))ids.push(id)});
+   var name=dr?"Желоб наружного водостока":o.userData.funnel?"Воронка водостока":o.userData.overflow?"Перелив водостока":"Водосток";
+   var mm=function(v){return Math.round(v*1000).toLocaleString("ru-RU")+" мм"};
+   selectedNode=null;clearExplode();nodePanel.hidden=false;nodePanel.classList.toggle("compact",narrowField());nodePanel.classList.remove("min");
+   nodePanel.innerHTML='<div class="ir-three-place-head"><b>'+escapeHtml(name)+'</b><button type="button" data-node="close" title="Закрыть">×</button></div>'+
+    '<div class="ir-three-node-meta">'+(dr?'<span>Длина <b>'+mm(dr.L)+'</b></span><span>Верх <b>'+level(fromWorld(new T.Vector3(0,dr.top,0)).z)+'</b></span><span>Желоб <b>185 мм</b></span><span>Труба <b>∅150</b>'+(dr.pipe>.1?', '+mm(dr.pipe):'')+'</span>':'<span>Верх <b>'+level(b.z)+'</b></span>')+'</div>'+
+    '<p class="ir-three-place-note">'+(dr?'Наружный водосток по АР ч.1 л.11, примечание п.3: желоб, воронка и труба у свободного карниза, RAL 5012. Ставит программа по кровле над ним; не металл, в ведомость не входит.':'Водосток по узлам АР; ставит программа, не металл, в ведомость не входит.')+'</p>'+
+    (ids.length?'<div class="ir-three-node-list">'+ids.map(function(id){var c=dataById.get(id);return '<button type="button" data-node-member="'+escapeHtml(id)+'"><i class="planned"></i><b>'+escapeHtml(c.mark||"—")+'</b><span>'+escapeHtml(c.mark_name||c.type_name||"")+'</span></button>'}).join("")+'</div>':"");
+   nodePanel.querySelector('[data-node="close"]').onclick=function(){nodePanel.hidden=true;clearBoltPick()};
+   nodePanel.querySelectorAll("[data-node-member]").forEach(function(x){x.onclick=function(){clearBoltPick();choose(x.dataset.nodeMember)}});
+   drainPickN=ms.length;try{root.setAttribute("data-drain-pick",String(ms.length))}catch(e){}
    paintNodesFrame();invalidate();return true
   }
   function showCrane(hit){
@@ -15672,10 +15713,14 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
    for(i=0;i<list.length;i++){var r=S[4*i+3];if(r<0)continue;var cx=S[4*i]-ox,cy=S[4*i+1]-oy,cz=S[4*i+2]-oz,tc=cx*dx+cy*dy+cz*dz;
     if(tc+r<0||cx*cx+cy*cy+cz*cz-tc*tc>r*r)continue;if(!floorOn&&list[i].userData&&list[i].userData.floor)continue;if(list[i].userData&&list[i].userData.secHid)continue;cand.push({t:tc-r,m:list[i]})}
    cand.sort(function(a,b){return a.t-b.t});var best=null,out=[];
-   for(var k=0;k<cand.length;k++){if(best&&cand[k].t>best.distance)break;out.length=0;cand[k].m.raycast(raycaster,out);
+   // (a sheet laid on a panel — the cap on the top of a wall, a gutter — is hit first at the same depth as the face under
+   // it: within 1,5 mm the sheet wins; the cap over Пс-70 at 08/Н lies right on the top of the panel and a click took the
+   // panel, the engineer 30.11.2026 «здесь тоже верхняя планка не как отдельный элемент» — capFirst)
+   var capFirst=function(o){var u=o&&o.userData;return u&&(u.wallCap||u.drain)?1:0};
+   for(var k=0;k<cand.length;k++){if(best&&cand[k].t>best.distance+.0015)break;out.length=0;cand[k].m.raycast(raycaster,out);
     // (a hit with no distance — a piece whose points went to the video card only — is not a hit: it held the place of the
     // first and the tape measured «не число», 24.11.2026)
-    for(var j=0;j<out.length;j++)if(out[j].distance>=0&&(!best||out[j].distance<best.distance))best=out[j]}
+    for(var j=0;j<out.length;j++){var dj=out[j].distance;if(!(dj>=0))continue;var pj=capFirst(out[j].object)-(best?capFirst(best.object):0);if(!best||(pj>0?dj<best.distance+.0015:pj<0?dj<best.distance-.0015:dj<best.distance))best=out[j]}}
    cand.length=0;return best
   }
   function hitMember(){
@@ -16011,6 +16056,7 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
    // (the piece clicked — for the card: a trim built by the 3D can be taken away there, trimFixes)
    // (a cap over the top of a wall — its whole run and its card, not the panel under it: showCap)
    if(!editSess&&hit&&hit.o&&hit.o.userData&&hit.o.userData.wallCap&&!(e.ctrlKey||e.shiftKey||e.metaKey)){multi.clear();choose("");if(showCap(hit.o))return}
+   if(!editSess&&hit&&hit.o&&hit.o.userData&&hit.o.userData.drain&&!(e.ctrlKey||e.shiftKey||e.metaKey)){multi.clear();choose("");if(showDrain(hit.o))return}
    lastPick=hit&&hit.o?{id:String(hit.id),o:hit.o,point:hit.point.clone()}:null;
    if(!selectedNode&&nodePanel)nodePanel.hidden=true;
    if(editSess&&hit&&(e.ctrlKey||e.shiftKey||e.metaKey)){multiToggle(hit.id);return}
@@ -16027,7 +16073,7 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
   function hoverNow(){
    var e=pendingHover;pendingHover=null;screenRay(e);var hit=hitMember(),cr=hitCrane(),bt=hitBolt(),onBolt=bt&&(!hit||bt.d<=hit.d+.01)&&(!cr||bt.d<cr.d),near=!onBolt&&cr&&(!hit||cr.d<hit.d),next=hit&&!near&&!onBolt?hit.id:"";
    // (a cap over a wall top lit as its whole run under the cursor, not the panel under it — showCap)
-   var capO=!editSess&&next&&hit.o&&hit.o.userData&&hit.o.userData.wallCap?hit.o:null;if(capO)next="";capHoverAt(capO);
+   var capO=!editSess&&next&&hit.o&&hit.o.userData&&(hit.o.userData.wallCap||hit.o.userData.drain)?hit.o:null;if(capO)next="";capHoverAt(capO);
    if(next!==hover){hover=next;paintHighlight()}
    {var pe=!onBolt&&!near?pieceEnd(hit):null,cu=pe?(pe.move?"move":pe.ax==="z"?"ns-resize":"ew-resize"):"";if(renderer.domElement.style.cursor!==cu)renderer.domElement.style.cursor=cu}
    var tip=onBolt?boltTitle(bt.b)+". Щёлкните — подробнее":near?craneKinds[cr.k.kind]+" (условно, в КМ его нет): "+cr.part+". Щёлкните — подробнее":"";if(renderer.domElement.title!==tip)renderer.domElement.title=tip
@@ -19759,7 +19805,42 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    // (not a trim the engineer put by hand — it stays as he placed it, its leaves each as before: 11900, 11901 at 010/Н; the
    // horizontal leaf of 11901 carried 1,8 mm out let the corner leaf of Пс-146 under it run 74 mm past the roof)
    var hand=typeof profHand==="function"?profHand():new Set();
+   // (a long trim over the bump of a corner trim near one place of it — bent over the bump there only, flush on the panel
+   // everywhere else: the part over the bump out by what clears it, a sloped bit each side down to the rest of the trim, as
+   // a thin sheet bends; not the whole trim moved out — the gable trim 11866 along Н 08→010 went out 8 mm over its 13 m for
+   // the rib of the corner trim at 08/Н and stood proud of the panel; the engineer 30.11.2026 «под ним есть небольшой
+   // выступ, из-за этого он выпирает через торец … торец просто сверху ляжет и все, так как это фасонка, она гнется» —
+   // overHump, data-over-hump)
+   var humps=0,cornerMs=[];allMeshes.forEach(function(m){var u=m.userData;if(!m.isMesh||!m.parent||u.edges||u.seam||!m.geometry||!m.geometry.parameters||m.geometry.parameters.depth===undefined)return;var c=by.get(String(u.memberId));
+    if(!c||c.ft!=="trim"||!(c.lay&&/^(?:corner|corner_in)$/.test(String(c.lay.trim))||u.cornerAdded))return;m.updateMatrixWorld(true);cornerMs.push({m:m,b:new T.Box3().setFromObject(m)})});
+   var cornerPts=new Map(),ptsOf=function(m){var P=cornerPts.get(m);if(P)return P;P=[];var q=m.geometry.parameters,h=[q.width/2,q.height/2,q.depth/2],E=[];
+     for(var a=0;a<3;a++){var b=(a+1)%3,cc=(a+2)%3;[-1,1].forEach(function(sb){[-1,1].forEach(function(sc){var n=Math.max(1,Math.ceil(2*h[a]/.01));for(var i=0;i<=n;i++){var v=[0,0,0];v[a]=-h[a]+2*h[a]*i/n;v[b]=sb*h[b];v[cc]=sc*h[cc];P.push(new T.Vector3(v[0],v[1],v[2]).applyMatrix4(m.matrixWorld))}})})}
+     cornerPts.set(m,P);return P};
+   var overHump=function(G,vv){var cg=by.get(String(G[0].m.userData.memberId));if(!cg||!cg.lay||cg.lay.trim!=="gable")return false;var dir=vv.clone().normalize(),big=null;G.forEach(function(e){var q=e.m.geometry.parameters;if(!big||q.depth>big.m.geometry.parameters.depth)big=e});
+    var r=new T.Vector3(0,0,1).transformDirection(big.m.matrixWorld),Lr=big.m.geometry.parameters.depth;if(Lr<1)return false;
+    var t0=Infinity,t1=-Infinity,need=0,ok=false;
+    G.forEach(function(e){var m=e.m,q=m.geometry.parameters,inv=new T.Matrix4().copy(m.matrixWorld).invert(),ul=dir.clone().transformDirection(inv);
+     var ax=Math.abs(ul.x)>.9?"x":Math.abs(ul.y)>.9?"y":null;if(!ax)return;var th=ax==="x"?q.width:q.height;if(th>.004)return;var wd=ax==="x"?q.height:q.width,ow=ax==="x"?"y":"x",sg=ul[ax]>0?1:-1;
+     var bx=e.b.clone().expandByScalar(.04);cornerMs.forEach(function(o){if(!o.b.intersectsBox(bx))return;ptsOf(o.m).forEach(function(pw){var p=pw.clone().applyMatrix4(inv);
+      if(Math.abs(p[ow])>wd/2+.0005||Math.abs(p.z)>q.depth/2+.0005)return;var sv=p[ax]*sg;if(sv<-th/2-.0002||sv>th/2+.04)return;
+      ok=true;need=Math.max(need,sv+th/2+.0005);var t=pw.dot(r);if(t<t0)t0=t;if(t>t1)t1=t})})});
+    if(!ok||need<=0||need>.03||t1-t0>.4*Lr)return false;
+    var sl=Math.max(.04,3*need);
+    G.forEach(function(e){var m=e.m,q=m.geometry.parameters,d=q.depth,inv=new T.Matrix4().copy(m.matrixWorld).invert(),vl=dir.clone().multiplyScalar(need).transformDirection(inv).multiplyScalar(need),
+      zs=new T.Vector3(0,0,1).transformDirection(m.matrixWorld).dot(r)<0?-1:1,cz=m.getWorldPosition(new T.Vector3()).dot(r),a=zs>0?t0-cz:cz-t1,b=zs>0?t1-cz:cz-t0;a-=.005;b+=.005;
+     var f=function(z){return z<=a-sl||z>=b+sl?0:z>=a&&z<=b?1:z<a?(z-(a-sl))/sl:((b+sl)-z)/sl},cuts=[-d/2,a-sl,a,b,b+sl,d/2].filter(function(z){return z>=-d/2&&z<=d/2}).sort(function(x,y){return x-y}),segs=[];
+     for(var i=0;i+1<cuts.length;i++)if(cuts[i+1]-cuts[i]>.0005)segs.push([cuts[i],cuts[i+1]]);
+     if(!segs.some(function(g){return f((g[0]+g[1])/2)>0}))return;
+     var list=meshesById.get(String(m.userData.memberId))||[],inRay=typeof rayTargets!=="undefined"&&rayTargets.indexOf(m)>=0,mat=m.material,ud=Object.assign({},m.userData),P0=m.position.clone(),Q0=m.quaternion.clone(),main=null;
+     segs.forEach(function(g){var p=g[0],q2=g[1],fp=f(p),fq=f(q2),len=q2-p,geo=new T.BoxGeometry(q.width,q.height,len),ramp=Math.abs(fq-fp)>1e-6;
+      if(ramp)geo.applyMatrix4(new T.Matrix4().set(1,0,vl.x*(fq-fp)/len,0, 0,1,vl.y*(fq-fp)/len,0, 0,0,1,0, 0,0,0,1));
+      var off=new T.Vector3(vl.x*(fp+fq)/2,vl.y*(fp+fq)/2,(p+q2)/2).applyQuaternion(Q0),k;
+      if(!main){k=m;main=m;k.geometry=geo}else{k=new T.Mesh(geo,mat);k.quaternion.copy(Q0);k.userData=Object.assign({},ud);m.parent.add(k);allMeshes.push(k);list.push(k);if(inRay)rayTargets.push(k)}
+      k.position.copy(P0).add(off);if(ramp){delete k.userData.tl;delete k.userData.tjo}k.userData.overHump=true;k.userData.overCorner=true;k.updateMatrixWorld(true)});
+     });
+    return true};
    var bodyN=0;groups.forEach(function(G){if(hand.has(String(G[0].m.userData.memberId)))return;var v=null;G.forEach(function(e){var q=push.get(e.m);if(q&&(!v||q.v.length()>v.length()))v=q.v});if(!v)return;
+    if(overHump(G,v)){humps++;G.forEach(function(e){push.delete(e.m)});return}
     if(G.length>1)v=v.clone().setLength(Math.max(v.length()-.0003,.0001));
     // (the whole run cannot go out — another leaf of it would go into a panel: each pushed leaf alone as before, when it can)
     if(G.some(function(e){return push.has(e.m)?into(e.b,v):intoG(e.b,v)})){G.forEach(function(e){var q=push.get(e.m);if(q&&into(e.b,q.v))push.delete(e.m)});return}
@@ -19780,8 +19861,8 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    var left=[];allMeshes.forEach(function(m){var u=m.userData;if(!m.isMesh||!m.parent||u.edges||u.seam||!m.geometry||!m.geometry.parameters||m.geometry.parameters.depth===undefined)return;var c=by.get(String(u.memberId));
     if(!c||c.ft!=="trim"||!c.lay||/^(?:corner|corner_in)$/.test(String(c.lay.trim))||u.cornerAdded)return;var B=new T.Box3().setFromObject(m);
     leaves.forEach(function(L){if(L.B.intersectsBox(B)&&pen(L.B,B)>.0003)left.push(String(c.mark||c.id)+"/"+String(c.lay.trim)+"@"+Math.round(L.B.min.x*1000)+","+Math.round(L.B.max.y*1000)+","+Math.round(L.B.min.z*1000))})});
-   root.setAttribute("data-over-corner",push.size+"/"+tops+"/"+left.length+(left.length?" "+left.slice(0,12).join(" "):""));
-   return push.size
+   root.setAttribute("data-over-hump",String(humps));root.setAttribute("data-over-corner",push.size+"/"+tops+"/"+left.length+(left.length?" "+left.slice(0,12).join(" "):""));
+   return push.size+humps
   }
   // The thin corner trim at the foot of a partition of panels on the side away from its angle (ИР-71535 АР ч.2 л.18 узел
   // 34: «Поз. 47 Угловой нащельник» — 40 on the panel, 40 at 45° off it, 100 down, 50 on the floor, by its sketch on the
@@ -22306,6 +22387,39 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    return works.map(function(w){var rows=by[w.id]||{},kg=Object.keys(rows).reduce(function(s,k){return s+rows[k]},0),sp=specFor(w.label,new Set([w.id]));
     var vol=workVolume(w.label)||(sp[0]&&sp[0].volume)||"",short=vol||String(w.label).split("·")[0].trim()||"Без вида работ";
     return{id:w.id,label:w.label,short:short,rows:rows,kg:kg,specs:sp}}).filter(function(w){return w.kg>0||w.specs.length}).sort(function(a,b){return a.short.localeCompare(b.short,"ru",{numeric:true})})
+   .concat((function(){var K=kmdMetal();return K.rows.length||K.node.length?[{id:"\u0000kmd",label:"КМД — листы КМД на элементах схемы",short:"КМД",rows:{},kg:K.kg,specs:[],kmd:K}]:[]})())
+  }
+  // The tab «КМД» of the metal sheet: the КМД columns are not a work type of their own — their parts are drawn in the
+  // columns of КМ1 —, so by sheet: each sheet of КМД laid on a member of its own length (plates, place rows, holes — kmdPrune),
+  // its marks, on how many members of the scheme, the metal of those members by the scheme and the mass of the sheet's
+  // specification (parts of that same sheet, mass × count) on them; a sheet of a node with no length (cuts only) is told
+  // apart, not compared. The engineer, 30.11.2026 «по кмд где?». kmdMetal, data-metal-kmd.
+  function kmdMetal(){
+   var det=[];metalOf(det);var kg=new Map();det.forEach(function(r){kg.set(r[1],(kg.get(r[1])||0)+r[4])});
+   var file=function(v){return String(v&&(v.sheet||(Array.isArray(v)&&v[0]&&v[0].sheet))||"")};
+   var by=new Map(),node=new Map();
+   elems.forEach(function(c){if(!c||c.ft)return;var id=String(c.id);
+    var sh=file(c.plates)||file(c.place)||file(c.drill);
+    if(!sh){var cs=file(c.cuts)||file(c.bevels);if(cs&&/КМД/i.test(cs)){var q=node.get(cs)||{sheet:cs,n:0,marks:new Set()};q.n++;q.marks.add(String(c.mark||""));node.set(cs,q)}return}
+    if(!/КМД/i.test(sh))return;
+    var R=by.get(sh)||{sheet:sh,ids:[],marks:new Set(),views:new Set(),sc:0,km:0,kmN:0};by.set(sh,R);R.ids.push(id);R.marks.add(String(c.mark||""));
+    [c.plates&&c.plates.views,c.place&&c.place.rows&&c.place.rows.map(function(x){return x&&x.view})].forEach(function(vs){(vs||[]).forEach(function(v){if(v)String(v).replace(/\([^)]*\)/g," ").split(/[\s,;]+/).forEach(function(x){if(/^[А-ЯA-Z]{1,4}\d+-\d+$/.test(x))R.views.add(x)})})});
+    R.sc+=(kg.get(id)||0)/1000;
+    var pr=c.parts&&Array.isArray(c.parts.rows)&&file(c.parts)===sh?c.parts.rows:null;
+    if(pr&&pr.length&&pr.every(function(x){return number(x.mass_kg)>0&&number(x.count)>0})){R.km+=pr.reduce(function(a,x){return a+number(x.mass_kg)*number(x.count)},0)/1000;R.kmN++}});
+   var rows=Array.from(by.values()).sort(function(a,b){return a.sheet.localeCompare(b.sheet,"ru",{numeric:true})});
+   return{rows:rows,node:Array.from(node.values()),kg:rows.reduce(function(a,r){return a+r.sc*1000},0)}
+  }
+  function kmdTable(K){
+   var t3=function(v){return(Math.round(v*1000)/1000).toLocaleString("ru-RU",{minimumFractionDigits:3,maximumFractionDigits:3})},sS=0,sK=0,allK=true;
+   var short=function(s){return String(s).replace(/\.pdf/i,"").replace(/\s+/g," ")};
+   var html='<table class="ir-metal-t"><thead><tr><th>Лист КМД</th><th>Марки на листе</th><th>Элементов</th><th>По схеме, т</th><th>По КМД, т</th><th>Разница, т</th></tr></thead><tbody>';
+   K.rows.forEach(function(R){var full=R.kmN===R.ids.length,d=R.sc-R.km,cl=!full?"":Math.abs(d)<.0005?"eq":d<0?"lo":"hi";sS+=R.sc;if(full)sK+=R.km;else allK=false;
+    html+='<tr class="'+cl+'"><td>'+escapeHtml(short(R.sheet))+'</td><td>'+escapeHtml(Array.from(R.views).join(", ")||Array.from(R.marks).join(", "))+'</td><td>'+R.ids.length+' — '+escapeHtml(Array.from(R.marks).join(", "))+'</td><td>'+t3(R.sc)+'</td><td>'+(full?t3(R.km):R.kmN?t3(R.km)+' <small>у '+R.kmN+' из '+R.ids.length+'</small>':'нет <small>спецификации листа в данных</small>')+'</td><td class="d">'+(full?(Math.abs(d)<.0005?"0":(d>0?"+":"−")+t3(Math.abs(d))):"")+'</td></tr>'});
+   html+='</tbody><tfoot><tr><td colspan="3">Всего по листам КМД</td><td>'+t3(sS)+'</td><td>'+(allK&&K.rows.length?t3(sK):"—")+'</td><td class="d"></td></tr></tfoot></table>';
+   if(K.node.length)html+='<p class="ir-joints-sum">Листы узлов без длины элемента — по ним не сравнивается: '+K.node.map(function(q){return escapeHtml(short(q.sheet))+' (на '+q.n+' «'+escapeHtml(Array.from(q.marks).join(", "))+'» по марке)'}).join("; ")+'.</p>';
+   try{root.setAttribute("data-metal-kmd",K.rows.length+"/"+K.rows.reduce(function(a,r){return a+r.ids.length},0)+"/"+K.node.length)}catch(e){}
+   return{html:html,s:sS,k:sK}
   }
   function metalTable(w){
    var t3=function(v){return v==null?"—":(Math.round(v*1000)/1000).toLocaleString("ru-RU",{minimumFractionDigits:3,maximumFractionDigits:3})};
@@ -22337,11 +22451,12 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    if(!metalRows){metalEl.innerHTML='<div class="ir-joints-head"><b>Ведомость металла</b><span style="flex:1"></span><button type="button" class="ir-joints-close" data-metal-close aria-label="Закрыть">✕</button></div><div class="ir-joints-body"><p class="ir-joints-sum">Загрузка спецификаций…</p></div>';
     metalEl.querySelector("[data-metal-close]").onclick=function(){metalOpen(false)};metalBuilt="";return}
    var list=metalRows;if(!metalWork||!list.some(function(w){return w.id===metalWork}))metalWork=list[0]?list[0].id:"";
-   var w=list.find(function(x){return x.id===metalWork}),tb=w?metalTable(w):null;
+   var w=list.find(function(x){return x.id===metalWork}),tb=w?(w.kmd?kmdTable(w.kmd):metalTable(w)):null;
    metalEl.innerHTML='<div class="ir-joints-head"><b>Ведомость металла</b><div class="ir-joints-tabs" role="tablist">'+
     list.map(function(x){return'<button type="button" role="tab" data-metal-work="'+escapeHtml(x.id)+'" class="'+(x.id===metalWork?"on":"")+'" aria-selected="'+(x.id===metalWork)+'" title="'+escapeHtml(x.label)+'">'+escapeHtml(x.short)+'<small>'+(x.kg/1000).toLocaleString("ru-RU",{maximumFractionDigits:1})+' т</small></button>'}).join("")+
     '</div><button type="button" class="ir-joints-close" data-metal-close title="Вернуться к 3D" aria-label="Закрыть">✕</button></div><div class="ir-joints-body">'+
-    (w?'<p class="ir-joints-sum"><b>'+escapeHtml(w.label)+'</b> — по схеме '+tb.s.toLocaleString("ru-RU",{minimumFractionDigits:3,maximumFractionDigits:3})+' т'+(w.specs.length?', по КМ '+tb.k.toLocaleString("ru-RU",{minimumFractionDigits:3,maximumFractionDigits:3})+' т':', спецификации КМ нет')+'</p>'+tb.html:
+    (w&&w.kmd?'<p class="ir-joints-sum"><b>'+escapeHtml(w.label)+'</b> — металл этих элементов входит и в свой вид работ КМ; по схеме '+tb.s.toLocaleString("ru-RU",{minimumFractionDigits:3,maximumFractionDigits:3})+' т</p>'+tb.html:
+     w?'<p class="ir-joints-sum"><b>'+escapeHtml(w.label)+'</b> — по схеме '+tb.s.toLocaleString("ru-RU",{minimumFractionDigits:3,maximumFractionDigits:3})+' т'+(w.specs.length?', по КМ '+tb.k.toLocaleString("ru-RU",{minimumFractionDigits:3,maximumFractionDigits:3})+' т':', спецификации КМ нет')+'</p>'+tb.html:
      '<p class="ir-joints-empty">В схеме нет металла.</p>')+'</div>';
    metalEl.querySelectorAll("[data-metal-work]").forEach(function(b){b.onclick=function(){metalWork=b.getAttribute("data-metal-work");metalPaint()}});
    metalEl.querySelector("[data-metal-close]").onclick=function(){metalOpen(false)}
