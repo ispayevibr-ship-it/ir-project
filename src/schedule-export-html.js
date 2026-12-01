@@ -43,7 +43,7 @@
   ".sx-card{background:var(--card);border:1px solid var(--line);border-radius:13px;box-shadow:0 5px 18px rgba(24,62,89,.055);padding:16px;margin-bottom:16px}",
   ".sx-card h2{margin:0 0 12px;font-size:15px;font-weight:800}",
   ".sx-chain{display:block;margin-top:3px;color:var(--accent);font-size:10.5px;font-weight:700}",
-  ".sx-sumh{margin:4px 0 8px;font-size:14px;font-weight:800;color:var(--ink)}",
+  ".sx-sumh{margin:4px 0 8px;padding-left:14px;font-size:14px;font-weight:800;color:var(--ink)}.sx-sumh span{color:var(--accent)}",
   ".sx-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}",
   ".sx-m{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 13px;display:flex;flex-direction:column;gap:3px}.sx-m span{color:var(--muted);font-size:11.5px;font-weight:600}.sx-m b{font-size:18px;font-weight:800}.sx-m small{color:var(--muted);font-size:11px}",
   ".sx-m.good b{color:var(--good)}.sx-m.bad b{color:var(--bad)}",
@@ -139,8 +139,11 @@
   const ext=items.filter(x=>x.external),own=items.filter(x=>!x.external);
   if(!ext.length)return summary(items,today);
   const by=new Map();for(const x of ext){const k=String(x.executor||"Генподрядчик").trim()||"Генподрядчик";if(!by.has(k))by.set(k,[]);by.get(k).push(x)}
-  return(own.length?'<h2 class="sx-sumh">'+esc(String(ourName||"").trim()||"Наша организация")+'</h2>'+summary(own,today):"")+
-   [...by].map(([k,list])=>'<h2 class="sx-sumh">'+esc(k)+'</h2>'+summary(list,today)).join("")
+  // «Фирма — Монтаж», «Фирма — Изготовление» (инженер 01.12.2026 «пропиши какая фирма монтаж, какая изготовление»)
+  const kind=list=>{const k=[];if(list.some(x=>/изготов/i.test(x.name||"")))k.push("Изготовление");if(list.some(x=>/монтаж/i.test(x.name||"")))k.push("Монтаж");return k.length?" — "+k.join(", "):""};
+  const head=(name,list)=>'<h2 class="sx-sumh">'+esc(name)+'<span>'+esc(kind(list))+'</span></h2>';
+  return(own.length?head(String(ourName||"").trim()||"Наша организация",own)+summary(own,today):"")+
+   [...by].map(([k,list])=>head(k,list)+summary(list,today)).join("")
  }
  function summary(items,today){
   const m=(label,value,sub,cls)=>'<div class="sx-m'+(cls?" "+cls:"")+'"><span>'+esc(label)+'</span><b>'+esc(value)+'</b>'+(sub?'<small>'+esc(sub)+'</small>':"")+'</div>';
