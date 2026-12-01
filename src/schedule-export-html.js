@@ -42,7 +42,7 @@
   "h1{margin:0 0 4px;font-size:22px;font-weight:800}.sx-sub{margin:0 0 14px;color:var(--muted);font-size:12.5px}",
   ".sx-card{background:var(--card);border:1px solid var(--line);border-radius:13px;box-shadow:0 5px 18px rgba(24,62,89,.055);padding:16px;margin-bottom:16px}",
   ".sx-card h2{margin:0 0 12px;font-size:15px;font-weight:800}",
-  ".sx-sum{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:16px}",
+  ".sx-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}",
   ".sx-m{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 13px;display:flex;flex-direction:column;gap:3px}.sx-m span{color:var(--muted);font-size:11.5px;font-weight:600}.sx-m b{font-size:18px;font-weight:800}.sx-m small{color:var(--muted);font-size:11px}",
   ".sx-m.good b{color:var(--good)}.sx-m.bad b{color:var(--bad)}",
   ".sx-g{display:grid;grid-template-columns:minmax(220px,32%) 1fr;align-items:stretch}",
@@ -137,7 +137,12 @@
   const starts=items.map(x=>x.start).filter(v=>v!=null),ends=items.map(x=>x.end).filter(v=>v!=null);
   const lo=starts.length?Math.min(...starts):null,hi=ends.length?Math.max(...ends):null,left=hi!=null?Math.max(0,Math.ceil((hi-today)/DAY)):0;
   const warn=tone("warn"),bad=tone("bad");
-  return'<div class="sx-sum">'+m("Видов работ",String(items.length),items.some(x=>x.external)?"в т.ч. других организаций: "+items.filter(x=>x.external).length:"")+m("По графику",String(tone("good")),done?"выполнено: "+done:"","good")+
+  // Total tonnage to mount / to fabricate: the plan of the rows in tonnes whose name says «монтаж» / «изготов».
+  const isT=u=>/^(т|тн|тонн[аы]?)\.?$/i.test(String(u||"").trim());
+  const tons=re=>{const r=items.filter(x=>!x.service&&isT(x.unit)&&re.test(String(x.name||""))&&num((x.a||{}).plan)>0);return{n:r.length,t:r.reduce((s,x)=>s+num(x.a.plan),0)}};
+  const ton=(label,v)=>v.t>0?m(label,nfmt(Math.round(v.t*100)/100)+" т",v.n>1?"видов работ: "+v.n:""):"";
+  const mount=tons(/монтаж/i),fab=tons(/изготов/i);
+  return'<div class="sx-sum">'+ton("Общий тоннаж к монтажу",mount)+ton("Общий тоннаж к изготовлению",fab)+m("Видов работ",String(items.length),items.some(x=>x.external)?"в т.ч. других организаций: "+items.filter(x=>x.external).length:"")+m("По графику",String(tone("good")),done?"выполнено: "+done:"","good")+
    m("Риск / отставание",String(warn+bad),bad?bad+" с отставанием":warn?warn+" в зоне риска":"отклонений нет",warn+bad?"bad":"")+
    m("Общий период",lo!=null&&hi!=null?Math.floor((hi-lo)/DAY)+1+" дн.":"—",lo!=null&&hi!=null?fmtMs(lo)+" — "+fmtMs(hi):"")+m("До общего срока",hi==null?"—":left?left+" дн.":"срок наступил",hi!=null?"на "+fmtMs(today):"")+'</div>'
  }
