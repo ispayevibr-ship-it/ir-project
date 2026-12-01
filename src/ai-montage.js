@@ -29,6 +29,22 @@ function sameElementKey(mark,geometry,fitting){
 }
 // The new elements against those placed before (matchPlaced: payloads {mark, geometry, data}, imported records, the
 // engineer's changes by id): the same mark and kind, the same part of the drawing first, nearest by start, end and levels.
+// КМД first, КМ beside it (the engineer, 01.12.2026): an element of the КМД the КМ already has — the same mark (with or
+// without a dash), in plan within 3 m of an element of the КМ not taken by another — is that element, not a second one
+// (the КМД 053 МС л.1.6 drew the stops У1 of the crane tracks as beams 0.2…1.2 m off the stops У1 I45Б2 of the КМ1).
+const KMD_DETAILS=["drill","cuts","plates","place","bevels","parts","nodes"];
+function kmdOverKm(payloads,imported,matchOf,taken){
+ const out=new Map(),key=m=>normMark(m).replace(/(\p{L})[-‐‑–—](?=\d)/gu,"$1"),byMark=new Map();
+ imported.forEach((r,j)=>{const d=r.data||{};if((d.source_section||"КМ")!=="КМ")return;const k=key(d.mark);if(!byMark.has(k))byMark.set(k,[]);byMark.get(k).push(j)});
+ const at=d=>{const x=Number(d.absolute_x_mm),y=Number(d.absolute_y_mm),x2=Number(d.absolute_x2_mm),y2=Number(d.absolute_y2_mm);
+  return Number.isFinite(x2)&&Number.isFinite(y2)?[(x+x2)/2,(y+y2)/2]:[x,y]};
+ const pairs=[];
+ payloads.forEach((p,i)=>{if(matchOf.has(i)||p.data.source_section!=="КМД")return;const a=at(p.data);if(!a.every(Number.isFinite))return;
+  for(const j of byMark.get(key(p.mark))||[]){if(taken.has(j))continue;const b=at(imported[j].data||{});const d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(d<=3000)pairs.push({i,j,d})}});
+ pairs.sort((u,v)=>u.d-v.d);
+ for(const q of pairs)if(!out.has(q.i)&&!taken.has(q.j)){out.set(q.i,q.j);taken.add(q.j)}
+ return out
+}
 function matchPlaced(payloads,imported,edited=new Map()){
  const pairs=[],sameKey=new Map();
  // An element whose mark the engineer changed is found by the mark it was placed with, at either of its positions.
@@ -786,7 +802,11 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   const batch="pdf-"+Date.now().toString(36);
   let mapX=v=>v,mapY=v=>v,gridDiffs=[],frame={posX:plan.posX,posY:plan.posY,spanX:plan.grid.span_x_mm,spanY:plan.grid.span_y_mm};
   const ownGrid=Boolean(gridRow&&!gridRow.data?.import_batch);
-  const gridMode=!gridRow?"created":ownGrid||manual.length?"kept":"replaced";
+  // Drawings with no КМ in this analysis (КМД alone, АР alone): the grid of the КМ stays, their axes are put on it (the
+  // engineer, 01.12.2026: «если есть кмд, то км идет как вспомогательный, первым всегда кмд, ар отдельно»).
+  const noKM=!(data.pages||[]).some(p=>String(p.docType||"")==="КМ");
+  let gridMode=!gridRow?"created":ownGrid||manual.length?"kept":"replaced";
+  if(gridMode==="replaced"&&noKM){const ex=existingFrame(gridRow.data);if(axisMap(plan.posX,ex.posX)&&axisMap(plan.posY,ex.posY))gridMode="kept"}
   if(gridMode==="kept"){
    const existing=existingFrame(gridRow.data),mx=axisMap(plan.posX,existing.posX),my=axisMap(plan.posY,existing.posY);
    if(!mx||!my)throw Error("В монтажной схеме уже есть своя сетка осей ("+[...existing.posX.keys()].join(", ")+" / "+[...existing.posY.keys()].join(", ")+
@@ -958,7 +978,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   // makes one from the drawings. They go under a work type of their own ("из PDF"), so that a register the engineer
   // loaded is never mixed with them; quantity is the larger of "Требуется" and the number placed, mass from the sheets.
   // Everything below is written in one transaction (src/ai-db-batch.js): all of it or nothing.
-  const createdMarks=[],createdNames=[],enabled=[],movedMarks=[];let createdWork=null,previousGrid=null,created=0,same=0;const updated=[],removed=[],kept=[],keptEdited=[],missingNow=[],stillMissing=[],carried=[];
+  const createdMarks=[],createdNames=[],enabled=[],movedMarks=[];let createdWork=null,previousGrid=null,created=0,same=0,outOfScope=0,kmdMerged=0;const updated=[],removed=[],kept=[],keptEdited=[],missingNow=[],stillMissing=[],carried=[];
   writes(database=>{
   const missing=payloads.filter(p=>!p.data.mark_id);
   if(missing.length){
@@ -1017,12 +1037,31 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   // in the mark, a ladder upright or leaning).
   // Looked up by mark and kind: 4000 new against 4000 placed before, each with each, held the program for 16 s.
   const {matchOf,taken}=matchPlaced(payloads,imported,edited);
+  const kmdOf=kmdOverKm(payloads,imported,matchOf,taken);
+  // What this analysis may call «нет в анализе»: only elements of the same section and work type as its drawings — an
+  // analysis of КМД alone does not touch the КМ, of АР alone not the steel, of КМ1 alone not КМ2 (01.12.2026: an analysis
+  // of the КМД 053 alone marked all 7919 elements of КМ1–КМ3 and АР «нет в новом анализе», the whole 3D went pale).
+  const scopeSecs=new Set(payloads.map(p=>p.data.source_section||"КМ")),scopeWorks=new Set(payloads.map(p=>String(p.data.work_type_id||"")));
+  const inScope=r=>{const d=r.data||{},w=String(d.work_type_id||"");return scopeSecs.has(d.source_section||"КМ")&&(!w||scopeWorks.has(w))};
   if(gridMode==="created")database.createEntity(oid,"scheme",{record_type:"scheme_grid",title:"Сетка осей",data:{entity_type:"grid",...plan.grid,import_batch:batch}});
   if(gridMode==="replaced"){
    previousGrid=gridRow.data;
    database.updateEntity(oid,"scheme",gridRow.id,{record_type:"scheme_grid",title:gridRow.title||"Сетка осей",data:{...gridRow.data,...plan.grid,import_batch:batch}})
   }
   payloads.forEach((p,i)=>{
+   if(kmdOf.has(i)){
+    // КМД first, КМ beside it: the element of the КМ at this place takes the sheet of the КМД and its details (holes,
+    // plates, cuts, bevels); its place and section stay as the КМ (and the engineer) set them.
+    const old=imported[kmdOf.get(i)],before=old.data||{};
+    if(edited.get(String(old.id))||before.engineer_confirmed)return;
+    const next={...before,kmd_doc:p.data.source_import_doc||undefined,kmd_file:p.data.source_file||undefined,kmd_sheet:p.data.source_sheet||undefined,missing_in_analysis:undefined};
+    for(const k of KMD_DETAILS)if(p.data[k])next[k]=p.data[k];
+    if(before.missing_in_analysis){next.instance_status=before.instance_status==="not_found"?"computed":before.instance_status;next.preliminary=false;delete next.instance_reasons}
+    for(const k of Object.keys(next))if(next[k]===undefined)delete next[k];
+    if(sameElement(before,next)){same++;return}
+    if(database.updateEntity(oid,"scheme",old.id,{record_type:old.record_type||"scheme_column",title:old.title,data:next})){updated.push({id:old.id,record_type:old.record_type,title:old.title,data:before});kmdMerged++}
+    return
+   }
    if(matchOf.has(i)){
     const old=imported[matchOf.get(i)],before=old.data||{},change=edited.get(String(old.id));
     // Changed by the engineer, or confirmed by him as it stands (a button of the card, 31.10.2026): his element stays as
@@ -1057,6 +1096,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   // Not in the new reading: kept and marked (mounted or not), to be removed by hand if it is really gone.
   imported.forEach((r,j)=>{
    if(taken.has(j))return;
+   if(!inScope(r)){outOfScope++;return}
    if(mounted(r))kept.push(r.data?.mark||r.title);
    const before=r.data||{},change=edited.get(String(r.id));
    // Changed or confirmed by the engineer: his element, left as it is.
@@ -1074,13 +1114,14 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   const workName=wid=>{const w=works.get(wid)||(String(createdWork)===wid?{title:AUTO_WORK}:null);return String(w?.data?.work_type||w?.title||"без вида работ")};
   const byWork=[...perWork].map(([wid,count])=>({id:wid,name:wid?workName(wid):"без вида работ",count})).sort((a,b)=>b.count-a.count);
   const preliminary=payloads.filter(p=>p.data.preliminary).length,statuses={};for(const p of payloads)statuses[p.data.instance_status]=(statuses[p.data.instance_status]||0)+1;
-  const result={batch,created,same,total:payloads.length,updated:updated.length-keptEdited.length-missingNow.length,removed:removed.length,keptMounted:kept.length,keptEdited:keptEdited.length,missing:missingNow.length+stillMissing.length,
+  const result={batch,created,same,total:payloads.length,updated:updated.length-keptEdited.length-missingNow.length,removed:removed.length,keptMounted:kept.length,keptEdited:keptEdited.length,missing:missingNow.length+stillMissing.length,outOfScope,kmdMerged,
    preliminary,statuses,gridDiffs:gridDiffs.slice(0,40),linked,qtyDiffs:qtyDiffs.slice(0,200),marksCreated:createdMarks.length,marksCreatedList:createdNames.slice(0,60),marksMoved:movedMarks.length,notInRegister:notInRegister.length,notInRegisterMarks:[...new Set(notInRegister)].slice(0,100),removedByYou:removedByHim.length,removedByYouMarks:[...new Set(removedByHim)].slice(0,100),registerMissing:registerMissing.slice(0,200),workCreated:Boolean(createdWork),byWork,skippedCount:skipped.length,skipped:skipped.slice(0,300),gridMode,at:new Date().toISOString()};
   // What was placed, element by element: the engineer's later changes become corrections (src/ai-training.js).
   try{training?.recordPlacement?.(oid,{batch,draftId,source:data.source,carried})}catch(error){console.error("IR Project: training",error)}
   const after=draftRow(oid,draftId);
   saveDraft(oid,after,{placed:{...result,previousGrid,undo:{updated,removed,marks:createdMarks,work:createdWork,enabled,moved:movedMarks}},log:logged(after.data||{},{step:"place",text:"Расстановка: новых "+created+", обновлено "+result.updated+" (координаты и отметки)"+
    (keptEdited.length?", оставлены ваши правки "+keptEdited.length:"")+(missingNow.length+stillMissing.length?", нет в новом анализе "+(missingNow.length+stillMissing.length)+" (оставлены, помечены)":"")+
+   (kmdMerged?", КМД дополнил элементы КМ "+kmdMerged:"")+(outOfScope?", не тронуто (другие чертежи) "+outOfScope:"")+
    (preliminary?", предварительно "+preliminary:"")+(movedMarks.length?", марок перенесено под вид работ по их виду "+movedMarks.length:"")+" · "+
    Object.entries(payloads.reduce((a,x)=>(a[x.data.scheme_group_label]=(a[x.data.scheme_group_label]||0)+1,a),{})).map(([k,v])=>k+" "+v).join(", ")+
    ", связано с ведомостью "+linked+(qtyDiffs.length?" (количество не как в ведомости программы: "+qtyDiffs.slice(0,6).map(d=>d.mark+" — в ведомости "+d.register+", на схемах "+d.placed).join("; ")+(qtyDiffs.length>6?"…":"")+")":"")+(createdMarks.length?", в ведомость добавлено марок "+createdMarks.length+(createdWork?" (вид работ «"+AUTO_WORK+"» создан)":""):"")+
@@ -1356,4 +1397,4 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
  }
  return{latest,documentSheets,analyze,control,process,skipAI,preview,place,undo,clearScheme,restoreScheme,schemeSnapshot,elementCard,placedInfo,nodeView,assertUnlocked,schemeLocked:id=>Boolean(schemeLock(object(id)))};
 }
-module.exports={sameElement,createMontage,SCHEMA,SYSTEM,mergeParts,mergeMarks,sameElementKey,matchPlaced};
+module.exports={sameElement,createMontage,SCHEMA,SYSTEM,mergeParts,mergeMarks,sameElementKey,matchPlaced,kmdOverKm};
