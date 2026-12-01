@@ -52,6 +52,7 @@ const irSchemeLoading=(()=>{
     closing=true;
     const card=element.querySelector(".ir-scheme-loading-card");
     if(!card)return cancel();
+    element.classList.add("full");
     card.classList.add("error");
     card.innerHTML='<strong>Не удалось загрузить монтажную схему</strong>'+
      '<p>Проверьте данные или попробуйте открыть схему повторно.</p>'+
@@ -2543,7 +2544,9 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
    </div>
    ${canEdit()?gridEditorHtml()+editorHtml()+viewDialogHtml():""}
   </div>`;
-  document.getElementById("schemeBack").onclick=()=>{if(editStage&&stageOps(editStage.ops).length&&!confirm("Есть несохранённые правки режима редактирования. Уйти без сохранения?")){restoreKeyboardAfterConfirm();return}location.hash=`/objects/object/${oid}`};document.getElementById("schemeAiRecognition")?.addEventListener("click",e=>{e.preventDefault();location.hash=`/objects/object/${oid}/ai-recognition`});document.getElementById("schemeWorkSelect")?.addEventListener("change",e=>{frameMode=e.target.value==="__frame__";if(!frameMode)activeWorkId=e.target.value;activeScheme="all";selectedId="";syncNotice=null;elementSearch="";pickerScrollTop=0;hiddenGroups.clear();hiddenSections.clear();confFilter="all";statusFilter="all";levelMin="";levelMax="";refreshGridModel();draw()});document.getElementById("schemeTypeSelect")?.addEventListener("change",e=>{activeScheme=e.target.value;selectedId="";syncNotice=null;elementSearch="";pickerScrollTop=0;refreshGridModel();draw()});
+  document.getElementById("schemeBack").onclick=()=>{if(editStage&&stageOps(editStage.ops).length&&!confirm("Есть несохранённые правки режима редактирования. Уйти без сохранения?")){restoreKeyboardAfterConfirm();return}location.hash=`/objects/object/${oid}`};document.getElementById("schemeAiRecognition")?.addEventListener("click",e=>{e.preventDefault();const r=`/objects/object/${oid}/ai-recognition`;
+   // (in the window of the scheme — a window of its own, the scheme goes on building: the engineer 01.12.2026 «ии распознование заходить»)
+   let t=null;try{t=window.top}catch(_e){}if(t&&t.irTabWindow&&/[?&]own=1/.test(t.location.search)){try{t.irTabWindow.open(r);return}catch(_e){}}location.hash=r});document.getElementById("schemeWorkSelect")?.addEventListener("change",e=>{frameMode=e.target.value==="__frame__";if(!frameMode)activeWorkId=e.target.value;activeScheme="all";selectedId="";syncNotice=null;elementSearch="";pickerScrollTop=0;hiddenGroups.clear();hiddenSections.clear();confFilter="all";statusFilter="all";levelMin="";levelMax="";refreshGridModel();draw()});document.getElementById("schemeTypeSelect")?.addEventListener("change",e=>{activeScheme=e.target.value;selectedId="";syncNotice=null;elementSearch="";pickerScrollTop=0;refreshGridModel();draw()});
   document.querySelector(".scheme-layers")?.addEventListener("toggle",e=>{layersPanelOpen=e.target.open});
   document.getElementById("schemeDetails")?.addEventListener("click",e=>{if(e.target.closest("[data-scheme-side]"))setSidePanel(!sidePanelOpen)});
   document.getElementById("schemeDataPanel")?.addEventListener("toggle",e=>{dataPanelOpen=e.target.open;try{localStorage.setItem("ir-scheme-data-open",dataPanelOpen?"1":"0")}catch(err){}});

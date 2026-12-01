@@ -1750,6 +1750,16 @@ body.scheme-editing .ir-three-toolbar{top:auto;bottom:10px;left:50%;right:auto;t
 .scheme-fix-log p,.scheme-fix-log footer{padding:10px 16px;margin:0;color:#5a6b7b;font-size:12px}
 @media (max-width:600px){.scheme-fix-log li{grid-template-columns:1fr auto;}.scheme-fix-log li time,.scheme-fix-log li span{grid-column:1/-1}}
 
+/* 01.12.2026 (the engineer: «чтобы грузилась фоном и не мешала остальные действия делать»): the loading of the scheme —
+   a small card in the bottom right corner, the page under it works (list, buttons); an error — over the page, as before. */
+.ir-scheme-loading:not(.full){inset:auto 16px 16px auto;width:min(300px,calc(100vw - 32px));display:block;padding:0;background:none;backdrop-filter:none;pointer-events:none}
+.ir-scheme-loading:not(.full) .ir-scheme-loading-card{padding:10px 13px 9px;border-radius:10px;box-shadow:0 8px 24px rgba(35,71,101,.18)}
+.ir-scheme-loading:not(.full) .ir-scheme-loading-card strong{margin-bottom:7px;font-size:13px}
+.ir-scheme-loading:not(.full) .ir-scheme-loading-row{gap:9px}
+.ir-scheme-loading:not(.full) .ir-scheme-loading-bar{height:7px}
+.ir-scheme-loading:not(.full) .ir-scheme-loading-pct{min-width:38px;font-size:12px}
+.ir-scheme-loading:not(.full) .ir-scheme-loading-card p{margin-top:5px;font-size:11.5px;min-height:0}
+
 
 /* #39: src/section-action-buttons.css */
 .acted-actions,.penalty-actions{display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:10px!important}.acted-actions button,.penalty-actions button{display:flex!important;align-items:center!important;justify-content:center!important;width:36px!important;height:36px!important;min-width:36px!important;padding:7px!important;border:1px solid #d9e2e8!important;border-radius:7px!important;background:#fff!important;color:#2598c7!important;font-size:0!important;line-height:0!important;cursor:pointer!important;box-shadow:none!important}.acted-actions button:hover,.penalty-actions button:hover{background:#f2f8fb!important;border-color:#b9d5e3!important}.acted-actions button svg,.penalty-actions button svg{display:block!important;width:18px!important;height:18px!important;fill:none!important;stroke:currentColor!important;stroke-width:1.8!important;stroke-linecap:round!important;stroke-linejoin:round!important}.acted-actions .acted-delete,.penalty-actions .penalty-delete{color:#d76969!important}.acted-actions .acted-delete:hover,.penalty-actions .penalty-delete:hover{background:#fff4f4!important;border-color:#efc7c7!important}
