@@ -132,10 +132,13 @@
   return'<section class="sx-card"><h2>Плановые сроки и выполнение</h2><div class="sx-tw"><table><thead>'+head+'</thead><tbody>'+rows+'</tbody></table></div></section>'
  }
  // Summary: our works and the works of other organisations separately (engineer 01.12.2026 «отдельно надо вывести по другим организациям»).
- function summaries(items,today){
+ // Block headings are the organisations themselves (engineer 01.12.2026 «не наши работы, а прям организации поставь»).
+ function summaries(items,today,ourName){
   const ext=items.filter(x=>x.external),own=items.filter(x=>!x.external);
   if(!ext.length)return summary(items,today);
-  return(own.length?'<h2 class="sx-sumh">Наши работы</h2>'+summary(own,today):"")+'<h2 class="sx-sumh">Другие организации</h2>'+summary(ext,today)
+  const by=new Map();for(const x of ext){const k=String(x.executor||"Генподрядчик").trim()||"Генподрядчик";if(!by.has(k))by.set(k,[]);by.get(k).push(x)}
+  return(own.length?'<h2 class="sx-sumh">'+esc(String(ourName||"").trim()||"Наша организация")+'</h2>'+summary(own,today):"")+
+   [...by].map(([k,list])=>'<h2 class="sx-sumh">'+esc(k)+'</h2>'+summary(list,today)).join("")
  }
  function summary(items,today){
   const m=(label,value,sub,cls)=>'<div class="sx-m'+(cls?" "+cls:"")+'"><span>'+esc(label)+'</span><b>'+esc(value)+'</b>'+(sub?'<small>'+esc(sub)+'</small>':"")+'</div>';
@@ -149,7 +152,7 @@
   const tons=re=>{const r=items.filter(x=>!x.service&&isT(x.unit)&&re.test(String(x.name||""))&&num((x.a||{}).plan)>0);return{n:r.length,t:r.reduce((s,x)=>s+num(x.a.plan),0),f:r.reduce((s,x)=>s+num(x.a.fact),0)}};
   const ton=(label,v)=>v.t>0?m(label,nfmt(Math.round(v.t*100)/100)+" т","выполнено "+nfmt(Math.round(v.f*100)/100)+" т"+(v.n>1?" · видов работ: "+v.n:"")):"";
   const mount=tons(/монтаж/i),fab=tons(/изготов/i);
-  return'<div class="sx-sum">'+ton("Общий тоннаж к монтажу",mount)+ton("Общий тоннаж к изготовлению",fab)+m("Видов работ",String(items.length),items.length&&items.every(x=>x.external)?[...new Set(items.map(x=>x.executor||"Генподрядчик"))].join(", "):"")+m("По графику",String(tone("good")),done?"выполнено: "+done:"","good")+
+  return'<div class="sx-sum">'+ton("Общий тоннаж к монтажу",mount)+ton("Общий тоннаж к изготовлению",fab)+m("Видов работ",String(items.length),"")+m("По графику",String(tone("good")),done?"выполнено: "+done:"","good")+
    m("Риск / отставание",String(warn+bad),bad?bad+" с отставанием":warn?warn+" в зоне риска":"отклонений нет",warn+bad?"bad":"")+
    m("Общий период",lo!=null&&hi!=null?Math.floor((hi-lo)/DAY)+1+" дн.":"—",lo!=null&&hi!=null?fmtMs(lo)+" — "+fmtMs(hi):"")+m("До общего срока",hi==null?"—":left?left+" дн.":"срок наступил",hi!=null?"на "+fmtMs(today):"")+'</div>'
  }
@@ -167,7 +170,7 @@
    (o.kk?'<button type="button" class="sx-btn sx-lang" id="ir-export-lang" title="Қазақша" aria-label="Қазақша" aria-pressed="false" lang="kk">ҚАЗ</button>':"")+
    '<button type="button" class="sx-btn" id="ir-export-theme" title="Тёмная тема" aria-label="Тёмная тема" aria-pressed="false">'+MOON+'</button></div></header>';
   const note=String(o.comment||"").trim(),noteHtml=note?'<section class="sx-card sx-note"><h2>Комментарий к графику</h2><div class="sx-note-t">'+esc(note)+'</div></section>':"";
-  const content=items.length?summaries(items,today)+noteHtml+gantt(items,today)+table(items):noteHtml+'<section class="sx-card"><div class="sx-empty">График работ пока не заполнен</div></section>';
+  const content=items.length?summaries(items,today,company.name)+noteHtml+gantt(items,today)+table(items):noteHtml+'<section class="sx-card"><div class="sx-empty">График работ пока не заполнен</div></section>';
   const body=bar+'<main><h1>График работ</h1><p class="sx-sub">'+(company.name?esc(company.name)+" · ":"")+'План, факт, темп выполнения и прогноз по срокам на '+esc(dateText)+'г.</p>'+content+'</main>'+
    '<div class="sx-foot"><span>Выгружено из IR Project</span> <span>'+esc(new Date().toLocaleString("ru-RU"))+'</span> · <span>Только для просмотра</span></div>';
   const scripts='<script nonce="'+nonce+'">(function(){var b=document.getElementById("ir-export-theme"),k='+JSON.stringify(THEME_KEY)+',moon='+JSON.stringify(MOON)+',sun='+JSON.stringify(SUN)+';'+
