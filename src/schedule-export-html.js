@@ -124,10 +124,10 @@
    const st='<td><span class="sx-st">'+esc(a.status||"—")+'</span></td>';
    if(x.service)return'<tr class="tone-'+esc(a.tone||"neutral")+'">'+base+'<td colspan="7">'+(a.completed?"Выполнено"+(a.doneDate?" "+esc(fmtIso(a.doneDate)):""):"Не выполнено")+'</td>'+st+'</tr>';
    const u=x.unit||"ед.",has=a.plan>0,dev=num(a.deviation),v=n=>nfmt(n)+" "+u;
-   if(x.external&&!has)return'<tr class="tone-'+esc(a.tone||"neutral")+'">'+base+'<td class="n">—</td><td class="n">'+pct(a.factPct)+'</td><td class="n">'+pct(100-num(a.factPct))+'</td><td class="n">'+pct(a.planPct)+'</td><td class="n '+(dev<-3?"sx-dev-neg":dev>=0?"sx-dev-pos":"")+'">'+(dev>=0?"+":"")+pct(dev)+'</td><td class="n">—</td><td class="c">—</td><td><span class="sx-st">'+esc(a.status||"—")+'</span></td></tr>';
+   if(x.external&&!has)return'<tr class="tone-'+esc(a.tone||"neutral")+'">'+base+'<td class="n">—</td><td class="n">'+pct(a.factPct)+'</td><td class="n">'+pct(100-num(a.factPct))+'</td><td class="n">'+pct(a.planPct)+'</td><td class="n '+(dev<-3?"sx-dev-neg":dev>=0?"sx-dev-pos":"")+'">'+(dev>=0?"+":"")+pct(dev)+(num(a.lagDays)>0?'<small>−'+a.lagDays+' дн.</small>':"")+'</td><td class="n">—</td><td class="c">—</td><td><span class="sx-st">'+esc(a.status||"—")+'</span></td></tr>';
    const need=Number.isFinite(a.need)?(a.need>0?v(a.need):"—"):(a.remain>0?"срок истёк":"—");
    return'<tr class="tone-'+esc(a.tone||"neutral")+'">'+base+'<td class="n">'+esc(has?v(a.plan):"—")+'</td><td class="n">'+esc(v(a.fact))+(has?'<small>'+pct(a.factPct)+'</small>':"")+'</td><td class="n">'+esc(has?v(a.remain):"—")+'</td>'+
-    '<td class="n">'+(has?pct(a.planPct):"—")+'</td><td class="n '+(has?(dev<-3?"sx-dev-neg":dev>=0?"sx-dev-pos":""):"")+'">'+(has?(dev>=0?"+":"")+pct(dev):"—")+'</td>'+
+    '<td class="n">'+(has?pct(a.planPct):"—")+'</td><td class="n '+(has?(dev<-3?"sx-dev-neg":dev>=0?"sx-dev-pos":""):"")+'">'+(has?(dev>=0?"+":"")+pct(dev):"—")+(num(a.lagDays)>0?'<small>−'+a.lagDays+' дн.</small>':"")+'</td>'+
     '<td class="n">'+esc(need)+'</td><td class="c">'+esc(a.forecast||"—")+'</td>'+st+'</tr>'
   }).join("");
   return'<section class="sx-card"><h2>Плановые сроки и выполнение</h2><div class="sx-tw"><table><thead>'+head+'</thead><tbody>'+rows+'</tbody></table></div></section>'
@@ -148,13 +148,14 @@
   const starts=items.map(x=>x.start).filter(v=>v!=null),ends=items.map(x=>x.end).filter(v=>v!=null);
   const lo=starts.length?Math.min(...starts):null,hi=ends.length?Math.max(...ends):null,left=hi!=null?Math.max(0,Math.ceil((hi-today)/DAY)):0;
   const warn=tone("warn"),bad=tone("bad");
+  const lagTop=items.reduce((t,x)=>num((x.a||{}).lagDays)>num((t&&t.a||{}).lagDays)?x:t,null),maxLag=lagTop?num(lagTop.a.lagDays):0,lagName=lagTop?String(lagTop.name||""):"";
   // Total tonnage to mount / to fabricate: the plan of the rows in tonnes whose name says «монтаж» / «изготов».
   const isT=u=>/^(т|тн|тонн[аы]?)\.?$/i.test(String(u||"").trim());
   const tons=re=>{const r=items.filter(x=>!x.service&&isT(x.unit)&&re.test(String(x.name||""))&&num((x.a||{}).plan)>0);return{n:r.length,t:r.reduce((s,x)=>s+num(x.a.plan),0),f:r.reduce((s,x)=>s+num(x.a.fact),0)}};
   const r2=x=>nfmt(Math.round(x*100)/100),ton=(label,v,done)=>v.t>0?m(label,r2(v.t)+" т",done+" "+r2(v.f)+" т · остаток "+r2(Math.max(0,v.t-v.f))+" т"):"";
   const mount=tons(/монтаж/i),fab=tons(/изготов/i);
   return'<div class="sx-sum">'+ton("Общий тоннаж к монтажу",mount,"смонтировано")+ton("Общий тоннаж к изготовлению",fab,"изготовлено")+m("По графику",String(tone("good")),done?"выполнено: "+done:"","good")+
-   m("Риск / отставание",String(warn+bad),bad?bad+" с отставанием":warn?warn+" в зоне риска":"отклонений нет",warn+bad?"bad":"")+
+   m("Отставание, дней",maxLag>0?maxLag+" дн.":"0",maxLag>0?"наибольшее"+(lagName?": "+lagName:""):"отставания нет",maxLag>0?"bad":"")+
    m("Общий период",lo!=null&&hi!=null?Math.floor((hi-lo)/DAY)+1+" дн.":"—",lo!=null&&hi!=null?fmtMs(lo)+" — "+fmtMs(hi):"")+m("До общего срока",hi==null?"—":left?left+" дн.":"срок наступил",hi!=null?"на "+fmtMs(today):"")+'</div>'
  }
  const safe=v=>JSON.stringify(v).replace(/</g,"\\u003c").replace(/\u2028/g,"\\u2028").replace(/\u2029/g,"\\u2029");
