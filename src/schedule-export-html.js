@@ -110,7 +110,7 @@
    const label=w<7?"":x.service?(a.completed?"выполнено":""):(a.plan>0?pct(a.factPct):"");
    const fc=false&&!x.service&&a.forecastMs!=null&&a.forecastMs>x.end?'<div class="sx-g-fc" style="left:'+r.toFixed(3)+'%;width:'+Math.max(0,pos(a.forecastMs+DAY)-r).toFixed(3)+'%" title="Прогноз окончания '+esc(fmtMs(a.forecastMs))+'"><i></i></div>':"";
    const tip=x.name+": "+fmtMs(x.start)+" — "+fmtMs(x.end)+(x.service?"":(a.plan>0?", выполнено "+pct(a.factPct):""));
-   return'<div class="sx-g-label"><b>'+esc((i+1)+". "+x.name)+'</b>'+(x.external?'<em class="sx-ext"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-5h6v5M9 10h.01M15 10h.01"/></svg><span>'+esc(x.executor||"Генподрядчик")+'</span></em>':"")+'<span>'+esc(x.service?"Услуга":(x.code||"—")+(x.code2?" · доп. шифр "+x.code2:""))+'</span><span>'+esc(fmtMs(x.start)+" — "+fmtMs(x.end))+'</span></div>'+
+   return'<div class="sx-g-label"><b>'+esc((i+1)+". "+x.name)+'</b>'+(x.external?'<em class="sx-ext"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-5h6v5M9 10h.01M15 10h.01"/></svg><span>'+esc(x.executor||"Генподрядчик")+'</span></em>':"")+'<span>'+esc(x.service?"Услуга":(x.code||"—")+(x.code2?" · "+x.code2:""))+'</span><span>'+esc(fmtMs(x.start)+" — "+fmtMs(x.end))+'</span></div>'+
     '<div class="sx-g-track'+(x.external?' ext':'')+' tone-'+esc(a.tone||"neutral")+'">'+grid+todayLine+
     '<div class="sx-g-bar" style="left:'+l.toFixed(3)+'%;width:'+w.toFixed(3)+'%" title="'+esc(tip)+'"><div class="sx-g-fact" style="width:'+fill.toFixed(2)+'%"></div><em>'+esc(label)+'</em></div>'+fc+'</div>'
   }).join("");
@@ -121,7 +121,7 @@
   const head='<tr><th>№</th><th>Вид работы</th><th>Шифр</th><th>Срок</th><th>План</th><th>Выполнено</th><th>Осталось</th><th>План на сегодня</th><th>Отклонение</th><th>Нужно в день</th><th>Прогноз окончания</th><th>Статус</th></tr>';
   const rows=items.map((x,i)=>{
    const a=x.a||{},days=x.start!=null&&x.end!=null&&x.end>=x.start?Math.floor((x.end-x.start)/DAY)+1:0;
-   const base='<td class="n">'+(i+1)+'</td><td><b>'+esc(x.name)+'</b>'+(x.external?'<em class="sx-ext"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-5h6v5M9 10h.01M15 10h.01"/></svg><span>'+esc(x.executor||"Генподрядчик")+'</span></em>':"")+(a.note?'<small>'+esc(a.note)+'</small>':"")+(x.comment?'<div class="sx-rc"><b>Комментарий:</b> '+esc(x.comment)+'</div>':"")+'</td><td class="cd">'+esc(x.service?"Услуга":(x.code||"—"))+(!x.service&&x.code2?'<small>доп. шифр '+esc(x.code2)+'</small>':"")+'</td>'+
+   const base='<td class="n">'+(i+1)+'</td><td><b>'+esc(x.name)+'</b>'+(x.external?'<em class="sx-ext"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-5h6v5M9 10h.01M15 10h.01"/></svg><span>'+esc(x.executor||"Генподрядчик")+'</span></em>':"")+(a.note?'<small>'+esc(a.note)+'</small>':"")+(x.comment?'<div class="sx-rc"><b>Комментарий:</b> '+esc(x.comment)+'</div>':"")+'</td><td class="cd">'+esc(x.service?"Услуга":(x.code||"—"))+(!x.service&&x.code2?'<small>'+esc(x.code2)+'</small>':"")+'</td>'+
     '<td class="c">'+esc(fmtMs(x.start))+' —<br>'+esc(fmtMs(x.end))+(days?'<small>'+days+' дн.</small>':"")+'</td>';
    const st='<td><span class="sx-st">'+esc(a.status||"—")+'</span></td>';
    if(x.service)return'<tr class="tone-'+esc(a.tone||"neutral")+'">'+base+'<td colspan="7">'+(a.completed?"Выполнено"+(a.doneDate?" "+esc(fmtIso(a.doneDate)):""):"Не выполнено")+'</td>'+st+'</tr>';
@@ -233,7 +233,7 @@
   const items=o.items||[],today=o.today,iso=ms=>ms==null?"":new Date(ms).toISOString().slice(0,10);
   const r2=v=>{const n=Number(v);return Number.isFinite(n)?Math.round(n*100)/100:null},r1=v=>{const n=Number(v);return Number.isFinite(n)?Math.round(n*10)/10:null};
   const ours=String(company.name||"").trim()||"Наша организация";
-  const rowOf=(x,n)=>{const a=x.a||{};return{n,name:x.name,org:x.external?(x.executor||"Генподрядчик"):ours,code:(x.code||"")+(x.code2?(x.code?"\n":"")+"доп. шифр "+x.code2:""),start:iso(x.start),end:iso(x.end),unit:x.service?"услуга":(a.unit||x.unit||""),
+  const rowOf=(x,n)=>{const a=x.a||{};return{n,name:x.name,org:x.external?(x.executor||"Генподрядчик"):ours,code:(x.code||"")+(x.code2?(x.code?"\n":"")+x.code2:""),start:iso(x.start),end:iso(x.end),unit:x.service?"услуга":(a.unit||x.unit||""),
    plan:a.plan>0?r2(a.plan):null,fact:a.plan>0?r2(a.fact):null,remain:a.plan>0?r2(a.remain):null,pct:a.plan>0?r1(a.factPct):null,status:x.service?(a.completed?"Выполнено":"Не выполнено"):""}};
   const all=items.map((x,i)=>({x,n:i+1})),fab=all.filter(({x})=>/изготов/i.test(x.name||"")),mount=all.filter(({x})=>!/изготов/i.test(x.name||""));
   const object=o.object||{},name=String(object.short_name||object.name||"Объект").trim();
