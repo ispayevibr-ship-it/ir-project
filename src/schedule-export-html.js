@@ -87,7 +87,8 @@
 
  // The months of the chart: from the first of the month of the earliest start to the end of the month of the latest date.
  function range(items,today){
-  const ms=[];for(const x of items){ms.push(x.start,x.end);if(x.a&&x.a.forecastMs!=null&&x.a.forecastMs>x.end)ms.push(x.a.forecastMs)}
+  // прогноз окончания на диаграмме не рисуется (инженер 01.12.2026 «не выводи так в графике прогноз окончания»), он — в таблице
+  const ms=[];for(const x of items)ms.push(x.start,x.end);
   const lo0=Math.min(...ms),hi0=Math.max(...ms,today>=Math.min(...ms)?Math.min(today,Math.max(...ms)+92*DAY):-Infinity);
   const a=new Date(lo0),b=new Date(hi0);
   const lo=Date.UTC(a.getUTCFullYear(),a.getUTCMonth(),1),hi=Date.UTC(b.getUTCFullYear(),b.getUTCMonth()+1,1);
@@ -107,7 +108,7 @@
    const a=x.a||{},l=pos(x.start),r=pos(x.end+DAY),w=Math.max(.4,r-l);
    const fill=x.service?(a.completed?100:0):num(a.factPct);
    const label=w<7?"":x.service?(a.completed?"выполнено":""):(a.plan>0?pct(a.factPct):"");
-   const fc=!x.service&&a.forecastMs!=null&&a.forecastMs>x.end?'<div class="sx-g-fc" style="left:'+r.toFixed(3)+'%;width:'+Math.max(0,pos(a.forecastMs+DAY)-r).toFixed(3)+'%" title="Прогноз окончания '+esc(fmtMs(a.forecastMs))+'"><i></i></div>':"";
+   const fc=false&&!x.service&&a.forecastMs!=null&&a.forecastMs>x.end?'<div class="sx-g-fc" style="left:'+r.toFixed(3)+'%;width:'+Math.max(0,pos(a.forecastMs+DAY)-r).toFixed(3)+'%" title="Прогноз окончания '+esc(fmtMs(a.forecastMs))+'"><i></i></div>':"";
    const tip=x.name+": "+fmtMs(x.start)+" — "+fmtMs(x.end)+(x.service?"":(a.plan>0?", выполнено "+pct(a.factPct):""));
    return'<div class="sx-g-label"><b>'+esc((i+1)+". "+x.name)+'</b>'+(x.external?'<em class="sx-ext"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-5h6v5M9 10h.01M15 10h.01"/></svg><span>'+esc(x.executor||"Генподрядчик")+'</span></em>':"")+'<span>'+esc(x.service?"Услуга":(x.code||"—"))+'</span><span>'+esc(fmtMs(x.start)+" — "+fmtMs(x.end))+'</span></div>'+
     '<div class="sx-g-track'+(x.external?' ext':'')+' tone-'+esc(a.tone||"neutral")+'">'+grid+todayLine+
