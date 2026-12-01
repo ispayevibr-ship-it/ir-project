@@ -70,6 +70,7 @@
   ".sx-ext{display:flex;align-items:center;gap:6px;width:fit-content;max-width:100%;margin-top:4px;padding:3px 9px 3px 6px;border-radius:6px;border-left:3px solid #e08a1e;background:#fff7ec;color:#6f4210;font-style:normal;font-size:11px;font-weight:600;line-height:1.3}.sx-ext svg{flex:0 0 auto;width:14px;height:14px;color:#d27d14}.sx-ext span{min-width:0;overflow-wrap:anywhere}.sx-ext i{display:block;font-style:normal;font-size:8.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#b47328}html.ir-dark .sx-ext{background:#3a2814;color:#ffd9a6;border-left-color:#f0a040}html.ir-dark .sx-ext i,html.ir-dark .sx-ext svg{color:#f0a040}",
   ".sx-g-track.ext .sx-g-bar{background:repeating-linear-gradient(135deg,var(--plan) 0 6px,transparent 6px 10px);border-style:dashed}",
   ".sx-empty{padding:30px;text-align:center;color:var(--muted)}",
+  ".sx-sign{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 18px;font-size:13px}.sx-sign i{font-style:normal;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.4px}.sx-sign b{font-weight:700}.sx-sign .ln{flex:1 1 140px;max-width:220px;border-bottom:1px solid var(--muted);height:18px}",
   ".sx-foot{max-width:1280px;margin:0 auto;padding:0 20px 24px;color:var(--muted);font-size:11px;text-align:right}",
   "@media(max-width:820px){.sx-sum{grid-template-columns:repeat(2,minmax(0,1fr))}.sx-g{grid-template-columns:42% 1fr}main{padding:12px 8px}.sx-card{padding:10px}.sx-top-in{flex-wrap:wrap;gap:9px;padding:7px 10px}.sx-logo{max-height:26px;max-width:90px}.sx-name{flex-basis:calc(100% - 140px)}.sx-date{order:3;padding:5px 11px;font-size:12px}.sx-lang{margin-left:auto}}",
   "@media print{@page{size:A4 landscape;margin:8mm}html,body,html.ir-dark,html.ir-dark body{background:#fff!important}.sx-top{position:static;box-shadow:none}.sx-btn{display:none!important}main{max-width:none;padding:0}.sx-card,.sx-m{box-shadow:none;break-inside:avoid}.sx-tw{overflow:visible}tr{break-inside:avoid}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}"
@@ -162,6 +163,25 @@
  }
  const safe=v=>JSON.stringify(v).replace(/</g,"\\u003c").replace(/\u2028/g,"\\u2028").replace(/\u2029/g,"\\u2029");
  // o: {object, items:[{name, code, unit, start, end (ms, UTC midnight), service, a (the page's analysis)}], today (ms), company:{logo,name}, kk}
+ // кто выгрузил (инженер 01.12.2026 «кто выгружает фио и должность ставить надо»)
+ function signHtml(s){const fio=String(s&&s.fio||"").trim(),pos=String(s&&s.position||"").trim();if(!fio&&!pos)return"";
+  return'<section class="sx-card sx-sign"><i>Выгрузил</i>'+(pos?'<b>'+esc(pos)+'</b>':"")+'<span class="ln"></span>'+(fio?'<b>'+esc(fio)+'</b>':"")+'</section>'}
+ const SIGN_KEY="ir-schedule-signer";
+ function askSigner(){return new Promise(done=>{
+  let saved={};try{saved=JSON.parse(localStorage.getItem(SIGN_KEY)||"{}")||{}}catch{}
+  let label="";try{label=localStorage.getItem("ir-account-label")||""}catch{}
+  const parts=label&&label!=="Войти"?label.split(" · "):[];
+  const fio0=saved.fio||parts[0]||"",pos0=saved.position||parts[1]||"";
+  const d=document.createElement("dialog");d.className="schedule-dialog";
+  d.innerHTML='<form method="dialog" style="min-width:min(420px,86vw)"><div class="form-heading"><div><h2>Кто выгружает</h2><p class="form-subtitle">ФИО и должность будут указаны в выгруженном графике</p></div></div>'+
+   '<label>ФИО<input type="text" name="fio" required placeholder="Например, Иванов И. И."></label><label>Должность<input type="text" name="position" required placeholder="Например, Инженер ПТО"></label>'+
+   '<div class="actions"><button type="button" data-x>Отмена</button><button type="submit" class="primary">Выгрузить</button></div></form>';
+  document.body.appendChild(d);const f=d.querySelector("form");f.elements.fio.value=fio0;f.elements.position.value=pos0;
+  const end=v=>{try{d.close()}catch{}d.remove();done(v)};
+  d.querySelector("[data-x]").onclick=()=>end(null);d.addEventListener("cancel",ev=>{ev.preventDefault();end(null)});
+  f.onsubmit=ev=>{ev.preventDefault();const v={fio:f.elements.fio.value.replace(/\s+/g," ").trim(),position:f.elements.position.value.replace(/\s+/g," ").trim()};
+   try{localStorage.setItem(SIGN_KEY,JSON.stringify(v))}catch{}end(v)};
+  d.showModal();(fio0?f.elements.position:f.elements.fio).focus()})}
  function build(o){
   const nonce=btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
   const object=o.object||{},objectName=String(object.name||object.short_name||"Объект"),shortName=String(object.short_name||object.name||"Объект").trim();
@@ -175,7 +195,7 @@
    '<button type="button" class="sx-btn" id="ir-export-theme" title="Тёмная тема" aria-label="Тёмная тема" aria-pressed="false">'+MOON+'</button></div></header>';
   const note=String(o.comment||"").trim(),noteHtml=note?'<section class="sx-card sx-note"><h2>Комментарий к графику</h2><div class="sx-note-t">'+esc(note)+'</div></section>':"";
   const content=items.length?summaries(items,today,company.name)+noteHtml+gantt(items,today)+table(items):noteHtml+'<section class="sx-card"><div class="sx-empty">График работ пока не заполнен</div></section>';
-  const body=bar+'<main><h1>График работ</h1><p class="sx-sub">'+(company.name?esc(company.name)+" · ":"")+'План, факт, темп выполнения и прогноз по срокам на '+esc(dateText)+'г.</p>'+content+'</main>'+
+  const body=bar+'<main><h1>График работ</h1><p class="sx-sub">'+(company.name?esc(company.name)+" · ":"")+'План, факт, темп выполнения и прогноз по срокам на '+esc(dateText)+'г.</p>'+content+signHtml(o.signer)+'</main>'+
    '<div class="sx-foot"><span>Выгружено из IR Project</span> <span>'+esc(new Date().toLocaleString("ru-RU"))+'</span> · <span>Только для просмотра</span></div>';
   const scripts='<script nonce="'+nonce+'">(function(){var b=document.getElementById("ir-export-theme"),k='+JSON.stringify(THEME_KEY)+',moon='+JSON.stringify(MOON)+',sun='+JSON.stringify(SUN)+';'+
    'function paint(d){document.documentElement.classList.toggle("ir-dark",d);document.documentElement.classList.remove("ir-dark-wait");b.innerHTML=d?sun:moon;b.title=d?"Светлая тема":"Тёмная тема";b.setAttribute("aria-label",b.title);b.setAttribute("aria-pressed",String(d))}'+
@@ -193,10 +213,11 @@
  }
  const fileSafe=s=>String(s||"").replace(/[\\/:*?"<>|\u0000-\u001f]+/g," ").replace(/\s+/g," ").trim().slice(0,120);
  async function save(o){
+  const signer=o.signer||await askSigner();if(!signer)return null;
   const company=await companyLogo();
   const kk=window.irReportKk&&typeof window.irReportKk.runtime==="function"?window.irReportKk:null;
   const today=o.today??(()=>{const d=new Date();return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())})();
-  const html=build({...o,today,company,kk});
+  const html=build({...o,today,company,kk,signer});
   const object=o.object||{},name=fileSafe(object.short_name||object.name||"Объект");
   const fileName=["График работ",fileSafe(company.name||""),name].map(x=>x.replace(/[.\s]+$/,"")).filter(Boolean).join(". ")+".html";
   const result=await irProject.reportExport.html(html,fileName);
