@@ -113,3 +113,6 @@ console.log("Chat with Claude: panel, channels and hot files OK");
 // One loading sign over the 3D: the stand-in «Подготавливаем 3D…» is not shown under the card of the scheme (01.12.2026)
 {const fs=require("node:fs"),css=fs.readFileSync(require("node:path").join(__dirname,"../src/scheme-page.css"),"utf8"),all=fs.readFileSync(require("node:path").join(__dirname,"../src/ir-styles.css"),"utf8");
  for(const t of [css,all])if(!t.includes("body:has(.ir-scheme-loading) .ir-three-loading:not(.ir-three-error){visibility:hidden}"))throw Error("3D stand-in shown under the loading card");}
+// One card: an older build of the scheme shows no «Перестроение» while a newer opening shows its card (01.12.2026)
+{const fs=require("node:fs"),p=require("node:path");for(const f of ["src/scheme-page.js","src/ir-runtime.js"]){const t=fs.readFileSync(p.join(__dirname,"..",f),"utf8");
+ if(!t.includes('if(!box||!(share<1)||document.getElementById("irSchemeLoading")){bar?.remove();return}'))throw Error("two loading cards: "+f)}}

@@ -105,7 +105,9 @@ window.irSchemePage=async function(objectId,opts){
  let opened=false;
  const rebuildBar=(share,what)=>{
   const box=document.getElementById("schemeCanvas");let bar=box?box.querySelector(".ir-scheme-rebuild"):null;
-  if(!box||!(share<1)){bar?.remove();return}
+  // (one card at a time: while a newer opening of the scheme shows its card — the data changed under a build, the page
+  // began again — this older build shows none; the engineer 01.12.2026 two cards «Загрузка» and «Перестроение»: «кашу сделал»)
+  if(!box||!(share<1)||document.getElementById("irSchemeLoading")){bar?.remove();return}
   if(!bar){bar=document.createElement("div");bar.className="ir-scheme-rebuild";bar.setAttribute("role","status");bar.innerHTML=irSchemeLoading.cardHtml("Перестроение 3D-схемы","Построение модели");box.appendChild(bar)}
   irSchemeLoading.setBar(bar,share,what)
  };
