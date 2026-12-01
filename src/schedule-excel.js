@@ -33,19 +33,20 @@ const num=v=>{const n=Number(v);return Number.isFinite(n)?n:null};
 const serial=iso=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso||""));if(!m)return null;return Date.UTC(+m[1],+m[2]-1,+m[3])/864e5+25569};
 
 // стили (номера — порядок cellXfs ниже)
-const S={title:1,sub:2,head:3,text:4,number:5,date:6,pct:7,section:8,totalLabel:9,totalNum:10,center:11,sign:12,signName:13};
+const S={dayHead:14,dayWeekend:15,dayToday:16,dEmpty:17,dPlan:18,dGood:19,dWarn:20,dBad:21,dTodayCol:22,month:23,title:1,sub:2,head:3,text:4,number:5,date:6,pct:7,section:8,totalLabel:9,totalNum:10,center:11,sign:12,signName:13};
 const STYLES='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+
  '<numFmts count="3"><numFmt numFmtId="164" formatCode="#,##0.00"/><numFmt numFmtId="165" formatCode="dd.mm.yyyy"/><numFmt numFmtId="166" formatCode="0.0&quot;%&quot;"/></numFmts>'+
- '<fonts count="6"><font><sz val="10"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="14"/><color rgb="FF18364B"/><name val="Calibri"/><family val="2"/></font>'+
+ '<fonts count="8"><font><sz val="10"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="14"/><color rgb="FF18364B"/><name val="Calibri"/><family val="2"/></font>'+
  '<font><i/><sz val="10"/><color rgb="FF5D7282"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="10"/><color rgb="FF18364B"/><name val="Calibri"/><family val="2"/></font>'+
- '<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="10"/><name val="Calibri"/><family val="2"/></font></fonts>'+
- '<fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'+
+ '<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="10"/><name val="Calibri"/><family val="2"/></font><font><sz val="8"/><color rgb="FF5D7282"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="8"/><color rgb="FFFFFFFF"/><name val="Calibri"/><family val="2"/></font></fonts>'+
+ '<fills count="12"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'+
  '<fill><patternFill patternType="solid"><fgColor rgb="FFE8F0F7"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FF2C5F8A"/></patternFill></fill>'+
- '<fill><patternFill patternType="solid"><fgColor rgb="FFF4F7FA"/></patternFill></fill></fills>'+
- '<borders count="3"><border><left/><right/><top/><bottom/><diagonal/></border>'+
+ '<fill><patternFill patternType="solid"><fgColor rgb="FFF4F7FA"/></patternFill></fill>'+
+ '<fill><patternFill patternType="solid"><fgColor rgb="FFC9DCF0"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FF43A047"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF0A030"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE05545"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFE1E1"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE9EDF1"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD64545"/></patternFill></fill></fills>'+
+ '<borders count="4"><border><left/><right/><top/><bottom/><diagonal/></border>'+
  '<border><left style="thin"><color rgb="FFC9D6E2"/></left><right style="thin"><color rgb="FFC9D6E2"/></right><top style="thin"><color rgb="FFC9D6E2"/></top><bottom style="thin"><color rgb="FFC9D6E2"/></bottom><diagonal/></border>'+
- '<border><left/><right/><top/><bottom style="thin"><color rgb="FF5D7282"/></bottom><diagonal/></border></borders>'+
- '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="14">'+
+ '<border><left/><right/><top/><bottom style="thin"><color rgb="FF5D7282"/></bottom><diagonal/></border><border><left style="thin"><color rgb="FFE1E7ED"/></left><right style="thin"><color rgb="FFE1E7ED"/></right><top style="thin"><color rgb="FFE1E7ED"/></top><bottom style="thin"><color rgb="FFE1E7ED"/></bottom><diagonal/></border></borders>'+
+ '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="24">'+
  '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'+
  '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>'+
  '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>'+
@@ -60,10 +61,11 @@ const STYLES='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet
  '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>'+
  '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>'+
  '<xf numFmtId="0" fontId="5" fillId="0" borderId="2" xfId="0" applyFont="1" applyBorder="1"/>'+
- '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+ ''+
+ '<xf numFmtId="0" fontId="6" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="6" fillId="10" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="7" fillId="11" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1"></xf><xf numFmtId="0" fontId="0" fillId="5" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1"></xf><xf numFmtId="0" fontId="0" fillId="6" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1"></xf><xf numFmtId="0" fontId="0" fillId="7" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1"></xf><xf numFmtId="0" fontId="0" fillId="8" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1"></xf><xf numFmtId="0" fontId="0" fillId="9" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1"></xf><xf numFmtId="0" fontId="3" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
 
 const HEAD=["№","Вид работы","Организация","Шифр","Дата начала","Дата окончания","Ед.","План","Выполнено","Остаток","Выполнено, %"];
-const WIDTH=[5,40,30,12,13,15,8,13,13,13,13];
+const WIDTH=[5,34,30,16,12,14,6,11,11,11,12];
 
 // model: {title, subtitle, sections:[{title, rows:[{n,name,org,code,start,end,unit,plan,fact,remain,pct,status}]}], signer:{fio,position}}
 function sheetXml(m){
@@ -72,19 +74,42 @@ function sheetXml(m){
   return typeof v==="number"?'<c r="'+ref+'" s="'+(s||0)+'"><v>'+v+'</v></c>':'<c r="'+ref+'" s="'+(s||0)+'" t="inlineStr"><is><t xml:space="preserve">'+x(v)+'</t></is></c>'};
  const row=(cells,h)=>{rows.push('<row r="'+(r+1)+'"'+(h?' ht="'+h+'" customHeight="1"':"")+'>'+cells.join("")+'</row>');r++};
  const span=(a,b)=>merges.push(col(a)+(r+1)+":"+col(b)+(r+1));
+ // сетка по дням справа от таблицы (инженер 01.12.2026 «в экселе график построить в клетках, прям по дням»)
+ const all=(m.sections||[]).flatMap(sc=>sc.rows||[]),ss=all.map(it=>serial(it.start)).filter(v=>v!=null),ee=all.map(it=>serial(it.end)).filter(v=>v!=null);
+ const d0=ss.length?Math.min(...ss):null,d1=ee.length?Math.max(...ee):null,today=serial(m.today);
+  // столбцы по неделям месяца: 1–7, 8–15, 16–23, 24–конец (инженер 01.12.2026 «по неделям 1-7, 8-15 … а то длинная слишком»)
+ const days=[];if(d0!=null&&d1!=null&&d1>=d0&&d1-d0<=3700){let v=d0;while(v<=d1){const d=new Date((v-25569)*864e5),y=d.getUTCFullYear(),mo=d.getUTCMonth(),dd=d.getUTCDate(),dim=new Date(Date.UTC(y,mo+1,0)).getUTCDate();
+  const lo=dd<=7?1:dd<=15?8:dd<=23?16:24,hi=lo===1?7:lo===8?15:lo===16?23:dim,a=v-(dd-lo),b=a+(hi-lo);days.push({a,b,label:lo+"–"+hi});v=b+1}}
+ const C0=11,last=C0+days.length-1;
+ const dayOf=v=>new Date((v-25569)*864e5),MON=["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"];
+ const toneSt={good:S.dGood,warn:S.dWarn,bad:S.dBad};
  span(0,10);row([cell(0,m.title,S.title)],22);
  if(m.subtitle){span(0,10);row([cell(0,m.subtitle,S.sub)])}
  r++;
  for(const sec of m.sections||[]){
-  span(0,10);row([cell(0,sec.title,S.section),...[1,2,3,4,5,6,7,8,9,10].map(i=>cell(i,"",S.section))],20);
-  row(HEAD.map((h,i)=>cell(i,h,S.head)),30);
+  const L=days.length?last:10;span(0,L);row([cell(0,sec.title,S.section),...Array.from({length:L},(_,i)=>cell(i+1,"",S.section))],20);
+  if(!days.length)row(HEAD.map((h,i)=>cell(i,h,S.head)),30);
+  else{
+   HEAD.forEach((_,i)=>merges.push(col(i)+(r+1)+":"+col(i)+(r+2)));
+   const mon=[];for(let i=0;i<days.length;i++){const d=dayOf(days[i].a),k=d.getUTCFullYear()*12+d.getUTCMonth();if(!mon.length||mon[mon.length-1].k!==k)mon.push({k,a:i,b:i,t:MON[d.getUTCMonth()]+" "+d.getUTCFullYear()});else mon[mon.length-1].b=i}
+   mon.forEach(q=>{if(q.b>q.a)merges.push(col(C0+q.a)+(r+1)+":"+col(C0+q.b)+(r+1))});
+   row([...HEAD.map((h,i)=>cell(i,h,S.head)),...days.map((v,i)=>{const q=mon.find(z=>z.a===i);return cell(C0+i,q?(q.b-q.a>=1?q.t:MON[dayOf(v.a).getUTCMonth()].slice(0,3)+"."):"",S.month)})],18);
+   row([...HEAD.map((_,i)=>cell(i,"",S.head)),...days.map((v,i)=>cell(C0+i,v.label,today!=null&&today>=v.a&&today<=v.b?S.dayToday:S.dayHead))],16);
+  }
   const tons={plan:0,fact:0,remain:0,n:0};
+  // клетки строки: плановые дни — голубые, выполненная доля от начала — цветом состояния, сегодня — розовый столбец
+  const grid=it=>{if(!days.length)return[];const a=serial(it.start),b=serial(it.end),service=it.unit==="услуга";
+   const len=a!=null&&b!=null&&b>=a?b-a+1:0,p=service?(it.status==="Выполнено"?100:0):Math.max(0,Math.min(100,num(it.pct)||0)),done=len?Math.round(p/100*len):0;
+   const st=toneSt[it.tone]||(p>0?S.dGood:S.dPlan);
+   // неделя в сроке, если пересекается с ним; выполнена, если больше её половины в пределах выполненных дней
+   return days.map((w,i)=>{const lo=Math.max(w.a,a),hi=Math.min(w.b,b),inPlan=len&&hi>=lo,cut=a+done-1,doneN=inPlan?Math.max(0,Math.min(hi,cut)-lo+1):0;
+    return cell(C0+i,"",inPlan?(doneN*2>=hi-lo+1&&doneN>0?st:S.dPlan):(today!=null&&today>=w.a&&today<=w.b?S.dTodayCol:S.dEmpty))})};
   for(const it of sec.rows||[]){
    const service=it.unit==="услуга";
    row([cell(0,it.n,S.center),cell(1,it.name,S.text),cell(2,it.org,S.text),cell(3,it.code||"—",S.center),
     cell(4,serial(it.start)??"—",serial(it.start)==null?S.center:S.date),cell(5,serial(it.end)??"—",serial(it.end)==null?S.center:S.date),cell(6,it.unit,S.center),
     service?cell(7,"",S.number):cell(7,num(it.plan),S.number),service?cell(8,"",S.number):cell(8,num(it.fact),S.number),service?cell(9,"",S.number):cell(9,num(it.remain),S.number),
-    service?cell(10,it.status||"",S.center):cell(10,num(it.pct),S.pct)]);
+    service?cell(10,it.status||"",S.center):cell(10,num(it.pct),S.pct),...grid(it)]);
    if(!service&&/^т\.?$/i.test(String(it.unit||"").trim())){tons.plan+=num(it.plan)||0;tons.fact+=num(it.fact)||0;tons.remain+=num(it.remain)||0;tons.n++}
   }
   if(tons.n){const round=v=>Math.round(v*100)/100;span(0,6);
@@ -92,12 +117,14 @@ function sheetXml(m){
     cell(10,tons.plan>0?Math.round(tons.fact/tons.plan*1000)/10:null,S.pct)])}
   r++
  }
+ if(days.length){r++;row([cell(1,"Обозначения:",S.sign),cell(C0,"",S.dPlan),cell(C0+1,"плановый срок",S.sign)]);row([cell(C0,"",S.dGood),cell(C0+1,"выполнено — по графику или раньше",S.sign)]);
+  row([cell(C0,"",S.dWarn),cell(C0+1,"есть риск",S.sign)]);row([cell(C0,"",S.dBad),cell(C0+1,"отставание / срок истёк",S.sign)]);if(today!=null&&today>=d0&&today<=d1)row([cell(C0,"",S.dayToday),cell(C0+1,"текущая неделя",S.sign)])}
  const s=m.signer||{};
  if(s.fio||s.position){r++;row([cell(1,"Выгрузил:",S.sign)]);row([cell(1,s.position||"",S.signName),cell(2,"",S.signName),cell(3,s.fio||"",S.signName),cell(4,"",S.signName),cell(5,"",S.signName)]);
   merges.push("D"+r+":F"+r);row([cell(1,"должность",S.sign),cell(2,"подпись",S.sign),cell(3,"ФИО",S.sign)])}
  return'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'+
-  '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" zoomScale="100"/></sheetViews><sheetFormatPr defaultRowHeight="15"/>'+
-  '<cols>'+WIDTH.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join("")+'</cols>'+
+  (days.length?'<sheetViews><sheetView workbookViewId="0" zoomScale="90"><pane xSplit="2" topLeftCell="C1" activePane="topRight" state="frozen"/></sheetView></sheetViews>':'<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" zoomScale="100"/></sheetViews>')+'<sheetFormatPr defaultRowHeight="15"/>'+
+  '<cols>'+WIDTH.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join("")+(days.length?'<col min="'+(C0+1)+'" max="'+(last+1)+'" width="5.6" customWidth="1"/>':"")+'</cols>'+
   '<sheetData>'+rows.join("")+'</sheetData>'+(merges.length?'<mergeCells count="'+merges.length+'">'+merges.map(a=>'<mergeCell ref="'+a+'"/>').join("")+'</mergeCells>':"")+
   '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>'
 }

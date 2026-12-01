@@ -234,11 +234,11 @@
   const r2=v=>{const n=Number(v);return Number.isFinite(n)?Math.round(n*100)/100:null},r1=v=>{const n=Number(v);return Number.isFinite(n)?Math.round(n*10)/10:null};
   const ours=String(company.name||"").trim()||"Наша организация";
   const rowOf=(x,n)=>{const a=x.a||{};return{n,name:x.name,org:x.external?(x.executor||"Генподрядчик"):ours,code:(x.code||"")+(x.code2?(x.code?"\n":"")+x.code2:""),start:iso(x.start),end:iso(x.end),unit:x.service?"услуга":(a.unit||x.unit||""),
-   plan:a.plan>0?r2(a.plan):null,fact:a.plan>0?r2(a.fact):null,remain:a.plan>0?r2(a.remain):null,pct:a.plan>0?r1(a.factPct):null,status:x.service?(a.completed?"Выполнено":"Не выполнено"):""}};
+   plan:a.plan>0?r2(a.plan):null,fact:a.plan>0?r2(a.fact):null,remain:a.plan>0?r2(a.remain):null,pct:a.plan>0?r1(a.factPct):null,status:x.service?(a.completed?"Выполнено":"Не выполнено"):"",tone:a.tone||""}};
   const all=items.map((x,i)=>({x,n:i+1})),fab=all.filter(({x})=>/изготов/i.test(x.name||"")),mount=all.filter(({x})=>!/изготов/i.test(x.name||""));
   const object=o.object||{},name=String(object.short_name||object.name||"Объект").trim();
   return{sheet:"График работ",title:"График работ — "+name,subtitle:[ours,String(object.address||"").trim(),"на "+fmtMs(today)+"г."].filter(Boolean).join(" · "),
-   sections:[mount.length?{title:"Монтаж",rows:mount.map(({x},i)=>rowOf(x,i+1))}:null,fab.length?{title:"Изготовление",rows:fab.map(({x},i)=>rowOf(x,mount.length+i+1))}:null].filter(Boolean),signer}
+   today:iso(today),sections:[mount.length?{title:"Монтаж",rows:mount.map(({x},i)=>rowOf(x,i+1))}:null,fab.length?{title:"Изготовление",rows:fab.map(({x},i)=>rowOf(x,mount.length+i+1))}:null].filter(Boolean),signer}
  }
  async function saveExcel(o){
   const signer=o.signer||await askSigner();if(!signer)return null;
