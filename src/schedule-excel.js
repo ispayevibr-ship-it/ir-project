@@ -33,6 +33,8 @@ const num=v=>{const n=Number(v);return Number.isFinite(n)?n:null};
 const serial=iso=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso||""));if(!m)return null;return Date.UTC(+m[1],+m[2]-1,+m[3])/864e5+25569};
 
 // стили (номера — порядок cellXfs ниже)
+// главный шифр жирным, доп. шифр под ним обычным (инженер 01.12.2026 «главный шифр жирным выдели»)
+const codeRuns=c=>{c=String(c||"");if(!c)return"—";const i=c.indexOf("\n");return i<0?[{t:c,b:1}]:[{t:c.slice(0,i),b:1},{t:c.slice(i),b:0}]};
 const S={dayHead:14,dayWeekend:15,dayToday:16,dEmpty:17,dPlan:18,dGood:19,dWarn:20,dBad:21,dTodayCol:22,month:23,title:1,sub:2,head:3,text:4,number:5,date:6,pct:7,section:8,totalLabel:9,totalNum:10,center:11,sign:12,signName:13};
 const STYLES='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+
  '<numFmts count="3"><numFmt numFmtId="164" formatCode="#,##0.00"/><numFmt numFmtId="165" formatCode="dd.mm.yyyy"/><numFmt numFmtId="166" formatCode="0.0&quot;%&quot;"/></numFmts>'+
@@ -71,12 +73,13 @@ const WIDTH=[5,34,30,16,12,14,6,11,11,11,12];
 function sheetXml(m){
  const rows=[],merges=[];let r=0;
  const cell=(c,v,s)=>{const ref=col(c)+(r+1);if(v==null||v==="")return s?'<c r="'+ref+'" s="'+s+'"/>':"";
+  if(Array.isArray(v))return'<c r="'+ref+'" s="'+(s||0)+'" t="inlineStr"><is>'+v.map(q=>'<r><rPr>'+(q.b?'<b/>':'')+'<sz val="10"/><color rgb="FF18364B"/><rFont val="Calibri"/><family val="2"/></rPr><t xml:space="preserve">'+x(q.t)+'</t></r>').join("")+'</is></c>';
   return typeof v==="number"?'<c r="'+ref+'" s="'+(s||0)+'"><v>'+v+'</v></c>':'<c r="'+ref+'" s="'+(s||0)+'" t="inlineStr"><is><t xml:space="preserve">'+x(v)+'</t></is></c>'};
  const row=(cells,h)=>{rows.push('<row r="'+(r+1)+'"'+(h?' ht="'+h+'" customHeight="1"':"")+'>'+cells.join("")+'</row>');r++};
  const span=(a,b)=>merges.push(col(a)+(r+1)+":"+col(b)+(r+1));
  // сетка по дням справа от таблицы (инженер 01.12.2026 «в экселе график построить в клетках, прям по дням»)
  const all=(m.sections||[]).flatMap(sc=>sc.rows||[]),ss=all.map(it=>serial(it.start)).filter(v=>v!=null),ee=all.map(it=>serial(it.end)).filter(v=>v!=null);
- const d0=ss.length?Math.min(...ss):null,d1=ee.length?Math.max(...ee):null,today=serial(m.today);
+ const d0=ss.length?Math.min(...ss):null,d1=ee.length?Math.max(...ee):null,today=null; // текущая неделя не выделяется (инженер 01.12.2026 «везде красный … не показывай сегодня»)
   // столбцы по неделям месяца: 1–7, 8–15, 16–23, 24–конец (инженер 01.12.2026 «по неделям 1-7, 8-15 … а то длинная слишком»)
  const days=[];if(d0!=null&&d1!=null&&d1>=d0&&d1-d0<=3700){let v=d0;while(v<=d1){const d=new Date((v-25569)*864e5),y=d.getUTCFullYear(),mo=d.getUTCMonth(),dd=d.getUTCDate(),dim=new Date(Date.UTC(y,mo+1,0)).getUTCDate();
   const lo=dd<=7?1:dd<=15?8:dd<=23?16:24,hi=lo===1?7:lo===8?15:lo===16?23:dim,a=v-(dd-lo),b=a+(hi-lo);days.push({a,b,label:lo+"–"+hi});v=b+1}}
@@ -106,7 +109,7 @@ function sheetXml(m){
     return cell(C0+i,"",inPlan?(doneN*2>=hi-lo+1&&doneN>0?st:S.dPlan):(today!=null&&today>=w.a&&today<=w.b?S.dTodayCol:S.dEmpty))})};
   for(const it of sec.rows||[]){
    const service=it.unit==="услуга";
-   row([cell(0,it.n,S.center),cell(1,it.name,S.text),cell(2,it.org,S.text),cell(3,it.code||"—",S.center),
+   row([cell(0,it.n,S.center),cell(1,it.name,S.text),cell(2,it.org,S.text),cell(3,codeRuns(it.code),S.center),
     cell(4,serial(it.start)??"—",serial(it.start)==null?S.center:S.date),cell(5,serial(it.end)??"—",serial(it.end)==null?S.center:S.date),cell(6,it.unit,S.center),
     service?cell(7,"",S.number):cell(7,num(it.plan),S.number),service?cell(8,"",S.number):cell(8,num(it.fact),S.number),service?cell(9,"",S.number):cell(9,num(it.remain),S.number),
     service?cell(10,it.status||"",S.center):cell(10,num(it.pct),S.pct),...grid(it)]);

@@ -1913,7 +1913,7 @@ html body #app :is(.acted-head,.penalties-head,.deliveries-head,.reports-titleba
 .schedule-chain>.schedule-row+.schedule-row-comment,.schedule-chain>.schedule-analysis{margin-left:54px}
 
 /* доп. шифр вида работ (инженер 01.12.2026 «доп шифр выводи если есть») */
-.schedule-row .schedule-code2{display:block;margin-top:2px;color:#5d7282;font-size:10.5px;font-weight:600}
+.schedule-row .schedule-code1{font-weight:800;color:#18364b}.schedule-row .schedule-code2{display:block;margin-top:2px;color:#5d7282;font-size:10.5px;font-weight:400}
 
 
 /* #42: src/select-ui.css */
