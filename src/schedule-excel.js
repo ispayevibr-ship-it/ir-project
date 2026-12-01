@@ -83,21 +83,25 @@ function sheetXml(m){
   // столбцы по неделям месяца: 1–7, 8–15, 16–23, 24–конец (инженер 01.12.2026 «по неделям 1-7, 8-15 … а то длинная слишком»)
  const days=[];if(d0!=null&&d1!=null&&d1>=d0&&d1-d0<=3700){let v=d0;while(v<=d1){const d=new Date((v-25569)*864e5),y=d.getUTCFullYear(),mo=d.getUTCMonth(),dd=d.getUTCDate(),dim=new Date(Date.UTC(y,mo+1,0)).getUTCDate();
   const lo=dd<=7?1:dd<=15?8:dd<=23?16:24,hi=lo===1?7:lo===8?15:lo===16?23:dim,a=v-(dd-lo),b=a+(hi-lo);days.push({a,b,label:lo+"–"+hi});v=b+1}}
- const C0=11,last=C0+days.length-1;
+ // внутри недели — узкие ячейки по дням (инженер 01.12.2026 «отрезки 1,2,3,4,5,6,7 небольшие ячейки»)
+ const cols=[];if(days.length)for(let v=days[0].a;v<=days[days.length-1].b;v++)cols.push(v);
+ const C0=11,last=C0+cols.length-1;
  const dayOf=v=>new Date((v-25569)*864e5),MON=["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"];
  const toneSt={good:S.dGood,warn:S.dWarn,bad:S.dBad};
  span(0,10);row([cell(0,m.title,S.title)],22);
  if(m.subtitle){span(0,10);row([cell(0,m.subtitle,S.sub)])}
  r++;
  for(const sec of m.sections||[]){
-  const L=days.length?last:10;span(0,L);row([cell(0,sec.title,S.section),...Array.from({length:L},(_,i)=>cell(i+1,"",S.section))],20);
+  const L=cols.length?last:10;span(0,L);row([cell(0,sec.title,S.section),...Array.from({length:L},(_,i)=>cell(i+1,"",S.section))],20);
   if(!days.length)row(HEAD.map((h,i)=>cell(i,h,S.head)),30);
   else{
-   HEAD.forEach((_,i)=>merges.push(col(i)+(r+1)+":"+col(i)+(r+2)));
-   const mon=[];for(let i=0;i<days.length;i++){const d=dayOf(days[i].a),k=d.getUTCFullYear()*12+d.getUTCMonth();if(!mon.length||mon[mon.length-1].k!==k)mon.push({k,a:i,b:i,t:MON[d.getUTCMonth()]+" "+d.getUTCFullYear()});else mon[mon.length-1].b=i}
+   HEAD.forEach((_,i)=>merges.push(col(i)+(r+1)+":"+col(i)+(r+3)));
+   const mon=[];for(let i=0;i<cols.length;i++){const d=dayOf(cols[i]),k=d.getUTCFullYear()*12+d.getUTCMonth();if(!mon.length||mon[mon.length-1].k!==k)mon.push({k,a:i,b:i,t:MON[d.getUTCMonth()]+" "+d.getUTCFullYear()});else mon[mon.length-1].b=i}
    mon.forEach(q=>{if(q.b>q.a)merges.push(col(C0+q.a)+(r+1)+":"+col(C0+q.b)+(r+1))});
-   row([...HEAD.map((h,i)=>cell(i,h,S.head)),...days.map((v,i)=>{const q=mon.find(z=>z.a===i);return cell(C0+i,q?(q.b-q.a>=1?q.t:MON[dayOf(v.a).getUTCMonth()].slice(0,3)+"."):"",S.month)})],18);
-   row([...HEAD.map((_,i)=>cell(i,"",S.head)),...days.map((v,i)=>cell(C0+i,v.label,today!=null&&today>=v.a&&today<=v.b?S.dayToday:S.dayHead))],16);
+   row([...HEAD.map((h,i)=>cell(i,h,S.head)),...cols.map((v,i)=>{const q=mon.find(z=>z.a===i);return cell(C0+i,q?(q.b-q.a>=6?q.t:MON[dayOf(v).getUTCMonth()].slice(0,3)+"."):"",S.month)})],18);
+   days.forEach(w=>{if(w.b>w.a)merges.push(col(C0+w.a-cols[0])+(r+1)+":"+col(C0+w.b-cols[0])+(r+1))});
+   row([...HEAD.map((_,i)=>cell(i,"",S.head)),...cols.map((v,i)=>{const w=days.find(z=>z.a===v);return cell(C0+i,w?w.label:"",S.dayHead)})],16);
+   row([...HEAD.map((_,i)=>cell(i,"",S.head)),...cols.map((v,i)=>cell(C0+i,dayOf(v).getUTCDate(),S.dayHead))],14);
   }
   const tons={plan:0,fact:0,remain:0,n:0};
   // клетки строки: плановые дни — голубые, выполненная доля от начала — цветом состояния, сегодня — розовый столбец
@@ -105,8 +109,7 @@ function sheetXml(m){
    const len=a!=null&&b!=null&&b>=a?b-a+1:0,p=service?(it.status==="Выполнено"?100:0):Math.max(0,Math.min(100,num(it.pct)||0)),done=len?Math.round(p/100*len):0;
    const st=toneSt[it.tone]||(p>0?S.dGood:S.dPlan);
    // неделя в сроке, если пересекается с ним; выполнена, если больше её половины в пределах выполненных дней
-   return days.map((w,i)=>{const lo=Math.max(w.a,a),hi=Math.min(w.b,b),inPlan=len&&hi>=lo,cut=a+done-1,doneN=inPlan?Math.max(0,Math.min(hi,cut)-lo+1):0;
-    return cell(C0+i,"",inPlan?(doneN*2>=hi-lo+1&&doneN>0?st:S.dPlan):(today!=null&&today>=w.a&&today<=w.b?S.dTodayCol:S.dEmpty))})};
+   return cols.map((v,i)=>cell(C0+i,"",len&&v>=a&&v<=b?(v<a+done?st:S.dPlan):S.dEmpty))};
   for(const it of sec.rows||[]){
    const service=it.unit==="услуга";
    row([cell(0,it.n,S.center),cell(1,it.name,S.text),cell(2,it.org,S.text),cell(3,codeRuns(it.code),S.center),
@@ -127,7 +130,7 @@ function sheetXml(m){
   merges.push("D"+r+":F"+r);row([cell(1,"должность",S.sign),cell(2,"подпись",S.sign),cell(3,"ФИО",S.sign)])}
  return'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'+
   (days.length?'<sheetViews><sheetView workbookViewId="0" zoomScale="90"><pane xSplit="2" topLeftCell="C1" activePane="topRight" state="frozen"/></sheetView></sheetViews>':'<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" zoomScale="100"/></sheetViews>')+'<sheetFormatPr defaultRowHeight="15"/>'+
-  '<cols>'+WIDTH.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join("")+(days.length?'<col min="'+(C0+1)+'" max="'+(last+1)+'" width="5.6" customWidth="1"/>':"")+'</cols>'+
+  '<cols>'+WIDTH.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join("")+(days.length?'<col min="'+(C0+1)+'" max="'+(last+1)+'" width="2.6" customWidth="1"/>':"")+'</cols>'+
   '<sheetData>'+rows.join("")+'</sheetData>'+(merges.length?'<mergeCells count="'+merges.length+'">'+merges.map(a=>'<mergeCell ref="'+a+'"/>').join("")+'</mergeCells>':"")+
   '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>'
 }
