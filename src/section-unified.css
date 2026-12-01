@@ -101,3 +101,17 @@ html body #app :is(.acted-head,.penalties-head,.deliveries-head,.reports-titleba
 .schedule-row .schedule-ext-badge i{font-size:9px}
 .schedule-ext-badge i{display:block;font-style:normal;font-size:9px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#b47328;margin-bottom:1px}
 .schedule-analysis-ext{border-left-style:dashed}
+
+/* compact analysis (engineer 01.12.2026 «чтобы не было кучи всего»): status and the fact bar always, tiles on «Подробнее» */
+.schedule-analysis{display:flex;flex-direction:column;padding:9px 12px 10px}
+.schedule-analysis-title{order:1;margin-bottom:6px;align-items:center}
+.schedule-analysis-title>div:first-child{min-width:0}
+.schedule-analysis-title>div:first-child span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.schedule-analysis-side{display:flex;align-items:center;gap:8px;flex:none}
+.schedule-analysis-more{height:24px;padding:0 10px;border:1px solid #d4dee6;border-radius:6px;background:#fff;color:#2c5f8a;font-size:10px;font-weight:600;cursor:pointer}
+.schedule-analysis-more:hover{background:#eef5fb;border-color:#a9c6df}
+.schedule-analysis-progress{order:2;margin-top:0}
+.schedule-analysis-progress-labels{font-size:10px;color:#5d7282}
+.schedule-analysis-metrics{order:3;display:none!important;margin-top:9px}
+.schedule-analysis.open .schedule-analysis-metrics{display:grid!important}
+.schedule-analysis-service .schedule-analysis-title{margin-bottom:0}
