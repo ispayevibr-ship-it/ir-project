@@ -19,8 +19,8 @@
  const routeValid=route=>typeof route==="string"&&route.length<350&&/^\/objects(?:\/object\/\d+(?:\/[a-z0-9_-]+)*)?$/i.test(route);
  const cleanRoute=route=>routeValid(route)?route:"/objects";
  // The montage scheme is not built at the start of the program (the engineer, 01.12.2026: «чтобы при открытие монтажная
- // схема сразу не загружалась», «пусть фоново может грузится, пока не нажму открыть»): its window reopens hidden and builds
- // in the background, shown when he opens the scheme; a tab left on it opens on its object.
+ // схема сразу не загружалась»; 1.12.348 built it in a hidden window — the loading came forward anyway, «опять грузится»,
+ // so his choice 01.12.2026: not built at all until he opens it): its window is not reopened, a tab left on it opens on its object.
  const isScheme=route=>/^\/objects\/object\/\d+\/scheme(?:\/|$)/i.test(String(route||""));
  const noScheme=route=>String(route).replace(/\/scheme(?:\/.*)?$/i,"");
  const newId=()=>String(Date.now().toString(36))+"-"+(++serial).toString(36);
@@ -814,7 +814,7 @@
  // again brought the scheme window forward with its loading over the page, the engineer 01.12.2026 «опять грузится»)
  const reloaded=(()=>{try{const was=sessionStorage.getItem("ir-shell-started")==="1";sessionStorage.setItem("ir-shell-started","1");return was}catch{return false}})();
  if(!isDetached&&reloaded)ownWrite(ownWas);
- else if(!isDetached){ownWrite({});if(fresh)setTimeout(()=>{for(const[r,v]of Object.entries(ownWas))if(routeValid(r)&&Date.now()-(Number(v?.at)||0)<RESTORE_MS)openWindow(r,isScheme(r))},1500)}
+ else if(!isDetached){ownWrite({});if(fresh)setTimeout(()=>{for(const[r,v]of Object.entries(ownWas))if(routeValid(r)&&!isScheme(r)&&Date.now()-(Number(v?.at)||0)<RESTORE_MS)openWindow(r)},1500)}
  if(routeValid(initialHash))createTab(initialHash,true);
  else if(!isDetached&&fresh&&Array.isArray(previous?.tabs)&&previous.tabs.length){
   for(const item of previous.tabs.slice(0,MAX_TABS))createTab(isScheme(item.route)?noScheme(item.route):item.route,false,item.id&&/^[a-z0-9-]{1,80}$/i.test(item.id)?item.id:null);
