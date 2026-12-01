@@ -32,7 +32,15 @@ const irSchemeLoading=(()=>{
   active={id,route,element};
   let shown=.02,closing=false;
   const current=()=>active?.id===id&&active.element===element;
-  const cancel=()=>{if(current()){element.remove();active=null}};
+  // (in the middle of the visible part of the 3D field, not of the window — the engineer 01.12.2026 «сюда в центр выведи»:
+  // in the window's middle it lay on the bar of the 3D buttons when the page was scrolled)
+  const place=()=>{if(!current()||element.classList.contains("full"))return;
+   const v=document.querySelector(".ir-three-viewport")||document.querySelector(".scheme-three-stage");if(!v)return;
+   const r=v.getBoundingClientRect(),t=Math.max(r.top,0),b=Math.min(r.bottom,innerHeight),l=Math.max(r.left,0),rr=Math.min(r.right,innerWidth);
+   if(b-t<120||rr-l<200){element.style.left="";element.style.top="";return}
+   element.style.left=Math.round((l+rr)/2)+"px";element.style.top=Math.round((t+b)/2)+"px"};
+  window.addEventListener("scroll",place,true);window.addEventListener("resize",place);
+  const cancel=()=>{if(current()){element.remove();active=null}window.removeEventListener("scroll",place,true);window.removeEventListener("resize",place)};
   return {
    cancel,paint,
    // Moves the bar (never back: a model begun again goes on from where the bar stands); false — no bar of this
@@ -40,7 +48,7 @@ const irSchemeLoading=(()=>{
    progress(share,what){
     if(!current()||closing)return false;
     const v=Number(share);if(Number.isFinite(v))shown=Math.max(shown,Math.min(1,v));
-    setBar(element,shown,what);return true
+    setBar(element,shown,what);place();return true
    },
    done(){
     if(!current())return;

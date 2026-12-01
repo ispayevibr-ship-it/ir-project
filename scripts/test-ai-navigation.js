@@ -107,5 +107,6 @@ console.log("Chat with Claude: panel, channels and hot files OK");
 // 01.12.2026 «чтобы грузилась фоном и не мешала»: the loading of the scheme is a corner card, the page under it works.
 {const css=fs.readFileSync("src/scheme-page.css","utf8"),js=fs.readFileSync("src/scheme-page.js","utf8");
  assert(css.includes(".ir-scheme-loading:not(.full){inset:auto;left:50%;top:50%")&&css.includes("pointer-events:none}")&&js.includes('element.classList.add("full")'),"corner loading card, error over the page");
+ assert(js.includes("document.querySelector(\".scheme-three-stage\")")&&js.includes("setBar(element,shown,what);place();return true"),"loading card in the middle of the 3D field");
  assert(js.includes("t.irTabWindow.open(r);return"),"recognition from the scheme window in a window of its own");
  console.log("Scheme loading: corner card OK")}
