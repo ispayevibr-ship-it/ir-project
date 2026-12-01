@@ -118,6 +118,8 @@ function registerAll({ipcMain,getUserDataPath,safeStorage,netFetch,dialog:native
  const fastenersExcel=require("./fasteners-excel"),senderWindow=e=>require("electron").BrowserWindow.fromWebContents(e.sender)||getWindow();
  handle("ai-settings:fasteners-excel",e=>fastenersExcel.select(dialog,senderWindow(e)));
  handle("ai-settings:fasteners-example",e=>fastenersExcel.saveExample(dialog,senderWindow(e)));
+ // «График работ» в Excel без диаграмм (src/schedule-excel.js)
+ handle("ai-settings:schedule-excel",(e,m)=>require("./schedule-excel").save(dialog,senderWindow(e),m||{}));
  // The strip under the buttons of the window in the colour of the shade of an open window (src/ir-dialog-guard.js).
  handle("ai-settings:window-overlay",(e,{color,symbolColor,reset}={})=>{
   const w=require("electron").BrowserWindow.fromWebContents(e.sender);if(!w||w.isDestroyed()||typeof w.setTitleBarOverlay!=="function")return false;

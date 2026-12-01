@@ -228,5 +228,27 @@
   if(result&&typeof window.irProjectNotice==="function")window.irProjectNotice("График работ сохранён в HTML. Файл только для просмотра, печатается на А4 (альбом).","success");
   return result
  }
- window.irScheduleHtml={save,build};
+ // Excel без диаграмм: разделы «Монтаж» и «Изготовление», сроки и объёмы (src/schedule-excel.js — канал ai-settings:schedule-excel)
+ function excelModel(o,company,signer){
+  const items=o.items||[],today=o.today,iso=ms=>ms==null?"":new Date(ms).toISOString().slice(0,10);
+  const r2=v=>{const n=Number(v);return Number.isFinite(n)?Math.round(n*100)/100:null},r1=v=>{const n=Number(v);return Number.isFinite(n)?Math.round(n*10)/10:null};
+  const ours=String(company.name||"").trim()||"Наша организация";
+  const rowOf=(x,n)=>{const a=x.a||{};return{n,name:x.name,org:x.external?(x.executor||"Генподрядчик"):ours,code:x.code||"",start:iso(x.start),end:iso(x.end),unit:x.service?"услуга":(a.unit||x.unit||""),
+   plan:a.plan>0?r2(a.plan):null,fact:a.plan>0?r2(a.fact):null,remain:a.plan>0?r2(a.remain):null,pct:a.plan>0?r1(a.factPct):null,status:x.service?(a.completed?"Выполнено":"Не выполнено"):""}};
+  const all=items.map((x,i)=>({x,n:i+1})),fab=all.filter(({x})=>/изготов/i.test(x.name||"")),mount=all.filter(({x})=>!/изготов/i.test(x.name||""));
+  const object=o.object||{},name=String(object.short_name||object.name||"Объект").trim();
+  return{sheet:"График работ",title:"График работ — "+name,subtitle:[ours,String(object.address||"").trim(),"на "+fmtMs(today)+"г."].filter(Boolean).join(" · "),
+   sections:[mount.length?{title:"Монтаж",rows:mount.map(({x},i)=>rowOf(x,i+1))}:null,fab.length?{title:"Изготовление",rows:fab.map(({x},i)=>rowOf(x,mount.length+i+1))}:null].filter(Boolean),signer}
+ }
+ async function saveExcel(o){
+  const signer=o.signer||await askSigner();if(!signer)return null;
+  const company=await companyLogo();
+  const today=o.today??(()=>{const d=new Date();return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())})();
+  const object=o.object||{},name=fileSafe(object.short_name||object.name||"Объект");
+  const fileName=["График работ",fileSafe(company.name||""),name].map(x=>x.replace(/[.\s]+$/,"")).filter(Boolean).join(". ");
+  const result=await irProject.ai.invoke("ai-settings:schedule-excel",{...excelModel({...o,today},company,signer),fileName});
+  if(result&&typeof window.irProjectNotice==="function")window.irProjectNotice("График работ сохранён в Excel.","success");
+  return result
+ }
+ window.irScheduleHtml={save,build,saveExcel,excelModel};
 })();
