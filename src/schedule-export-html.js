@@ -42,6 +42,7 @@
   "h1{margin:0 0 4px;font-size:22px;font-weight:800}.sx-sub{margin:0 0 14px;color:var(--muted);font-size:12.5px}",
   ".sx-card{background:var(--card);border:1px solid var(--line);border-radius:13px;box-shadow:0 5px 18px rgba(24,62,89,.055);padding:16px;margin-bottom:16px}",
   ".sx-card h2{margin:0 0 12px;font-size:15px;font-weight:800}",
+  ".sx-sumh{margin:4px 0 8px;font-size:14px;font-weight:800;color:var(--ink)}",
   ".sx-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}",
   ".sx-m{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 13px;display:flex;flex-direction:column;gap:3px}.sx-m span{color:var(--muted);font-size:11.5px;font-weight:600}.sx-m b{font-size:18px;font-weight:800}.sx-m small{color:var(--muted);font-size:11px}",
   ".sx-m.good b{color:var(--good)}.sx-m.bad b{color:var(--bad)}",
@@ -130,6 +131,12 @@
   }).join("");
   return'<section class="sx-card"><h2>Плановые сроки и выполнение</h2><div class="sx-tw"><table><thead>'+head+'</thead><tbody>'+rows+'</tbody></table></div></section>'
  }
+ // Summary: our works and the works of other organisations separately (engineer 01.12.2026 «отдельно надо вывести по другим организациям»).
+ function summaries(items,today){
+  const ext=items.filter(x=>x.external),own=items.filter(x=>!x.external);
+  if(!ext.length)return summary(items,today);
+  return(own.length?'<h2 class="sx-sumh">Наши работы</h2>'+summary(own,today):"")+'<h2 class="sx-sumh">Другие организации</h2>'+summary(ext,today)
+ }
  function summary(items,today){
   const m=(label,value,sub,cls)=>'<div class="sx-m'+(cls?" "+cls:"")+'"><span>'+esc(label)+'</span><b>'+esc(value)+'</b>'+(sub?'<small>'+esc(sub)+'</small>':"")+'</div>';
   const tone=t=>items.filter(x=>(x.a||{}).tone===t).length;
@@ -139,10 +146,10 @@
   const warn=tone("warn"),bad=tone("bad");
   // Total tonnage to mount / to fabricate: the plan of the rows in tonnes whose name says «монтаж» / «изготов».
   const isT=u=>/^(т|тн|тонн[аы]?)\.?$/i.test(String(u||"").trim());
-  const tons=re=>{const r=items.filter(x=>!x.service&&isT(x.unit)&&re.test(String(x.name||""))&&num((x.a||{}).plan)>0);return{n:r.length,t:r.reduce((s,x)=>s+num(x.a.plan),0)}};
-  const ton=(label,v)=>v.t>0?m(label,nfmt(Math.round(v.t*100)/100)+" т",v.n>1?"видов работ: "+v.n:""):"";
+  const tons=re=>{const r=items.filter(x=>!x.service&&isT(x.unit)&&re.test(String(x.name||""))&&num((x.a||{}).plan)>0);return{n:r.length,t:r.reduce((s,x)=>s+num(x.a.plan),0),f:r.reduce((s,x)=>s+num(x.a.fact),0)}};
+  const ton=(label,v)=>v.t>0?m(label,nfmt(Math.round(v.t*100)/100)+" т","выполнено "+nfmt(Math.round(v.f*100)/100)+" т"+(v.n>1?" · видов работ: "+v.n:"")):"";
   const mount=tons(/монтаж/i),fab=tons(/изготов/i);
-  return'<div class="sx-sum">'+ton("Общий тоннаж к монтажу",mount)+ton("Общий тоннаж к изготовлению",fab)+m("Видов работ",String(items.length),items.some(x=>x.external)?"в т.ч. других организаций: "+items.filter(x=>x.external).length:"")+m("По графику",String(tone("good")),done?"выполнено: "+done:"","good")+
+  return'<div class="sx-sum">'+ton("Общий тоннаж к монтажу",mount)+ton("Общий тоннаж к изготовлению",fab)+m("Видов работ",String(items.length),items.length&&items.every(x=>x.external)?[...new Set(items.map(x=>x.executor||"Генподрядчик"))].join(", "):"")+m("По графику",String(tone("good")),done?"выполнено: "+done:"","good")+
    m("Риск / отставание",String(warn+bad),bad?bad+" с отставанием":warn?warn+" в зоне риска":"отклонений нет",warn+bad?"bad":"")+
    m("Общий период",lo!=null&&hi!=null?Math.floor((hi-lo)/DAY)+1+" дн.":"—",lo!=null&&hi!=null?fmtMs(lo)+" — "+fmtMs(hi):"")+m("До общего срока",hi==null?"—":left?left+" дн.":"срок наступил",hi!=null?"на "+fmtMs(today):"")+'</div>'
  }
@@ -160,7 +167,7 @@
    (o.kk?'<button type="button" class="sx-btn sx-lang" id="ir-export-lang" title="Қазақша" aria-label="Қазақша" aria-pressed="false" lang="kk">ҚАЗ</button>':"")+
    '<button type="button" class="sx-btn" id="ir-export-theme" title="Тёмная тема" aria-label="Тёмная тема" aria-pressed="false">'+MOON+'</button></div></header>';
   const note=String(o.comment||"").trim(),noteHtml=note?'<section class="sx-card sx-note"><h2>Комментарий к графику</h2><div class="sx-note-t">'+esc(note)+'</div></section>':"";
-  const content=items.length?summary(items,today)+noteHtml+gantt(items,today)+table(items):noteHtml+'<section class="sx-card"><div class="sx-empty">График работ пока не заполнен</div></section>';
+  const content=items.length?summaries(items,today)+noteHtml+gantt(items,today)+table(items):noteHtml+'<section class="sx-card"><div class="sx-empty">График работ пока не заполнен</div></section>';
   const body=bar+'<main><h1>График работ</h1><p class="sx-sub">'+(company.name?esc(company.name)+" · ":"")+'План, факт, темп выполнения и прогноз по срокам на '+esc(dateText)+'г.</p>'+content+'</main>'+
    '<div class="sx-foot"><span>Выгружено из IR Project</span> <span>'+esc(new Date().toLocaleString("ru-RU"))+'</span> · <span>Только для просмотра</span></div>';
   const scripts='<script nonce="'+nonce+'">(function(){var b=document.getElementById("ir-export-theme"),k='+JSON.stringify(THEME_KEY)+',moon='+JSON.stringify(MOON)+',sun='+JSON.stringify(SUN)+';'+
