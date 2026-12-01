@@ -100,7 +100,14 @@ function mergeGrids(schemes){
   return!(list[0]&&common>=list.length*0.8&&p!==list[0])
  };
  const numbered=names=>names.filter(isNumber).length*2>names.length;
- const numberedX=numbered(base.axesX),numberedY=numbered(base.axesY);
+ let numberedX=numbered(base.axesX),numberedY=numbered(base.axesY);
+ // One direction is numbered, the other lettered: when the base reads both the same, the direction nearer half and half
+ // (the annex's own «К», «К/1» among «О2», «О3») takes the other kind.
+ if(numberedX===numberedY){const lean=n=>Math.abs((n||[]).filter(isNumber).length/Math.max(1,(n||[]).length)-0.5);
+  if(lean(base.axesX)<lean(base.axesY))numberedX=!numberedX;else numberedY=!numberedY}
+ const kindFits=(names,num,map)=>{if(numbered(names)===num)return true;
+  const known=names.filter(n=>map.has(n));
+  return known.length>=1&&known.every(n=>isNumber(n)===num)&&known.length*3>=names.length};
  // A stray bubble of the other kind on the base scheme itself (a row letter «К» at the end of a numbered row of axes)
  // is not a grid line either.
  for(const [map,num] of [[X,numberedX],[Y,numberedY]])for(const n of [...map.keys()])if(isNumber(n)!==num&&map.size>2)map.delete(n);
@@ -128,7 +135,9 @@ function mergeGrids(schemes){
    let fit=null;elevation=s.kind==="elevation";
    for(const v of VARIANTS){
     const ax=v.swap?s.axesY:s.axesX,ay=v.swap?s.axesX:s.axesY,sx=v.swap?s.spansY:s.spansX,sy=v.swap?s.spansX:s.spansY;
-    if(numbered(ax)!==numberedX||numbered(ay)!==numberedY)continue;
+    // Half letters, half numbers («О3 К/1 О2 К» — К and К/1 are the annex's own axes, not rows): the kind of the
+    // direction is the one of the axes the frame already has (Бозшаколь «Промежут. монт. схема (по КМ2)» л.3–4).
+    if(!kindFits(ax,numberedX,X)||!kindFits(ay,numberedY,Y))continue;
     const ownX=ax.map((n,i)=>[n,v.fx*cumulative(sx)[i]]),ownY=ay.map((n,i)=>[n,v.fy*cumulative(sy)[i]]);
     const dx=shift(ownX,X),dy=shift(ownY,Y);
     if(dx!==null&&dy!==null){fit={...v,dx,dy,ownX,ownY};break}

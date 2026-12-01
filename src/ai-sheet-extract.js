@@ -271,12 +271,18 @@ function markLengths(inside,segments,box,marks,length,pool=inside){
  for(const m of Object.keys(out))if(!(out[m]>=Math.max(1000,(Number(length)||0)*0.6)))delete out[m];
  return Object.keys(out).length||Object.keys(spans).length?{lengths:Object.keys(out).length?out:null,spans:Object.keys(spans).length?spans:null}:null
 }
+// The welded section «Св. I К1» written big under a section (055-2026 КМД л.23-26: the column's section, «К1» the type
+// of the welded I-beam of the КМ) is a profile, not the title of a view of the mark К1: its data had gone to every
+// member К1 of the scheme (297 on the engineer's scheme, 01.12.2026). A word of a rolled section just before it on its
+// line — «Св.», «I» (in a CAD font «}»), «двутавр», «Сварной» — makes it a profile.
+function profileBefore(t,texts){const sz=t.size||10;
+ return texts.some(o=>o!==t&&Math.abs(o.y-t.y)<sz*0.4&&o.x<t.x&&t.x-(o.x+(o.width||0))<sz*1.2&&/^(?:Св\.?|Сб\.?|[}ｴI]|двутавр|сварной|св\.\s*двутавр\s*I?)$/iu.test(String(o.str).trim()))}
 function assemblyViews(texts,w,h,med,segments=[]){
  // A mark in a table («Требуется изготовить», a «Спецификация») is a cell, not a view's title (ГПЭС Ф126: a sheet of
  // tables only gave a «view» with the mass of 1000 washers «16,361» for its level and the total «28884» for its length).
  const cells=tableMarkCells(texts);
  const all=texts.filter(t=>(horizontal(t)||slanted(t))&&t.size>=med*1.3&&!(t.x>w-700&&t.y>h-190)&&!cells.has(t))
-  .map(t=>({t,marks:titleMarks(t.str)})).filter(x=>x.marks);
+  .map(t=>({t,marks:titleMarks(t.str)})).filter(x=>x.marks&&!profileBefore(x.t,texts));
  // (a slanted title parts the sheet where its middle stands)
  const page={texts,segments,titles:all.map(o=>slanted(o.t)?{...o,t:{...o.t,x:midOf(o.t).x-(o.t.width||0)/2,y:midOf(o.t).y}}:o),h};
  const views=[];
@@ -1125,8 +1131,15 @@ function sheetStamp({texts=[],widthPt=0,heightPt=0}={}){
 const assemblyTextOf=texts=>texts.some(t=>/^Спецификация\s+на\s+отправочн|^Тре[бдв]уется|^изготовить$|^Отправочная/u.test(t.str));
 // Shipping marks named by the stamp of an assembly sheet («Сегмент 9 · А003855-а»).
 // The marks of a stamp in its order, ranges opened: «Ф106-Ф117, Ф154-Ф157».
-const stampOrder=str=>[...new Set([...String(str||"").matchAll(/([А-ЯЁ]{1,3})(\d{1,4})(?:\s*[-–]\s*\1?(\d{1,4})(?!\d))?/gu)]
- .flatMap(m=>m[3]&&+m[3]>+m[2]&&+m[3]-+m[2]<=60?Array.from({length:+m[3]-+m[2]+1},(_,i)=>m[1]+(+m[2]+i)):[m[1]+m[2]]))].filter(m=>!STEEL.test(m));
+// «Колонна П1-2, П2-2» (053-2026 КМД л.7): parts of the tier 2, not the range П1…П2 — the range made the marks П1 and
+// П2 of the stamp, the specification of the sheet went to the mark П1 and on to every purlin П1 of the КМ (89 on the
+// engineer's scheme, 01.12.2026). «Xn-k» with no letter after the dash is a part when k is not above n, or when another
+// mark of the line ends with the same «-k».
+function partMarks(str){const toks=[...String(str||"").matchAll(/([А-ЯЁA-Z]{1,3})(\d{1,4})\s*[-–]\s*(\d{1,4})(?!\d)/gu)];
+ const by=new Map();for(const m of toks)by.set(m[3],(by.get(m[3])||0)+1);
+ return new Set(toks.filter(m=>+m[3]<=+m[2]||by.get(m[3])>1).map(m=>m[1]+m[2]+"-"+m[3]))}
+const stampOrder=str=>{const parts=partMarks(str);return[...new Set([...String(str||"").matchAll(/([А-ЯЁ]{1,3})(\d{1,4})(?:\s*[-–]\s*\1?(\d{1,4})(?!\d))?/gu)]
+ .flatMap(m=>m[3]&&parts.has(m[1]+m[2]+"-"+m[3])?[m[1]+m[2]+"-"+m[3]]:m[3]&&+m[3]>+m[2]&&+m[3]-+m[2]<=60?Array.from({length:+m[3]-+m[2]+1},(_,i)=>m[1]+(+m[2]+i)):[m[1]+m[2]]))].filter(m=>!STEEL.test(m))};
 const stampMarks=stamp=>[...new Set(String(stamp?.name||"").split(" · ").flatMap(part=>titleMarks(part.trim())||[]))];
 // Element names with their marks in the stamp of an assembly sheet: «Колонна Ф52, Ф53», «Распорка Ф76-Ф81, · связь
 // горизонтальная Ф82, Ф83», «Ригель фахверка · Ф101-Ф106». A range is every number between its ends. The name is the
@@ -1135,9 +1148,10 @@ const stampMarks=stamp=>[...new Set(String(stamp?.name||"").split(" · ").flatMa
 const STAMP_MARK=/^([А-ЯЁA-Z]{1,3})(\d{1,4})$/u;
 function stampNames(str){
  const words=String(str||"").replace(/[·,;]/gu," ").replace(/\s*[-–—]\s*(?=[А-ЯЁA-Z]{1,3}\d|\d)/gu,"-").split(/\s+/u).filter(Boolean);
- const out=[];let run=[],afterMarks=false;
- for(const w of words){
-  const range=/^([А-ЯЁA-Z]{1,3})(\d{1,4})-(?:([А-ЯЁA-Z]{1,3}))?(\d{1,4})$/u.exec(w),one=STAMP_MARK.exec(w);
+ const out=[],parts=partMarks(str);let run=[],afterMarks=false;
+ for(let w of words){
+  if(parts.has(w.replace(/\.+$/u,"")))w=w.replace(/\.+$/u,"");
+  const part=parts.has(w),range=part?null:/^([А-ЯЁA-Z]{1,3})(\d{1,4})-(?:([А-ЯЁA-Z]{1,3}))?(\d{1,4})$/u.exec(w),one=part||STAMP_MARK.exec(w);
   if(!range&&!one){if(afterMarks){run=[];afterMarks=false}run.push(w);continue}
   if(STEEL.test(w))continue;
   const start=run.findLastIndex(x=>/^[А-ЯЁ][а-яё]/u.test(x)),name=(afterMarks||start<0?run:run.slice(start)).join(" ");
@@ -1275,4 +1289,4 @@ function extractSheet({texts=[],widthPt=0,heightPt=0,segments=[]}={}){
  if(lv?.size)for(const v of [...drilled,...plates]){const f=v.frame,z=f&&f.u.y>0.99&&[...(v.marks||[]),v.mark].map(m=>lv.get(m)).find(Boolean);if(z)v.top_mm=z(f.s0)}
  return{stamp,views,required,elements,spec,fasteners:fastenerTable(texts),holes,...(drilled.length?{drill:{...(drill||{}),views:drilled}}:{}),...(plates.length?{plates}:{}),...(place.length?{place}:{}),...(bevels.length?{bevels}:{}),...(sections.length?{sections}:{}),standards,levelCount:levels.length,assemblyText,...(unread.length?{unread}:{})}
 }
-module.exports={extractSheet,sheetStamp,stampNames,titleMarks,levelMm,rowsOf,specTable,specCells,cellAccept,specPictures,specGrid,regrid,gridTexts,pickRow,sectionLike,normProfile,fastenerTable,standardsCited};
+module.exports={extractSheet,sheetStamp,stampNames,partMarks,profileBefore,titleMarks,levelMm,rowsOf,specTable,specCells,cellAccept,specPictures,specGrid,regrid,gridTexts,pickRow,sectionLike,normProfile,fastenerTable,standardsCited};

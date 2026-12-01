@@ -1273,7 +1273,7 @@ function flagSections(placements,flags,toX,toY,scale){
 }
 function extractScheme({segments=[],texts=[],glyphs=[],page=1,kinds=DEFAULT_KINDS}={}){
  texts=joinSplitMarks(texts);
- const aMarks=aMarksOn(texts),markIndex=markIndexOf(texts),partIndex=partIndexOf(texts);
+ const aMarks=aMarksOn(texts),partIndex=partIndexOf(texts),markIndex=markIndexOf(texts)||partIndex;
  const hyMarks=!arSheetOf(texts),core=m=>{if(!hyMarks)return m;const h=MARK_HYPHEN.exec(m);return h&&!HYPHEN_DOC.test(h[1])?h[1]+h[2]:m};
  const hyName=m=>{if(!hyMarks)return m;const h=MARK_HYPHEN.exec(m);return h&&!HYPHEN_DOC.test(h[1])?h[1]+"-"+h[2]:m};
  // The height of the sizes of the sheet (four and five digits are sizes).
