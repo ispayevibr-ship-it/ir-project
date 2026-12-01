@@ -45,10 +45,10 @@
   ".sx-sum{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:16px}",
   ".sx-m{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 13px;display:flex;flex-direction:column;gap:3px}.sx-m span{color:var(--muted);font-size:11.5px;font-weight:600}.sx-m b{font-size:18px;font-weight:800}.sx-m small{color:var(--muted);font-size:11px}",
   ".sx-m.good b{color:var(--good)}.sx-m.bad b{color:var(--bad)}",
-  ".sx-g{display:grid;grid-template-columns:240px 1fr;align-items:stretch}",
+  ".sx-g{display:grid;grid-template-columns:minmax(220px,32%) 1fr;align-items:stretch}",
   ".sx-g-head{display:contents}.sx-g-corner{border-bottom:1px solid var(--line)}",
   ".sx-g-months{position:relative;height:44px;border-bottom:1px solid var(--line)}.sx-g-month{position:absolute;top:0;bottom:0;border-left:1px solid var(--line);padding:5px 0 0 5px;color:var(--muted);font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden}",
-  ".sx-g-label{padding:7px 10px 7px 0;border-bottom:1px solid var(--line);min-width:0}.sx-g-label b{display:block;font-size:12.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sx-g-label span{display:block;color:var(--muted);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+  ".sx-g-label{padding:7px 10px 7px 0;border-bottom:1px solid var(--line);min-width:0}.sx-g-label b{display:block;font-size:12.5px;font-weight:700;overflow-wrap:anywhere}.sx-g-label span{display:block;color:var(--muted);font-size:11px;overflow-wrap:anywhere}",
   ".sx-g-track{position:relative;border-bottom:1px solid var(--line);min-height:44px}",
   ".sx-g-grid{position:absolute;top:0;bottom:0;border-left:1px dashed var(--line)}",
   ".sx-g-bar{position:absolute;top:13px;height:18px;border-radius:5px;background:var(--plan);border:1px solid var(--planb);overflow:hidden}",
@@ -58,7 +58,7 @@
   ".sx-g-today{position:absolute;top:0;bottom:0;width:0;border-left:2px solid var(--today);z-index:2}.sx-g-today-l{position:absolute;top:23px;transform:translateX(-50%);background:var(--today);color:#fff;font-size:10px;font-weight:800;padding:1px 6px;border-radius:6px;white-space:nowrap;z-index:3}",
   ".sx-legend{display:flex;flex-wrap:wrap;gap:16px;margin-top:12px;color:var(--muted);font-size:11.5px}.sx-legend span{display:inline-flex;align-items:center;gap:6px}.sx-legend i{display:inline-block;width:18px;height:10px;border-radius:3px}",
   ".sx-tw{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:12px}th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}",
-  "th{color:var(--muted);font-size:11px;font-weight:700;background:var(--soft);white-space:nowrap}td.n{text-align:right;white-space:nowrap}td.c{white-space:nowrap}td b{font-weight:700}td small{display:block;color:var(--muted);font-size:11px;margin-top:2px}",
+  "th{color:var(--muted);font-size:11px;font-weight:700;background:var(--soft);white-space:nowrap}td.n{text-align:right;white-space:nowrap}td.c{white-space:nowrap}td.cd{min-width:90px;max-width:150px;overflow-wrap:anywhere}td b{font-weight:700}td small{display:block;color:var(--muted);font-size:11px;margin-top:2px}",
   ".sx-st{display:inline-block;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:800;white-space:nowrap;background:var(--soft);color:var(--neutral)}",
   ".tone-good .sx-st{background:rgba(46,157,91,.13);color:var(--good)}.tone-warn .sx-st{background:rgba(217,154,22,.15);color:#a8740a}.tone-bad .sx-st{background:rgba(210,74,60,.13);color:var(--bad)}",
   "html.ir-dark .tone-warn .sx-st{color:#f0c060}",
@@ -67,7 +67,7 @@
   ".sx-rc{margin-top:5px;padding:5px 8px;border-radius:7px;background:var(--soft);font-size:11.5px;white-space:pre-wrap}.sx-rc b{font-weight:700}",
   ".sx-empty{padding:30px;text-align:center;color:var(--muted)}",
   ".sx-foot{max-width:1280px;margin:0 auto;padding:0 20px 24px;color:var(--muted);font-size:11px;text-align:right}",
-  "@media(max-width:820px){.sx-sum{grid-template-columns:repeat(2,minmax(0,1fr))}.sx-g{grid-template-columns:120px 1fr}main{padding:12px 8px}.sx-card{padding:10px}.sx-top-in{flex-wrap:wrap;gap:9px;padding:7px 10px}.sx-logo{max-height:26px;max-width:90px}.sx-name{flex-basis:calc(100% - 140px)}.sx-date{order:3;padding:5px 11px;font-size:12px}.sx-lang{margin-left:auto}}",
+  "@media(max-width:820px){.sx-sum{grid-template-columns:repeat(2,minmax(0,1fr))}.sx-g{grid-template-columns:42% 1fr}main{padding:12px 8px}.sx-card{padding:10px}.sx-top-in{flex-wrap:wrap;gap:9px;padding:7px 10px}.sx-logo{max-height:26px;max-width:90px}.sx-name{flex-basis:calc(100% - 140px)}.sx-date{order:3;padding:5px 11px;font-size:12px}.sx-lang{margin-left:auto}}",
   "@media print{@page{size:A4 landscape;margin:8mm}html,body,html.ir-dark,html.ir-dark body{background:#fff!important}.sx-top{position:static;box-shadow:none}.sx-btn{display:none!important}main{max-width:none;padding:0}.sx-card,.sx-m{box-shadow:none;break-inside:avoid}.sx-tw{overflow:visible}tr{break-inside:avoid}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}"
  ].join("\n");
 
@@ -104,7 +104,7 @@
    const label=w<7?"":x.service?(a.completed?"выполнено":""):(a.plan>0?pct(a.factPct):"");
    const fc=!x.service&&a.forecastMs!=null&&a.forecastMs>x.end?'<div class="sx-g-fc" style="left:'+r.toFixed(3)+'%;width:'+Math.max(0,pos(a.forecastMs+DAY)-r).toFixed(3)+'%" title="Прогноз окончания '+esc(fmtMs(a.forecastMs))+'"><i></i></div>':"";
    const tip=x.name+": "+fmtMs(x.start)+" — "+fmtMs(x.end)+(x.service?"":(a.plan>0?", выполнено "+pct(a.factPct):""));
-   return'<div class="sx-g-label"><b>'+esc((i+1)+". "+x.name)+'</b><span>'+esc(x.service?"Услуга":(x.code||"—"))+' · '+esc(fmtMs(x.start)+" — "+fmtMs(x.end))+'</span></div>'+
+   return'<div class="sx-g-label"><b>'+esc((i+1)+". "+x.name)+'</b><span>'+esc(x.service?"Услуга":(x.code||"—"))+'</span><span>'+esc(fmtMs(x.start)+" — "+fmtMs(x.end))+'</span></div>'+
     '<div class="sx-g-track tone-'+esc(a.tone||"neutral")+'">'+grid+todayLine+
     '<div class="sx-g-bar" style="left:'+l.toFixed(3)+'%;width:'+w.toFixed(3)+'%" title="'+esc(tip)+'"><div class="sx-g-fact" style="width:'+fill.toFixed(2)+'%"></div><em>'+esc(label)+'</em></div>'+fc+'</div>'
   }).join("");
@@ -115,7 +115,7 @@
   const head='<tr><th>№</th><th>Вид работы</th><th>Шифр</th><th>Срок</th><th>План</th><th>Выполнено</th><th>Осталось</th><th>План на сегодня</th><th>Отклонение</th><th>Нужно в день</th><th>Прогноз окончания</th><th>Статус</th></tr>';
   const rows=items.map((x,i)=>{
    const a=x.a||{},days=x.start!=null&&x.end!=null&&x.end>=x.start?Math.floor((x.end-x.start)/DAY)+1:0;
-   const base='<td class="n">'+(i+1)+'</td><td><b>'+esc(x.name)+'</b>'+(a.note?'<small>'+esc(a.note)+'</small>':"")+(x.comment?'<div class="sx-rc"><b>Комментарий:</b> '+esc(x.comment)+'</div>':"")+'</td><td class="c">'+esc(x.service?"Услуга":(x.code||"—"))+'</td>'+
+   const base='<td class="n">'+(i+1)+'</td><td><b>'+esc(x.name)+'</b>'+(a.note?'<small>'+esc(a.note)+'</small>':"")+(x.comment?'<div class="sx-rc"><b>Комментарий:</b> '+esc(x.comment)+'</div>':"")+'</td><td class="cd">'+esc(x.service?"Услуга":(x.code||"—"))+'</td>'+
     '<td class="c">'+esc(fmtMs(x.start))+' —<br>'+esc(fmtMs(x.end))+(days?'<small>'+days+' дн.</small>':"")+'</td>';
    const st='<td><span class="sx-st">'+esc(a.status||"—")+'</span></td>';
    if(x.service)return'<tr class="tone-'+esc(a.tone||"neutral")+'">'+base+'<td colspan="7">'+(a.completed?"Выполнено"+(a.doneDate?" "+esc(fmtIso(a.doneDate)):""):"Не выполнено")+'</td>'+st+'</tr>';
