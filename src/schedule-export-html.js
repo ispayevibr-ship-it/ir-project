@@ -42,6 +42,7 @@
   "h1{margin:0 0 4px;font-size:22px;font-weight:800}.sx-sub{margin:0 0 14px;color:var(--muted);font-size:12.5px}",
   ".sx-card{background:var(--card);border:1px solid var(--line);border-radius:13px;box-shadow:0 5px 18px rgba(24,62,89,.055);padding:16px;margin-bottom:16px}",
   ".sx-card h2{margin:0 0 12px;font-size:15px;font-weight:800}",
+  ".sx-chain{display:block;margin-top:3px;color:var(--accent);font-size:10.5px;font-weight:700}",
   ".sx-sumh{margin:4px 0 8px;font-size:14px;font-weight:800;color:var(--ink)}",
   ".sx-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}",
   ".sx-m{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 13px;display:flex;flex-direction:column;gap:3px}.sx-m span{color:var(--muted);font-size:11.5px;font-weight:600}.sx-m b{font-size:18px;font-weight:800}.sx-m small{color:var(--muted);font-size:11px}",
@@ -107,7 +108,7 @@
    const label=w<7?"":x.service?(a.completed?"выполнено":""):(a.plan>0?pct(a.factPct):"");
    const fc=!x.service&&a.forecastMs!=null&&a.forecastMs>x.end?'<div class="sx-g-fc" style="left:'+r.toFixed(3)+'%;width:'+Math.max(0,pos(a.forecastMs+DAY)-r).toFixed(3)+'%" title="Прогноз окончания '+esc(fmtMs(a.forecastMs))+'"><i></i></div>':"";
    const tip=x.name+": "+fmtMs(x.start)+" — "+fmtMs(x.end)+(x.service?"":(a.plan>0?", выполнено "+pct(a.factPct):""));
-   return'<div class="sx-g-label"><b>'+esc((i+1)+". "+x.name)+'</b>'+(x.external?'<em class="sx-ext"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-5h6v5M9 10h.01M15 10h.01"/></svg><span><i>Исполнитель</i>'+esc(x.executor||"Генподрядчик")+'</span></em>':"")+'<span>'+esc(x.service?"Услуга":(x.code||"—"))+'</span><span>'+esc(fmtMs(x.start)+" — "+fmtMs(x.end))+'</span></div>'+
+   return'<div class="sx-g-label"><b>'+esc((i+1)+". "+x.name)+'</b>'+(x.external?'<em class="sx-ext"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-5h6v5M9 10h.01M15 10h.01"/></svg><span><i>Исполнитель</i>'+esc(x.executor||"Генподрядчик")+'</span></em>':"")+(x.chain?'<small class="sx-chain">'+esc(x.chain)+'</small>':"")+'<span>'+esc(x.service?"Услуга":(x.code||"—"))+'</span><span>'+esc(fmtMs(x.start)+" — "+fmtMs(x.end))+'</span></div>'+
     '<div class="sx-g-track'+(x.external?' ext':'')+' tone-'+esc(a.tone||"neutral")+'">'+grid+todayLine+
     '<div class="sx-g-bar" style="left:'+l.toFixed(3)+'%;width:'+w.toFixed(3)+'%" title="'+esc(tip)+'"><div class="sx-g-fact" style="width:'+fill.toFixed(2)+'%"></div><em>'+esc(label)+'</em></div>'+fc+'</div>'
   }).join("");
@@ -118,7 +119,7 @@
   const head='<tr><th>№</th><th>Вид работы</th><th>Шифр</th><th>Срок</th><th>План</th><th>Выполнено</th><th>Осталось</th><th>План на сегодня</th><th>Отклонение</th><th>Нужно в день</th><th>Прогноз окончания</th><th>Статус</th></tr>';
   const rows=items.map((x,i)=>{
    const a=x.a||{},days=x.start!=null&&x.end!=null&&x.end>=x.start?Math.floor((x.end-x.start)/DAY)+1:0;
-   const base='<td class="n">'+(i+1)+'</td><td><b>'+esc(x.name)+'</b>'+(x.external?'<em class="sx-ext"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-5h6v5M9 10h.01M15 10h.01"/></svg><span><i>Исполнитель</i>'+esc(x.executor||"Генподрядчик")+'</span></em>':"")+(a.note?'<small>'+esc(a.note)+'</small>':"")+(x.comment?'<div class="sx-rc"><b>Комментарий:</b> '+esc(x.comment)+'</div>':"")+'</td><td class="cd">'+esc(x.service?"Услуга":(x.code||"—"))+'</td>'+
+   const base='<td class="n">'+(i+1)+'</td><td><b>'+esc(x.name)+'</b>'+(x.external?'<em class="sx-ext"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-5h6v5M9 10h.01M15 10h.01"/></svg><span><i>Исполнитель</i>'+esc(x.executor||"Генподрядчик")+'</span></em>':"")+(x.chain?'<small class="sx-chain">'+esc(x.chain)+'</small>':"")+(a.note?'<small>'+esc(a.note)+'</small>':"")+(x.comment?'<div class="sx-rc"><b>Комментарий:</b> '+esc(x.comment)+'</div>':"")+'</td><td class="cd">'+esc(x.service?"Услуга":(x.code||"—"))+'</td>'+
     '<td class="c">'+esc(fmtMs(x.start))+' —<br>'+esc(fmtMs(x.end))+(days?'<small>'+days+' дн.</small>':"")+'</td>';
    const st='<td><span class="sx-st">'+esc(a.status||"—")+'</span></td>';
    if(x.service)return'<tr class="tone-'+esc(a.tone||"neutral")+'">'+base+'<td colspan="7">'+(a.completed?"Выполнено"+(a.doneDate?" "+esc(fmtIso(a.doneDate)):""):"Не выполнено")+'</td>'+st+'</tr>';
@@ -150,9 +151,9 @@
   // Total tonnage to mount / to fabricate: the plan of the rows in tonnes whose name says «монтаж» / «изготов».
   const isT=u=>/^(т|тн|тонн[аы]?)\.?$/i.test(String(u||"").trim());
   const tons=re=>{const r=items.filter(x=>!x.service&&isT(x.unit)&&re.test(String(x.name||""))&&num((x.a||{}).plan)>0);return{n:r.length,t:r.reduce((s,x)=>s+num(x.a.plan),0),f:r.reduce((s,x)=>s+num(x.a.fact),0)}};
-  const ton=(label,v)=>v.t>0?m(label,nfmt(Math.round(v.t*100)/100)+" т","выполнено "+nfmt(Math.round(v.f*100)/100)+" т"+(v.n>1?" · видов работ: "+v.n:"")):"";
+  const r2=x=>nfmt(Math.round(x*100)/100),ton=(label,v,done)=>v.t>0?m(label,r2(v.t)+" т",done+" "+r2(v.f)+" т · остаток "+r2(Math.max(0,v.t-v.f))+" т"):"";
   const mount=tons(/монтаж/i),fab=tons(/изготов/i);
-  return'<div class="sx-sum">'+ton("Общий тоннаж к монтажу",mount)+ton("Общий тоннаж к изготовлению",fab)+m("Видов работ",String(items.length),"")+m("По графику",String(tone("good")),done?"выполнено: "+done:"","good")+
+  return'<div class="sx-sum">'+ton("Общий тоннаж к монтажу",mount,"смонтировано")+ton("Общий тоннаж к изготовлению",fab,"изготовлено")+m("По графику",String(tone("good")),done?"выполнено: "+done:"","good")+
    m("Риск / отставание",String(warn+bad),bad?bad+" с отставанием":warn?warn+" в зоне риска":"отклонений нет",warn+bad?"bad":"")+
    m("Общий период",lo!=null&&hi!=null?Math.floor((hi-lo)/DAY)+1+" дн.":"—",lo!=null&&hi!=null?fmtMs(lo)+" — "+fmtMs(hi):"")+m("До общего срока",hi==null?"—":left?left+" дн.":"срок наступил",hi!=null?"на "+fmtMs(today):"")+'</div>'
  }

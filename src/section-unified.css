@@ -115,3 +115,11 @@ html body #app :is(.acted-head,.penalties-head,.deliveries-head,.reports-titleba
 .schedule-analysis-metrics{order:3;display:none!important;margin-top:9px}
 .schedule-analysis.open .schedule-analysis-metrics{display:grid!important}
 .schedule-analysis-service .schedule-analysis-title{margin-bottom:0}
+
+/* цепочка изготовление по КМД → монтаж */
+.schedule-chain{margin:8px 10px;border:1px solid #cfe0ee;border-left:4px solid #3f8ed8;border-radius:10px;background:#f7fbff;overflow:hidden}
+.schedule-chain-head{display:flex;align-items:center;gap:8px;padding:7px 12px;border-bottom:1px solid #dde9f3;background:#edf5fc;color:#2c5f8a;font-size:11px;font-weight:600}
+.schedule-chain-head svg{width:15px;height:15px;flex:none}
+.schedule-chain-head b{color:#18364b;font-weight:800}
+.schedule-chain>.schedule-row{background:transparent}
+.schedule-chain>.schedule-row+.schedule-row-comment,.schedule-chain>.schedule-analysis{margin-left:54px}
