@@ -148,13 +148,15 @@
   const starts=items.map(x=>x.start).filter(v=>v!=null),ends=items.map(x=>x.end).filter(v=>v!=null);
   const lo=starts.length?Math.min(...starts):null,hi=ends.length?Math.max(...ends):null,left=hi!=null?Math.max(0,Math.ceil((hi-today)/DAY)):0;
   const warn=tone("warn"),bad=tone("bad");
+  // «Выполнено, %» вместо «По графику» (инженер 01.12.2026): факт к плану по строкам с планом; в тоннах — по тоннам, иначе среднее процентов
+  const doneTile=()=>{const w=items.filter(x=>!x.service&&num((x.a||{}).plan)>0);if(!w.length)return m("Выполнено","—","нет плана");const tn=w.filter(x=>/^(т|тн|тонн[аы]?)\.?$/i.test(String(x.unit||"").trim()));const pick=tn.length?tn:w;const P=tn.length?tn.reduce((t,x)=>t+num(x.a.plan),0):0;const f=tn.length?Math.min(100,tn.reduce((t,x)=>t+num(x.a.fact),0)/P*100):pick.reduce((t,x)=>t+num(x.a.factPct),0)/pick.length;const pl=tn.length?tn.reduce((t,x)=>t+num(x.a.plan)*num(x.a.planPct)/100,0)/P*100:pick.reduce((t,x)=>t+num(x.a.planPct),0)/pick.length;const r1=v=>nfmt(Math.round(v*10)/10);return m("Выполнено",r1(f)+"%","по плану на сегодня "+r1(pl)+"%",f+3>=pl?"good":"bad")};
   const lagTop=items.reduce((t,x)=>num((x.a||{}).lagDays)>num((t&&t.a||{}).lagDays)?x:t,null),maxLag=lagTop?num(lagTop.a.lagDays):0,lagName=lagTop?String(lagTop.name||""):"";
   // Total tonnage to mount / to fabricate: the plan of the rows in tonnes whose name says «монтаж» / «изготов».
   const isT=u=>/^(т|тн|тонн[аы]?)\.?$/i.test(String(u||"").trim());
   const tons=re=>{const r=items.filter(x=>!x.service&&isT(x.unit)&&re.test(String(x.name||""))&&num((x.a||{}).plan)>0);return{n:r.length,t:r.reduce((s,x)=>s+num(x.a.plan),0),f:r.reduce((s,x)=>s+num(x.a.fact),0)}};
   const r2=x=>nfmt(Math.round(x*100)/100),ton=(label,v,done)=>v.t>0?m(label,r2(v.t)+" т",done+" "+r2(v.f)+" т · остаток "+r2(Math.max(0,v.t-v.f))+" т"):"";
   const mount=tons(/монтаж/i),fab=tons(/изготов/i);
-  return'<div class="sx-sum">'+ton("Общий тоннаж к монтажу",mount,"смонтировано")+ton("Общий тоннаж к изготовлению",fab,"изготовлено")+m("По графику",String(tone("good")),done?"выполнено: "+done:"","good")+
+  return'<div class="sx-sum">'+ton("Общий тоннаж к монтажу",mount,"смонтировано")+ton("Общий тоннаж к изготовлению",fab,"изготовлено")+doneTile()+
    m("Отставание, дней",maxLag>0?maxLag+" дн.":"0",maxLag>0?"наибольшее"+(lagName?": "+lagName:""):"отставания нет",maxLag>0?"bad":"")+
    m("Общий период",lo!=null&&hi!=null?Math.floor((hi-lo)/DAY)+1+" дн.":"—",lo!=null&&hi!=null?fmtMs(lo)+" — "+fmtMs(hi):"")+m("До общего срока",hi==null?"—":left?left+" дн.":"срок наступил",hi!=null?"на "+fmtMs(today):"")+'</div>'
  }
