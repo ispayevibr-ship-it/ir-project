@@ -86,3 +86,11 @@ html body #app :is(.acted-head,.penalties-head,.deliveries-head,.reports-titleba
 .schedule-row-comment b{flex:none;color:#18364b;font-weight:700}.schedule-row-comment span{white-space:pre-wrap}
 .schedule-dialog textarea{width:100%;box-sizing:border-box;resize:vertical;padding:8px 10px;border:1px solid #d8e1e7;border-radius:7px;font:inherit;font-weight:400}
 .schedule-plan-hint{color:#87919f;font-weight:500;font-size:9px}
+/* работы другой организации в графике (1.12.325, инженер 01.12.2026 «изготовление … делаем не мы, а генподрядчик») */
+.schedule-who{display:flex!important;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+.schedule-who label{display:inline-flex!important;align-items:center;gap:6px;padding:7px 12px;border:1px solid #d8e1e7;border-radius:8px;background:#fff;font-weight:600!important;cursor:pointer}
+.schedule-who label:has(input:checked){border-color:#1769e0;background:#eaf2fd;color:#145fbf}
+.schedule-who input{margin:0}
+.schedule-ext{display:grid;gap:10px;margin:0 0 10px}
+.schedule-ext-badge{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:999px;background:#fff3e0;color:#a2570b;font-style:normal;font-size:9px;font-weight:700}
+.schedule-analysis-ext{border-left-style:dashed}

@@ -65,6 +65,8 @@
   ".sx-dev-neg{color:var(--bad);font-weight:700}.sx-dev-pos{color:var(--good);font-weight:700}",
   ".sx-note{border-left:4px solid var(--accent)}.sx-note-t{white-space:pre-wrap;font-size:13px;line-height:1.5}",
   ".sx-rc{margin-top:5px;padding:5px 8px;border-radius:7px;background:var(--soft);font-size:11.5px;white-space:pre-wrap}.sx-rc b{font-weight:700}",
+  ".sx-ext{display:inline-block;margin-top:3px;padding:1px 7px;border-radius:999px;background:#fff3e0;color:#a2570b;font-style:normal;font-size:10.5px;font-weight:700}html.ir-dark .sx-ext{background:#4a3214;color:#ffcf8a}",
+  ".sx-g-track.ext .sx-g-bar{background:repeating-linear-gradient(135deg,var(--plan) 0 6px,transparent 6px 10px);border-style:dashed}",
   ".sx-empty{padding:30px;text-align:center;color:var(--muted)}",
   ".sx-foot{max-width:1280px;margin:0 auto;padding:0 20px 24px;color:var(--muted);font-size:11px;text-align:right}",
   "@media(max-width:820px){.sx-sum{grid-template-columns:repeat(2,minmax(0,1fr))}.sx-g{grid-template-columns:42% 1fr}main{padding:12px 8px}.sx-card{padding:10px}.sx-top-in{flex-wrap:wrap;gap:9px;padding:7px 10px}.sx-logo{max-height:26px;max-width:90px}.sx-name{flex-basis:calc(100% - 140px)}.sx-date{order:3;padding:5px 11px;font-size:12px}.sx-lang{margin-left:auto}}",
@@ -104,8 +106,8 @@
    const label=w<7?"":x.service?(a.completed?"выполнено":""):(a.plan>0?pct(a.factPct):"");
    const fc=!x.service&&a.forecastMs!=null&&a.forecastMs>x.end?'<div class="sx-g-fc" style="left:'+r.toFixed(3)+'%;width:'+Math.max(0,pos(a.forecastMs+DAY)-r).toFixed(3)+'%" title="Прогноз окончания '+esc(fmtMs(a.forecastMs))+'"><i></i></div>':"";
    const tip=x.name+": "+fmtMs(x.start)+" — "+fmtMs(x.end)+(x.service?"":(a.plan>0?", выполнено "+pct(a.factPct):""));
-   return'<div class="sx-g-label"><b>'+esc((i+1)+". "+x.name)+'</b><span>'+esc(x.service?"Услуга":(x.code||"—"))+'</span><span>'+esc(fmtMs(x.start)+" — "+fmtMs(x.end))+'</span></div>'+
-    '<div class="sx-g-track tone-'+esc(a.tone||"neutral")+'">'+grid+todayLine+
+   return'<div class="sx-g-label"><b>'+esc((i+1)+". "+x.name)+'</b>'+(x.external?'<em class="sx-ext">Выполняет: '+esc(x.executor||"Генподрядчик")+'</em>':"")+'<span>'+esc(x.service?"Услуга":(x.code||"—"))+'</span><span>'+esc(fmtMs(x.start)+" — "+fmtMs(x.end))+'</span></div>'+
+    '<div class="sx-g-track'+(x.external?' ext':'')+' tone-'+esc(a.tone||"neutral")+'">'+grid+todayLine+
     '<div class="sx-g-bar" style="left:'+l.toFixed(3)+'%;width:'+w.toFixed(3)+'%" title="'+esc(tip)+'"><div class="sx-g-fact" style="width:'+fill.toFixed(2)+'%"></div><em>'+esc(label)+'</em></div>'+fc+'</div>'
   }).join("");
   return'<section class="sx-card"><h2>Диаграмма графика</h2><div class="sx-g"><div class="sx-g-corner"></div><div class="sx-g-months">'+monthHtml+(todayIn?'<div class="sx-g-today-l" style="left:'+pos(today).toFixed(3)+'%">Сегодня</div>':"")+'</div>'+rows+'</div>'+
@@ -115,13 +117,14 @@
   const head='<tr><th>№</th><th>Вид работы</th><th>Шифр</th><th>Срок</th><th>План</th><th>Выполнено</th><th>Осталось</th><th>План на сегодня</th><th>Отклонение</th><th>Нужно в день</th><th>Прогноз окончания</th><th>Статус</th></tr>';
   const rows=items.map((x,i)=>{
    const a=x.a||{},days=x.start!=null&&x.end!=null&&x.end>=x.start?Math.floor((x.end-x.start)/DAY)+1:0;
-   const base='<td class="n">'+(i+1)+'</td><td><b>'+esc(x.name)+'</b>'+(a.note?'<small>'+esc(a.note)+'</small>':"")+(x.comment?'<div class="sx-rc"><b>Комментарий:</b> '+esc(x.comment)+'</div>':"")+'</td><td class="cd">'+esc(x.service?"Услуга":(x.code||"—"))+'</td>'+
+   const base='<td class="n">'+(i+1)+'</td><td><b>'+esc(x.name)+'</b>'+(x.external?'<em class="sx-ext">Выполняет: '+esc(x.executor||"Генподрядчик")+'</em>':"")+(a.note?'<small>'+esc(a.note)+'</small>':"")+(x.comment?'<div class="sx-rc"><b>Комментарий:</b> '+esc(x.comment)+'</div>':"")+'</td><td class="cd">'+esc(x.service?"Услуга":(x.code||"—"))+'</td>'+
     '<td class="c">'+esc(fmtMs(x.start))+' —<br>'+esc(fmtMs(x.end))+(days?'<small>'+days+' дн.</small>':"")+'</td>';
    const st='<td><span class="sx-st">'+esc(a.status||"—")+'</span></td>';
    if(x.service)return'<tr class="tone-'+esc(a.tone||"neutral")+'">'+base+'<td colspan="7">'+(a.completed?"Выполнено"+(a.doneDate?" "+esc(fmtIso(a.doneDate)):""):"Не выполнено")+'</td>'+st+'</tr>';
    const u=x.unit||"ед.",has=a.plan>0,dev=num(a.deviation),v=n=>nfmt(n)+" "+u;
+   if(x.external&&!has)return'<tr class="tone-'+esc(a.tone||"neutral")+'">'+base+'<td class="n">—</td><td class="n">'+pct(a.factPct)+'</td><td class="n">'+pct(100-num(a.factPct))+'</td><td class="n">'+pct(a.planPct)+'</td><td class="n '+(dev<-3?"sx-dev-neg":dev>=0?"sx-dev-pos":"")+'">'+(dev>=0?"+":"")+pct(dev)+'</td><td class="n">—</td><td class="c">—</td><td><span class="sx-st">'+esc(a.status||"—")+'</span></td></tr>';
    const need=Number.isFinite(a.need)?(a.need>0?v(a.need):"—"):(a.remain>0?"срок истёк":"—");
-   return'<tr class="tone-'+esc(a.tone||"neutral")+'">'+base+'<td class="n">'+esc(has?v(a.plan):"—")+(has&&a.own?'<small>задан вручную</small>':"")+'</td><td class="n">'+esc(v(a.fact))+(has?'<small>'+pct(a.factPct)+'</small>':"")+'</td><td class="n">'+esc(has?v(a.remain):"—")+'</td>'+
+   return'<tr class="tone-'+esc(a.tone||"neutral")+'">'+base+'<td class="n">'+esc(has?v(a.plan):"—")+'</td><td class="n">'+esc(v(a.fact))+(has?'<small>'+pct(a.factPct)+'</small>':"")+'</td><td class="n">'+esc(has?v(a.remain):"—")+'</td>'+
     '<td class="n">'+(has?pct(a.planPct):"—")+'</td><td class="n '+(has?(dev<-3?"sx-dev-neg":dev>=0?"sx-dev-pos":""):"")+'">'+(has?(dev>=0?"+":"")+pct(dev):"—")+'</td>'+
     '<td class="n">'+esc(need)+'</td><td class="c">'+esc(a.forecast||"—")+'</td>'+st+'</tr>'
   }).join("");
@@ -134,7 +137,7 @@
   const starts=items.map(x=>x.start).filter(v=>v!=null),ends=items.map(x=>x.end).filter(v=>v!=null);
   const lo=starts.length?Math.min(...starts):null,hi=ends.length?Math.max(...ends):null,left=hi!=null?Math.max(0,Math.ceil((hi-today)/DAY)):0;
   const warn=tone("warn"),bad=tone("bad");
-  return'<div class="sx-sum">'+m("Видов работ",String(items.length))+m("По графику",String(tone("good")),done?"выполнено: "+done:"","good")+
+  return'<div class="sx-sum">'+m("Видов работ",String(items.length),items.some(x=>x.external)?"в т.ч. других организаций: "+items.filter(x=>x.external).length:"")+m("По графику",String(tone("good")),done?"выполнено: "+done:"","good")+
    m("Риск / отставание",String(warn+bad),bad?bad+" с отставанием":warn?warn+" в зоне риска":"отклонений нет",warn+bad?"bad":"")+
    m("Общий период",lo!=null&&hi!=null?Math.floor((hi-lo)/DAY)+1+" дн.":"—",lo!=null&&hi!=null?fmtMs(lo)+" — "+fmtMs(hi):"")+m("До общего срока",hi==null?"—":left?left+" дн.":"срок наступил",hi!=null?"на "+fmtMs(today):"")+'</div>'
  }
