@@ -37,8 +37,11 @@ const irSchemeLoading=(()=>{
   const place=()=>{if(!current()||element.classList.contains("full"))return;
    const v=document.querySelector(".ir-three-viewport")||document.querySelector(".scheme-three-stage");if(!v)return;
    const r=v.getBoundingClientRect(),t=Math.max(r.top,0),b=Math.min(r.bottom,innerHeight),l=Math.max(r.left,0),rr=Math.min(r.right,innerWidth);
-   if(b-t<120||rr-l<200){element.style.left="";element.style.top="";return}
-   element.style.left=Math.round((l+rr)/2)+"px";element.style.top=Math.round((t+b)/2)+"px"};
+   if(b-t<120||rr-l<200){element.classList.remove("cover");element.style.left=element.style.top=element.style.width=element.style.height="";return}
+   // (the visible 3D field covered by a plain background, the card in its middle — the engineer 01.12.2026 «сделай фон и
+   // сверху загрузка как раньше»: the half-built model on black showed through; the list and buttons stay usable)
+   element.classList.add("cover");
+   element.style.left=Math.round(l)+"px";element.style.top=Math.round(t)+"px";element.style.width=Math.round(rr-l)+"px";element.style.height=Math.round(b-t)+"px"};
   window.addEventListener("scroll",place,true);window.addEventListener("resize",place);
   const cancel=()=>{if(current()){element.remove();active=null}window.removeEventListener("scroll",place,true);window.removeEventListener("resize",place)};
   return {

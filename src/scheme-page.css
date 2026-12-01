@@ -766,6 +766,9 @@ body.scheme-editing .ir-three-toolbar{top:auto;bottom:10px;left:50%;right:auto;t
 /* 01.12.2026 (the engineer: «чтобы грузилась фоном и не мешала остальные действия делать»): the loading of the scheme —
    a small card in the middle (first in the corner, under the chat button — «в центр выведи но также чтобы фоном»), the page under it works (list, buttons); an error — over the page, as before. */
 .ir-scheme-loading:not(.full){inset:auto;left:50%;top:50%;transform:translate(-50%,-50%);width:min(340px,calc(100vw - 32px));display:block;padding:0;background:none;backdrop-filter:none;pointer-events:none}
+.ir-scheme-loading:not(.full).cover{transform:none;display:flex;align-items:center;justify-content:center;background:#e4ebf3}
+.ir-scheme-loading:not(.full).cover .ir-scheme-loading-card{width:min(340px,calc(100% - 32px))}
+html[data-theme="dark"] .ir-scheme-loading:not(.full).cover,body.dark .ir-scheme-loading:not(.full).cover{background:#121a24}
 .ir-scheme-loading:not(.full) .ir-scheme-loading-card{padding:10px 13px 9px;border-radius:10px;box-shadow:0 8px 24px rgba(35,71,101,.18)}
 /* The card of the scheme is the only loading sign: the stand-in «Подготавливаем 3D…» of the 3D under it is not shown
    (the engineer, 01.12.2026: «тут одно друг на друга накладывается про 3д и загрузка»). */
