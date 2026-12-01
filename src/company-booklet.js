@@ -247,7 +247,8 @@
 .lay5 .lo .ttl{font-size:16pt}.lay5 .lo .ttl.s{font-size:13.5pt}.lay5 .lo .ttl.xs{font-size:11.5pt}.lay5 .lo .sub{margin-bottom:3mm}.lay5 .info .yr{margin-bottom:1.5mm}
 .lay5 .info{position:static;text-align:left;width:auto;margin-top:auto}.lay5 .info .yr{background:var(--or);margin-bottom:2mm}.lay5 .info p{font-size:8pt}.lay5 .contact{display:none}
 .lay5 .ro{position:absolute;left:108mm;right:14mm;top:118mm;bottom:23mm;display:flex}
-.lay5 .ro .wks{flex:1;display:block;column-count:2;column-gap:9mm;column-fill:balance}.lay5 .ro .wk{break-inside:avoid;page-break-inside:avoid}.lay5 .ro .wk{padding:2.4mm 0}.lay5 .ro .vol i{font-size:13pt}.lay5 .ro .wk b{font-size:7.4pt}
+.lay5 .ro .wks{flex:1;display:block;column-count:2;column-gap:9mm;column-fill:balance}.lay5 .ro .wk{break-inside:avoid;page-break-inside:avoid}
+.wk .wn{min-width:0}.wk .wnt{display:block;font-size:6.6pt;font-weight:500;line-height:1.35;color:var(--mut);margin-top:.6mm;text-transform:none;letter-spacing:0}.lay5 .ro .wk{padding:2.4mm 0}.lay5 .ro .vol i{font-size:13pt}.lay5 .ro .wk b{font-size:7.4pt}
 
 .lay5 .f5{height:20mm;background:#faf6ee;padding:0 14mm}
 .lay6{background:#1d2228;color:#fff}
@@ -416,7 +417,7 @@
  const WK_CAP={3:4,6:8,9:9,10:8};
  const wkShown=(o,i)=>{const l0=layoutOf(o,i),l=l0===7?1:l0===8?4:l0,cap=WK_CAP[l]||12;return Math.min(cap,o.wkMax||cap)};
  const wkRest=(o,i)=>worksOf(o).slice(wkShown(o,i));
- const wkRows=ws=>ws.map(w=>`<div class="wk"><b class="up">${esc(w.name)}</b>${isSvc(w)?"":`<div class="vol"><i>${esc(fmt(num(w.volume)))}</i><s>${esc(unitOf(w.unit))}</s>${planOf(w)}</div>`}</div>`).join("");
+ const wkRows=ws=>ws.map(w=>`<div class="wk"><div class="wn"><b class="up">${esc(w.name)}</b>${noteOf(w)?`<small class="wnt">${esc(noteOf(w))}</small>`:""}</div>${isSvc(w)?"":`<div class="vol"><i>${esc(fmt(num(w.volume)))}</i><s>${esc(unitOf(w.unit))}</s>${planOf(w)}</div>`}</div>`).join("");
  const ringOf=p=>`<div class="ring" style="--p:${p}"><div><b>${p}%</b><span class="up">выполнено</span></div></div>`;
  const docOf=()=>`<div class="doc up"><em>${CHECK}</em>Полный пакет<br>исполнительной<br>документации</div>`;
  const logoOf=(co,logo,cls="")=>`<div class="logo${cls}">${logo?`<img src="${esc(logo)}" alt="">`:`<b>${esc(co.name)}</b>`}</div>`;
@@ -685,6 +686,7 @@ svg.wa{width:3.4mm;height:3.4mm;flex:none;vertical-align:-.7mm;margin-right:1mm}
 .tf .ow .wl div{break-inside:avoid;display:flex;justify-content:space-between;align-items:baseline;gap:4mm;border-bottom:1px solid var(--line);padding:3mm 0;font-size:10pt;font-weight:700;line-height:1.3}
 .tf .ow .wl b{font-size:14pt;font-weight:900;color:var(--or);white-space:nowrap}
 .tf .ow .wl s{text-decoration:none;font-size:.6em;color:var(--mut)}
+.ow .wl span em{display:block;font-style:normal;font-weight:500;font-size:.74em;line-height:1.35;color:#aab2bc;margin-top:.7mm}
 .tf .ow.nar{width:100.3mm;padding:8mm 9mm 9mm 10mm}
 .tf .ow.nar h2{font-size:15pt;margin-bottom:4mm}
 .tf .ow.nar .wl.c2{column-gap:5mm}
@@ -1004,6 +1006,8 @@ svg.wa{width:3.4mm;height:3.4mm;flex:none;vertical-align:-.7mm;margin-right:1mm}
  const VALUES=`<div class="ovl">${[["s","Стабильность"],["t","Точность"],["b","Безопасность"]].map(([k,t])=>`<div><i class="${k}"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${VAL_IC[k]}</svg></i><span>${t}</span></div>`).join("")}</div>`;
  // описание объекта, когда инженер не вписал своё (инженер 28.11.2026 «описание работы», «давай»): только из данных объекта — объёмы по видам, число видов работ, годы
  const plur=(n,a,b,c)=>{const m=n%100,k=n%10;return m>10&&m<20?c:k===1?a:k>=2&&k<=4?b:c};
+ // состав работ (подвиды) из карточки завершённого объекта — поле «Состав работ» (инженер 01.12.2026 «не весь текст берет в буклет, подвиды работ»)
+ function noteOf(w){return String(w&&w.note||"").replace(/\s+/g," ").trim()}
  function autoSum(o){const ws=(o.works||[]).filter(w=>String(w.name||"").trim());if(!ws.length)return"";
   const isT=w=>/^(т|тн)$/i.test(String(w.unit||"").trim()),isM2=w=>/^(м2|м²)$/i.test(String(w.unit||"").trim());
   const met=ws.filter(w=>isT(w)&&/металлоконстр/i.test(w.name)&&!/демонтаж|изготовл/i.test(w.name)).reduce((a,w)=>a+num(w.volume),0);
@@ -1023,10 +1027,10 @@ svg.wa{width:3.4mm;height:3.4mm;flex:none;vertical-align:-.7mm;margin-right:1mm}
   const pt=[["Генподрядчик",o.general_contractor],["Заказчик",o.customer]].filter(([,v])=>String(v||"").trim());
   const ws=(o.works||[]).filter(w=>String(w.name||"").trim()),ex=ps.slice(1,FOLD_PH_OBJ),done=/заверш/i.test(String(o.status||"")),
    // строки по длине названия (длинное — в две строки), плашка «100%» занимает место трёх строк (инженер 27.11.2026: плашка легла на работы)
-   n=ex.length?ws.reduce((a,w)=>a+(String(w.name||"").length>34?1:.8),0)+(done?1:0):ws.length+(done?2:0),f=ex.length?(n<=9?0:n<=12?1:n<=16?2:n<=19?3:4):(n<=8?0:n<=14?1:n<=22?2:n<=30?3:4),c2=ex.length?n>23:n>10;
+   nt=ws.reduce((a,w)=>a+Math.ceil(noteOf(w).length/(ex.length?46:90))*.55,0),n=(ex.length?ws.reduce((a,w)=>a+(String(w.name||"").length>34?1:.8),0)+(done?1:0):ws.length+(done?2:0))+nt,f=ex.length?(n<=9?0:n<=12?1:n<=16?2:n<=19?3:4):(n<=8?0:n<=14?1:n<=22?2:n<=30?3:4),c2=ex.length?n>23:n>10;
   return`<section class="tf"><div class="pn cv oq">${cover}<div class="lg">${lg}</div><div class="od">${o.years?`<span class="yr">${esc(o.years)}</span>`:""}<h2>${esc(o.name||"Объект")}</h2>${place?`<div class="pl">${esc(place)}</div>`:""}
    ${pt.map(([t,v])=>`<div class="pr"><small class="up">${t}</small><b>${esc(v)}</b></div>`).join("")}</div></div>
-  <div class="pn ow f${f}${ex.length?" nar":""}"><div class="kk up">Выполнено на объекте</div><h2>Виды работ и объёмы</h2><div class="wl${c2?" c2":""}">${ws.map(w=>`<div><span>${esc(w.name)}</span>${isSvc(w)||!(num(w.volume)>0)?"":`<b>${esc(fmt(num(w.volume)))} <s>${esc(unitOf(w.unit))}</s></b>`}</div>`).join("")}</div>${objFill(o)}${done?`<div class="fin"><div class="rg"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="3.2"/><circle cx="20" cy="20" r="17" fill="none" stroke="#f5a700" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="106.8" transform="rotate(-90 20 20)"/></svg><b>100%</b></div><div class="tx"><strong>Работы выполнены полностью</strong><span><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="#f5a700"/><path d="M4.4 8.3l2.4 2.3 4.8-5" fill="none" stroke="#1d2228" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Полный пакет исполнительной документации</span></div></div>`:""}</div>${ex.length?`<div class="pn opx n${ex.length}"><div class="kk up">Фото с объекта</div><div class="gx">${ex.map((p,k)=>`<i style="grid-area:${"abcdef"[k]}${p?`;background-image:url('${String(p).replace(/'/g,"%27")}')`:""}"></i>`).join("")}</div></div>`:""}</section>`}
+  <div class="pn ow f${f}${ex.length?" nar":""}"><div class="kk up">Выполнено на объекте</div><h2>Виды работ и объёмы</h2><div class="wl${c2?" c2":""}">${ws.map(w=>`<div><span>${esc(w.name)}${noteOf(w)?`<em>${esc(noteOf(w))}</em>`:""}</span>${isSvc(w)||!(num(w.volume)>0)?"":`<b>${esc(fmt(num(w.volume)))} <s>${esc(unitOf(w.unit))}</s></b>`}</div>`).join("")}</div>${objFill(o)}${done?`<div class="fin"><div class="rg"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="3.2"/><circle cx="20" cy="20" r="17" fill="none" stroke="#f5a700" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="106.8" transform="rotate(-90 20 20)"/></svg><b>100%</b></div><div class="tx"><strong>Работы выполнены полностью</strong><span><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="#f5a700"/><path d="M4.4 8.3l2.4 2.3 4.8-5" fill="none" stroke="#1d2228" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Полный пакет исполнительной документации</span></div></div>`:""}</div>${ex.length?`<div class="pn opx n${ex.length}"><div class="kk up">Фото с объекта</div><div class="gx">${ex.map((p,k)=>`<i style="grid-area:${"abcdef"[k]}${p?`;background-image:url('${String(p).replace(/'/g,"%27")}')`:""}"></i>`).join("")}</div></div>`:""}</section>`}
  // фото фирмы для первой стороны буклета: по одному с разных объектов — фото «в шапку» сайта, иначе обложка, иначе первое
  // фото объекта; у буклета на объект его собственные фото на первую сторону не идут (они на второй), если есть другие
  const firmFiles=(all,data,n=8)=>{const out=[],seen=new Set();for(const o of [...(Array.isArray(all)?all:[]),...(Array.isArray(data)?data:[])]){if(!o)continue;

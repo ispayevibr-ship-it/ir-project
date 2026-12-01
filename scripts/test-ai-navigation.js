@@ -110,3 +110,6 @@ console.log("Chat with Claude: panel, channels and hot files OK");
  assert(js.includes("document.querySelector(\".scheme-three-stage\")")&&js.includes("setBar(element,shown,what);place();return true"),"loading card in the middle of the 3D field");
  assert(js.includes("t.irTabWindow.open(r);return"),"recognition from the scheme window in a window of its own");
  console.log("Scheme loading: corner card OK")}
+// One loading sign over the 3D: the stand-in «Подготавливаем 3D…» is not shown under the card of the scheme (01.12.2026)
+{const fs=require("node:fs"),css=fs.readFileSync(require("node:path").join(__dirname,"../src/scheme-page.css"),"utf8"),all=fs.readFileSync(require("node:path").join(__dirname,"../src/ir-styles.css"),"utf8");
+ for(const t of [css,all])if(!t.includes("body:has(.ir-scheme-loading) .ir-three-loading:not(.ir-three-error){visibility:hidden}"))throw Error("3D stand-in shown under the loading card");}
