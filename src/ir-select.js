@@ -37,7 +37,7 @@ body.dark .irs-pop,html.dark .irs-pop,[data-theme=dark] .irs-pop{background:#1f2
  const listOf=el=>{const a=el.getAttribute("list");if(a!==null){if(a)el.dataset.irsList=a;else delete el.dataset.irsList;el.removeAttribute("list")}return el.dataset.irsList?document.getElementById(el.dataset.irsList):null};
  const openList=(el,all)=>{const dl=listOf(el);if(!dl){if(field===el)close();return}field=el;const q=String(el.value||"").trim().toLowerCase(),seen=new Set(),list=[];
   for(const o of dl.querySelectorAll("option")){const v=o.value||o.textContent;if(!v||seen.has(v))continue;seen.add(v);const lab=o.label&&o.label!==v?`${v} — ${o.label}`:v;list.push({value:v,label:lab})}
-  const exact=list.some(x=>x.value.toLowerCase()===q),shown=all||!q||exact?list:list.filter(x=>x.label.toLowerCase().includes(q));
+  const exact=list.some(x=>x.value.toLowerCase()===q),shown=all||!q?list:exact?[]:list.filter(x=>x.label.toLowerCase().includes(q));
   if(!shown.length){pop.hidden=true;return}draw(shown,el.value)};
  const skip=el=>!el||el.disabled||el.readOnly&&el.tagName!=="SELECT"||el.hasAttribute("data-native")||el.closest("[data-native]");
  document.addEventListener("mousedown",e=>{
