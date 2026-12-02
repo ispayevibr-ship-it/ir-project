@@ -207,6 +207,63 @@
 .lic{margin-top:1.5mm;padding:3mm;border-radius:2mm;background:rgba(255,255,255,.35);font-size:7.6pt;line-height:1.4;font-weight:700}.lic small{display:block;font-weight:900;font-size:6.6pt;letter-spacing:.8px;opacity:.75}
 .cust li{font-size:8pt;font-weight:600;padding:1.9mm 0;border-bottom:1px solid rgba(255,255,255,.1);display:flex;gap:2.5mm;align-items:center}
 .cust li:before{content:"";flex:none;width:1.6mm;height:1.6mm;background:var(--or);transform:rotate(45deg)}
+.ab2{background:#15191e}
+.ab2 .A1{background:#f4f1ea;color:#1d2228;width:88mm;padding:11mm 9mm 10mm}
+.ab2 .A1:after{content:"";position:absolute;right:0;top:0;bottom:0;width:1.4mm;background:var(--or)}
+.ab2 .A1 .lg{background:none;box-shadow:none;padding:0;margin:0 0 6mm}.ab2 .A1 .lg img{mix-blend-mode:multiply;max-height:34mm}
+.ab2 .A1 h3{font-size:9.6pt}.ab2 .A1 .bin{color:var(--ord)}
+.ab2 .kv small,.ab2 .lic small{opacity:1;color:var(--ord)}
+.ab2 .lic{background:#fff;border-left:1mm solid var(--or);border-radius:0 1.5mm 1.5mm 0}
+.ab2 .gar div{border-left:1mm solid var(--or);border-radius:0 1.5mm 1.5mm 0}
+.ab2 .A2{left:88mm;width:115mm;color:#fff;padding:13mm 10mm 11mm}
+.ab2 .A2 .kick,.ab2 .A3 .kick{display:inline-block;align-self:flex-start;background:var(--or);color:#15191e;font-size:6.6pt;font-weight:900;padding:1.2mm 3mm;border-radius:1mm;letter-spacing:1px}
+.ab2 .A2 h2{font-size:17pt;margin:3.5mm 0 4mm;line-height:1.1;text-transform:uppercase}.ab2 .A2 h2 b{color:var(--or)}
+.ab2 .A2 p{color:#c3c9d0;font-size:8.2pt}
+.ab2 .nums{gap:2.2mm;margin:3mm 0 4.5mm}
+.ab2 .nums div{border-top:0;border-left:1mm solid var(--or);background:rgba(255,255,255,.06);border-radius:0 1.2mm 1.2mm 0;padding:2mm 2.4mm}
+.ab2 .nums b{font:600 14.5pt/1.05 Oswald,Montserrat,sans-serif;color:var(--or);white-space:nowrap}.ab2 .nums.many b{font-size:12.5pt}
+.ab2 .nums span{color:#aab2bb;display:block;margin-top:.6mm;line-height:1.3}
+.ab2 .adv{counter-reset:ad;gap:2.2mm}
+.ab2 .adv div{position:relative;background:none;border:.3mm solid rgba(255,255,255,.16);border-radius:1.2mm;padding:2.6mm 2.6mm 2.6mm 11mm;color:#aab2bb}
+.ab2 .adv div:before{counter-increment:ad;content:counter(ad,decimal-leading-zero);position:absolute;left:2.4mm;top:2.6mm;width:6mm;height:6mm;border:.35mm solid var(--or);border-radius:50%;color:var(--or);font:600 6.8pt/6mm Oswald,Montserrat,sans-serif;text-align:center}
+.ab2 .adv b{color:#fff}
+.ab2 .slogan{color:#fff;text-transform:uppercase;font-size:12pt;border-top:.3mm solid rgba(255,255,255,.18);padding-top:4mm;margin-top:auto}
+.ab2 .A3{left:203mm;background-color:#0f1317;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:6mm 6mm}
+.ab2 .A3 h2{text-transform:uppercase;font-size:13.5pt;margin-top:3.5mm}
+.ab2 .cust{counter-reset:cu}
+.ab2 .cust li:before{counter-increment:cu;content:counter(cu);transform:none;width:5mm;height:5mm;border-radius:50%;background:none;border:.3mm solid var(--or);color:var(--or);font:600 6pt/5mm Oswald,Montserrat,sans-serif;text-align:center}
+.ab2 .cust.many li:before{width:4.2mm;height:4.2mm;line-height:4.2mm;font-size:5.4pt}
+.ab2 .cust li.more:before{content:"";border:0}
+.ab2 .A2>*,.ab2 .A3>*{position:relative;z-index:1}
+.ab2 .A2>.art2,.ab2 .A3>.art2{position:absolute;z-index:0;pointer-events:none}.ab2 .art2 img{width:100%;display:block;filter:invert(1);mix-blend-mode:screen}
+.ab2 .A2>.art2{right:-6mm;bottom:8mm;width:118mm;opacity:.2}.ab2 .A3>.art2{left:-4mm;right:-6mm;top:30%;opacity:.3;-webkit-mask-image:radial-gradient(ellipse at center,#000 55%,transparent 75%);mask-image:radial-gradient(ellipse at center,#000 55%,transparent 75%)}
+.ab2 .A2>.art2.sv,.ab2 .A3>.art2.sv{filter:invert(1);mix-blend-mode:screen}
+.cv2{background:#15191e;color:#fff}
+.cv2 .bgp{position:absolute;inset:0;background:#2a3038 center/cover no-repeat}
+.cv2 .bgp.np{background:#0f1317}.cv2 .bgp.np img{position:absolute;left:30%;width:70%;bottom:14%;filter:invert(1);mix-blend-mode:screen;opacity:.4}
+.cv2 .sh{position:absolute;inset:0;background:linear-gradient(90deg,rgba(12,15,18,.88) 0,rgba(12,15,18,.6) 45%,rgba(12,15,18,.35) 100%),linear-gradient(0deg,rgba(12,15,18,.7) 0,rgba(12,15,18,0) 40%)}
+.cv2 .bar{position:absolute;left:0;right:0;top:0;height:34mm;background:#f4f1ea;display:flex;align-items:center;justify-content:space-between;padding:0 16mm;border-bottom:1.2mm solid #d29a00}
+.cv2 .bar img{max-height:24mm;max-width:90mm;display:block;mix-blend-mode:multiply}.cv2 .bar>b{color:#1d2228;font-size:18pt;font-weight:900}
+.cv2 .bar .ct{color:#1d2228;font-size:8pt;font-weight:700;letter-spacing:.14em;text-transform:uppercase}.cv2 .bar .ct span{color:#a87b00;margin-right:2mm}
+.cv2 .in{position:absolute;left:16mm;top:70mm;width:130mm}
+.cv2 .ln{width:22mm;height:1.2mm;background:#d29a00;margin:0 0 7mm}
+.cv2 h1{margin:0;font:600 31pt/1.05 Oswald,Montserrat,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#ece8df}.cv2 h1 b{display:block;color:#d29a00;font-weight:600}
+.cv2 h1.s{font-size:25pt}.cv2 h1.xs{font-size:20pt}
+.cv2 .sl{margin-top:7mm;font-size:10pt;font-weight:600;letter-spacing:.18em;line-height:1.6;text-transform:uppercase;color:#b9bfc5}
+.cv2.nm .in{width:200mm}
+.cv2 .mp{position:absolute;right:12mm;top:52mm;width:136mm}
+.cv2 .mp svg{display:block;width:100%;filter:drop-shadow(0 1.5mm 4mm rgba(0,0,0,.5))}
+.cv2 .mp .kz{fill:rgba(15,19,23,.45);stroke:#d29a00;stroke-width:2.2;stroke-linejoin:round}
+.cv2 .mp .hl{fill:rgba(210,154,0,.22)}.cv2 .mp .dt{fill:#d29a00}
+.cv2 .mp .dn{fill:#15191e;font:900 18px Montserrat,sans-serif;text-anchor:middle;dominant-baseline:central}
+.cv2 .mp .cn{fill:#ece8df;font:700 21px Montserrat,sans-serif;dominant-baseline:central;paint-order:stroke;stroke:rgba(12,15,18,.85);stroke-width:5px;letter-spacing:.5px}
+.cv2 .mp .cap{margin-top:3mm;text-align:center;font-size:8pt;font-weight:700;letter-spacing:.22em;text-transform:uppercase;color:#d5d2cb}
+.cv2 .mp .cap b{display:block;color:#d29a00;font-size:7pt;letter-spacing:.3em;margin-bottom:1.2mm}
+.cv2 .bot{position:absolute;left:0;right:0;bottom:0;height:30mm;background:rgba(15,19,23,.94);border-top:1.2mm solid #d29a00;display:flex;align-items:center;justify-content:space-around;padding:0 12mm}
+.cv2 .bot div{text-align:center;min-width:0}.cv2 .bot b{display:block;font:600 20pt/1 Oswald,Montserrat,sans-serif;color:#d29a00;white-space:nowrap}
+.cv2 .bot span{display:block;margin-top:1.6mm;font-size:6.8pt;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#b9bfc5}
+.cv2 .bot i{flex:none;width:.3mm;height:14mm;background:rgba(255,255,255,.15)}
+.ab2 .adv{margin-top:auto}
 .A3 .q{margin-top:5mm;font-size:8pt;line-height:1.5;color:#c9ced5}
 .A3 .rep{margin-top:auto;padding:5mm 0 0 5mm;border-left:1.4mm solid var(--or);font-size:11pt;font-weight:800;line-height:1.35}.A3 .rep:before{content:"«";display:block;font-size:30pt;line-height:.6;color:var(--or);margin-bottom:2mm}.A3 .q b{color:#fff}
 .lay2 .L{left:auto;right:0}.lay2 .L:before{left:auto;right:0;clip-path:polygon(0 0,100% 0,100% 100%)}.lay2 .L .in{left:10mm;right:11mm}
@@ -284,6 +341,107 @@
 .lay10 .card .gp{margin-top:3mm}
 .lay10 .in{position:absolute;left:186mm;right:10mm;top:14mm;bottom:10mm;display:flex;flex-direction:column;z-index:2}
 .lay10 .ttl{font-size:17pt}.lay10 .ttl.s{font-size:14pt}.lay10 .ttl.xs{font-size:12pt}.lay10 .wk{padding:2.3mm 0;border-bottom-color:rgba(0,0,0,.12)}.lay10 .wk b{font-size:7.2pt}.lay10 .vol i{font-size:13pt}.lay10 .vol s{color:#1d2228}
+.lay11{background:#1d2228;color:#fff}.lay11 .ph{position:absolute;left:0;right:0;top:0;height:122mm;background:#2b3036 center/cover no-repeat}
+.lay11 .sh{position:absolute;left:0;right:0;top:0;height:124mm;background:linear-gradient(180deg,rgba(29,34,40,.15) 0,rgba(29,34,40,.25) 30%,rgba(29,34,40,.82) 62%,#1d2228 88%);z-index:1}
+.lay11 .logo.l11{left:12mm;right:auto;top:10mm;z-index:3}
+.lay11 .hd{position:absolute;left:14mm;right:14mm;top:46mm;z-index:2;display:flex;align-items:flex-end;justify-content:space-between;gap:8mm}
+.lay11 .hd .kick{display:inline-block;background:var(--or);color:#1d2228;font-size:6.6pt;font-weight:900;padding:1.2mm 3mm;border-radius:1mm;margin-bottom:2.5mm}
+.lay11 .ttl{color:#fff;font-family:Oswald,Montserrat,sans-serif;font-weight:700;font-size:25pt;line-height:1.04;letter-spacing:.3px;text-shadow:0 .6mm 2mm rgba(0,0,0,.45);margin:0}.lay11 .ttl.s{font-size:21pt}.lay11 .ttl.xs{font-size:17pt}
+.lay11 .pc{flex:none;text-align:right}.lay11 .pc b{display:block;font:700 34pt/1 Oswald,Montserrat,sans-serif;color:var(--or)}.lay11 .pc span{font-size:6.6pt;font-weight:700;letter-spacing:1px;color:#d5dae0}
+.lay11 .lo{position:absolute;left:14mm;right:14mm;top:84mm;bottom:9mm;z-index:2;display:flex;flex-direction:column}
+.lay11 .rw{position:relative;display:grid;gap:4mm;margin-bottom:5mm;flex:none}
+.lay11 .rw:before{content:"";position:absolute;left:0;right:0;top:8.5mm;height:.7mm;background:linear-gradient(90deg,var(--or),rgba(245,167,0,.18))}
+.lay11 .s{position:relative;min-width:0}
+.lay11 .hx{width:15mm;height:17mm;background:var(--or);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);display:flex;align-items:center;justify-content:center;font:700 12pt Oswald,Montserrat,sans-serif;color:#1d2228;box-shadow:0 0 0 1mm #1d2228}
+.lay11 .s h3{margin:2.8mm 0 1mm;font-size:7.4pt;font-weight:800;letter-spacing:.4px;line-height:1.25;color:#fff}
+.lay11 .s i{font:600 15pt Oswald,Montserrat,sans-serif;font-style:normal;color:var(--or)}.lay11 .s i s{text-decoration:none;font:600 7.5pt Montserrat;color:#c9ced4;margin-left:1mm}
+.lay11 .s u{display:block;text-decoration:none;font-size:6.4pt;color:#9aa2ab}
+.lay11 .s em{display:block;font-style:normal;font-size:6.4pt;line-height:1.38;color:#a3abb4;margin-top:.8mm}
+.lay11 .rw.r2 .hx{width:12mm;height:13.6mm;font-size:10pt}.lay11 .rw.r2:before{top:6.8mm}.lay11 .rw.r2 .s h3{font-size:6.8pt;margin-top:2mm}.lay11 .rw.r2 .s i{font-size:12.5pt}
+.lay11 .pics{flex:1 1 0;min-height:16mm;display:grid;gap:3mm;margin-bottom:4mm}.lay11 .pics div{border-radius:2mm;background:#3a4047 center/cover no-repeat;box-shadow:0 1mm 4mm rgba(0,0,0,.35)}
+.lay11 .pics.none{flex:1 1 0;min-height:0;margin:0;box-shadow:none}
+.lay11 .ft{flex:none;display:flex;align-items:center;gap:12mm;border-top:.3mm solid #3a424c;padding-top:3mm;font-size:7.6pt;font-weight:700}
+.lay11 .ft small{display:block;color:var(--or);font-size:5.8pt;letter-spacing:1px;margin-bottom:.6mm}.lay11 .ft .doc{margin-left:auto;display:flex;align-items:center;gap:2mm;font-size:6.4pt;font-weight:800;color:#d5dae0}.lay11 .ft .doc em{background:var(--or);color:#1d2228}
+.lay12{background:#f4f1ea;color:#1d2228}.lay12 .ph{position:absolute;right:0;top:0;width:168mm;height:210mm;background:#3a4047 center/cover no-repeat;clip-path:polygon(30mm 0,100% 0,100% 100%,0 100%)}
+.lay12 .stp{position:absolute;right:0;top:0;width:174mm;height:210mm;background:var(--or);clip-path:polygon(30mm 0,33mm 0,3mm 100%,0 100%);z-index:1}
+.lay12 .phs{position:absolute;right:0;top:0;width:168mm;height:210mm;background:linear-gradient(90deg,rgba(29,34,40,.35),transparent 35%,transparent 70%,rgba(29,34,40,.35));clip-path:polygon(30mm 0,100% 0,100% 100%,0 100%)}
+.lay12 .logo.l12{left:14mm;right:auto;top:11mm}
+.lay12 .in{position:absolute;left:14mm;top:39mm;width:104mm;bottom:25mm;display:flex;flex-direction:column}
+.lay12 .n{font:700 104pt/.88 Oswald,Montserrat,sans-serif;color:var(--or);letter-spacing:-1px;white-space:nowrap}.lay12 .n s{text-decoration:none;font-size:30pt;color:#1d2228;margin-left:2mm}
+.lay12 .n.m{font-size:78pt}.lay12 .n.s{font-size:58pt}
+.lay12 .cap{margin-top:3mm;font-size:7.6pt;font-weight:800;letter-spacing:1.2px;color:#6b7380}.lay12 .cap u{text-decoration:none;color:#1d2228;margin-left:1mm}
+.lay12 .ttl{margin:6mm 0 3mm;font-size:17pt;font-weight:900;line-height:1.12}.lay12 .ttl.s{font-size:14.5pt}.lay12 .ttl.xs{font-size:12pt}.lay12.nonum .ttl{margin-top:0;font-size:24pt}.lay12.nonum .ttl.s{font-size:19pt}
+.lay12 .meta{display:flex;flex-wrap:wrap;gap:2.5mm;margin-bottom:5mm}.lay12 .meta span{background:#fff;border-radius:5mm;padding:1.3mm 3.2mm;font-size:7.4pt;font-weight:700;box-shadow:0 .6mm 2mm rgba(0,0,0,.06)}.lay12 .meta span b{color:var(--ord)}
+.lay12 .chips{display:grid;grid-template-columns:1fr 1fr;gap:3mm;align-content:start;flex:1 1 auto;min-height:0;overflow:hidden}
+.lay12 .chip{background:#fff;border-left:1.2mm solid var(--or);border-radius:0 1.5mm 1.5mm 0;padding:2.4mm 3mm;box-shadow:0 1mm 3mm rgba(0,0,0,.06);min-width:0}
+.lay12 .chip i{font:600 14pt Oswald,Montserrat,sans-serif;font-style:normal}.lay12 .chip i s{text-decoration:none;font:600 7.4pt Montserrat;color:#6b7380;margin-left:1mm}
+.lay12 .chip b{display:block;font-size:6.8pt;font-weight:800;letter-spacing:.5px;color:#3a424c;margin-top:.5mm;line-height:1.25}.lay12 .chip.sv b{font:600 11pt Oswald,Montserrat,sans-serif;letter-spacing:0;text-transform:none;color:#1d2228;margin:0}
+.lay12 .chip u{display:block;text-decoration:none;font-size:6.2pt;color:#8a929c}.lay12 .chip em{display:block;font-style:normal;font-size:6.2pt;line-height:1.35;color:#8a929c;margin-top:.6mm}
+.lay12 .chips.c1{grid-template-columns:1fr}
+.lay12 .ft{position:absolute;left:0;bottom:0;width:128mm;height:20mm;background:#1d2228;color:#fff;display:flex;align-items:center;gap:9mm;padding:0 14mm;font-size:7.6pt;font-weight:700;clip-path:polygon(0 0,100% 0,125mm 100%,0 100%)}
+.lay12.many .in{top:36mm}.lay12.many .n{font-size:80pt}.lay12.many .n.m{font-size:64pt}.lay12.many .n.s{font-size:50pt}.lay12.many .ttl{margin:4mm 0 2.5mm;font-size:15pt}.lay12.many .meta{margin-bottom:3.5mm}.lay12.many .chips{gap:2.2mm}.lay12.many .chip{padding:1.8mm 2.6mm}.lay12.many .chip i{font-size:12pt}
+.lay12 .ft small{display:block;color:var(--or);font-size:5.8pt;letter-spacing:1px;margin-bottom:.6mm}
+.lay12 .bd{position:absolute;right:11mm;top:11mm;z-index:2;display:flex;align-items:center;gap:3mm;background:rgba(29,34,40,.86);color:#fff;border-radius:12mm;padding:2mm 5mm 2mm 2mm}
+.lay12 .bd .rg{width:15mm;height:15mm;border-radius:50%;background:conic-gradient(var(--or) calc(var(--p)*1%),rgba(255,255,255,.2) 0);display:flex;align-items:center;justify-content:center}
+.lay12 .bd .rg b{width:11.6mm;height:11.6mm;border-radius:50%;background:#1d2228;display:flex;align-items:center;justify-content:center;font:700 9pt Oswald,Montserrat,sans-serif;color:var(--or)}
+.lay12 .bd span{font-size:6.4pt;font-weight:800;letter-spacing:.6px;line-height:1.35}
+.lay12 .ins{position:absolute;right:11mm;bottom:11mm;z-index:2;display:flex;gap:3mm}.lay12 .ins div{width:52mm;height:37mm;border:1.4mm solid #fff;border-radius:1.5mm;background:#3a4047 center/cover no-repeat;box-shadow:0 2mm 6mm rgba(0,0,0,.35)}
+.lay12 .ins.k1 div{width:62mm;height:44mm}
+.lay13{background:#0f1317;color:#fff;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr 17mm;gap:1.2mm}
+.lay13 .q{position:relative;overflow:hidden;background:#232a31 center/cover no-repeat;min-width:0;min-height:0}
+.lay13 .q.np{background-image:linear-gradient(rgba(255,255,255,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px);background-size:6mm 6mm}
+.lay13 .q:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(12,15,18,.9) 0,rgba(12,15,18,.55) 30%,rgba(12,15,18,.12) 52%,rgba(12,15,18,.35) 72%,rgba(12,15,18,.88) 100%)}
+.lay13 .q>*{position:relative;z-index:1}
+.lay13 .q0{background:#f4f1ea;color:#1d2228;display:grid;grid-template-columns:1fr 62mm;gap:6mm;padding:8mm 9mm 7mm}.lay13 .q0:before{display:none}
+.lay13 .q0 .lt{display:flex;flex-direction:column;min-width:0}
+.lay13 .q0 .lg img{max-height:10mm;max-width:40mm;display:block}
+.lay13 .q0 .loc{margin:6mm 0 4mm;font-size:7pt;font-weight:700;color:#6b7380}
+.lay13 .q0 .ttl{margin:0;font-size:19pt;font-weight:900;line-height:1.1;color:#1d2228}.lay13 .q0 .ttl.s{font-size:15pt}.lay13 .q0 .ttl.xs{font-size:12pt}
+.lay13 .q0 .ttl em{font-style:normal;color:var(--ord)}
+.lay13 .q0 .bt{margin-top:auto;display:flex;align-items:center;gap:3mm}
+.lay13 .q0 .rg{flex:none;width:17mm;height:17mm;border-radius:50%;background:conic-gradient(var(--or) calc(var(--p)*1%),#e3ddd0 0);display:flex;align-items:center;justify-content:center}
+.lay13 .q0 .rg b{width:13mm;height:13mm;border-radius:50%;background:#f4f1ea;display:flex;align-items:center;justify-content:center;font:700 10pt Oswald,Montserrat,sans-serif}
+.lay13 .q0 .bt span{font-size:6.6pt;font-weight:800;letter-spacing:.5px;line-height:1.35;color:#3a424c}
+.lay13 .q0 .ph{border-radius:1.6mm;background:#cfd5db center/cover no-repeat;box-shadow:0 1.5mm 4mm rgba(0,0,0,.18)}
+.lay13 .hd{display:flex;align-items:flex-start;gap:3mm;margin:6.5mm 7mm 0}
+.lay13 .hd b{flex:none;width:8.5mm;height:8.5mm;background:var(--or);color:#1d2228;display:flex;align-items:center;justify-content:center;font:700 11pt Oswald,Montserrat,sans-serif;border-radius:.8mm}
+.lay13 .hd h3{margin:0;font-size:9.6pt;font-weight:900;letter-spacing:.4px;line-height:1.2;text-shadow:0 .4mm 1.5mm rgba(0,0,0,.5);padding-top:1mm}
+.lay13 .hd em{display:block;font-style:normal;font-weight:500;font-size:6.8pt;letter-spacing:0;text-transform:none;color:#d5dae0;margin-top:1mm;line-height:1.35}
+.lay13 .ls{position:absolute;left:7mm;right:7mm;bottom:6mm;display:flex;flex-direction:column;gap:1.6mm}
+.lay13 .r{display:flex;align-items:baseline;justify-content:space-between;gap:3mm;border-top:.25mm solid rgba(255,255,255,.22);padding-top:1.6mm;font-size:7pt;font-weight:800;letter-spacing:.3px}
+.lay13 .r i{font:600 12pt Oswald,Montserrat,sans-serif;font-style:normal;color:var(--or);white-space:nowrap}.lay13 .r i s{text-decoration:none;font:600 6.6pt Montserrat;color:#fff;margin-left:.8mm}
+.lay13 .r em{display:block;font-style:normal;font-weight:500;font-size:6.2pt;letter-spacing:0;text-transform:none;color:#c9ced4;margin-top:.4mm}
+.lay13 .r u,.lay13 .v u{display:block;text-decoration:none;font-size:6pt;font-weight:600;color:#c9ced4;text-align:right}
+.lay13 .v{position:absolute;right:7mm;bottom:6mm;text-align:right;font:700 30pt/1 Oswald,Montserrat,sans-serif;color:var(--or);text-shadow:0 .5mm 2mm rgba(0,0,0,.4)}.lay13 .v s{text-decoration:none;font-size:12pt;color:#fff;margin-left:1.5mm}
+.lay13 .bar{grid-column:1/-1;display:flex;align-items:center;gap:9mm;background:#161b20;padding:0 9mm;font-size:7.2pt;font-weight:800}
+.lay13 .bar small{display:block;color:var(--or);font-size:5.6pt;letter-spacing:1px;margin-bottom:.5mm}
+.lay13 .bar .doc{margin-left:auto;display:flex;align-items:center;gap:2mm;font-size:6.4pt;color:#d5dae0;letter-spacing:.6px}.lay13 .bar .doc em{background:var(--or);color:#1d2228}
+.lay14{background:#15191e;color:#fff}
+.lay14 .g{position:absolute;inset:0;background:#2a3038 center/cover no-repeat;filter:grayscale(1) brightness(.55) contrast(1.05)}
+.lay14 .g2{position:absolute;inset:0;background:linear-gradient(90deg,rgba(21,25,30,.15),rgba(21,25,30,.2) 38%,rgba(21,25,30,.94) 58%,#15191e 70%)}
+.lay14 .win{position:absolute;left:56mm;top:22mm;width:60mm;height:166mm;overflow:hidden;box-shadow:0 0 0 1.4mm var(--or),0 4mm 14mm rgba(0,0,0,.55)}
+.lay14 .win div{position:absolute;left:-56mm;top:-22mm;width:297mm;height:210mm;background:center/cover no-repeat}
+.lay14 .tag{position:absolute;left:56mm;top:12mm;background:var(--or);color:#15191e;font-size:6.5pt;font-weight:800;padding:1.2mm 3mm;letter-spacing:.4px}
+.lay14 .l14{position:absolute;left:12mm;top:12mm;background:#fff;padding:2mm 3.5mm;border-radius:1.5mm}.lay14 .l14 img{max-height:9mm;max-width:34mm;display:block}
+.lay14 .tx{position:absolute;left:158mm;right:12mm;top:14mm;bottom:30mm;display:flex;flex-direction:column;min-height:0}
+.lay14 .ttl{margin:0;font-size:19pt;font-weight:900;line-height:1.14}.lay14 .ttl.s{font-size:15.5pt}.lay14 .ttl.xs{font-size:12.5pt}
+.lay14 .ttl b{color:var(--or)}
+.lay14 .pl{margin-top:3mm;display:flex;gap:5mm;font-size:7pt;font-weight:700}
+.lay14 .pl small{display:block;color:var(--or);font-size:5.6pt;letter-spacing:.8px;margin-bottom:.5mm}
+.lay14 .wl{margin-top:5mm;display:grid;grid-template-columns:1fr;gap:2mm;align-content:start;min-height:0}
+.lay14.many .wl{grid-template-columns:1fr 1fr;gap:1.6mm}.lay14.few .wl{gap:3.5mm;margin-top:9mm}.lay14.few .w{padding:4mm 4mm 4mm 3.4mm;gap:3.4mm}.lay14.few .w>span{font-size:9.4pt}.lay14.few .w em{font-size:7.2pt}.lay14.few .w i{font-size:19pt}.lay14.few .w i s{font-size:8pt}.lay14.few .w>b{width:8.5mm;height:8.5mm;font-size:10pt}.lay14.few .ttl{font-size:23pt}.lay14.few .ttl.s{font-size:18pt}.lay14.few .pl{font-size:8pt;margin-top:5mm}
+.lay14 .w{position:relative;display:flex;align-items:center;gap:2.6mm;background:rgba(255,255,255,.06);border-left:1mm solid var(--or);border-radius:0 1.2mm 1.2mm 0;padding:2mm 3mm 2mm 2.4mm;min-width:0}
+.lay14 .w>b{flex:none;width:6.5mm;height:6.5mm;border:.35mm solid var(--or);color:var(--or);border-radius:50%;display:flex;align-items:center;justify-content:center;font:600 7.5pt Oswald,Montserrat,sans-serif}
+.lay14 .w>span{flex:1;min-width:0;font-size:7.4pt;font-weight:800;letter-spacing:.3px;line-height:1.25}
+.lay14 .w em{display:block;font-style:normal;font-weight:500;font-size:6.2pt;letter-spacing:0;text-transform:none;color:#a9b1ba;margin-top:.5mm}
+.lay14 .w i{flex:none;font:600 13pt/1 Oswald,Montserrat,sans-serif;font-style:normal;color:var(--or);white-space:nowrap;text-align:right}.lay14 .w i s{text-decoration:none;font:600 6.6pt Montserrat;color:#fff;margin-left:.8mm}
+.lay14 .w u{display:block;text-decoration:none;font-size:5.8pt;font-weight:600;color:#a9b1ba;text-align:right;margin-top:.6mm}
+.lay14.many .w{padding:1.6mm 2.2mm 1.6mm 2mm;gap:2mm}.lay14.many .w>span{font-size:6.6pt}.lay14.many .w i{font-size:11pt}.lay14.many .w>b{width:5.5mm;height:5.5mm;font-size:6.5pt}
+.lay14 .th{position:absolute;left:12mm;bottom:12mm;display:flex;flex-direction:column;gap:3mm}
+.lay14 .th div{width:36mm;height:26mm;background:#2a3038 center/cover no-repeat;filter:grayscale(1) brightness(.9);border:.5mm solid rgba(255,255,255,.55)}
+.lay14 .ft{position:absolute;left:158mm;right:12mm;bottom:11mm;display:flex;justify-content:space-between;align-items:center;gap:4mm;border-top:.3mm solid rgba(255,255,255,.2);padding-top:3mm}
+.lay14 .ft .doc{display:flex;align-items:center;gap:2mm;font-size:6.6pt;font-weight:800;letter-spacing:.5px;color:#d5dae0}.lay14 .ft .doc em{background:var(--or);color:#15191e}
+.lay14 .pc{flex:none;background:var(--or);color:#15191e;border-radius:1.2mm;padding:1.5mm 3mm;text-align:right}.lay14 .pc b{font:700 15pt/1 Oswald,Montserrat,sans-serif;display:block}.lay14 .pc span{font-size:5.6pt;font-weight:800}
 .lay10 .sum{border-left-color:#1d2228;color:#2a2410}.lay10 .ring{width:23mm;height:23mm;background:conic-gradient(#1d2228 calc(var(--p)*1%),rgba(255,255,255,.45) 0)}.lay10 .ring div{width:18mm;height:18mm}.lay10 .ring b{font-size:12.5pt}.lay10 .doc em{background:#1d2228}
 .gal.gl4{background:#ece7dc}.gal .gg.film{display:flex;flex-direction:column;justify-content:center;gap:6mm;left:9mm;right:9mm}.gal.wsum .gg.film{left:106mm}
 .gal .gg.film .fs{flex:1 1 0;min-height:0;background:#111417;padding:6.5mm 4mm;display:flex;gap:2.5mm;position:relative;border-radius:1mm;box-shadow:0 2mm 5mm rgba(0,0,0,.25)}
@@ -378,9 +536,33 @@
  // заказчики и генподрядчики — только из объектов программы, отмеченных для буклета (инженер 24.11.2026 «из канвы ты
  // берешь только реквизиты и текста, объемы, объекты, заказчики с программы»); одинаковые названия — один раз
  const clientList=(objects,co)=>{const seen=new Set(),out=[];for(const t of parties(objects)){const k=String(t).toLowerCase().replace(/ё/g,"е").replace(/[«»"“”'\s.,-]|^(тоо|ао|ип)/g,"");if(t&&!seen.has(k)){seen.add(k);out.push(t)}}return out};
+ // обложка журнала (инженер 02.12.2026, вариант «В»: «не такие яркие цвета для текстов, сделай как в буклетах»,
+ // «вставь карту нашу как-нибудь поверх картинки красиво», «города на карте пропиши и сделай снизу еще, логотип меньше»):
+ // сверху светлая полоса с логотипом в его цветах и сайтом, фото объекта на весь лист (своё — «Фото обложки» в окне
+ // «Журнал», иначе фото фирмы), слева заголовок (последнее слово золотом) и слоган, справа поверх фото карта Казахстана
+ // с городами объектов фирмы, снизу тёмная полоса с итогами фирмы — годы, объекты, тонны, м², города
+ function coverMap(groups){const f=v=>v.toFixed(1),hit=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
+  const dots=groups.map(g=>{const [x,y]=gxy(g.lat,g.lon),n=g.list.length,r=Math.min(30,16+n*2.5);return{g,x,y,r,box:{x:x-r-8,y:y-r-8,w:2*r+16,h:2*r+16}}}),placed=[];
+  const lab=d=>{const nm=String(d.g.name||"").split(" и ")[0],w=nm.length*21*.62+6,h=26,R=d.r+10;
+   const t=[["start",d.x+R,d.y,{x:d.x+R,y:d.y-13,w,h}],["end",d.x-R,d.y,{x:d.x-R-w,y:d.y-13,w,h}],["middle",d.x,d.y-R-6,{x:d.x-w/2,y:d.y-R-19,w,h}],["middle",d.x,d.y+R+6,{x:d.x-w/2,y:d.y+R-7,w,h}]]
+    .find(([,,,b])=>b.x>=0&&b.x+b.w<=1000&&!placed.some(o=>hit(b,o))&&!dots.some(o=>o!==d&&hit(b,o.box)));
+   if(!t)return"";placed.push(t[3]);return`<text class="cn" x="${f(t[1])}" y="${f(t[2])}" text-anchor="${t[0]}">${esc(nm)}</text>`};
+  const labels=dots.map(lab);
+  return`<svg viewBox="0 0 1000 546"><path class="kz" d="${KZ_PATH}"/>${dots.map((d,i)=>`<circle class="hl" cx="${f(d.x)}" cy="${f(d.y)}" r="${f(d.r+8)}"/><circle class="dt" cx="${f(d.x)}" cy="${f(d.y)}" r="${f(d.r)}"/><text class="dn" x="${f(d.x)}" y="${f(d.y)}">${d.g.list.length}</text>${labels[i]}`).join("")}</svg>`}
+ function coverJ(co,logo,pics,firm){const ph=(pics||[]).filter(Boolean)[0]||"",t=String(co.title||"").trim().split(/\s+/),last=t.length>1?t.pop():"",fr=FRAME("cover");
+  const L=Array.isArray(firm)?firm:[],groups=geoGroups(L),by=sumKinds(L),n=L.length;
+  const st=[["с 2023","года на рынке"],...(n?[[String(n),objWord(n)]]:[]),...(by.get("mk")>0?[[fmtK(by.get("mk"),"т")+" т","металлоконструкций"]]:[]),...(by.get("sp")>0?[[fmtK(by.get("sp"),"м²")+" м²","сэндвич-панелей"]]:[]),
+   ...(groups.length?[[String(groups.length),plur(groups.length,"город","города","городов")]]:[])];
+  const h1=String(co.title||"").length>48?" xs":String(co.title||"").length>38?" s":"";
+  return`<section class="page cv2${groups.length?"":" nm"}">${ph?`<div class="bgp"${bg(ph)}></div>`:`<div class="bgp np">${fr?`<img src="${fr}" alt="">`:""}</div>`}<div class="sh"></div>
+  <div class="bar">${logo?`<img src="${esc(logo)}" alt="">`:`<b>${esc(co.name)}</b>`}${co.site?`<div class="ct"><span>●</span>${esc(co.site)}</div>`:""}</div>
+  <div class="in"><div class="ln"></div><h1 class="${h1.trim()}">${esc(t.join(" "))}${last?`<b>${esc(last)}</b>`:""}</h1><div class="sl">${esc(co.slogan[0])}<br>${esc(String(co.slogan[1]||"").replace(/\.$/,""))}</div></div>
+  ${groups.length?`<div class="mp">${coverMap(groups)}<div class="cap"><b>География работ</b>Республика Казахстан</div></div>`:""}
+  <div class="bot">${st.map(([b,s])=>`<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join("<i></i>")}</div></section>`}
  function aboutPage(objects,co,logo){
   const ps=clientList(objects,co),many=ps.length>14,cut=ps.length>20?ps.slice(0,19):ps;
-  return`<section class="page"><div class="A1"><div class="lg">${logo?`<img src="${esc(logo)}" alt="">`:`<b>${esc(co.name)}</b>`}</div>
+  const art=FRAME("cover")?`<div class="art2"><img src="${FRAME("cover")}" alt=""></div>`:`<div class="art2 sv">${COVER_ART()}</div>`;
+  return`<section class="page ab2"><div class="A1"><div class="lg">${logo?`<img src="${esc(logo)}" alt="">`:`<b>${esc(co.name)}</b>`}</div>
   <h3 class="up">${esc(co.full)}</h3><div class="bin">БИН ${esc(co.bin)}</div>
   <div class="kv"><small class="up">Юридический адрес</small>${esc(co.address)}</div>
   <div class="kv"><small class="up">Телефоны</small>${co.phones.map(([k,v])=>esc(k)+": "+esc(v)).join("<br>")}</div>
@@ -389,11 +571,11 @@
   <div class="kv"><small class="up">Банковские реквизиты</small>${co.bank.map(esc).join("<br>")}</div>
   ${co.license?`<div class="lic"><small class="up">Лицензия</small>${esc(co.license)}</div>`:""}
   <div class="gar">${(co.pledges||COMPANY.pledges).map(([b,t])=>`<div><b>${esc(b)}</b>${esc(t)}</div>`).join("")}</div></div>
-  <div class="A2"><div class="kick up">О компании</div><h2>${esc(co.title)}</h2>${(co.jabout||JOURNAL.about).map(p=>`<p>${esc(p)}</p>`).join("")}
+  <div class="A2"><h2>О <b>компании</b></h2>${(co.jabout||JOURNAL.about).map(p=>`<p>${esc(p)}</p>`).join("")}
   <div class="nums${totals(objects).length>6?" many":""}">${totals(objects).map(([b,s])=>`<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join("")}</div>
   <div class="adv">${co.adv.map(([b,s])=>`<div><b>${esc(b)}</b>${esc(s)}</div>`).join("")}</div>
-  <div class="slogan">${esc(co.slogan[0])}<br><i>${esc(co.slogan[1])}</i></div></div>
-  <div class="A3"><div class="kick up">Нам доверяют</div><h2>Заказчики и генподрядчики</h2>
+</div>
+  <div class="A3">${art}<div class="kick up">Нам доверяют</div><h2>Заказчики и генподрядчики</h2>
   <ul class="cust${many?" many":ps.length<=6?" few":""}">${cut.map(p=>`<li>${esc(p)}</li>`).join("")}${cut.length<ps.length?`<li class="more">и ещё ${ps.length-cut.length}</li>`:""}</ul>${(co.principles||COMPANY.principles).note?`<div class="rep">${esc((co.principles||COMPANY.principles).note)}</div>`:""}<div class="q">${co.trust}</div></div></section>`
  }
  // лист объекта — четыре макета, чтобы листы не были одинаковыми (инженер 20.11.2026 «чтобы не все страницы были
@@ -403,7 +585,8 @@
  // рамке и малые под ним. Макет выбирается у каждого объекта (инженер «выбор для каждого объекта макета своего, сделай
  // 5-6 разных макетов»); Авто — по очереди, по числу фото.
  // 9 «Журнал», 10 «Диагональ» (инженер 24.11.2026 «еще есть макеты?», «поинтереснее»; «Полароид» — «фигня, удали»)
- const LAYOUTS=["Классика","Зеркало","Обложка","Мозаика","Панорама","Тёмный","Альбом","Фотоотчёт","Акцент","Диагональ"];
+ // 11 «Этапы», 12 «Цифра», 13 «Шаги» — четыре квадрата (инженер 02.12.2026 по образцу «АШКОН»: «давай этот, только доработай»; «мне нужны варианты новые поинтереснее», «вот этот доработай»)
+ const LAYOUTS=["Классика","Зеркало","Обложка","Мозаика","Панорама","Тёмный","Альбом","Фотоотчёт","Акцент","Диагональ","Этапы","Цифра","Шаги","Окно"];
  const titleCls=name=>{const len=name.length,word=Math.max(...name.split(/\s+/).map(w=>w.length));return len>70||word>15?" xs":len>45||word>12?" s":""};
  const worksOf=o=>(o.works||[]).filter(w=>num(w.volume)>0||num(w.plan)>0);
  // объём — смонтировано по программе на день выгрузки буклета, план — «из N», пока не выполнено (инженер 20.11.2026
@@ -414,7 +597,7 @@
  // сколько видов работ на листе объекта: у макета свой предел (Обложка 4, Тёмный 8, остальные 12) и wkMax после подгонки;
  // остальные — на листе «Фото с объекта» колонкой без заголовка (инженер 26.11.2026 «ВИДЫ РАБОТ (ПРОДОЛЖЕНИЕ) убери»; 24.11.2026 «если часть верхняя
  // работы не вмещаются, можно их перенести на вторую страницу?»)
- const WK_CAP={3:4,6:8,9:9,10:8};
+ const WK_CAP={3:4,6:8,9:9,10:8,11:10,12:8,13:9,14:10};
  const wkShown=(o,i)=>{const l0=layoutOf(o,i),l=l0===7?1:l0===8?4:l0,cap=WK_CAP[l]||12;return Math.min(cap,o.wkMax||cap)};
  const wkRest=(o,i)=>worksOf(o).slice(wkShown(o,i));
  const wkRows=ws=>ws.map(w=>`<div class="wk"><div class="wn"><b class="up">${esc(w.name)}</b>${noteOf(w)?`<small class="wnt">${esc(noteOf(w))}</small>`:""}</div>${isSvc(w)?"":`<div class="vol"><i>${esc(fmt(num(w.volume)))}</i><s>${esc(unitOf(w.unit))}</s>${planOf(w)}</div>`}</div>`).join("");
@@ -430,7 +613,7 @@
  // одним листом, без листа фото. Индекс 0 — «Авто»: выбирается только макет, в который входят все выбранные фото.
  // 7 «Альбом» — лист как «Классика» и до 8 фото листом фото, всего 12; 8 «Фотоотчёт» — лист как «Мозаика» и до 12 фото
  // листом фото, всего 16 (инженер 24.11.2026 «макеты добавь где есть хотя бы 12 фотографий»)
- const LAYOUT_MAX=[16,16,16,16,16,16,16,16,16,16,16];
+ const LAYOUT_MAX=[16,16,16,16,16,16,16,16,16,16,16,16,16,16,16];
  const capOf=o=>LAYOUT_MAX[Number(o?.layout)||0]||LAYOUT_MAX[0];
  // «Альбом» (7) и «Фотоотчёт» (8) и лист фото «Плёнка» (4) убраны (инженер 26.11.2026 «что за два макета странных? и пленку
  // вроде как договорились убрать»): номера остаются, чтобы сохранённые «Акцент» и «Диагональ» не сдвинулись; выбранные
@@ -448,21 +631,21 @@
  // меньше не делается»): фото на всю ячейку обрезается и растягивается; если для этого у него мало точек (меньше
  // 4 на мм — ~100 точек на дюйм, например обложка 900×405 на ячейку 197×185 мм — 2,2) — оно целиком в своих
  // пропорциях, без увеличения сверх нужного, а поле вокруг — то же фото размыто и затемнено
- const PH_MM={1:[197,185],2:[197,185],3:[297,210],5:[297,112],6:[168,124],9:[172,210],10:[297,210]};
+ const PH_MM={1:[197,185],2:[197,185],3:[297,210],5:[297,112],6:[168,124],9:[172,210],10:[297,210],11:[297,122],12:[168,210],13:[50,90],14:[60,166]};
  const softMain=(o,lay)=>{const d=o.mainPx,c=PH_MM[lay];if(!d||!c||!(d[0]>0&&d[1]>0))return false;return Math.min(d[0]/c[0],d[1]/c[1])<4};
  const phOf=(o,lay,main)=>softMain(o,lay)?`<div class="ph soft"${bg(main)}><b${bg(main)}></b><i${bg(main)}></i></div>`:`<div class="ph"${bg(main)}></div>`;
- const CHAIN=6,onPage=(o,i)=>{const l=layoutOf(o,i);return l===1||l===2?1+CHAIN:4};
+ const CHAIN=6,onPage=(o,i)=>{const l=layoutOf(o,i);return l===1||l===2?1+CHAIN:l===11?5:l===12?3:l===13?4:l===14?3:4};
  // центр круга — на косом крае полосы: край от 68,4 мм над низом у низкого конца до 87 мм у высокого, ширина фото 197 мм
  function chainOf(rest,mir){return rest.length?`<div class="chain">${rest.slice(0,CHAIN).map((s,k)=>{const cx=18+31.4*k,y=68.4+18.6*cx/197;return`<div class="c" style="${mir?"right":"left"}:${(cx-16).toFixed(1)}mm;bottom:${(y-16).toFixed(1)}mm${s?`;background-image:url('${String(s).replace(/'/g,"%27")}')`:""}"></div>`}).join("")}</div>`:""}
  function circlesOf(rest){return rest.length?`<div class="circles">${rest.map((s,i)=>`<div class="c${rest.length===3&&i===1?" big":""}"${bg(s)}></div>`).join("")}</div>`:""}
  function objectPage(o,co,logo,i=0){const h=withLabels(objectPage0(o,co,logo,i),o.lbl);return o.fit?h.replace('<section class="page','<section class="page fit'+o.fit):h}
  // один лист объекта — для окна, где щелчком ставятся точки подписей (те же размеры, что в PDF)
  function pageHtml(o,i=0,{logo="",company={},page=""}={}){const co={...COMPANY,...company};
-  return`<!doctype html><html lang="ru"><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"><style>${CSS}body{margin:0;overflow:hidden}</style></head><body>${page==="gal"?galleryPage(o,co,logo,i):objectPage(o,co,logo,i)}</body></html>`}
+  return`<!doctype html><html lang="ru"><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet"><style>${CSS}body{margin:0;overflow:hidden}</style></head><body>${page==="gal"?galleryPage(o,co,logo,i):objectPage(o,co,logo,i)}</body></html>`}
  // есть ли у объекта лист «Фото с объекта» — для тегов на нём в окне (инженер 26.11.2026 «почему теги только на одной странице?»)
  const hasGallery=(o,i=0)=>!!galleryPage(o,COMPANY,"",i);
  function objectPage0(o,co,logo,i=0){
-  const lay0=layoutOf(o,i),lay=lay0===7?1:lay0===8?4:lay0,pics=o.pictures||[],main=pics[0]||"",rest=pics.slice(1,lay0===1||lay0===2?1+CHAIN:4);
+  const lay0=layoutOf(o,i),lay=lay0===7?1:lay0===8?4:lay0,pics=o.pictures||[],main=pics[0]||"",rest=pics.slice(1,lay0===1||lay0===2?1+CHAIN:lay0===11?5:lay0===12?3:4);
   if(lay===2)return`<section class="page lay2"><div class="L"><div class="in">${textCol(o,12,co)}</div></div>
   <div class="R">${phOf(o,2,main)}${logoOf(co,logo)}<div class="band"></div>${chainOf(rest,true)}
   <div class="info">${placeOf(o,co)}</div>${footOf(o)}</div></section>`;
@@ -499,6 +682,63 @@
    ${rest.length?`<div class="dc">${rest.map((s,k)=>`<div class="c d${k}"${bg(s)}></div>`).join("")}</div>`:""}
    <div class="card">${placeOf(o,co)}<div class="gp"><div><small class="up">Генподрядчик</small>${esc(o.general_contractor||"—")}</div><div><small class="up">Заказчик</small>${esc(o.customer||"—")}</div></div></div>
    <div class="in">${textCol(o,8,co)}</div></section>`;
+  // «Этапы» — фото сверху плавно уходит в тёмный лист, виды работ по линии в золотых шестигранниках 01…, до 10 в два
+  // ряда, под ними лента фото (инженер 02.12.2026 «вот этот доработай»)
+  if(lay===11){const name=String(o.name||"Объект"),ws=worksOf(o).slice(0,Math.min(10,o.wkMax||10)),p=doneOf(o),place=String(o.address||"").trim(),y=String(o.years||"").trim();
+   const two=ws.length>6,r1=two?ws.slice(0,Math.ceil(ws.length/2)):ws,r2=two?ws.slice(r1.length):[];
+   const step=(w,k)=>`<div class="s"><div class="hx">${String(k+1).padStart(2,"0")}</div><h3 class="up">${esc(w.name)}</h3>${isSvc(w)?"":`<i>${esc(fmt(num(w.volume)))}<s>${esc(unitOf(w.unit))}</s></i>${planOf(w)}`}${noteOf(w)?`<em>${esc(noteOf(w))}</em>`:""}</div>`;
+   const row=(list,off,cls)=>list.length?`<div class="rw${cls}" style="grid-template-columns:repeat(${Math.max(list.length,4)},minmax(0,1fr))">${list.map((w,k)=>step(w,k+off)).join("")}</div>`:"";
+   const ps=rest.slice(0,4);
+   return`<section class="page lay11">${phOf(o,11,main)}<div class="sh"></div>${logoOf(co,logo," l11")}
+   <div class="hd"><div>${y||place?`<div class="kick up">${esc([y,place].filter(Boolean).join(" · "))}</div>`:""}<h1 class="ttl up${titleCls(name)}">${esc(name)}</h1></div>
+   <div class="pc"><b>${p}%</b><span class="up">${p>=100?"работы выполнены":"выполнено"}</span></div></div>
+   <div class="lo">${row(r1,0,two?" r2":"")}${row(r2,r1.length," r2")}
+   ${ps.length?`<div class="pics" style="grid-template-columns:${ps.length>2?"2fr ":""}${Array(ps.length>2?ps.length-1:ps.length).fill("1fr").join(" ")}">${ps.map(s=>`<div${bg(s)}></div>`).join("")}</div>`:`<div class="pics none"></div>`}
+   <div class="ft"><div><small class="up">Генеральный подрядчик</small>${esc(o.general_contractor||"—")}</div><div><small class="up">Заказчик</small>${esc(o.customer||"—")}</div><div class="doc up"><em>${CHECK}</em>Полный пакет исполнительной документации</div></div></div></section>`}
+  // «Цифра» — главный объём огромной оранжевой цифрой, фото на полстраницы косым краем с оранжевой кромкой, остальные
+  // работы карточками, два малых фото в рамке (инженер 02.12.2026 «и этот доработай»)
+  if(lay===12){const name=String(o.name||"Объект"),all=worksOf(o),h=all.find(w=>!isSvc(w)&&num(w.volume)>0),ws=all.filter(w=>w!==h).slice(0,Math.min(8,o.wkMax||8)),p=doneOf(o),place=String(o.address||"").trim(),y=String(o.years||"").trim();
+   const hv=h?fmt(num(h.volume)):"",nc=hv.length>6?" s":hv.length>4?" m":"",ps=rest.slice(0,2);
+   const chip=w=>isSvc(w)?`<div class="chip sv"><b>${esc(w.name)}</b>${noteOf(w)?`<em>${esc(noteOf(w))}</em>`:""}</div>`:`<div class="chip"><i>${esc(fmt(num(w.volume)))}<s>${esc(unitOf(w.unit))}</s></i><b class="up">${esc(w.name)}</b>${planOf(w)}${noteOf(w)?`<em>${esc(noteOf(w))}</em>`:""}</div>`;
+   return`<section class="page lay12${h?"":" nonum"}${ws.length>4?" many":""}">${phOf(o,12,main)}<div class="phs"></div><div class="stp"></div>${logoOf(co,logo," l12")}
+   <div class="bd" style="--p:${p}"><div class="rg"><b>${p}%</b></div><span class="up">${p>=100?"Работы выполнены<br>полностью":"Выполнено"}</span></div>
+   ${ps.length?`<div class="ins k${ps.length}">${ps.map(s=>`<div${bg(s)}></div>`).join("")}</div>`:""}
+   <div class="in">${h?`<div class="n${nc}">${esc(hv)}<s>${esc(unitOf(h.unit))}</s></div><div class="cap up">${esc(h.name)}${planOf(h)}</div>`:""}
+   <h1 class="ttl up${titleCls(name)}">${esc(name)}</h1>
+   ${place||y?`<div class="meta">${place?`<span>📍 ${esc(place)}</span>`:""}${y?`<span>Год: <b>${esc(y)}</b></span>`:""}</div>`:""}
+   ${ws.length?`<div class="chips${ws.length<3?" c1":""}">${ws.map(chip).join("")}</div>`:""}</div>
+   <div class="ft"><div><small class="up">Генеральный подрядчик</small>${esc(o.general_contractor||"—")}</div><div><small class="up">Заказчик</small>${esc(o.customer||"—")}</div></div></section>`}
+  // «Шаги» — лист из четырёх квадратов: первый — название, место, год, главное фото и кольцо выполнения; три других —
+  // виды работ на фото объекта, по порядку поровну (одна работа — крупный объём, несколько — строками), внизу полоса
+  // с генподрядчиком и заказчиком (инженер 02.12.2026 «давай этот, только доработай»)
+  if(lay===13){const name=String(o.name||"Объект"),ws=worksOf(o).slice(0,Math.min(9,o.wkMax||9)),p=doneOf(o),place=String(o.address||"").trim(),y=String(o.years||"").trim();
+   const n=Math.max(1,Math.min(3,ws.length)),groups=Array.from({length:3},(_,k)=>k<n?ws.slice(Math.round(k*ws.length/n),Math.round((k+1)*ws.length/n)):[]);
+   const ph=k=>rest[k]||(k===1&&main)||"";
+   const vol=w=>isSvc(w)?"":`<i>${esc(fmt(num(w.volume)))}<s>${esc(unitOf(w.unit))}</s></i>`;
+   const cell=(g,k)=>{const src=ph(k),cls=`q${src?"":" np"}`;if(!g.length)return`<div class="${cls}"${bg(src)}></div>`;
+    if(g.length===1){const w=g[0];return`<div class="${cls}"${bg(src)}><div class="hd"><b>${k+1}</b><h3 class="up">${esc(w.name)}${noteOf(w)?`<em>${esc(noteOf(w))}</em>`:""}</h3></div>${isSvc(w)?"":`<div class="v">${esc(fmt(num(w.volume)))}<s>${esc(unitOf(w.unit))}</s>${planOf(w)}</div>`}</div>`}
+    return`<div class="${cls}"${bg(src)}><div class="hd"><b>${k+1}</b><h3 class="up">${esc(g[0].name)}${noteOf(g[0])?`<em>${esc(noteOf(g[0]))}</em>`:""}</h3></div>
+    <div class="ls">${(isSvc(g[0])?[]:[g[0]]).concat(g.slice(1)).map((w,j)=>`<div class="r"><span class="up">${j===0&&!isSvc(g[0])?"Объём":esc(w.name)}${j===0&&!isSvc(g[0])||!noteOf(w)?"":`<em>${esc(noteOf(w))}</em>`}</span><span>${vol(w)}${planOf(w)}</span></div>`).join("")}</div></div>`};
+   return`<section class="page lay13"><div class="q q0"><div class="lt"><div class="lg">${logo?`<img src="${esc(logo)}" alt="">`:`<b>${esc(co.name)}</b>`}</div>
+   ${place||y?`<div class="loc">📍 ${esc([place,y].filter(Boolean).join(" · "))}</div>`:""}<h1 class="ttl up${titleCls(name)}">${esc(name)}</h1>
+   <div class="bt"><div class="rg" style="--p:${p}"><b>${p}%</b></div><span class="up">${p>=100?"Работы выполнены<br>полностью":"Выполнено"}</span></div></div>
+   <div class="ph"${bg(main)}></div></div>
+   ${groups.map((g,k)=>cell(g,k)).join("")}
+   <div class="bar"><div><small class="up">Генеральный подрядчик</small>${esc(o.general_contractor||"—")}</div><div><small class="up">Заказчик</small>${esc(o.customer||"—")}</div><div class="doc up"><em>${CHECK}</em>Полный пакет исполнительной документации</div></div></section>`}
+  // «Окно» — фото объекта на весь лист чёрно-белым, цветная полоса в оранжевой рамке, справа название (последнее
+  // слово оранжевым), заказчик и генподрядчик, работы карточками с номером, объёмом и составом; в две
+  // колонки только при 10; до 4 работ — крупно; два малых фото слева внизу (инженер 02.12.2026 «и этот доработай»)
+  if(lay===14){const name=String(o.name||"Объект"),ws=worksOf(o).slice(0,Math.min(10,o.wkMax||10)),p=doneOf(o),place=String(o.address||"").trim(),y=String(o.years||"").trim();
+   const wd=name.trim().split(/\s+/),last=wd.length>1?wd.pop():"",th=rest.slice(0,2);
+   const card=(w,k)=>`<div class="w"><b>${k+1}</b><span class="up">${esc(w.name)}${noteOf(w)?`<em>${esc(noteOf(w))}</em>`:""}</span>${isSvc(w)?"":`<div><i>${esc(fmt(num(w.volume)))}<s>${esc(unitOf(w.unit))}</s></i>${planOf(w)}</div>`}</div>`;
+   return`<section class="page lay14${ws.length>9?" many":ws.length<=4?" few":""}"><div class="g"${bg(main)}></div><div class="g2"></div>
+   ${place||y?`<div class="tag up">${esc([y,place].filter(Boolean).join(" · "))}</div>`:""}
+   <div class="win"><div${bg(main)}></div></div><div class="l14">${logo?`<img src="${esc(logo)}" alt="">`:`<b style="color:#15191e">${esc(co.name)}</b>`}</div>
+   <div class="tx"><h1 class="ttl up${titleCls(name)}">${esc(wd.join(" "))}${last?` <b>${esc(last)}</b>`:""}</h1>
+   <div class="pl">${o.customer?`<div><small class="up">Заказчик</small>${esc(o.customer)}</div>`:""}${o.general_contractor?`<div><small class="up">Генподрядчик</small>${esc(o.general_contractor)}</div>`:""}</div>
+   <div class="wl">${ws.map(card).join("")}</div></div>
+   ${th.length?`<div class="th">${th.map(s=>`<div${bg(s)}></div>`).join("")}</div>`:""}
+   <div class="ft"><div class="doc up"><em>${CHECK}</em>Полный пакет исполнительной документации</div><div class="pc"><b>${p}%</b><span class="up">${p>=100?"выполнено":"готовность"}</span></div></div></section>`}
   if(lay===4){const n=Math.min(4,pics.length);
    return`<section class="page lay4"><div class="M m${n}">${pics.slice(0,4).map((s,k)=>`<div class="g g${k}"${bg(s)}></div>`).join("")}${logoOf(co,logo)}
    <div class="info">${placeOf(o,co)}</div></div>
@@ -550,6 +790,10 @@
   case 5:return skR(0,0,60,20,SK.ph)+skR(0,20,60,18,SK.lt)+skC(40,19,3)+skC(46,19,3.6)+skC(52,19,3)+skR(3,23,16,2.2,SK.dk)+skT(22,23,15,4)+skT(40,23,13,4)+skFoot();
   case 9:return skR(0,0,60,42,SK.lt)+skR(0,0,34.7,42,SK.ph)+skR(34.7,0,.8,42,SK.or)+[0,1,2].map(k=>skR(2+k*8.2,34,7.4,5.6,"#c9d1d8",.3)).join("")+skR(38,3,17,2.4,SK.dk)+skR(38,8,13,5,SK.or)+skT(38,15.5,19,6)+skC(41.5,37.5,3,SK.or);
   case 10:return skR(0,0,60,42,SK.ph)+`<polygon points="34,0 35.5,0 29,42 27.3,42" fill="${SK.dk}"/><polygon points="36.2,0 60,0 60,42 29.7,42" fill="${SK.or}"/>`+skC(33,10,3.2)+skC(31.3,21,3.2)+skC(29.7,32,3.2)+skR(2,33,19,6.5,SK.lt,.8)+skR(39,3,16,2.4,SK.dk)+skT(39,8,17,8,SK.dk);
+  case 11:return skR(0,0,60,42,SK.dk)+skR(0,0,60,15,SK.ph)+skR(0,13,60,6,SK.dk,0)+skR(3,9,22,2.4,SK.lt)+skR(51,9,6,2.4,SK.or)+skR(3,20.5,54,.6,SK.or)+[0,1,2,3,4].map(k=>skC(5+k*11.5,20.8,2.2,SK.or)).join("")+[0,1,2,3,4].map(k=>skR(3+k*11.5,24.5,8,1.2,"#aab4be",.5)).join("")+skR(3,29,22,8,SK.ph,.8)+skR(26.5,29,9.5,8,SK.ph,.8)+skR(37.5,29,9.5,8,SK.ph,.8)+skR(48.5,29,8.5,8,SK.ph,.8);
+  case 12:return skR(0,0,60,42,"#f4f1ea")+`<polygon points="31,0 60,0 60,42 25,42" fill="${SK.ph}"/><polygon points="30,0 31,0 25,42 24,42" fill="${SK.or}"/>`+skR(3,4,8,2.4,SK.dk)+skR(3,9,15,9,SK.or,.8)+skR(3,21,18,2.4,SK.dk)+[0,1].map(r=>[0,1].map(q=>skR(3+q*10.5,26+r*5.5,9.5,4.5,SK.lt,.5)).join("")).join("")+skR(0,38,28,4,SK.dk)+skR(41,30,8,6,SK.lt,.5)+skR(50,30,8,6,SK.lt,.5)+skC(52,5,3,SK.or);
+  case 13:return skR(0,0,60,42,"#0f1317")+skR(0,0,29.6,18.5,"#f4f1ea")+skR(2,2,6,2,SK.dk)+skR(2,6,14,2.2,SK.dk)+skT(2,9.5,12,2)+skR(18,2,10,14.5,SK.ph,.6)+skR(30.4,0,29.6,18.5,SK.ph)+skR(0,19.3,29.6,18.5,SK.ph)+skR(30.4,19.3,29.6,18.5,SK.ph)+skR(32,2,3,3,SK.or)+skR(2,21.3,3,3,SK.or)+skR(32,21.3,3,3,SK.or)+skR(51,13,7,3,SK.or)+skR(0,38.4,60,3.6,"#161b20");
+  case 14:return skR(0,0,60,42,"#15191e")+skR(11,4,12,34,SK.ph,.9)+skR(2,2,6,2,"#fff")+skR(32,3,22,2.4,"#fff")+skR(32,6.5,14,2.4,SK.or)+skR(32,11,26,3.5,"#2a3038")+skR(32,15.5,26,3.5,"#2a3038")+skR(32,20,26,3.5,"#2a3038")+skR(32,24.5,26,3.5,"#2a3038")+skR(2,30,7,5,SK.ph,.6)+skR(51,36,7,3,SK.or);
   case 6:return skR(0,0,60,42,SK.dk)+skR(3,3,34,22,SK.ph)+[0,1,2].map(k=>skR(3+k*11.6,27,10.6,8,SK.ph)).join("")+skR(41,3,15,2.4,SK.lt)+skT(41,8,16,8,"#aab4be")+skC(44,35,3,SK.or);
  }return""}
  function skGal(gv){
@@ -596,11 +840,11 @@
  const firmOf=(all,data)=>{if(!Array.isArray(all)||!all.length)return null;const mine=new Map((data||[]).filter(o=>o&&o.rid).map(o=>[Number(o.rid),o]));
   const out=all.map(o=>mine.get(Number(o?.rid))||o);for(const o of data||[])if(!o?.rid||!all.some(a=>Number(a?.rid)===Number(o.rid)))out.push(o);return out};
  const liveOf=list=>(Array.isArray(list)?list:[]).map(o=>o&&o.live?{...o,...o.live}:o);
- function build(objects,{logo="",company={},services=true,map=true,screen=false,all}={}){
+ function build(objects,{logo="",company={},services=true,map=true,screen=false,all,firmPics,coverPic=""}={}){
   const d=new Date(),co={date:String(d.getDate()).padStart(2,"0")+"."+String(d.getMonth()+1).padStart(2,"0")+"."+d.getFullYear(),...COMPANY,...company},list=(Array.isArray(objects)?objects:[]).map((o,i)=>{const m=LAYOUT_MAX[layoutOf(o,i)];return(o.pictures||[]).length>m?{...o,pictures:o.pictures.slice(0,m)}:o}),firm=liveOf(Array.isArray(all)&&all.length?all:list);
   return`<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>Журнал ${esc(co.name)}</title>
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"><style>${CSS}${screen?SCREEN:""}</style></head><body>
-${(()=>{const pages=[["О компании",aboutPage(firm,co,logo)],...(services?[["Что мы делаем",servicesPage(co,logo)]]:[]),...list.flatMap((o,i)=>{const g=galleryPage(o,co,logo,i),n=String(o.name||"Объект");return[[n,objectPage(o,co,logo,i)],...(g?[[n+" — фото",g]]:[])]})];const mp=map&&mapPage(firm,co,logo);if(mp)pages.push(["География работ",mp]);
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet"><style>${CSS}${screen?SCREEN:""}</style></head><body>
+${(()=>{const cpics=(Array.isArray(firmPics)&&firmPics.length?firmPics.map(x=>x&&x.src):list.map(o=>(o.pictures||[])[0])).filter(Boolean);const pages=[["Обложка",coverJ(co,logo,coverPic?[coverPic,...cpics]:cpics,firm)],["О компании",aboutPage(firm,co,logo)],...(services?[["Что мы делаем",servicesPage(co,logo)]]:[]),...list.flatMap((o,i)=>{const g=galleryPage(o,co,logo,i),n=String(o.name||"Объект");return[[n,objectPage(o,co,logo,i)],...(g?[[n+" — фото",g]]:[])]})];const mp=map&&mapPage(firm,co,logo);if(mp)pages.push(["География работ",mp]);
  return pages.map(([t,h],i)=>(screen?`<div class="pvn">Лист ${i+1} · ${esc(t)}</div>`:"")+h).join("")})()}</body></html>`
  }
 
@@ -1101,7 +1345,7 @@ ${screen?`<div class="pvn">Снаружи · клапан | задняя сто�
  const pickDefault=o=>{const all=allFiles(o),saved=(o.booklet?.files||[]).filter(f=>all.includes(f));return{all,files:saved.length?saved:all.slice(0,7),layout:Number(o.booklet?.layout)||0,gallery:Number(o.booklet?.gallery)||0}};
  // data: объекты так, как их собирает окно «Сайт» (siteObjectData) — cover, cover_full, photos, hero; files — выбранные
  // фото (первое — главное), layout — номер макета (0 — авто)
- async function make(data,{onProgress,services=true,map=true,fold=false,spread=null,inside,title="",all,asHtml=false}={}){
+ async function make(data,{onProgress,services=true,map=true,fold=false,spread=null,inside,title="",all,asHtml=false,cover=""}={}){
   const profile=await root.irProject.company.get().catch(()=>({}));
   const logo=await small(await read(profile?.logo||""),1200);
   const objects=[];
@@ -1112,7 +1356,8 @@ ${screen?`<div class="pvn">Снаружи · клапан | задняя сто�
    objects.push({...o,pictures,ratios:await ratios(pictures),mainPx:await dims(pictures[0])})
   }
   const opts={logo,company:profile?.name?{name:profile.name}:{},services,map,inside,all:firmOf(all,data)};
-  if(fold)opts.firmPics=await firmPicsLoad(all,data,1600);
+  opts.firmPics=await firmPicsLoad(all,data,fold?1600:2800);
+  if(!fold&&cover){try{opts.coverPic=await small(await read(cover),2800)}catch(_){}}
   if(fold&&spread?.file){const s=await read(spread.file);if(s){const src=await small(s,3500);opts.spread={...spread,src,px:await dims(s)}}}
   if(!fold)await dropTooLong(objects,opts);
   if(fold&&spread&&!opts.spread)opts.spread=spread;
@@ -1134,13 +1379,15 @@ ${screen?`<div class="pvn">Снаружи · клапан | задняя сто�
  const siteHtml=(o,{all}={})=>make([o],{fold:true,inside:4,all,asHtml:true});
  // предпросмотр (инженер 20.11.2026 «сделать предпросмотр как каждая страница выглядеть будет»): те же листы, что уйдут
  // в PDF, с малыми фото (pic(f) — готовая маленькая картинка из окна), краткая характеристика — по той же проверке
- async function preview(data,{pic,services=true,map=true,fold=false,spread=null,inside,all}={}){
+ async function preview(data,{pic,services=true,map=true,fold=false,spread=null,inside,all,cover=""}={}){
   const profile=await root.irProject.company.get().catch(()=>({}));
   const logo=await small(await read(profile?.logo||""),600);
   const objects=[];
   for(const [i,o] of data.entries()){const pictures=[];for(const f of (o.files||pickDefault(o).files).slice(0,fold?foldCap(i,inside,spread):capOf(o))){const s=(pic&&await pic(f))||await small(await read(f),900,.8);if(s)pictures.push(s)}const f0=(o.files||pickDefault(o).files)[0];objects.push({...o,pictures,ratios:await ratios(pictures),mainPx:await dims(await read(f0))})}
   const opts={logo,company:profile?.name?{name:profile.name}:{},services,map,inside,all:firmOf(all,data)};
   if(fold){opts.firmPics=await firmPicsLoad(all,data,900);if(spread?.file){const s=await read(spread.file);if(s)opts.spread={...spread,src:await small(s,1400,.82),px:await dims(s)}}if(spread&&!opts.spread)opts.spread=spread;return foldBuild(objects,{...opts,screen:true})}
+  if(cover){try{opts.coverPic=(pic&&await pic(cover))||await small(await read(cover),1400,.82)}catch(_){}}
+  if(!opts.coverPic)opts.firmPics=await firmPicsLoad(all,data,1400,pic);
   await dropTooLong(objects,opts);
   return build(objects,{...opts,screen:true})
  }

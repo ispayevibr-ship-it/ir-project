@@ -160,7 +160,7 @@
 .ir-bk-lt b{font-size:12px;color:#1f3447}.ir-bk-lt small{font-size:11px;color:#6d8496}.ir-bk-lt .auto{display:grid;place-items:center;aspect-ratio:60/42;border-radius:3px;background:#f1f4f7;color:#8aa0b3;font-size:20px;font-weight:800}
 .ir-bk-t{position:relative;padding:0;border:2px solid #d9e4ee;border-radius:10px;overflow:hidden;background:#eef2f5;cursor:pointer;aspect-ratio:4/3}
 .ir-bk-t img{width:100%;height:100%;object-fit:cover;display:block}.ir-bk-t:hover{border-color:#a9c6df}.ir-bk-t.on{border-color:#d9a520;box-shadow:0 0 0 3px #f6e2a6}
-.ir-bk-var{display:flex;flex-wrap:wrap;gap:6px;align-items:center;border:1px solid #d9e4ee;background:#f6f9fc;border-radius:12px;padding:8px 12px;margin:0 0 10px;font-size:13px;color:#33485a}.ir-bk-var b{font-weight:700;margin-right:2px}.ir-bk-var select,.ir-bk-var input{font:inherit;font-size:13px;padding:5px 8px;border:1.5px solid #d9e4ee;border-radius:8px;background:#fff;min-width:150px}.ir-bk-var input{flex:1;min-width:160px}.ir-bk-var small{flex-basis:100%;color:#6b7c8c;font-size:11.5px}
+.ir-bk-cov{display:flex;align-items:center;gap:10px;border:1px solid #d9e4ee;background:#f6f9fc;border-radius:12px;padding:8px 12px;margin:0 0 10px;font-size:13px;color:#33485a}.ir-bk-cov .ir-bk-ct{font-weight:700}.ir-bk-cov .ir-bk-t{width:88px;flex:none;cursor:default}.ir-bk-cov .ir-bk-t img{width:100%;height:100%;object-fit:cover;display:block}.ir-bk-ca{color:#6b7c8c}.ir-bk-var{display:flex;flex-wrap:wrap;gap:6px;align-items:center;border:1px solid #d9e4ee;background:#f6f9fc;border-radius:12px;padding:8px 12px;margin:0 0 10px;font-size:13px;color:#33485a}.ir-bk-var b{font-weight:700;margin-right:2px}.ir-bk-var select,.ir-bk-var input{font:inherit;font-size:13px;padding:5px 8px;border:1.5px solid #d9e4ee;border-radius:8px;background:#fff;min-width:150px}.ir-bk-var input{flex:1;min-width:160px}.ir-bk-var small{flex-basis:100%;color:#6b7c8c;font-size:11.5px}
 .ir-bk-lpv{position:relative;width:min(100%,760px);aspect-ratio:297/210;border-radius:8px;overflow:hidden;box-shadow:0 0 0 1px #d9e4ee;background:#fff;margin-bottom:8px}.ir-bk-lpv iframe{position:absolute;left:0;top:0;width:1123px;height:794px;border:0;transform-origin:0 0;pointer-events:none}.ir-bk-lpv .hit{position:absolute;inset:0;cursor:crosshair;touch-action:none}.ir-bk-lin{position:absolute;z-index:3;display:flex;gap:4px;padding:4px;background:#fff;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.28)}.ir-bk-lin input{font:inherit;font-size:13px;width:180px;padding:4px 7px;border:1.5px solid #d9a520;border-radius:6px;outline:0}.ir-bk-lin button{font:inherit;font-size:13px;width:28px;border:0;border-radius:6px;cursor:pointer;background:#f6e2a6;color:#5a4410}.ir-bk-lin button.del{background:#fde3e0;color:#a33}.ir-bk-ldot{position:absolute;z-index:2;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:#fff;border:2px solid #e0821c;pointer-events:none}.ir-bk-lbb{display:grid;gap:6px}
 .ir-bk-sp{border:1px solid #f0d98f;background:#fffaf0;border-radius:12px;padding:8px 12px 12px;margin:0 0 10px}.ir-bk-spl{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
 .ir-bk-spl button{font:inherit;font-size:12px;font-weight:600;padding:4px 10px;border:1.5px solid #d9e4ee;border-radius:14px;background:#fff;color:#33485a;cursor:pointer}.ir-bk-spl button.on{border-color:#d9a520;box-shadow:0 0 0 2px #f6e2a6}.ir-bk-spl button.set{background:#fff3d1}.ir-bk-spl button i{font-style:normal;color:#b0752a;margin-left:5px}
@@ -568,6 +568,7 @@
     <div class="ir-so-bar"><input type="search" data-q placeholder="Поиск по названию, заказчику, адресу"><div class="ir-so-tabs" data-tabs></div></div>
     <div class="ir-so-sum"><button type="button" class="ir-acc-btn small" data-all>Выбрать все объекты</button><button type="button" class="ir-acc-btn small" data-none>Снять все</button><span class="grow"></span><label class="ir-bk-opt"${FOLD?" hidden":""}><input type="checkbox" data-svc checked> Лист «Что мы делаем»</label><label class="ir-bk-opt"${FOLD?" hidden":""}><input type="checkbox" data-map checked> Лист «География работ»</label></div>
     <div class="ir-bk-var" data-var></div>
+    <div class="ir-bk-cov" data-cov hidden></div>
     <div class="ir-bk-sp" data-sp hidden></div>
     <div class="ir-so-prog" data-prog hidden><div class="row"><b data-pt></b><span data-pp>0%</span></div><div class="track"><i data-pb></i></div><div class="row"><span data-ps></span></div></div>
     <div class="ir-acc-st" data-st></div>
@@ -734,6 +735,22 @@
    if(!x.locked){const w1=box.querySelector('[data-lw="1"]'),w2=box.querySelector('[data-lw="2"]');
     if(w1)lbBind(w1,x.lb,()=>worksOfX(x),()=>jPage(x,id),()=>{lbSave(id,x);drawObj(id)});
     if(w2)lbBind(w2,x.lb2,()=>worksOfX(x),()=>jPage(x,id,"gal"),()=>{lbSave(id,x);drawObj(id)})}};
+  // фото обложки журнала выбирает инженер (02.12.2026 «фотку сам смогу задавать?» — «добавь»): любое фото отмеченных
+  // объектов, выбор помнится на компьютере; «Авто» — фото фирмы, как было
+  const COVK="ir-booklet-cover-journal";let cover="";try{cover=String(localStorage.getItem(COVK)||"")}catch(_){}
+  const covSet=f=>{cover=f||"";try{cover?localStorage.setItem(COVK,cover):localStorage.removeItem(COVK)}catch(_){}drawCov()};
+  function drawCov(){const box=$("[data-cov]");if(!box||FOLD)return;box.hidden=false;const t=cover&&thumbs.get(cover);
+   if(cover&&!t)irBooklet.read(cover).then(irBooklet.thumb).then(x=>{if(x){thumbs.set(cover,x);drawCov()}}).catch(()=>{});
+   box.innerHTML=`<span class="ir-bk-ct">Фото обложки</span>${cover?`<span class="ir-bk-t on">${t?`<img src="${esc(t)}" alt="">`:'<span class="ir-hero-no">…</span>'}</span>`:'<span class="ir-bk-ca">Авто — фото фирмы</span>'}<button type="button" class="ir-acc-btn small" data-cpick>Выбрать фото</button>${cover?'<button type="button" class="ir-acc-btn small" data-cauto>Авто</button>':""}`;
+   box.querySelector("[data-cauto]")?.addEventListener("click",()=>covSet(""));
+   box.querySelector("[data-cpick]").onclick=covPick}
+  async function covPick(){if(!chosen.length){st.className="ir-acc-st";st.textContent="Сначала отметьте объекты — фото обложки выбирается из их фото";return}
+   const w=dialog(doc,"wide ir-acc-so ir-bk-cpd",head("Фото обложки","Щёлкните фото — оно встанет на обложку журнала на весь лист.")+`<div class="ir-acc-body" data-cb><div class="ir-so-empty">Загружаем…</div></div><div class="ir-acc-foot"><span class="grow"></span><button type="button" class="ir-acc-btn" data-close>Закрыть</button></div>`);
+   const body=w.querySelector("[data-cb]"),groups=[];
+   for(const id of chosen){if(!info.has(id))await load(id);const x=info.get(id);if(x&&x.all.length)groups.push([x.data.name||"Объект",x.all.slice(0,SHOW)])}
+   const paint=()=>{body.innerHTML=groups.length?groups.map(([n,fs],g)=>`<div class="ir-bk-lh">${esc(n)}</div><div class="ir-bk-ph">${fs.map((f,k)=>{const t=thumbs.get(f);return`<button type="button" class="ir-bk-t${f===cover?" on":""}" data-g="${g}" data-k="${k}">${t?`<img src="${esc(t)}" alt="">`:'<span class="ir-hero-no">…</span>'}${f===cover?"<b>✓</b>":""}</button>`}).join("")}</div>`).join(""):'<div class="ir-so-empty">У отмеченных объектов нет фото</div>';
+    body.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{covSet(groups[Number(b.dataset.g)][1][Number(b.dataset.k)]);w.close()})};
+   paint();for(const [,fs] of groups)for(const f of fs){if(thumbs.has(f))continue;try{thumbs.set(f,await irBooklet.thumb(await irBooklet.read(f)))}catch(_){}if(!w.isConnected)return;paint()}}
   async function load(id){if(info.has(id))return drawObj(id);
    const o=objects.find(x=>Number(x.id)===id);let data;try{data=await siteObjectData(o,0)}catch(e){bad(e);return}
    const p=irBooklet.pickDefault(data),B=data.booklet||{};
@@ -755,6 +772,7 @@
   // «Выбрать все объекты» — все показанные по вкладке и поиску (инженер 20.11.2026 «выборку Выбрать все объекты»)
   $("[data-all]").onclick=()=>{objects.filter(match).forEach(o=>{const id=Number(o.id);if(!chosen.includes(id))chosen.push(id)});draw()};
   $("[data-none]").onclick=()=>{chosen=[];draw()};
+  drawCov();
   try{objects=sarr(await irProject.data.objects.list());if(!objects.some(o=>STATUS_TAG(o.status||"")==="done"))tab="all";
    draw()}catch(e){bad(e)}
   {const ids=objects.map(o=>Number(o.id)),lkm=FOLD?flocks:locks;let k=0;
@@ -818,7 +836,7 @@
   async function makeAll(){go.disabled=pv.disabled=true;st.textContent="";const keep=vSnap(vcur),done=[];
    try{for(const [k,v] of vars.entries()){vcur=v.name;vApply(v);if(!chosen.length)continue;
      const data=await collect(true);setProg(k/vars.length*100,"Вариант "+(k+1)+" из "+vars.length+" — "+v.name,"");
-     const r=await irBooklet.make(data,{title:v.name,services:services(),map:withMap(),fold:fold(),spread:spreadOpt(),inside:fold()?Number(sp.inside)||0:undefined,all:firm||undefined,onProgress:(i,n,name)=>setProg((k+(i+1)/n*.9)/vars.length*100,"Вариант "+(k+1)+" из "+vars.length+" — "+v.name,"фото "+(i+1)+" из "+n+" — "+(name||""))});
+     const r=await irBooklet.make(data,{title:v.name,cover:FOLD?"":cover,services:services(),map:withMap(),fold:fold(),spread:spreadOpt(),inside:fold()?Number(sp.inside)||0:undefined,all:firm||undefined,onProgress:(i,n,name)=>setProg((k+(i+1)/n*.9)/vars.length*100,"Вариант "+(k+1)+" из "+vars.length+" — "+v.name,"фото "+(i+1)+" из "+n+" — "+(name||""))});
      if(r)done.push(r.path||v.name)}
     setProg(100,"Готово PDF: "+done.length+" из "+vars.length,done.join(" · "),"ok")}
    catch(e){setProg(100,"Варианты не получились",errText(e),"err")}
@@ -845,7 +863,7 @@
   pv.onclick=async()=>{pv.disabled=go.disabled=true;st.textContent="";
    try{const data=await collect(false);setProg(60,"Собираем листы…","");
     const pic=async f=>thumbs.get(f)||"";
-    const html=await irBooklet.preview(data,{pic,services:services(),map:withMap(),fold:fold(),spread:spreadOpt(),inside:fold()?Number(sp.inside)||0:undefined,all:firm||undefined});prog.hidden=true;
+    const html=await irBooklet.preview(data,{pic,cover:FOLD?"":cover,services:services(),map:withMap(),fold:fold(),spread:spreadOpt(),inside:fold()?Number(sp.inside)||0:undefined,all:firm||undefined});prog.hidden=true;
     const w=dialog(doc,"wide ir-bk-pvd",head("Предпросмотр — "+KIND.toLowerCase(),"Так будут выглядеть листы PDF. Фото здесь уменьшены — в PDF они в полном качестве.")+
      `<div class="ir-bk-pvb"><iframe data-fr title="Предпросмотр"></iframe></div><div class="ir-acc-foot"><span class="grow"></span><button type="button" class="ir-acc-btn" data-close>Закрыть</button><button type="button" class="ir-acc-btn main" data-make>Сделать PDF</button></div>`);
     const fr=w.querySelector("[data-fr]");
@@ -857,7 +875,7 @@
   go.onclick=async()=>{
    go.disabled=pv.disabled=true;st.textContent="";
    try{const data=await collect(true);
-    const r=await irBooklet.make(data,{title:vcur,services:services(),map:withMap(),fold:fold(),spread:spreadOpt(),inside:fold()?Number(sp.inside)||0:undefined,all:firm||undefined,onProgress:(i,n,name)=>setProg(20+i/n*75,"Фото объектов…",(i+1)+" из "+n+" — "+(name||""))});
+    const r=await irBooklet.make(data,{title:vcur,cover:FOLD?"":cover,services:services(),map:withMap(),fold:fold(),spread:spreadOpt(),inside:fold()?Number(sp.inside)||0:undefined,all:firm||undefined,onProgress:(i,n,name)=>setProg(20+i/n*75,"Фото объектов…",(i+1)+" из "+n+" — "+(name||""))});
     setProg(100,r?.paths?.length>1?"Сохранено буклетов: "+r.paths.length:KIND+(r?" сохранён":" не сохранён"),r?.paths?.length>1?r.dir:(r?.path||""),"ok")}
    catch(e){setProg(100,KIND+" не получился",errText(e),"err")}
    drawN()};

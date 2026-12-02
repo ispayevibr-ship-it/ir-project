@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=125;
+ var MODEL_BUILD=126;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -2505,6 +2505,9 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
     // (across the view of the web: + down; by the specification or between the flanges, centred)
     var z=Array.isArray(r.z)?[number(r.z[0]),number(r.z[1])]:null,hh=number(r.h_mm)>0?Math.min(number(r.h_mm),2*inner):2*inner;
     var y0=z?-z[1]:-hh/2,y1=z?-z[0]:hh/2;
+    // (a rib across the web is between the flanges: drawn past them by the view — the ribs of К6 of 053 КМД л.26-29,
+    // ±492 at a section 630 high — it went through both flanges, 16 clashes; 02.12.2026)
+    if(y0<-inner-1&&y1>-inner+1)y0=-inner;if(y1>inner+1&&y0<inner-1)y1=inner;
     var xs=Array.isArray(r.x)?[[number(r.x[0]),number(r.x[1])]]:[[web,edge],[-edge,-web]];
     xs.forEach(function(x){
      var w=x[1]-x[0];if(!(w>0)||!(y1>y0))return;
@@ -2529,6 +2532,10 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
    var fromTop=c.geometryType==="column"&&c.plates.dir==="по вертикали",turnG=!fromTop&&viewTurned(c)?-1:1;
    list.forEach(function(g){
     var poly=Array.isArray(g.poly)?g.poly.map(function(e){return[number(e[0]),number(e[1])]}):[],t=number(g.t);if(poly.length<3||!(t>0))return;
+    // (an outline of the plan on one side of the web up to the web, not into it: to −8 at a web 20 thick, the gusset of
+    // К1 053 КМД л.7 П7-1 2 mm in the web; 02.12.2026)
+    if(g.plane==="план"&&sec.shape==="ibeam"&&sec.s>0){var sg=poly.reduce(function(a,e){return a+e[1]},0);sg=sg<0?-1:1;
+     if(poly.every(function(e){return e[1]*sg>-1}))poly.forEach(function(e){if(e[1]*sg<sec.s/2&&e[1]*sg>sec.s/2-6)e[1]=sg*sec.s/2})}
     var sh=new T.Shape();poly.forEach(function(e,i){var sa=(fromTop?len/2-e[0]:turnG*(e[0]-len/2))/1000,o=e[1]/1000;if(i)sh.lineTo(sa,o);else sh.moveTo(sa,o)});sh.closePath();
     var m=new T.Mesh(new T.ExtrudeGeometry(sh,{depth:t/1000,steps:1,bevelEnabled:false,curveSegments:1}),baseMaterial(c)),basis=new T.Matrix4(),pos=mid.clone();
     if(g.plane==="план"){
