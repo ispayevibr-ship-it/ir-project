@@ -244,9 +244,9 @@
 .cv2 .sh{position:absolute;inset:0;background:linear-gradient(180deg,rgba(12,15,18,.35) 0,rgba(12,15,18,0) 22%),linear-gradient(90deg,rgba(12,15,18,.68) 0,rgba(12,15,18,.42) 32%,rgba(12,15,18,.08) 55%,rgba(12,15,18,0) 100%),radial-gradient(ellipse 34% 40% at 76% 42%,rgba(12,15,18,.28),rgba(12,15,18,0))}
 .cv2 .bar{position:absolute;left:12mm;top:10mm;background:#efede8;padding:4mm 7mm;border-radius:5mm;box-shadow:0 1.5mm 5mm rgba(0,0,0,.3)}
 .cv2 .bar img{max-height:24mm;max-width:62mm;object-fit:contain;display:block;mix-blend-mode:multiply}.cv2 .bar>b{display:block;color:#1d2228;font-size:16pt;font-weight:900;padding:4mm 0}
-.cv2 .ct{position:absolute;right:16mm;top:12mm;color:#ece8df;font-size:8.5pt;font-weight:700;letter-spacing:.16em;text-transform:uppercase;text-shadow:0 .4mm 2mm rgba(0,0,0,.7)}.cv2 .ct span{color:#d29a00;margin-right:2mm}
-.cv2 .in{position:absolute;left:16mm;top:70mm;width:130mm}
-.cv2 .ln{width:22mm;height:1.2mm;background:#d29a00;margin:0 0 7mm}
+.cv2 .ct{position:absolute;right:16mm;top:12mm;color:#ece8df;font-size:9pt;font-weight:700;letter-spacing:.1em;text-transform:none;text-shadow:0 .4mm 2mm rgba(0,0,0,.7)}.cv2 .ct span{color:#d29a00;margin-right:2mm}
+.cv2 .in{position:absolute;left:16mm;top:62mm;width:130mm}
+.cv2 .ln{width:72mm;height:9mm;margin:0 0 6mm;filter:drop-shadow(0 .4mm 1.5mm rgba(0,0,0,.6))}.cv2 .ln path{fill:none;stroke:#d29a00;stroke-linejoin:round;stroke-linecap:round}.cv2 .ln .ch{stroke-width:3.2}.cv2 .ln .lt{stroke-width:1.8;opacity:.85}.cv2 .ln circle{fill:#d29a00}
 .cv2 h1{margin:0;font:600 31pt/1.05 Oswald,Montserrat,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#ece8df;text-shadow:0 .5mm 3mm rgba(0,0,0,.55)}.cv2 h1 b{display:block;color:#d29a00;font-weight:600}
 .cv2 h1.s{font-size:25pt}.cv2 h1.xs{font-size:20pt}
 .cv2 .sl{margin-top:7mm;font-size:10pt;font-weight:600;letter-spacing:.18em;line-height:1.6;text-transform:uppercase;color:#d0d4d8;text-shadow:0 .4mm 2mm rgba(0,0,0,.6)}
@@ -557,8 +557,8 @@
   const h1=String(co.title||"").length>48?" xs":String(co.title||"").length>38?" s":"";
   return`<section class="page cv2${groups.length?"":" nm"}">${ph?`<div class="bgp"${bg(ph)}></div>`:`<div class="bgp np">${fr?`<img src="${fr}" alt="">`:""}</div>`}<div class="sh"></div>
   <div class="bar">${logo?`<img src="${esc(logo)}" alt="">`:`<b>${esc(co.name)}</b>`}</div>${co.site?`<div class="ct"><span>●</span>${esc(co.site)}</div>`:""}
-  <div class="in"><div class="ln"></div><h1 class="${h1.trim()}">${esc(t.join(" "))}${last?`<b>${esc(last)}</b>`:""}</h1><div class="sl">${esc(co.slogan[0])}<br>${esc(String(co.slogan[1]||"").replace(/\.$/,""))}</div></div>
-  ${groups.length?`<div class="mp">${coverMap(groups)}<div class="cap"><b>География работ</b>Республика Казахстан</div></div>`:""}
+  <div class="in"><svg class="ln" viewBox="0 0 284 36"><path class="ch" d="M30,3 H254 M2,33 H282"/><path class="lt" d="M2,33 L30,3 L58,33 L86,3 L114,33 L142,3 L170,33 L198,3 L226,33 L254,3 L282,33"/><circle cx="2" cy="33" r="2.6"/><circle cx="30" cy="3" r="2.6"/><circle cx="58" cy="33" r="2.6"/><circle cx="86" cy="3" r="2.6"/><circle cx="114" cy="33" r="2.6"/><circle cx="142" cy="3" r="2.6"/><circle cx="170" cy="33" r="2.6"/><circle cx="198" cy="3" r="2.6"/><circle cx="226" cy="33" r="2.6"/><circle cx="254" cy="3" r="2.6"/><circle cx="282" cy="33" r="2.6"/></svg><h1 class="${h1.trim()}">${esc(t.join(" "))}${last?`<b>${esc(last)}</b>`:""}</h1><div class="sl">${esc(co.slogan[0])}<br>${esc(String(co.slogan[1]||"").replace(/\.$/,""))}</div></div>
+  ${groups.length?`<div class="mp">${coverMap(groups)}</div>`:""}
   <div class="bot${st.length>5?" n6":""}">${st.map(([b,s])=>`<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join("<i></i>")}</div></section>`}
  function aboutPage(objects,co,logo){
   const ps=clientList(objects,co),many=ps.length>14,cut=ps.length>20?ps.slice(0,19):ps;
