@@ -1541,6 +1541,48 @@ window.irFinancePage=async function(objectId){
   <div class="finance-set-block"><div class="finance-set-title"><b>Оплаты заказчика</b><small>всего ${money(r.paid)}</small></div>${pays?`<div class="finance-pay-head"><span>Дата</span><span>Вид оплаты</span><span>Сумма</span><span></span></div>`:""}<div class="finance-pay-list">${pays||'<div class="finance-empty">Оплаты пока не внесены</div>'}</div></div></section>`
  }
  const n2=num;
+ // Выгрузка отчёта под паролем (инженер 02.12.2026): PDF или HTML, пароль обязателен; расчёты с субподрядчиками,
+ // налоги и расходы по умолчанию не выгружаются — в итогах сверху без них нет и их плиток.
+ const REP=[["summary","Итоги",1],["contract","Договоры — виды работ",1],["documents","АВР и накладные",1],["settle","Аванс, удержания и оплаты",1],["subs","Расчёты с субподрядчиками",0],["expenses","Расходы",0],["taxes","Налоги",0]];
+ function reportDialog(){return`<dialog id="financeRepDialog" class="finance-dialog finance-rep-dialog"><form id="financeRepForm" novalidate><div class="finance-form-head"><div><h2>Выгрузить отчёт</h2><p>Что войдёт в отчёт, формат и пароль на файл</p></div><button type="button" class="finance-x" id="financeRepX">×</button></div>
+  <div class="finance-rep-sec">${REP.map(([k,t,on])=>`<label class="finance-check"><input type="checkbox" name="sec" value="${k}"${on?" checked":""}><span>${t}</span></label>`).join("")}</div>
+  <div class="finance-rep-fmt"><label class="finance-check"><input type="radio" name="fmt" value="pdf" checked><span>PDF</span></label><label class="finance-check"><input type="radio" name="fmt" value="html"><span>HTML</span></label></div>
+  <div class="finance-rate-grid"><label>Пароль на файл<input type="password" name="pw" autocomplete="new-password" required></label><label>Повторите пароль<input type="password" name="pw2" autocomplete="new-password" required></label></div>
+  <div class="finance-form-error" id="financeRepError" hidden></div><div class="actions"><button type="button" id="financeRepCancel">Отмена</button><button type="submit" class="primary">Выгрузить</button></div></form></dialog>`}
+ const b64=u8=>{let s="";for(let i=0;i<u8.length;i+=32768)s+=String.fromCharCode.apply(null,u8.subarray(i,i+32768));return btoa(s)};
+ async function sealHtml(html,pw,title){
+  const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),it=310000;
+  const base=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveKey"]);
+  const key=await crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:it,hash:"SHA-256"},base,{name:"AES-GCM",length:256},false,["encrypt"]);
+  const data=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},key,new TextEncoder().encode(html)));
+  return`<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f3f6f8;font-family:"Segoe UI",Arial,sans-serif;color:#17364d}form{width:min(340px,calc(100vw - 32px));padding:22px;border:1px solid #dfe7ed;border-radius:12px;background:#fff;box-shadow:0 10px 30px rgba(23,54,77,.08)}h1{margin:0 0 4px;font-size:17px}p{margin:0 0 14px;color:#81909c;font-size:12px}input{box-sizing:border-box;width:100%;height:40px;padding:0 11px;border:1px solid #d5dee5;border-radius:8px;font-size:14px}button{margin-top:10px;width:100%;height:40px;border:0;border-radius:8px;background:#1769e0;color:#fff;font-size:14px;font-weight:700;cursor:pointer}#e{color:#b42318;font-size:12px;margin-top:8px;min-height:14px}</style></head><body><form id="f"><h1>${esc(title)}</h1><p>Файл защищён паролем</p><input type="password" id="p" placeholder="Пароль" autofocus><button>Открыть</button><div id="e"></div></form>
+<script>const D={s:"${b64(salt)}",i:"${b64(iv)}",n:${it},d:"${b64(data)}"};const u=b=>Uint8Array.from(atob(b),c=>c.charCodeAt(0));
+document.getElementById("f").onsubmit=async ev=>{ev.preventDefault();const e=document.getElementById("e");e.textContent="";try{const b=await crypto.subtle.importKey("raw",new TextEncoder().encode(document.getElementById("p").value),"PBKDF2",false,["deriveKey"]);const k=await crypto.subtle.deriveKey({name:"PBKDF2",salt:u(D.s),iterations:D.n,hash:"SHA-256"},b,{name:"AES-GCM",length:256},false,["decrypt"]);const h=new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:u(D.i)},k,u(D.d)));document.open();document.write(h);document.close()}catch(x){e.textContent="Неверный пароль"}};<\/script></body></html>`}
+ function reportHtml(secs,title){
+  const page=document.querySelector(".finance-page"),on=new Set(secs),parts=[];
+  const css=[...document.styleSheets].flatMap(sh=>{try{return[...sh.cssRules]}catch{return[]}}).map(r=>r.cssText).filter(t=>t.includes("finance-")).join("\n");
+  const drop=new Set([...(on.has("expenses")?[]:["Расходы — все","Расходы с документами"]),...(on.has("taxes")?[]:["НДС к уплате","КПН к уплате","Налог по упрощёнке"])]);
+  for(const [k] of REP){if(!on.has(k))continue;const el=page.querySelector(k==="summary"?".finance-summary-top":".finance-"+k);if(!el)continue;const c=el.cloneNode(true);
+   c.querySelectorAll("button,dialog,input,select,.finance-acts,.finance-work-actions,.finance-doc-actions,.finance-head-btns,.finance-lock-ico").forEach(x=>x.remove());
+   if(k==="summary")[...c.children].forEach(d=>{if(drop.has(d.querySelector("span")?.textContent.trim()))d.remove()});
+   parts.push(c.outerHTML)}
+  const today=new Date().toLocaleDateString("ru-RU");
+  return`<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>@page{size:A4 landscape;margin:10mm}html{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;padding:24px;background:#f5f7f9;font-family:"Segoe UI",Arial,sans-serif;color:#263b4a}.rep-head{margin:0 0 14px}.rep-head h1{margin:0 0 4px;font-size:20px;color:#18364b}.rep-head p{margin:0;color:#81909c;font-size:12px}.finance-page{zoom:1.25}.finance-card{break-inside:auto}.finance-summary>div,.finance-work-row,.finance-doc-row,.finance-set-row,.finance-pay-row,.finance-exp-row{break-inside:avoid}@media print{body{padding:0;background:#fff}}
+${css}</style></head><body><div class="rep-head"><h1>Финансы — ${esc(object.name||"")}</h1><p>Отчёт на ${today}</p></div><div class="finance-page">${parts.join("")}</div></body></html>`}
+ function bindReport(){
+  const dlg=document.getElementById("financeRepDialog"),f=document.getElementById("financeRepForm"),err=document.getElementById("financeRepError");
+  const close=()=>dlg.close();document.getElementById("financeRepX").onclick=close;document.getElementById("financeRepCancel").onclick=close;
+  document.getElementById("financeReport").onclick=()=>{err.hidden=true;f.elements.pw.value=f.elements.pw2.value="";dlg.showModal()};
+  f.onsubmit=async e=>{e.preventDefault();const show=t=>{err.textContent=t;err.hidden=false};
+   const secs=[...f.querySelectorAll("[name=sec]:checked")].map(i=>i.value),fmt=f.querySelector("[name=fmt]:checked").value,pw=f.elements.pw.value;
+   if(!secs.length)return show("Отметьте, что выгрузить");if(pw.length<4)return show("Пароль — не короче 4 знаков");if(pw!==f.elements.pw2.value)return show("Пароли не совпадают");
+   const btn=f.querySelector(".primary");btn.disabled=true;
+   try{const title=`Финансы — ${object.name||""} — ${new Date().toLocaleDateString("ru-RU")}`,html=reportHtml(secs,title);
+    const r=await irProject.ai.invoke("ai-documents:exec-export-secure",{format:fmt,name:title,html:fmt==="html"?await sealHtml(html,pw,title):html,password:pw});
+    if(r)close()}
+   catch(x){show(/No handler|not registered|ai-documents:exec-export-secure/i.test(String(x?.message||x))?"Перезапустите программу — выгрузка с паролем включится после перезапуска":"Не удалось выгрузить: "+(x?.message||x))}
+   finally{btn.disabled=false}};
+ }
  function settleDialogs(){if(!canEdit())return"";return`<dialog id="financeTermsDialog" class="finance-dialog finance-terms-dialog"><form id="financeTermsForm" novalidate><div class="finance-form-head"><div><h2>Условия оплаты по договору</h2><p>Аванс, его зачёт в актах и гарантийное удержание</p></div><button type="button" class="finance-x" id="financeTermsX">×</button></div><div class="finance-rate-grid"><label>Аванс, % от суммы договора<input name="advance_pct" inputmode="decimal" placeholder="Например: 30"></label><label>или аванс суммой, тг<input name="advance_amount" inputmode="decimal" placeholder="Если задан — главнее %"></label><label>Авансовое удержание из каждого АВР, %<input name="offset_pct" inputmode="decimal" placeholder="Пусто — как % аванса"></label><label>Гарантийное удержание, %<input name="retention_pct" inputmode="decimal" placeholder="Например: 5"></label><label class="finance-rate-work">Возврат удержания<input name="retention_return" placeholder="Например: через 12 месяцев после ввода объекта"></label></div><div class="actions"><button type="button" id="financeTermsCancel">Отмена</button><button type="submit" class="primary">Сохранить</button></div></form></dialog>
  <dialog id="financePayDialog" class="finance-dialog finance-pay-dialog"><form id="financePayForm" novalidate><input type="hidden" name="id"><div class="finance-form-head"><div><h2 id="financePayTitle">Оплата заказчика</h2><p>Аванс, оплата по документу или возврат гарантийного удержания</p></div><button type="button" class="finance-x" id="financePayX">×</button></div><div class="finance-rate-grid"><label>Вид оплаты<select name="kind">${Object.entries(PAY).map(([k,v])=>`<option value="${k}">${v}</option>`).join("")}</select></label><label>Дата<input type="date" name="date" required></label><label>Сумма, тг<input name="amount" inputmode="decimal" required placeholder="0"></label><label>Примечание<input name="note" placeholder="№ платёжки, за какой АВР"></label></div><div class="finance-form-error" id="financePayError" hidden></div><div class="actions"><button type="button" id="financePayCancel">Отмена</button><button type="submit" class="primary">Сохранить</button></div></form></dialog>`}
  function bindSettle(){
@@ -1560,8 +1602,8 @@ window.irFinancePage=async function(objectId){
  }
  function draw(){
   const works=workTypes();
-  app.innerHTML=`<div class="finance-page"><div class="finance-head"><button class="back" id="financeBack">← Назад</button><div><h1>Финансы</h1><p>${esc(object.name||"")}</p></div></div>${financeRows.bad?`<div class="finance-form-error">Не расшифровано записей: ${financeRows.bad} — другой пароль финансов</div>`:""}${summary(works)}${workTable(works)}${docsTable()}${settleCard(works)}${subsCard(works)}${expensesTable()}${taxCard(calc())}${rateDialog()}${docDialog()}${expDialog()}${settleDialogs()}</div>`;
-  document.getElementById("financeBack").onclick=()=>location.hash=`/objects/object/${oid}`;
+  app.innerHTML=`<div class="finance-page"><div class="finance-head"><button class="back" id="financeBack">← Назад</button><div><h1>Финансы</h1><p>${esc(object.name||"")}</p></div><button type="button" id="financeReport" class="finance-report-btn">Выгрузить отчёт</button></div>${financeRows.bad?`<div class="finance-form-error">Не расшифровано записей: ${financeRows.bad} — другой пароль финансов</div>`:""}${summary(works)}${workTable(works)}${docsTable()}${settleCard(works)}${subsCard(works)}${expensesTable()}${taxCard(calc())}${rateDialog()}${docDialog()}${expDialog()}${settleDialogs()}${reportDialog()}</div>`;
+  document.getElementById("financeBack").onclick=()=>location.hash=`/objects/object/${oid}`;bindReport();
   if(canEdit())bind(works);
   bindExpenses();bindSettle();bindSubs();
  }

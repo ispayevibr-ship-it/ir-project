@@ -62,6 +62,15 @@ function createExecutiveDocs({getUserDataPath,dialog,shell,getWindow}){
   try{shell.showItemInFolder(paths[0])}catch{}
   return{path:paths[0],paths,dir}
  }
- return{add,open,remove,exportDocs,exportMany,pdfOf}
+ // Отчёт под паролем (финансы, инженер 02.12.2026): PDF — стандартная защита AES-256 (pdf-encrypt.js), HTML приходит
+ // из окна уже зашифрованным (открывается в браузере только с паролем).
+ async function exportSecure({format="pdf",name="Отчёт",html="",password=""}={}){
+  const pdf=format==="pdf",r=await dialog.showSaveDialog(getWindow(),{defaultPath:safe(name)+(pdf?".pdf":".html"),filters:[pdf?{name:"PDF",extensions:["pdf"]}:{name:"Страница HTML",extensions:["html"]}]});
+  if(r.canceled||!r.filePath)return null;
+  const bytes=pdf?require("./pdf-encrypt.js").encryptPdf(await pdfOf(html),String(password||"")):Buffer.from(String(html||""),"utf8");
+  fs.writeFileSync(r.filePath,bytes);try{shell.showItemInFolder(r.filePath)}catch{}
+  return{path:r.filePath}
+ }
+ return{add,open,remove,exportDocs,exportMany,exportSecure,pdfOf}
 }
 module.exports={createExecutiveDocs};
