@@ -2,8 +2,11 @@
 // «Работники» (просьба инженера 02.12.2026): список работников компании с квалификационными удостоверениями
 // (сварщик, стропальщик, монтажник, крановщик…) со сроком действия и напоминанием об окончании. Хранится в общих данных
 // компании (window.irCompanyData, ключ "workers"; на сервер отдаёт администратор). Изменяет администратор, видят все.
+// С 02.12.2026 (инженер: «в каждый объект добавляется работник, но его можно использовать и в другом объекте», «поиск
+// сделай») — раздел «Работники» в меню объекта: работник объекта — работник общего списка с номером объекта в objects;
+// «Добавить работника» — поиск по общему списку или новый; «Убрать из объекта» не удаляет его из общего списка.
 (()=>{
- const KINDS=["Электросварщик (НАКС)","Стропальщик","Монтажник стальных конструкций","Машинист крана (крановщик)","Газорезчик","Работы на высоте","Электробезопасность","Пожарно-технический минимум","Охрана труда","Промышленная безопасность","Водитель погрузчика","Другое"];
+ const KINDS=["Квалификационное удостоверение","Электросварщик (НАКС)","Стропальщик","Монтажник стальных конструкций","Машинист крана (крановщик)","Газорезчик","Работы на высоте","Электробезопасность","Пожарно-технический минимум","Охрана труда","Промышленная безопасность","Водитель погрузчика"];
  const SOON=30;
  const esc=v=>String(v??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
  const dmy=v=>{const s=String(v||"").slice(0,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return"—";const[y,m,d]=s.split("-");return d+"."+m+"."+y};
@@ -12,46 +15,67 @@
  const stateOf=c=>{const d=daysLeft(c.until);return d<0?"bad":d<=SOON?"soon":"ok"};
  const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
  const canEdit=()=>window.irAccess?.role?.()==="admin";
- async function load(){try{const v=await window.irCompanyData.get("workers",true);return Array.isArray(v?.list)?v.list:[]}catch{return[]}}
+ // свои виды удостоверений (инженер 02.12.2026 «если другое, то вписать и сохраняется то что добавил») — в списке kinds
+ let savedKinds=[];
+ async function load(){try{const v=await window.irCompanyData.get("workers",true);savedKinds=Array.isArray(v?.kinds)?v.kinds.map(String):[];return Array.isArray(v?.list)?v.list:[]}catch{return[]}}
+ const kindsOf=list=>[...new Set([...KINDS,...savedKinds,...list.flatMap(w=>(w.certs||[]).map(c=>String(c.kind||"").trim()))].filter(Boolean))];
  // удостоверения, у которых срок кончился или кончается в ближайшие 30 дней
  function attention(list){const out=[];for(const w of list)for(const c of w.certs||[]){const s=stateOf(c);if(s!=="ok")out.push({w,c,s,d:daysLeft(c.until)})}return out.sort((a,b)=>a.d-b.d)}
  let filter="all",query="";
- async function page(){
-  const app=document.getElementById("app");let list=await load();
+ const names=new Map();
+ async function objName(id){if(names.has(id))return names.get(id);let n="Объект "+id;try{const o=await irProject.data.objects.get(id);n=o?.name||o?.title||n}catch{}names.set(id,n);return n}
+ const inObj=(w,oid)=>!oid||(w.objects||[]).map(String).includes(String(oid));
+ async function page(oid){
+  oid=oid?String(oid):"";
+  const app=document.getElementById("app");let all=await load(),list=all.filter(w=>inObj(w,oid));
+  const ids=[...new Set(all.flatMap(w=>(w.objects||[]).map(String)))];await Promise.all(ids.map(objName));
+  const others=w=>(w.objects||[]).map(String).filter(x=>x!==oid).map(x=>names.get(x)||"Объект "+x);
   const draw=()=>{
    const att=attention(list),bad=att.filter(x=>x.s==="bad").length,soon=att.length-bad;
    const q=query.trim().toLowerCase();
-   const shown=list.filter(w=>(!q||[w.name,w.position,w.phone,...(w.certs||[]).map(c=>c.kind+" "+c.number)].join(" ").toLowerCase().includes(q))&&(filter==="all"||(w.certs||[]).some(c=>stateOf(c)===filter))).sort((a,b)=>String(a.name).localeCompare(String(b.name),"ru"));
-   const rows=shown.map(w=>`<div class="workers-row"><div><b>${esc(w.name)}</b><small>${esc([w.position,w.phone].filter(Boolean).join(" · ")||"—")}</small></div><div class="workers-certs">${(w.certs||[]).length?(w.certs||[]).slice().sort((a,b)=>daysLeft(a.until)-daysLeft(b.until)).map(c=>{const s=stateOf(c),d=daysLeft(c.until);return`<span class="workers-cert ${s}" title="${esc([c.number&&"№ "+c.number,c.issuer,c.issued&&"выдано "+dmy(c.issued)].filter(Boolean).join(", "))}"><b>${esc(c.kind||"Удостоверение")}</b> ${c.until?(s==="bad"?"просрочено с "+dmy(c.until):"до "+dmy(c.until)+(s==="soon"?` · осталось ${d} дн.`:"")):"бессрочно"}</span>`}).join(""):'<span class="workers-none">Удостоверений нет</span>'}</div>${canEdit()?`<div class="workers-actions"><button type="button" data-w-edit="${esc(w.id)}" title="Изменить">✎</button><button type="button" class="danger" data-w-del="${esc(w.id)}" title="Удалить">×</button></div>`:"<div></div>"}</div>`).join("");
-   app.innerHTML=`<div class="workers-page"><div class="workers-head"><button class="back" id="workersBack">← Назад</button><div><h1>Работники</h1><p>Квалификационные удостоверения и сроки действия</p></div>${canEdit()?'<button type="button" class="primary" id="workersAdd">＋ Добавить работника</button>':""}</div>
+   const shown=list.filter(w=>(!q||[w.name,w.position,...(w.certs||[]).map(c=>c.kind+" "+c.number)].join(" ").toLowerCase().includes(q))&&(filter==="all"||(w.certs||[]).some(c=>stateOf(c)===filter))).sort((a,b)=>String(a.name).localeCompare(String(b.name),"ru"));
+   const rows=shown.map(w=>`<div class="workers-row"><div><b>${esc(w.name)}</b><small>${esc(w.position||"—")}</small>${others(w).length?`<small class="workers-objs">${oid?"Также на объектах":"Объекты"}: ${esc(others(w).join(", "))}</small>`:""}</div><div class="workers-certs">${(w.certs||[]).length?(w.certs||[]).slice().sort((a,b)=>daysLeft(a.until)-daysLeft(b.until)).map(c=>{const s=stateOf(c),d=daysLeft(c.until);return`<span class="workers-cert ${s}" title="${esc([c.number&&"№ "+c.number,c.issuer,c.issued&&"выдано "+dmy(c.issued)].filter(Boolean).join(", "))}"><b>${esc(c.kind||"Квалификационное удостоверение")}</b> ${c.until?(s==="bad"?"просрочено с "+dmy(c.until):"до "+dmy(c.until)+(s==="soon"?` · осталось ${d} дн.`:"")):"бессрочно"}</span>`}).join(""):'<span class="workers-none">Квалификационных удостоверений нет</span>'}</div>${canEdit()?`<div class="workers-actions"><button type="button" data-w-edit="${esc(w.id)}" title="Изменить">✎</button>${oid?`<button type="button" class="danger" data-w-out="${esc(w.id)}" title="Убрать из объекта">×</button>`:`<button type="button" class="danger" data-w-del="${esc(w.id)}" title="Удалить">×</button>`}</div>`:"<div></div>"}</div>`).join("");
+   app.innerHTML=`<div class="workers-page"><div class="workers-head${oid?" obj":""}">${oid?"":'<button class="back" id="workersBack">← Назад</button>'}<div><h1>${oid?"Работники объекта":"Все работники компании"}</h1><p>${oid?"Работник добавляется из общего списка компании — его можно взять и на другой объект":"Квалификационные удостоверения и сроки действия"}</p></div>${canEdit()?'<button type="button" class="primary" id="workersAdd">＋ Добавить работника</button>':""}</div>
    ${att.length?`<div class="workers-alert"><b>${bad?`Просрочено удостоверений: ${bad}`:""}${bad&&soon?" · ":""}${soon?`Истекает в ближайшие ${SOON} дней: ${soon}`:""}</b><span>${att.slice(0,6).map(x=>`${esc(x.w.name)} — ${esc(x.c.kind)} ${x.s==="bad"?"просрочено":"до "+dmy(x.c.until)}`).join("; ")}${att.length>6?"…":""}</span></div>`:""}
    <div class="workers-bar"><input id="workersSearch" placeholder="Поиск: ФИО, должность, удостоверение" value="${esc(query)}"><div class="finance-chips">${[["all","Все · "+list.length],["soon","Истекают · "+soon],["bad","Просрочены · "+bad]].map(([k,t])=>`<button type="button" data-w-filter="${k}" class="${filter===k?"on":""}">${t}</button>`).join("")}</div></div>
-   <section class="workers-card"><div class="workers-row workers-row-head"><span>Работник</span><span>Удостоверения</span><span></span></div>${rows||`<div class="finance-empty">${list.length?"Никого не найдено":"Работники пока не добавлены"}</div>`}</section>${dialogHtml()}</div>`;
-   document.getElementById("workersBack").onclick=()=>history.length>1?history.back():location.hash="/objects";
+   <section class="workers-card"><div class="workers-row workers-row-head"><span>Работник</span><span>Квалификационные удостоверения</span><span></span></div>${rows||`<div class="finance-empty">${list.length?"Никого не найдено":oid?"На объекте пока нет работников — «＋ Добавить работника»":"Работники пока не добавлены"}</div>`}</section>${dialogHtml()}${oid&&canEdit()?pickHtml():""}</div>`;
+   const back=document.getElementById("workersBack");if(back)back.onclick=()=>history.length>1?history.back():location.hash="/objects";
    const s=document.getElementById("workersSearch");s.oninput=()=>{query=s.value;const pos=s.selectionStart;draw();const n=document.getElementById("workersSearch");n.focus();n.setSelectionRange(pos,pos)};
    document.querySelectorAll("[data-w-filter]").forEach(b=>b.onclick=()=>{filter=b.dataset.wFilter;draw()});
    if(!canEdit())return;
-   document.getElementById("workersAdd").onclick=()=>edit(null);
+   document.getElementById("workersAdd").onclick=()=>oid?pick():edit(null);
+   document.querySelectorAll("[data-w-out]").forEach(b=>b.onclick=async()=>{const w=all.find(x=>x.id===b.dataset.wOut);if(!w||!confirm(`Убрать «${w.name}» из этого объекта? В общем списке работников он останется.`))return;w.objects=(w.objects||[]).map(String).filter(x=>x!==oid);await store();draw()});
    document.querySelectorAll("[data-w-edit]").forEach(b=>b.onclick=()=>edit(list.find(w=>w.id===b.dataset.wEdit)));
-   document.querySelectorAll("[data-w-del]").forEach(b=>b.onclick=async()=>{const w=list.find(x=>x.id===b.dataset.wDel);if(!w||!confirm(`Удалить работника «${w.name}» вместе с его удостоверениями?`))return;list=list.filter(x=>x!==w);await store();draw()});
+   document.querySelectorAll("[data-w-del]").forEach(b=>b.onclick=async()=>{const w=list.find(x=>x.id===b.dataset.wDel);if(!w||!confirm(`Удалить работника «${w.name}» вместе с его удостоверениями?`))return;all=all.filter(x=>x!==w);await store();draw()});
   };
-  const store=async()=>{await window.irCompanyData.set("workers",{list,at:new Date().toISOString()});paintBadge()};
-  const dialogHtml=()=>canEdit()?`<dialog id="workerDialog" class="finance-dialog workers-dialog"><form id="workerForm" novalidate><div class="finance-form-head"><div><h2 id="workerTitle">Работник</h2><p>ФИО, должность и квалификационные удостоверения</p></div><button type="button" class="finance-x" id="workerX">×</button></div><datalist id="workerKinds">${KINDS.map(k=>`<option value="${esc(k)}">`).join("")}</datalist><div class="finance-rate-grid"><label>ФИО<input name="name" required placeholder="Фамилия Имя Отчество"></label><label>Должность<input name="position" placeholder="Монтажник, сварщик…"></label><label>ИИН<input name="iin" inputmode="numeric" maxlength="12" placeholder="12 цифр"></label><label>Телефон<input name="phone" placeholder="+7 …"></label></div><div class="finance-doc-items-head"><div><b>Удостоверения</b><span>Вид, номер, кем выдано, срок действия</span></div><button type="button" id="workerAddCert">＋ Добавить удостоверение</button></div><div id="workerCerts" class="workers-cert-list"></div><div class="finance-form-error" id="workerError" hidden></div><div class="actions"><button type="button" id="workerCancel">Отмена</button><button type="submit" class="primary">Сохранить</button></div></form></dialog>`:"";
-  const certRow=(c={})=>`<div class="workers-cert-row" data-id="${esc(c.id||uid())}"><label>Вид<input name="kind" list="workerKinds" value="${esc(c.kind||"")}" placeholder="Например: Стропальщик"></label><label>№<input name="number" value="${esc(c.number||"")}"></label><label>Кем выдано<input name="issuer" value="${esc(c.issuer||"")}"></label><label>Выдано<input type="date" name="issued" value="${esc(c.issued||"")}"></label><label>Действует до<input type="date" name="until" value="${esc(c.until||"")}"></label><button type="button" class="finance-item-remove" title="Удалить">×</button></div>`;
+  const store=async()=>{savedKinds=kindsOf(all).filter(k=>!KINDS.includes(k));await window.irCompanyData.set("workers",{list:all,kinds:savedKinds,at:new Date().toISOString()});list=all.filter(w=>inObj(w,oid));paintBadge()};
+  const pickHtml=()=>`<dialog id="workerPick" class="finance-dialog workers-dialog"><div class="finance-form-head"><div><h2>Добавить работника на объект</h2><p>Найдите в общем списке компании или создайте нового</p></div><button type="button" class="finance-x" id="pickX">×</button></div><input id="pickSearch" class="workers-pick-search" placeholder="Поиск: ФИО, должность, удостоверение"><div id="pickList" class="workers-pick-list"></div><div class="actions"><button type="button" id="pickNew">＋ Новый работник</button><button type="button" class="primary" id="pickDone">Готово</button></div></dialog>`;
+  function pick(){
+   const d=document.getElementById("workerPick"),s=document.getElementById("pickSearch"),box=document.getElementById("pickList");
+   const paint=()=>{const q=s.value.trim().toLowerCase(),rest=all.filter(w=>!inObj(w,oid)&&(!q||[w.name,w.position,...(w.certs||[]).map(c=>c.kind+" "+c.number)].join(" ").toLowerCase().includes(q))).sort((a,b)=>String(a.name).localeCompare(String(b.name),"ru"));
+    box.innerHTML=rest.length?rest.slice(0,100).map(w=>`<div class="workers-pick-row"><div><b>${esc(w.name)}</b><small>${esc([w.position,(w.certs||[]).map(c=>c.kind).join(", "),others(w).length?"объекты: "+others(w).join(", "):""].filter(Boolean).join(" · ")||"—")}</small></div><button type="button" data-pick="${esc(w.id)}">Добавить</button></div>`).join(""):`<div class="finance-empty">${all.length>list.length?"Никого не найдено":"В общем списке нет других работников — создайте нового"}</div>`;
+    box.querySelectorAll("[data-pick]").forEach(b=>b.onclick=async()=>{const w=all.find(x=>x.id===b.dataset.pick);if(!w)return;w.objects=[...new Set([...(w.objects||[]).map(String),oid])];await store();paint()})};
+   s.value="";s.oninput=paint;paint();
+   document.getElementById("pickX").onclick=document.getElementById("pickDone").onclick=()=>{d.close();draw()};
+   document.getElementById("pickNew").onclick=()=>{d.close();edit(null)};
+   d.showModal();s.focus()
+  }
+  const dialogHtml=()=>canEdit()?`<dialog id="workerDialog" class="finance-dialog workers-dialog"><form id="workerForm" novalidate><div class="finance-form-head"><div><h2 id="workerTitle">Работник</h2><p>ФИО, должность и квалификационные удостоверения</p></div><button type="button" class="finance-x" id="workerX">×</button></div><div class="finance-rate-grid"><label>ФИО<input name="name" required placeholder="Фамилия Имя Отчество"></label><label>Должность<input name="position" placeholder="Монтажник, сварщик…"></label></div><div class="finance-doc-items-head"><div><b>Квалификационные удостоверения</b><span>Вид, номер, кем выдано, срок действия</span></div><button type="button" id="workerAddCert">＋ Квалификационное удостоверение</button></div><div id="workerCerts" class="workers-cert-list"></div><div class="finance-form-error" id="workerError" hidden></div><div class="actions"><button type="button" id="workerCancel">Отмена</button><button type="submit" class="primary">Сохранить</button></div></form></dialog>`:"";
+  const certRow=(c={})=>`<div class="workers-cert-row" data-id="${esc(c.id||uid())}"><label>Вид<select name="kindPick">${kindsOf(all).map(k=>`<option${k===(c.kind||KINDS[0])?" selected":""}>${esc(k)}</option>`).join("")}<option value="__other">Другое — вписать…</option></select><input name="kind" value="${esc(c.kind||KINDS[0])}" placeholder="Впишите вид удостоверения" hidden></label><label>№<input name="number" value="${esc(c.number||"")}"></label><label>Кем выдано<input name="issuer" value="${esc(c.issuer||"")}"></label><label>Выдано<input type="date" name="issued" value="${esc(c.issued||"")}"></label><label>Действует до<input type="date" name="until" value="${esc(c.until||"")}"></label><button type="button" class="finance-item-remove" title="Удалить">×</button></div>`;
   function edit(w){
    const d=document.getElementById("workerDialog"),f=document.getElementById("workerForm"),box=document.getElementById("workerCerts"),err=document.getElementById("workerError");
    f.reset();err.hidden=true;document.getElementById("workerTitle").textContent=w?"Изменить работника":"Новый работник";
-   for(const k of["name","position","iin","phone"])f.elements[k].value=w?.[k]||"";
+   for(const k of["name","position"])f.elements[k].value=w?.[k]||"";
    box.innerHTML=(w?.certs||[]).map(certRow).join("");
-   const bindRows=()=>box.querySelectorAll(".finance-item-remove").forEach(b=>b.onclick=()=>b.closest(".workers-cert-row").remove());
+   const bindRows=()=>{box.querySelectorAll(".finance-item-remove").forEach(b=>b.onclick=()=>b.closest(".workers-cert-row").remove());box.querySelectorAll('[name="kindPick"]').forEach(sel=>{const inp=sel.parentElement.querySelector('[name="kind"]');sel.onchange=()=>{if(sel.value==="__other"){inp.value="";inp.hidden=false;inp.focus()}else{inp.value=sel.value;inp.hidden=true}}})};
    bindRows();
    document.getElementById("workerAddCert").onclick=()=>{box.insertAdjacentHTML("beforeend",certRow());bindRows();box.lastElementChild.querySelector("input").focus()};
    document.getElementById("workerX").onclick=document.getElementById("workerCancel").onclick=()=>d.close();
    f.onsubmit=async e=>{e.preventDefault();err.hidden=true;const name=String(f.elements.name.value||"").trim();if(!name){err.textContent="Укажите ФИО.";err.hidden=false;return}
     const certs=[...box.querySelectorAll(".workers-cert-row")].map(r=>{const g=k=>String(r.querySelector(`[name="${k}"]`).value||"").trim();return{id:r.dataset.id,kind:g("kind"),number:g("number"),issuer:g("issuer"),issued:g("issued"),until:g("until")}}).filter(c=>c.kind||c.number||c.until);
     const bad=certs.find(c=>!c.kind);if(bad){err.textContent="Укажите вид каждого удостоверения.";err.hidden=false;return}
-    const rec={id:w?.id||uid(),name,position:String(f.elements.position.value||"").trim(),iin:String(f.elements.iin.value||"").replace(/\D/g,""),phone:String(f.elements.phone.value||"").trim(),certs};
-    try{list=w?list.map(x=>x===w?rec:x):[...list,rec];await store();d.close();draw()}catch(x){err.textContent=String(x?.message||x);err.hidden=false}};
+    const rec={id:w?.id||uid(),objects:w?(w.objects||[]):oid?[oid]:[],name,position:String(f.elements.position.value||"").trim(),iin:w?.iin||"",phone:w?.phone||"",certs};
+    try{all=w?all.map(x=>x===w?rec:x):[...all,rec];await store();d.close();draw()}catch(x){err.textContent=String(x?.message||x);err.hidden=false}};
    d.showModal()
   }
   draw()
@@ -67,11 +91,11 @@
   const key="ir-workers-remind",day=today();try{if(localStorage.getItem(key)===day)return;localStorage.setItem(key,day)}catch{return}
   let doc=document;try{doc=window.top.document||document}catch{}
   const d=doc.createElement("dialog");d.className="finance-dialog workers-remind";
-  d.innerHTML=`<div class="finance-form-head"><div><h2>Удостоверения работников</h2><p>Просрочены или истекают в ближайшие ${SOON} дней</p></div></div><div class="workers-remind-list">${att.slice(0,12).map(x=>`<div class="${x.s}"><b>${esc(x.w.name)}</b> — ${esc(x.c.kind)}: ${x.s==="bad"?"просрочено с "+dmy(x.c.until):"до "+dmy(x.c.until)+" (осталось "+x.d+" дн.)"}</div>`).join("")}${att.length>12?`<div>…и ещё ${att.length-12}</div>`:""}</div><div class="actions"><button type="button" data-a="later">Позже</button><button type="button" class="primary" data-a="open">Открыть «Работники»</button></div>`;
+  d.innerHTML=`<div class="finance-form-head"><div><h2>Квалификационные удостоверения работников</h2><p>Просрочены или истекают в ближайшие ${SOON} дней</p></div></div><div class="workers-remind-list">${att.slice(0,12).map(x=>`<div class="${x.s}"><b>${esc(x.w.name)}</b> — ${esc(x.c.kind)}: ${x.s==="bad"?"просрочено с "+dmy(x.c.until):"до "+dmy(x.c.until)+" (осталось "+x.d+" дн.)"}</div>`).join("")}${att.length>12?`<div>…и ещё ${att.length-12}</div>`:""}</div><div class="actions"><button type="button" data-a="later">Позже</button><button type="button" class="primary" data-a="open">Открыть «Работники»</button></div>`;
   doc.body.appendChild(d);d.querySelector('[data-a="later"]').onclick=()=>{d.close();d.remove()};d.querySelector('[data-a="open"]').onclick=()=>{d.close();d.remove();location.hash="/workers"};d.showModal()
  }
  window.irWorkersPage=page;
  window.irWorkers={load,attention,paintBadge};
- window.addEventListener("ir-company-data-changed",()=>{paintBadge();if(location.hash==="#/workers")page()});
+ window.addEventListener("ir-company-data-changed",()=>{paintBadge();const m=location.hash.match(/^#\/objects\/object\/(\d+)\/workers$/);if(location.hash==="#/workers")page();else if(m)page(m[1])});
  setTimeout(()=>{remind().catch(()=>{})},8000);
 })();

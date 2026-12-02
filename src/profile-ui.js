@@ -68,7 +68,7 @@
    '<button type="button" class="program-link" data-link="github" data-state="unknown" title="GitHub: проверяем…" aria-label="GitHub: проверяем…">'+gitMark+'<i class="program-link-dot" aria-hidden="true"></i></button>'+
    '<button type="button" class="program-link" data-link="sync" data-state="unknown" title="Синхронизация: проверяем…" aria-label="Синхронизация: проверяем…">'+syncMark+'<i class="program-link-dot" aria-hidden="true"></i></button>'+
    '<button type="button" class="program-link" data-link="chat" data-state="on" title="Чат компании" aria-label="Чат компании">'+chatMark+'</button>'+
-   '<button type="button" class="program-link" data-link="workers" data-state="on" title="Работники" aria-label="Работники">'+linkIcon('<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 14.2c3 .2 5.5 2.6 5.5 5.8"/>')+'</button></span>'+
+   '</span>'+
    '<div id="programSettingsMenu" class="program-settings-menu" hidden role="group" aria-label="Настройки программы">'+
    '<div class="program-settings-menu-head"><div class="program-settings-menu-title">Настройки</div><small>IR Project</small></div>'+
    '<div class="program-settings-menu-items">'+
@@ -254,7 +254,6 @@
   };
   links.onclick=e=>{
    // the shared chat of the company (src/team-chat-page.js, the engineer 12.11.2026)
-   if(e.target.closest?.('[data-link="workers"]')){location.hash="/workers";return}
    if(e.target.closest?.('[data-link="chat"]')){const c=window.irTeamChat;if(c?.open){let doc=document;try{doc=window.top.document||document}catch{}c.open(doc)}else alert("Чат компании заработает после перезапуска программы.");return}
    if(e.target.closest?.('[data-link="sync"]')){const a=window.irServerAccount;if(a?.syncDialog){const d=a.syncDialog(p.ownerDocument);d?.addEventListener?.("close",()=>void checkSync(),{once:true})}else void checkSync();return}
    void checkLinks()};
