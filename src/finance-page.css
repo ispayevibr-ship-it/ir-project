@@ -35,3 +35,4 @@
 
 .finance-subs .finance-acts{flex-wrap:nowrap;justify-content:flex-end}.finance-sub-wt{min-width:0}
 .finance-ppe-gh:has([data-sub]){grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto 24px}.finance-ppe-gh [data-sub]{font-weight:600!important;color:#5d7487}.finance-sub-ded{color:#b0662a}
+.finance-meter{position:relative;height:16px;margin-top:8px;border-radius:8px;background:#eef3f7;border:1px solid #dde6ec;overflow:hidden}.finance-meter i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#5aa2e6,#1769e0);border-radius:8px}.finance-meter em{position:absolute;right:6px;top:0;line-height:14px;font-size:9px;font-style:normal;font-weight:800;color:#17364d}
