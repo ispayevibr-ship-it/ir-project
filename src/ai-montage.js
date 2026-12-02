@@ -7,7 +7,7 @@
  */
 const {sheetTitleKind,isKmd,kmdFileTypes,kmdSetTypes,KMD_ASSEMBLY,KMD_BY}=require("./ai-kmd-rules");
 const ST=require("./ai-structure-types");
-const {buildPlan,buildCatalog,markKey,normMark,cumulative,volumeOf}=require("./ai-montage-plan");
+const {buildPlan,buildCatalog,markKey,normMark,cumulative,volumeOf,kmdByPlace}=require("./ai-montage-plan");
 const {createProjectKnowledge,cardsFromPages,gradeOf}=require("./ai-project-kb");
 const AUDIT=require("./ai-sheet-audit");
 const DETAILS=require("./ai-sheet-details");
@@ -978,7 +978,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   // makes one from the drawings. They go under a work type of their own ("из PDF"), so that a register the engineer
   // loaded is never mixed with them; quantity is the larger of "Требуется" and the number placed, mass from the sheets.
   // Everything below is written in one transaction (src/ai-db-batch.js): all of it or nothing.
-  const createdMarks=[],createdNames=[],enabled=[],movedMarks=[];let createdWork=null,previousGrid=null,created=0,same=0,outOfScope=0,kmdMerged=0;const updated=[],removed=[],kept=[],keptEdited=[],missingNow=[],stillMissing=[],carried=[];
+  const createdMarks=[],createdNames=[],enabled=[],movedMarks=[];let createdWork=null,previousGrid=null,created=0,same=0,outOfScope=0,kmdMerged=0,kmdPlaced=0,kmdCleared=0;const updated=[],removed=[],kept=[],keptEdited=[],missingNow=[],stillMissing=[],carried=[];
   writes(database=>{
   const missing=payloads.filter(p=>!p.data.mark_id);
   if(missing.length){
@@ -1108,20 +1108,46 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    const next={...before,engineer_edited:undefined,missing_in_analysis:batch,instance_status:"not_found",instance_reasons:["нет в новом анализе чертежей — проверьте, удалите вручную, если конструкции нет"],preliminary:true};
    if(database.updateEntity(oid,"scheme",r.id,{record_type:r.record_type||"scheme_column",title:r.title,data:next})){updated.push({id:r.id,record_type:r.record_type,title:r.title,data:before});missingNow.push(before.mark||r.title)}
   });
+  // КМД alone with its mounting scheme (053 МС «Монтажная схема «П»»: «1-1», «5-2» over the columns): the parts of the МС
+  // name marks the КМ does not have (П1-1 against К1) — each goes onto the column of the КМ standing at its place, by the
+  // place and the tier, as when КМ and КМД are read together (src/ai-montage-plan.js kmdByPlace). And what the earlier
+  // readings of these files left on the КМ that this one does not give (the sheet 055 л.23-26 on 297 members К1 by
+  // «Св. I К1», the specification of П1-2 on 89 purlins П1) is taken off (the engineer, 02.12.2026: «где остальное кмд?»).
+  if(noKM){
+   const KK=["drill","cuts","plates","place","bevels"],files=new Set((data.source?.documents||[]).map(x=>String(x.name||"")).filter(Boolean));
+   const ofHere=v=>{const sh=String((Array.isArray(v)?v[0]?.sheet:v?.sheet)||"");return[...files].some(f=>sh.startsWith(f))};
+   const fresh=r=>database.getEntity(oid,"scheme",r.id)||r;
+   const km=imported.filter(r=>(r.data?.source_section||"КМ")==="КМ").map(fresh);
+   const els=km.filter(r=>r.data?.geometry_type==="column").map(r=>{const d=r.data||{},o={_r:r,mark:d.mark,geometry_type:"column",x_mm:Number(d.absolute_x_mm),y_mm:Number(d.absolute_y_mm),z0_mm:Number(d.z0_mm),z1_mm:Number(d.end_z_mm??d.z1_mm)};
+    for(const k of KK)if(d[k])o[k]=d[k];return o});
+   const hasParts=(data.pages||[]).some(pg=>(pg.schemes||[]).some(sc=>(sc.parts||[]).length));
+   if(hasParts&&els.length)kmdByPlace(els,data,{posX:frame.posX,posY:frame.posY});
+   const given=new Map(els.filter(o=>o.kmd_mark).map(o=>[String(o._r.id),o])),merged=new Set([...kmdOf.values()].map(j=>String(imported[j]?.id)));
+   for(const r of km){const before=r.data||{},g=given.get(String(r.id));
+    if(edited.get(String(r.id))||before.engineer_confirmed)continue;
+    const next={...before};let touchedKmd=false;
+    if(g){for(const k of KK){if(g[k])next[k]=g[k];else delete next[k]}next.kmd_mark=g.kmd_mark;next.kmd_doc=(g[KK.find(k=>g[k])]?.sheet)||(Array.isArray(g.drill)?g.drill[0]?.sheet:undefined)||before.kmd_doc;touchedKmd=true}
+    else{for(const k of [...KK,"parts","nodes"]){const v=next[k];if(v&&ofHere(v)&&!merged.has(String(r.id))){delete next[k];touchedKmd=true}}
+     if(next.kmd_file&&files.has(String(next.kmd_file))&&!merged.has(String(r.id))){delete next.kmd_file;delete next.kmd_doc;delete next.kmd_sheet;delete next.kmd_mark;touchedKmd=true}}
+    if(!touchedKmd)continue;
+    for(const k of Object.keys(next))if(next[k]===undefined)delete next[k];
+    if(sameElement(before,next))continue;
+    if(database.updateEntity(oid,"scheme",r.id,{record_type:r.record_type||"scheme_column",title:r.title,data:next})){updated.push({id:r.id,record_type:r.record_type,title:r.title,data:before});if(g)kmdPlaced++;else kmdCleared++}}
+  }
   });
   // Elements by work type: what each work type's scheme now shows.
   const perWork=new Map();for(const p of payloads){const k=String(p.data.work_type_id||"");perWork.set(k,(perWork.get(k)||0)+1)}
   const workName=wid=>{const w=works.get(wid)||(String(createdWork)===wid?{title:AUTO_WORK}:null);return String(w?.data?.work_type||w?.title||"без вида работ")};
   const byWork=[...perWork].map(([wid,count])=>({id:wid,name:wid?workName(wid):"без вида работ",count})).sort((a,b)=>b.count-a.count);
   const preliminary=payloads.filter(p=>p.data.preliminary).length,statuses={};for(const p of payloads)statuses[p.data.instance_status]=(statuses[p.data.instance_status]||0)+1;
-  const result={batch,created,same,total:payloads.length,updated:updated.length-keptEdited.length-missingNow.length,removed:removed.length,keptMounted:kept.length,keptEdited:keptEdited.length,missing:missingNow.length+stillMissing.length,outOfScope,kmdMerged,
+  const result={batch,created,same,total:payloads.length,updated:updated.length-keptEdited.length-missingNow.length,removed:removed.length,keptMounted:kept.length,keptEdited:keptEdited.length,missing:missingNow.length+stillMissing.length,outOfScope,kmdMerged,kmdPlaced,kmdCleared,
    preliminary,statuses,gridDiffs:gridDiffs.slice(0,40),linked,qtyDiffs:qtyDiffs.slice(0,200),marksCreated:createdMarks.length,marksCreatedList:createdNames.slice(0,60),marksMoved:movedMarks.length,notInRegister:notInRegister.length,notInRegisterMarks:[...new Set(notInRegister)].slice(0,100),removedByYou:removedByHim.length,removedByYouMarks:[...new Set(removedByHim)].slice(0,100),registerMissing:registerMissing.slice(0,200),workCreated:Boolean(createdWork),byWork,skippedCount:skipped.length,skipped:skipped.slice(0,300),gridMode,at:new Date().toISOString()};
   // What was placed, element by element: the engineer's later changes become corrections (src/ai-training.js).
   try{training?.recordPlacement?.(oid,{batch,draftId,source:data.source,carried})}catch(error){console.error("IR Project: training",error)}
   const after=draftRow(oid,draftId);
   saveDraft(oid,after,{placed:{...result,previousGrid,undo:{updated,removed,marks:createdMarks,work:createdWork,enabled,moved:movedMarks}},log:logged(after.data||{},{step:"place",text:"Расстановка: новых "+created+", обновлено "+result.updated+" (координаты и отметки)"+
    (keptEdited.length?", оставлены ваши правки "+keptEdited.length:"")+(missingNow.length+stillMissing.length?", нет в новом анализе "+(missingNow.length+stillMissing.length)+" (оставлены, помечены)":"")+
-   (kmdMerged?", КМД дополнил элементы КМ "+kmdMerged:"")+(outOfScope?", не тронуто (другие чертежи) "+outOfScope:"")+
+   (kmdMerged?", КМД дополнил элементы КМ "+kmdMerged:"")+(kmdPlaced?", КМД по МС на колоннах КМ "+kmdPlaced:"")+(kmdCleared?", снято старых данных КМД "+kmdCleared:"")+(outOfScope?", не тронуто (другие чертежи) "+outOfScope:"")+
    (preliminary?", предварительно "+preliminary:"")+(movedMarks.length?", марок перенесено под вид работ по их виду "+movedMarks.length:"")+" · "+
    Object.entries(payloads.reduce((a,x)=>(a[x.data.scheme_group_label]=(a[x.data.scheme_group_label]||0)+1,a),{})).map(([k,v])=>k+" "+v).join(", ")+
    ", связано с ведомостью "+linked+(qtyDiffs.length?" (количество не как в ведомости программы: "+qtyDiffs.slice(0,6).map(d=>d.mark+" — в ведомости "+d.register+", на схемах "+d.placed).join("; ")+(qtyDiffs.length>6?"…":"")+")":"")+(createdMarks.length?", в ведомость добавлено марок "+createdMarks.length+(createdWork?" (вид работ «"+AUTO_WORK+"» создан)":""):"")+
