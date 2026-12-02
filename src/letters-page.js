@@ -51,7 +51,7 @@
 
  window.irLettersPage=async oid=>{
   const app=document.getElementById("app"),api=irProject.data.forObject(oid).section("letters"),object=await irProject.data.objects.get(oid);
-  let objSet=null,rows=[],cur=null,query="",note="",noteKind="",saveTimer=null,dirty=false,busy=false,headOpen=false;
+  let ctrs=[],objSet=null,rows=[],cur=null,query="",note="",noteKind="",saveTimer=null,dirty=false,busy=false,headOpen=false;
   const reload=async()=>{rows=(await api.list().catch(()=>[])).filter(r=>(r.record_type||"letter")==="letter").sort((a,b)=>String(b.data?.date||"").localeCompare(String(a.data?.date||""))||Number(b.id)-Number(a.id))};
   await Promise.all([reload(),loadMail()]);await loadObj();
   const say=(text,kind="")=>{note=text;noteKind=kind;const n=app.querySelector("[data-note]");if(n){n.className="ltr-note "+kind;n.textContent=text}};
@@ -73,7 +73,7 @@
   }
   // Объект и договор: полное название и договор подставляются в каждое новое письмо этого объекта.
   // договоры объекта с галочкой «Исходящие письма» (инженер 02.12.2026) — на выбор в поле «Договор», один — сам по умолчанию
-  let ctrs=[];const ctrText=c=>{const d=c.data||{},m=String(d.date||"").match(/^(\d{4})-(\d{2})-(\d{2})/);return"№ "+(d.number||"—")+(m?` от ${m[3]}.${m[2]}.${m[1]} г.`:"")};
+  const ctrText=c=>{const d=c.data||{},m=String(d.date||"").match(/^(\d{4})-(\d{2})-(\d{2})/);return"№ "+(d.number||"—")+(m?` от ${m[3]}.${m[2]}.${m[1]} г.`:"")};
   const ctrList=()=>ctrs.length?`<datalist id="ltrCtrList">${ctrs.map(c=>`<option value="${esc(ctrText(c))}">`).join("")}</datalist>`:"";
   async function loadObj(){const all=await api.list().catch(()=>[]);objSet=all.find(r=>r.record_type==="settings")||null;
    ctrs=(await irProject.data.forObject(oid).section("object-meta").list().catch(()=>[])).filter(r=>r.record_type==="contract"&&(!Array.isArray(r.data?.show_in)||r.data.show_in.includes("letters"))).sort((a,b)=>String(a.data?.date||"").localeCompare(String(b.data?.date||"")))}
