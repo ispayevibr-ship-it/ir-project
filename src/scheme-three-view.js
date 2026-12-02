@@ -10751,11 +10751,31 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
    if(root)root.setAttribute("data-welded-tops",String(weldedTopN))
   }
   var weldedTopN=0;
+  // A column standing on the top of another column at its place — the upper tier of a column split by its КМД sheets of
+  // the tiers (У102-1 −0,100…+10,900, У102-2 +10,900…+19,915, 055 КМД л.19-26; П1-1/П1-2 of 053): the joint of the tiers,
+  // no base plate, no ribs, no anchors at its foot — with them the ribs of the conditional base went 6 mm into the bracket
+  // ribs of the girders Рст, Рр over the joint (02.12.2026).
+  var tierTops=null,tierOf=null;
+  function onColumnTop(c){
+   if(tierOf!==elems||!tierTops||tierTops.n!==elems.length){tierOf=elems;tierTops=new Map();tierTops.n=elems.length;
+    elems.forEach(function(k){if(k.geometryType!=="column"||k.ft||!k.id)return;var key=Math.round(number(k.x)/100)+","+Math.round(number(k.y)/100);if(!tierTops.has(key))tierTops.set(key,[]);tierTops.get(key).push(k)})}
+   var z=number(c.z0),x=number(c.x),y=number(c.y),hit=false;
+   for(var i=-1;i<=1&&!hit;i++)for(var j=-1;j<=1&&!hit;j++)(tierTops.get((Math.round(x/100)+i)+","+(Math.round(y/100)+j))||[]).forEach(function(k){
+    if(k!==c&&String(k.id)!==String(c.id)&&Math.hypot(number(k.x)-x,number(k.y)-y)<=50&&Math.abs(number(k.z2!=null?k.z2:k.z1)-z)<=30&&number(k.z0)<z-300)hit=true});
+   return hit
+  }
+  // (and the lower tier under it: no cap plate at its top — the upper tier stands on it, the cap 20 mm in its body)
+  function colOnTop(c){if(c.geometryType!=="column"||c.ft)return false;onColumnTop({geometryType:"column",x:0,y:0,z0:0});
+   var t=number(c.z2!=null?c.z2:c.z1),x=number(c.x),y=number(c.y),hit=false;
+   for(var i=-1;i<=1&&!hit;i++)for(var j=-1;j<=1&&!hit;j++)(tierTops.get((Math.round(x/100)+i)+","+(Math.round(y/100)+j))||[]).forEach(function(k){
+    if(k!==c&&String(k.id)!==String(c.id)&&Math.hypot(number(k.x)-x,number(k.y)-y)<=50&&Math.abs(number(k.z0)-t)<=30&&number(k.z2!=null?k.z2:k.z1)>t+300&&!k.base)hit=true});
+   return hit}
   function noBase(c){
    if(c.geometryType!=="column"||!(number(c.z0)>300)||c.base)return false;
    if(hangerOf(c))return true;
    if(guardOf(c))return true;
    if(postOnBeam.has(String(c.id||"")))return true;
+   if(onColumnTop(c))return true;
    var rows=c.parts&&Array.isArray(c.parts.rows)?c.parts.rows:[],sec=sectionOf(c.profile_name||c.profileName,c.profile_standard);
    if(rows.length<2||!sec||!rows.some(function(r){var sh=partShape(r&&r.section);return sh&&sh.kind==="rolled"&&sh.sec.shape===sec.shape&&Math.abs(sh.sec.h-sec.h)<1}))return false;
    return basePlateT(c,sec)===0
@@ -11619,7 +11639,7 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
     if(ov&&capCrowded(col.c,at,bw+ov,hh+ov,branchTurn.get(String(col.c.id))||0))ov=0;
     // (none on a post with no base — noBase: welded at its ends; a post 42 mm high on a beam, the porch Кр2 «1» □80×4, had
     // the node of its top — the ends of the ridge beam over it — on its foot and a cap there inside its body)
-    if(!noBase(col.c)&&!chordSeat.has(String(col.c.id))&&!underDeck.has(String(col.c.id))&&!underFlatGirt(col.c)&&!endCuts(col.c).some(function(e){return e.end===1})&&!capOf(col.c)&&!(col.c.base&&col.c.base.step&&number(col.c.base.step.top_mm)>0)){var cap=new T.Mesh(shared("cap:"+bw+":"+hh+":"+ov,function(){return new T.BoxGeometry(bw+ov,.02,hh+ov)}),plateMat);cap.position.y=.01;var tc=n.kind==="top"&&seatTilt.get(String(col.c.id));if(tc){var tn=seatNormal(tc.e.b);cap.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),tn);cap.position.copy(tn.multiplyScalar(.01))}
+    if(!noBase(col.c)&&!colOnTop(col.c)&&!chordSeat.has(String(col.c.id))&&!underDeck.has(String(col.c.id))&&!underFlatGirt(col.c)&&!endCuts(col.c).some(function(e){return e.end===1})&&!capOf(col.c)&&!(col.c.base&&col.c.base.step&&number(col.c.base.step.top_mm)>0)){var cap=new T.Mesh(shared("cap:"+bw+":"+hh+":"+ov,function(){return new T.BoxGeometry(bw+ov,.02,hh+ov)}),plateMat);cap.position.y=.01;var tc=n.kind==="top"&&seatTilt.get(String(col.c.id));if(tc){var tn=seatNormal(tc.e.b);cap.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),tn);cap.position.copy(tn.multiplyScalar(.01))}
      // (turned as the column is: on the door post Ст1 гн.[160×80×5 at 90° it lay 120 × 200 across the section 160 × 80)
      else if(branchTurn.get(String(col.c.id)))cap.quaternion.setFromAxisAngle(boltY,branchTurn.get(String(col.c.id)));g.add(cap)}
    }

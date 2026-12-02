@@ -7,7 +7,7 @@
  */
 const {sheetTitleKind,isKmd,kmdFileTypes,kmdSetTypes,KMD_ASSEMBLY,KMD_BY}=require("./ai-kmd-rules");
 const ST=require("./ai-structure-types");
-const {buildPlan,buildCatalog,markKey,normMark,cumulative,volumeOf,kmdByPlace}=require("./ai-montage-plan");
+const {buildPlan,buildCatalog,markKey,normMark,cumulative,volumeOf,kmdByPlace,tierParts}=require("./ai-montage-plan");
 const {createProjectKnowledge,cardsFromPages,gradeOf}=require("./ai-project-kb");
 const AUDIT=require("./ai-sheet-audit");
 const DETAILS=require("./ai-sheet-details");
@@ -911,19 +911,31 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   const nodeJoint=nodeJoints(data.ai?.result?.nodes);
   // The rows made earlier for marks the engineer allowed to add (register_add): the program's own rows of the mark under
   // the work type — not made again at every placement; a mark he took out of the register is not made again.
+  const kmdRowOf=km=>{if(!km)return null;const k=normMark(km),rows=(byName.get(k)||[]).filter(m=>m.work_type_id&&works.has(String(m.work_type_id)));
+   const kmdW=rows.filter(m=>/КМД/u.test(String(works.get(String(m.work_type_id))?.title||"")+" "+String(works.get(String(m.work_type_id))?.data?.work_type||"")+" "+String(works.get(String(m.work_type_id))?.data?.project_code||"")));
+   return(kmdW.length?kmdW:rows)[0]||null};
   const addRows=(e,work)=>goneMarks.has(normMark(e.mark))?[]:(byName.get(normMark(e.mark))||[]).filter(m=>m.ai_created===true&&String(m.work_type_id||"")===String(work||""));
+  // A column of a КМД mounting scheme under its mark alone whose sheets are of its tiers (У102 — «Колонна У102-1»,
+  // «У102-2»): the column of the КМ standing there in tiers (src/ai-montage-plan.js tierParts), not a member of its own —
+  // nor what other views of the scheme read under that mark (the plans of the roof drew «У102» as beams at the column).
+  const tierMarks=tierParts(data).marks,kmColsAt=elementsBefore.filter(r=>(r.data?.source_section||"КМ")==="КМ"&&r.data?.geometry_type==="column").map(r=>[Number(r.data.absolute_x_mm),Number(r.data.absolute_y_mm)]);
   plan.elements.forEach(e00=>{
    const e0=withNode(e00,nodeJoint);
    let e=e0;const x=mapX(e.x_mm),y=mapY(e.y_mm),x2=e.x2_mm===undefined?undefined:mapX(e.x2_mm),y2=e.y2_mm===undefined?undefined:mapY(e.y2_mm);
+   if(tierMarks.size&&kmColsAt.length&&tierMarks.has(normMark(e.mark))){skipped.push({mark:e.mark,page:e.page,reason:"Ярусы колонны КМ на этом месте — листы КМД ярусов ложатся на колонну КМ"});return}
    const out=v=>v<-1||v>frame.spanX+1,outY=v=>v<-1||v>frame.spanY+1;
    // Everything read is placed, beyond the outer axes too (canopies, stairs, platforms): such an element is marked.
    if(e.levels!=="проверено инженером"&&(out(x)||outY(y)||x2!==undefined&&(out(x2)||outY(y2)))&&!/За крайними осями/u.test(e.note||""))e={...e,note:[e.note,"За крайними осями — проверьте"].filter(Boolean).join("; ")};
    if(manual.some(r=>near(r,{...e,x,y}))){skipped.push({mark:e.mark,page:e.page,reason:"Уже есть в монтажной схеме (добавлен вручную)"});return}
    if(deletedHere({...e,x,y,x2,y2})){removedByHim.push(e.mark);skipped.push({mark:e.mark,page:e.page,reason:"Удалён вами с монтажной схемы — заново не ставится (нужен — добавьте вручную)",removed:true});return}
    // A mark of one КМ volume of several (К1 of КМ1, К1 of КМ2) links only to the register row of its volume.
-   const work=workOf(e0),vol=/^КМ\d/u.test(e.doc||"")?e.doc:"",all=byName.get(normMark(e.mark))||[],his=work?given.get(work):null;
-   let named=work?all.filter(m=>String(m.work_type_id||"")===work):all,byCode=false;
-   if(his){
+   // A member of the КМ carrying the sheet of a КМД shipping mark (its tier: П1-1, У102-1 — src/ai-montage-plan.js
+   // kmdByPlace) is counted in the row of that mark where the register has one (the engineer, 02.12.2026: КМД first —
+   // «В строку КМД (П1-1)»), not in the row of its КМ mark: the same steel is not counted twice.
+   const kmdRow=kmdRowOf(e0.kmd_mark);
+   const work=kmdRow?String(kmdRow.work_type_id||""):workOf(e0),vol=kmdRow?"":/^КМ\d/u.test(e.doc||"")?e.doc:"",all=kmdRow?[kmdRow]:byName.get(normMark(e.mark))||[],his=kmdRow?null:work?given.get(work):null;
+   let named=kmdRow?[kmdRow]:work?all.filter(m=>String(m.work_type_id||"")===work):all,byCode=false;
+   if(kmdRow){}else if(his){
     touched.add(work);const found=inGiven(his,e);named=found.rows;byCode=found.code;
     // An element with no sheet of its own (the trims of the АР) not in his rows of its work type: his row of another
     // work type of the drawings, as before, or the rows the program made for it under another of them — they move here.
@@ -970,7 +982,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
     mid_offset_x_mm:bent?mx-midX[1]:undefined,mid_offset_y_mm:bent?my-midY[1]:undefined};
    payloads.push({x,y,mark:e.mark,volume:vol,geometry:e.geometry_type,work,...(e0.register_add&&!mark?{add:String(e0.register_add),kg:Number(e0.register_kg)||0}:{}),data:{entity_type:"column",
     // Linked by the code of a position (his row «Сэндвич-панель» / «Р825»): the element keeps its code as the mark.
-    mark_id:mark?mark.id:"",mark:mark&&!byCode?(mark.mark||mark.title):e.mark,
+    mark_id:mark?mark.id:"",mark:mark&&!byCode?(mark.mark||mark.title):e.mark,...(kmdRow?{km_mark:e.mark}:{}),
     mark_name:mark&&byCode?(normMark(mark.name)===normMark(e.mark)?mark.mark||mark.title:mark.name)||e.name||"":mark?.name||e.name||"",work_type_id:mark?String(mark.work_type_id||""):work,
     axis_x:ax,axis_y:ay,offset_x_mm:x-axPos,offset_y_mm:y-ayPos,absolute_x_mm:x,absolute_y_mm:y,geometry_type:e.geometry_type,
     absolute_x2_mm:column?undefined:x2,absolute_y2_mm:column?undefined:y2,
@@ -1138,21 +1150,39 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    const ofHere=v=>{const sh=String((Array.isArray(v)?v[0]?.sheet:v?.sheet)||"");return[...files].some(f=>sh.startsWith(f))};
    const fresh=r=>database.getEntity(oid,"scheme",r.id)||r;
    const km=imported.filter(r=>(r.data?.source_section||"КМ")==="КМ").map(fresh);
-   const els=km.filter(r=>r.data?.geometry_type==="column").map(r=>{const d=r.data||{},o={_r:r,mark:d.mark,geometry_type:"column",x_mm:Number(d.absolute_x_mm),y_mm:Number(d.absolute_y_mm),z0_mm:Number(d.z0_mm),z1_mm:Number(d.end_z_mm??d.z1_mm)};
+   const els=km.filter(r=>r.data?.geometry_type==="column").map(r=>{const d=r.data||{},o={_r:r,mark:d.km_mark||d.mark,geometry_type:"column",x_mm:Number(d.absolute_x_mm),y_mm:Number(d.absolute_y_mm),z0_mm:Number(d.z0_mm),z1_mm:Number(d.end_z_mm??d.z1_mm)};
     for(const k of KK)if(d[k])o[k]=d[k];return o});
    const hasParts=(data.pages||[]).some(pg=>(pg.schemes||[]).some(sc=>(sc.parts||[]).length));
-   if(hasParts&&els.length)kmdByPlace(els,data,{posX:frame.posX,posY:frame.posY});
+   const tiered=tierParts(data).parts.length>0;
+   const byPlace=(hasParts||tiered)&&els.length?kmdByPlace(els,data,{posX:frame.posX,posY:frame.posY}):null;
+   // the row of the КМД mark the member now carries (П1-1, У102-1): counted there (the engineer, 02.12.2026)
+   const relink=(next,km,before)=>{const row=kmdRowOf(km);if(!row)return;next.km_mark=before.km_mark||before.mark;next.mark_id=String(row.id);next.work_type_id=String(row.work_type_id||"");next.mark=row.mark||row.title||km;if(row.name)next.mark_name=row.name};
    const given=new Map(els.filter(o=>o.kmd_mark).map(o=>[String(o._r.id),o])),merged=new Set([...kmdOf.values()].map(j=>String(imported[j]?.id)));
    for(const r of km){const before=r.data||{},g=given.get(String(r.id));
     if(edited.get(String(r.id))||before.engineer_confirmed)continue;
     const next={...before};let touchedKmd=false;
-    if(g){for(const k of KK){if(g[k])next[k]=g[k];else delete next[k]}next.kmd_mark=g.kmd_mark;next.kmd_doc=(g[KK.find(k=>g[k])]?.sheet)||(Array.isArray(g.drill)?g.drill[0]?.sheet:undefined)||before.kmd_doc;touchedKmd=true}
+    if(g){for(const k of KK){if(g[k])next[k]=g[k];else delete next[k]}next.kmd_mark=g.kmd_mark;next.kmd_doc=(g[KK.find(k=>g[k])]?.sheet)||(Array.isArray(g.drill)?g.drill[0]?.sheet:undefined)||before.kmd_doc;touchedKmd=true;
+     if(g.tier_mm){next.z0_mm=g.tier_mm[0];next.z1_mm=g.tier_mm[1];if(next.end_z_mm!==undefined)next.end_z_mm=g.tier_mm[1]}
+     relink(next,g.kmd_mark,before)}
     else{for(const k of [...KK,"parts","nodes"]){const v=next[k];if(v&&ofHere(v)&&!merged.has(String(r.id))){delete next[k];touchedKmd=true}}
      if(next.kmd_file&&files.has(String(next.kmd_file))&&!merged.has(String(r.id))){delete next.kmd_file;delete next.kmd_doc;delete next.kmd_sheet;delete next.kmd_mark;touchedKmd=true}}
     if(!touchedKmd)continue;
     for(const k of Object.keys(next))if(next[k]===undefined)delete next[k];
     if(sameElement(before,next))continue;
     if(database.updateEntity(oid,"scheme",r.id,{record_type:r.record_type||"scheme_column",title:r.title,data:next})){updated.push({id:r.id,record_type:r.record_type,title:r.title,data:before});if(g)kmdPlaced++;else kmdCleared++}}
+   // the tiers above of one member of the КМ (К1 of the КМ2 at 02/В: У102-2 over У102-1) — members of their own, made
+   // once (found again by the member they were split from and their mark)
+   const allNow=database.listEntity(oid,"scheme");
+   for(const sp of byPlace?.splits||[]){const r=sp.of._r,src=fresh(r).data||{},k=sp.kmd;
+    const data2={...src,z0_mm:sp.z0_mm,z1_mm:sp.z1_mm,...(src.end_z_mm!==undefined?{end_z_mm:sp.z1_mm}:{}),kmd_mark:k.mark,kmd_doc:(k[KK.find(x=>k[x])]?.sheet)||src.kmd_doc,split_of:String(r.id),import_batch:batch,status:"planned",mounted:undefined,engineer_edited:undefined,engineer_confirmed:undefined};
+    for(const x of KK){if(k[x])data2[x]=k[x];else delete data2[x]}
+    data2.mark=src.km_mark||src.mark;delete data2.km_mark;relink(data2,k.mark,{mark:data2.mark});
+    for(const x of Object.keys(data2))if(data2[x]===undefined)delete data2[x];
+    const old=allNow.find(o=>String(o.data?.split_of||"")===String(r.id)&&normMark(o.data?.kmd_mark)===normMark(k.mark));
+    if(old){const b0=old.data||{},n0={...b0,...data2,status:b0.status||"planned",import_batch:b0.import_batch,...(b0.mounted!==undefined?{mounted:b0.mounted}:{})};
+     if(!sameElement(b0,n0)&&database.updateEntity(oid,"scheme",old.id,{record_type:old.record_type||"scheme_column",title:old.title,data:n0})){updated.push({id:old.id,record_type:old.record_type,title:old.title,data:b0});kmdPlaced++}continue}
+    const position="PDF-"+batch.slice(4)+"-"+String(created+1).padStart(4,"0");
+    if(database.createEntity(oid,"scheme",{record_type:r.record_type||"scheme_column",title:position,data:{...data2,position}})){created++;kmdPlaced++}}
   }
   });
   // Elements by work type: what each work type's scheme now shows.

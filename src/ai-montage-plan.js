@@ -2370,7 +2370,15 @@ function buildPlan(draft,ai=null,heights={},opts={}){
  if(!docTypes.has("АР")){const off=new Set(unique.filter(e=>ST.byKey.get(e.type_key)?.needs==="АР"));
   for(const e of off)skipped.push({mark:e.mark,page:e.page,reason:"Нужен раздел АР — сэндвич-панели и доборные элементы ставятся по АР"});
   if(off.size)unique.splice(0,unique.length,...unique.filter(e=>!off.has(e)))}
- kmdByPlace(unique,draft,merged);
+ {const tm=tierParts(draft).marks;
+  if(tm.size){const kmCols=unique.filter(e=>e.geometry_type==="column"&&!tm.has(normMark(e.mark)));
+   const gone=new Set(unique.filter(e=>e.geometry_type==="column"&&tm.has(normMark(e.mark))&&kmCols.some(c=>Math.hypot(c.x_mm-e.x_mm,c.y_mm-e.y_mm)<=1600)));
+   for(const e of gone)skipped.push({mark:e.mark,page:e.page,reason:"Ярусы колонны КМ на этом месте — листы КМД ярусов на колонне КМ"});
+   if(gone.size)unique.splice(0,unique.length,...unique.filter(e=>!gone.has(e)))}}
+ const byPlace=kmdByPlace(unique,draft,merged);
+ for(const e of unique)if(e.tier_mm){e.z0_mm=e.tier_mm[0];if(e.z1_mm!==undefined)e.z1_mm=e.tier_mm[1]}
+ for(const sp of byPlace?.splits||[]){const c={...sp.of,z0_mm:sp.z0_mm,z1_mm:sp.z1_mm,kmd_mark:sp.kmd.mark,tier_mm:[sp.z0_mm,sp.z1_mm],key:(sp.of.key||sp.of.mark)+"|"+sp.kmd.mark};
+  for(const k of KMD_KEYS){if(sp.kmd[k])c[k]=sp.kmd[k];else delete c[k]}unique.push(c)}
  seatBases(unique,draft,merged,catalog);
  seatColumnLattices(unique,merged,catalog);
  seatWallRails(unique,merged,catalog);
@@ -2717,9 +2725,26 @@ function stampMarks(name){
  for(const m of str.matchAll(/(?<![А-ЯЁA-Zа-яё\d-])([А-ЯЁA-Z]{1,3})(\d{1,4})(?![\d-])/gu))out.add(m[1]+m[2]);
  return out
 }
+// A column of a КМД mounting scheme drawn under its mark alone whose assembly sheets are of its tiers only (055-2026 КМД,
+// «Промежут. монт. схема (по КМ2)» л.1: «У102» at 02/В — the sheets «Колонна У102-1» −0,100…+10,400 and «Колонна
+// У102-2» above, the elevation л.2): it is the column of the КМ standing there (К1 of the КМ2) in tiers — parts «-1»,
+// «-2» at its place, as the parts of an МС (the engineer, 02.12.2026). The marks so read are not elements of their own.
+function tierParts(draft){
+ const pages=draft.pages||[],marks=new Set(),parts=[],sheetMarks=new Set();
+ for(const p of pages)if(p.docType==="КМД сборочные")for(const m of stampMarks(p.sheet?.stamp?.name))sheetMarks.add(normMark(m));
+ for(const p of pages){if(p.docType!=="КМД монтажные")continue;
+  for(const s of p.schemes||[]){
+   const posOf=(names,spans,name)=>{const i=(names||[]).indexOf(name);if(i<0)return null;let v=0;for(let k=0;k<i;k++)v+=Number(spans?.[k])||0;return v};
+   for(const pl of s.placements||[]){if(pl.geometry_type!=="column")continue;const M=normMark(pl.mark);if(!M||sheetMarks.has(M))continue;
+    const tiers=[];for(let n=1;n<=6;n++)if(sheetMarks.has(M+"-"+n))tiers.push(n);if(!tiers.length)continue;
+    const X=posOf(s.axesX,s.spansX,pl.axis_x),Y=posOf(s.axesY,s.spansY,pl.axis_y);if(X===null||Y===null)continue;
+    marks.add(M);for(const n of tiers)parts.push({mark:String(pl.mark)+"-"+n,tier:n,axis_x:pl.axis_x,axis_y:pl.axis_y,dx_mm:Number(pl.x_mm)-X,dy_mm:Number(pl.y_mm)-Y,page:pl.page,from:"tiers"})}}}
+ return{marks,parts}
+}
 function kmdByPlace(elements,draft,merged){
  const pages=draft.pages||[],parts=[];
  for(const p of pages)for(const s of p.schemes||[])for(const q of s.parts||[])parts.push(q);
+ parts.push(...tierParts(draft).parts);
  if(!parts.length||!merged?.posX)return;
  const where=p=>(p.sourceName||"PDF")+", лист "+(p.pdfPage||p.page);
  // the assembly sheets by the marks of their stamps (a sheet «Колонна П21» is that of the parts П21-1, П21-2 too)
@@ -2753,22 +2778,41 @@ function kmdByPlace(elements,draft,merged){
  for(let i=0;i<cols.length;i++)for(let j=i+1;j<cols.length;j++){const a=cols[i],b=cols[j];
   if(normMark(a.mark)===normMark(b.mark)&&Math.hypot(a.x_mm-b.x_mm,a.y_mm-b.y_mm)<=1600)grp.set(root(a),root(b))}
  const groups=new Map();for(const e of cols){const r=root(e);if(!groups.has(r))groups.set(r,[]);groups.get(r).push(e)}
- const at=new Map();
- for(const g of groups.values()){let best=null;
-  for(const st of stacks.values())for(const e of g){const d=Math.hypot(st.x-e.x_mm,st.y-e.y_mm);if(d<=1600&&(!best||d<best.d))best={st,d}}
+ // A stack is of the column nearest to it, not of every column within reach (ИР-71535 03/В: the column К1 of the КМ2
+ // extension 505 mm beside К5 of the КМ1 took the sheet «П31–П33» of К5; the engineer, 02.12.2026)
+ // — and of a column as tall as its parts at least by half: the posts of a guard 600 mm at 02/В stood nearer the stack
+ // У102-1/У102-2 (11 000 + 9 613) than the column К1 of the КМ2 under them
+ const span=g=>Math.max(...g.map(e=>Math.abs((e.z1_mm||0)-(e.z0_mm||0))));
+ const stackLen=st=>{if(st.len===undefined)st.len=Math.max(0,...[...st.marks].map(m=>Number(bundle(m)?.length_mm)||0));return st.len};
+ const fits=(g,st)=>!(stackLen(st)>0)||span(g)>=stackLen(st)*.5;
+ const at=new Map(),gd=(g,st)=>Math.min(...g.map(e=>Math.hypot(st.x-e.x_mm,st.y-e.y_mm))),gl=[...groups.values()];
+ const nearest=new Map([...stacks.values()].map(st=>[st,Math.min(Infinity,...gl.filter(g=>fits(g,st)).map(g=>gd(g,st)))]));
+ for(const g of gl){let best=null;
+  for(const st of stacks.values()){if(!fits(g,st))continue;const d=gd(g,st);if(d<=1600&&d<=nearest.get(st)+150&&(!best||d<best.d))best={st,d}}
   if(best)for(const e of g){at.set(e,best.st);(best.st.cols=best.st.cols||[]).push(e)}}
  // the tier of a part is the level of the member at its place counted from the bottom: «-1» the lowest (both branches
  // of the lower part), «-2» the next; the upper part 13 240…21 200 is the tiers 2 and 3 of the КМД in one member —
  // the sheet of tier 2 (5 575) is not of its length and it keeps the КМ
  const levelOf=(st,e)=>{const zs=[...new Set(st.cols.map(c=>Math.round(Math.min(c.z0_mm||0,c.z1_mm||0)/200)))].sort((a,b)=>a-b);
   return zs.indexOf(Math.round(Math.min(e.z0_mm||0,e.z1_mm||0)/200))+1};
- let given=0,dropped=0;
- for(const e of elements){
+ let given=0,dropped=0;const splits=[];
+ for(const e of [...elements]){
   const has=KMD_KEYS.some(k=>e[k]);
   let pick=null;const st=at.get(e);
   if(st){const L=Math.abs((e.z1_mm||0)-(e.z0_mm||0)),lv=levelOf(st,e);
    for(const m of [...st.marks].sort()){const t=Number((/-(\d{1,2})$/u.exec(m)||[])[1]);if(t&&t!==lv)continue;
     const b=bundle(m);if(b&&near(b.length_mm,L)&&KMD_KEYS.some(k=>b[k])){pick=b;break}}
+   // one member of the КМ for all the tiers of the КМД at its place (К1 of the КМ2 −0,100…+19,915 at 02/В, the sheets
+   // У102-1 10 500 and У102-2 9 515): split by the tiers — the member keeps the lowest, each tier above is a member of
+   // its own (`splits`), each counted in its row of the register (the engineer, 02.12.2026: «В строку КМД (П1-1)»)
+   if(!pick&&new Set(st.cols.map(c=>Math.round(Math.min(c.z0_mm||0,c.z1_mm||0)/200))).size===1){
+    const tl=[...st.marks].map(m=>({m,t:Number((/-(\d{1,2})$/u.exec(m)||[])[1]),b:bundle(m)})).filter(o=>o.t>=lv&&o.b&&Number(o.b.length_mm)>0&&KMD_KEYS.some(k=>o.b[k])).sort((u,v)=>u.t-v.t);
+    const byT=new Map();for(const o of tl)if(!byT.has(o.t))byT.set(o.t,o);const seq=[...byT.values()];
+    const sum=seq.reduce((a,o)=>a+Number(o.b.length_mm),0);
+    if(seq.length>=2&&seq.every((o,i)=>o.t===lv+i)&&Math.abs(sum-L)<=Math.max(300,L*.08)){
+     let z=Math.min(e.z0_mm||0,e.z1_mm||0);const top=Math.max(e.z0_mm||0,e.z1_mm||0);
+     seq.forEach((o,i)=>{const z1=i===seq.length-1?top:z+Number(o.b.length_mm),piece={...o.b,span:[z,z1],tier_mm:[z,z1]};
+      if(i===0)pick=piece;else splits.push({of:e,z0_mm:z,z1_mm:z1,kmd:piece});z=z1})}}
    // a sheet shorter than the member, of its tier: the lower piece of a member of several tiers (the upper part
    // 13 240…21 200 of a column — the sheet «Колонна П1-2» 13 240…18 815, the tier 3 not drawn yet): it stays on its
    // piece, from the bottom of the member up by its own length, the levels of its views by that piece (top_mm) —
@@ -2782,12 +2826,12 @@ function kmdByPlace(elements,draft,merged){
     if(pick.place?.rows)pick.place.rows=pick.place.rows.map(r=>r&&!has(r)?{...r,top_mm:top}:r);
     if(Array.isArray(pick.drill))pick.drill=pick.drill.map(v=>v&&!has(v)&&Math.abs(Number(v.length_mm)-l)<=Math.max(200,l*.08)?{...v,top_mm:top}:v);break}}
   }
-  if(pick){for(const k of KMD_KEYS){if(pick[k])e[k]=pick[k];else delete e[k]}e.kmd_mark=pick.mark;given++;continue}
+  if(pick){for(const k of KMD_KEYS){if(pick[k])e[k]=pick[k];else delete e[k]}e.kmd_mark=pick.mark;if(pick.tier_mm)e.tier_mm=pick.tier_mm;given++;continue}
   if(!has)continue;
   let cut=false;for(const k of KMD_KEYS){const v=e[k];if(!v)continue;const sh=Array.isArray(v)?v[0]?.sheet:v.sheet;if(placedSheet.has(sh)){delete e[k];cut=true}}
   if(cut)dropped++
  }
- return{given,dropped}
+ return{given,dropped,splits}
 }
 function seatBases(elements,draft,merged,catalog){
  const points=[];
@@ -3161,4 +3205,4 @@ function seatTrusses(elements,catalog){
   e.note=[e.note,"Ферма по геометрической схеме"+(moved?", отметка низа — как у соседних ферм":"")+" — проверьте"].filter(Boolean).join("; ")
  }
 }
-module.exports={kmdByPlace,stampMarks,arScheme,snapBand,overRun,arTrims,frameProfiles,depthOf,instanceStatus,sheetNodes,jointNote,platesBySpec,gussetsBySpec,gussetHoles,typeFor,deckFrames,sectionHeight,seatFramed,seatColumnLattices,seatWallRails,buildPlan,buildCatalog,markKey,scopeOf,volumeOf,mergeGrids,groupFor,normMark,GROUPS,cumulative,seatBases,seatOnChords,raiseVerticalBraces,trimGuardPosts,sectionOutliers,roofProfiles,roofLine,roofOnColumns,purlinsOnBeams,hangTracks,relevelNeighbours,oneLadder};
+module.exports={kmdByPlace,tierParts,stampMarks,arScheme,snapBand,overRun,arTrims,frameProfiles,depthOf,instanceStatus,sheetNodes,jointNote,platesBySpec,gussetsBySpec,gussetHoles,typeFor,deckFrames,sectionHeight,seatFramed,seatColumnLattices,seatWallRails,buildPlan,buildCatalog,markKey,scopeOf,volumeOf,mergeGrids,groupFor,normMark,GROUPS,cumulative,seatBases,seatOnChords,raiseVerticalBraces,trimGuardPosts,sectionOutliers,roofProfiles,roofLine,roofOnColumns,purlinsOnBeams,hangTracks,relevelNeighbours,oneLadder};
