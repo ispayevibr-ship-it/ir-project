@@ -784,6 +784,7 @@
   if(event.key==="Escape"&&!menu.hidden){closeMenu();return}
   if(event.altKey&&!ctrl&&!event.shiftKey&&event.key==="ArrowLeft"){const t=frames.get(activeId);if(t&&goBack(t))event.preventDefault();return}
   if(!ctrl||event.altKey)return;
+  if(window.irFontScale?.onKey(event))return;
   const k=String(event.key).toLowerCase();
   if(k==="t"){event.preventDefault();createTab("/objects");return}
   if(k==="r"){event.preventDefault();reloadCurrent();return}

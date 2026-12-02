@@ -221,6 +221,7 @@
   try{window.irAccess?.setPerms?.(u?u.perms||null:null)}catch{}
   const label=u?(u.name||u.email.split("@")[0])+" · "+u.roleName.replace(/ \(.*\)$/,""):"Войти";
   try{localStorage.setItem("ir-account-label",label)}catch{}
+  try{const id=u&&u.email?String(u.email).toLowerCase():"";if((localStorage.getItem("ir-account-id")||"")!==id){if(id)localStorage.setItem("ir-account-id",id);else localStorage.removeItem("ir-account-id")}}catch{}
   for(const doc of docs()){
    doc.querySelectorAll("#profileBadge").forEach(b=>{b.textContent=label;b.title=u?u.email+" — "+u.roleName:"Войти в программу: почта и пароль"})
   }

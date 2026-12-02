@@ -122,6 +122,8 @@ function registerAll({ipcMain,getUserDataPath,safeStorage,netFetch,dialog:native
  handle("ai-settings:fasteners-example",e=>fastenersExcel.saveExample(dialog,senderWindow(e)));
  // Ключ шифрования финансов на этом компьютере (src/finance-key.js, 02.12.2026)
  const financeKey=require("./finance-key").createFinanceKey({getUserDataPath,safeStorage});
+ // Масштаб окон программы (кнопка «Aa» / Ctrl +/−/0, src/ir-font-scale.js): как масштаб браузера, на все окна.
+ handle("ai-settings:ui-zoom",(_e,v)=>{const f=Math.max(.5,Math.min(2,Number(v)||1));for(const w of require("electron").BrowserWindow.getAllWindows())try{if(!w.isDestroyed()&&!w.webContents.isDestroyed())w.webContents.setZoomFactor(f)}catch{}return f});
  handle("ai-settings:finance-key",(_e,m)=>financeKey.call(m||{}));
  // Общие данные компании: налоговый режим и ставки, работники с удостоверениями (src/company-data.js, 02.12.2026)
  const companyData=require("./company-data").createCompanyData({getUserDataPath});
