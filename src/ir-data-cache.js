@@ -33,15 +33,65 @@
  // A change: what was kept of this part is forgotten before and after it (a read started meanwhile is not trusted).
  const changing=(prefixes,run)=>{prefixes.forEach(forget);const done=()=>prefixes.forEach(forget);return Promise.resolve().then(run).then(v=>{done();return v},e=>{done();throw e})};
  const objectPart=id=>"o:"+String(id)+":";
+ // A hidden work type (the engineer 02.12.2026: «в видах работ сделай скрыть работу и она ото всюду скрывает эту работу, и
+ // она нигде не показывается в объекте»): the record of the work type stays with `data.hidden:true`, and every part of the
+ // object reads the object without it — the work type itself, its marks, its elements of the montage scheme, its lines
+ // of the daily reports, its rows of the schedule, deliveries, finance, documents. Nothing is deleted: «Вернуть» on the
+ // page «Виды работ» (the only reader of `listAll`) gives everything back. A report saved while a work type is hidden
+ // keeps that work type's lines (they are put back on save).
+ const wtNorm=v=>String(v??"").trim().toLowerCase().replace(/ё/g,"е").replace(/\s+/g," ");
+ const isHiddenWork=r=>r?.data?.hidden===true||r?.data?.hidden==="true";
+ function hiddenOf(works){
+  const list=Array.isArray(works)?works:[],hid=list.filter(isHiddenWork);
+  if(!hid.length)return null;
+  const ids=new Set(hid.map(r=>String(r.id))),seen=new Set(list.filter(r=>!isHiddenWork(r)).map(r=>wtNorm(r.data?.work_type||r.title)));
+  const names=new Set(hid.map(r=>wtNorm(r.data?.work_type||r.title)).filter(n=>n&&!seen.has(n)));
+  // (by the id of the work type; a line with no id — by the name, when no shown work type has that name)
+  return{ids,has:(id,name)=>{const k=String(id??"").trim();if(k)return ids.has(k);const n=wtNorm(name);return!!n&&names.has(n)}}
+ }
+ const lineHidden=(h,w)=>!!w&&typeof w==="object"&&h.has(w.work_type_id,w.work_type||w.type);
+ const recordHidden=(h,r)=>{const d=r?.data||{};return h.has(d.work_type_id,d.work_type)};
+ const ITEM_KEYS=["items","works"];
+ const stripLines=(h,r)=>{if(!r||typeof r!=="object"||!r.data||typeof r.data!=="object")return r;let changed=false;const data={...r.data};
+  for(const k of ITEM_KEYS)if(Array.isArray(data[k])){const keep=data[k].filter(w=>!lineHidden(h,w));if(keep.length!==data[k].length){data[k]=keep;changed=true}}
+  return changed?{...r,data}:r};
+ // Sections that hold no records of a work type.
+ const NO_WORK=new Set(["work-types","object-meta","photos","letters","penalties","ai-training","archive"]);
  const section=(oid,key)=>{
   const api=raw.data.forObject(oid).section(key),pre=objectPart(oid)+"s:"+key+":";
   // The object list shows figures of every section of an object: a change in one section forgets those too.
   const parts=[pre,"objects:"];
+  const rawList=()=>cached(pre+"list",()=>api.list());
+  const worksAll=()=>key==="work-types"?rawList():section(oid,"work-types").listAll().catch(()=>[]);
+  const marksAll=()=>section(oid,"marks").listAll().catch(()=>[]);
+  async function shown(){
+   const rows=await rawList();
+   if(!Array.isArray(rows)||key==="object-meta")return rows;
+   if(key==="work-types")return rows.filter(r=>!isHiddenWork(r));
+   if(NO_WORK.has(key))return rows;
+   const h=hiddenOf(await worksAll());if(!h)return rows;
+   if(key==="reports")return rows.map(r=>stripLines(h,r));
+   if(key==="scheme"){
+    const markWork=new Map((await marksAll()).map(m=>[String(m.id),m.data||{}]));
+    return rows.filter(r=>{const d=r?.data||{};if(String(d.work_type_id??"").trim())return!h.has(d.work_type_id);const m=markWork.get(String(d.mark_id??""));return!(m&&h.has(m.work_type_id,m.work_type))})
+   }
+   return rows.filter(r=>!recordHidden(h,r))
+  }
+  async function fullUpdate(id,data){
+   // a report written from a page that does not see the hidden lines: those lines are put back
+   if(key!=="reports"||!data?.data)return data;
+   const h=hiddenOf(await worksAll().catch(()=>[]));if(!h)return data;
+   const before=await Promise.resolve(api.get(id)).catch(()=>null),bd=before?.data||{};
+   const out={...data,data:{...data.data}};
+   for(const k of ITEM_KEYS){const kept=Array.isArray(bd[k])?bd[k].filter(w=>lineHidden(h,w)):[];if(!kept.length)continue;const now=Array.isArray(out.data[k])?out.data[k].filter(w=>!lineHidden(h,w)):[];out.data[k]=[...now,...kept]}
+   return out
+  }
   return{
-   list:()=>cached(pre+"list",()=>api.list()),
-   get:id=>api.get(id),
+   list:()=>shown(),
+   listAll:()=>rawList(),
+   get:id=>key==="reports"?Promise.resolve(api.get(id)).then(async r=>{const h=r?hiddenOf(await worksAll()):null;return h?stripLines(h,r):r}):api.get(id),
    create:data=>changing(parts,()=>api.create(data)),
-   update:(id,data)=>changing(parts,()=>api.update(id,data)),
+   update:(id,data)=>changing(parts,async()=>api.update(id,await fullUpdate(id,data))),
    remove:id=>changing(parts,()=>api.remove(id))
   }
  };
@@ -84,6 +134,7 @@
   ai:raw.ai?{...raw.ai,invoke:(channel,payload)=>/^ai-(montage|documents):(?!(element-card|control|chat-|journal-list|training)\b)/.test(String(channel))?changing([""],()=>raw.ai.invoke(channel,payload)):raw.ai.invoke(channel,payload)}:raw.ai,
   marksExcel:wrapAll(raw.marksExcel),
   backup:raw.backup?{...raw.backup,restore:forgetAfter(raw.backup.restore)}:raw.backup,
+  hiddenWork:isHiddenWork,
   dataCache:{forget:()=>forget(""),stats:()=>({...stats,kept:kept.size,images:images.size,imageBytes})}
  };
  window.irProjectFast=fast;
