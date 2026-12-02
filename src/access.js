@@ -17,7 +17,11 @@ window.irAccess=(()=>{
  function setPerms(p){try{if(p&&p.sections)localStorage.setItem("ir-role-perms",JSON.stringify(p));else localStorage.removeItem("ir-role-perms")}catch{}}
  const levelOf=(p,section)=>{const k=GROUP[section]||section;return p.sections[k]||(OLD[k]&&p.sections[OLD[k]])||"view"};
  function canEdit(section){const s=state();if(s.role==="admin")return true;if(s.role==="guest")return false;const p=perms();if(p)return section?levelOf(p,section)==="edit":false;const k=OLD[section]||section;return k?Boolean(s.engineer[k]):false}
- function canView(section){const s=state();if(s.role==="admin"||!section)return true;const p=perms();return p?levelOf(p,section)!=="none":true}
+ // «Финансы» (просьба инженера 02.12.2026 «все что связано с финансами загружается только у кого есть доступ по роли»):
+ // по роли с сервера — «изменяет» или «просмотр»; без входа на сервер — администратор и инженер с галочкой «Финансы»,
+ // гость не видит. Без права раздел финансов не загружается из базы и не попадает в выгрузку.
+ function canView(section){const s=state();if(s.role==="admin"||!section)return true;const p=perms();if(p)return levelOf(p,section)!=="none";
+  if(section==="finance")return s.role==="engineer"&&Boolean(s.engineer.finance);return true}
  function can(action){const s=state();if(s.role==="admin")return true;const p=perms();if(p)return Boolean(p.actions?.[action]);
   return action==="export"?true:action==="delete"?s.role!=="guest":false}
  function setEngineer(section,enabled){if(!KEYS.includes(section))return;const s=state();s.engineer[section]=Boolean(enabled);savePermissions(s)}

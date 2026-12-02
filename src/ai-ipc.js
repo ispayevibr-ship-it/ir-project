@@ -120,6 +120,9 @@ function registerAll({ipcMain,getUserDataPath,safeStorage,netFetch,dialog:native
  const fastenersExcel=require("./fasteners-excel"),senderWindow=e=>require("electron").BrowserWindow.fromWebContents(e.sender)||getWindow();
  handle("ai-settings:fasteners-excel",e=>fastenersExcel.select(dialog,senderWindow(e)));
  handle("ai-settings:fasteners-example",e=>fastenersExcel.saveExample(dialog,senderWindow(e)));
+ // Ключ шифрования финансов на этом компьютере (src/finance-key.js, 02.12.2026)
+ const financeKey=require("./finance-key").createFinanceKey({getUserDataPath,safeStorage});
+ handle("ai-settings:finance-key",(_e,m)=>financeKey.call(m||{}));
  // «График работ» в Excel без диаграмм (src/schedule-excel.js)
  handle("ai-settings:schedule-excel",(e,m)=>require("./schedule-excel").save(dialog,senderWindow(e),m||{}));
  // The strip under the buttons of the window in the colour of the shade of an open window (src/ir-dialog-guard.js).

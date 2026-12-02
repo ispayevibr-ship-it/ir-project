@@ -1,8 +1,70 @@
 "use strict";
+// Шифрование финансов (просьба инженера 02.12.2026 «финансы надо зашифровать чтобы при утечке базы ничего не понятно
+// было»): строка раздела «finance» в базе и на сервере — record_type "finance_enc", пустое название и data {v,iv,ct}:
+// AES-256-GCM от {record_type,title,data}. Ключ — из пароля финансов (PBKDF2-SHA256, 600 000 повторов); пароль задаёт
+// администратор, каждый с правом «Финансы» вводит его один раз на своём компьютере, ключ хранится вне базы, защищённым
+// Windows (src/finance-key.js). Строка "finance_check" в каждом объекте — проверка пароля. Без ключа — ни одной цифры.
+window.irFinanceCrypto=(()=>{
+ const ENC="finance_enc",CHECK="finance_check",OK="ir-project-finance-ok",SALT="IR Project · финансы · v1",ROUNDS=600000;
+ const te=new TextEncoder(),td=new TextDecoder();
+ const b64=buf=>{const u=new Uint8Array(buf);let s="";for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)};
+ const unb64=s=>Uint8Array.from(atob(String(s||"")),c=>c.charCodeAt(0));
+ const invoke=m=>window.irProject?.ai?.invoke?irProject.ai.invoke("ai-settings:finance-key",m):Promise.reject(Error("Нет связи с программой"));
+ let key=null;
+ const importKey=raw=>crypto.subtle.importKey("raw",unb64(raw),{name:"AES-GCM"},false,["encrypt","decrypt"]);
+ async function derive(password){
+  const base=await crypto.subtle.importKey("raw",te.encode(String(password)),"PBKDF2",false,["deriveBits"]);
+  return b64(await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:te.encode(SALT),iterations:ROUNDS},base,256))
+ }
+ async function encryptWith(k,value){const iv=crypto.getRandomValues(new Uint8Array(12));
+  return{v:1,iv:b64(iv),ct:b64(await crypto.subtle.encrypt({name:"AES-GCM",iv},k,te.encode(JSON.stringify(value))))}}
+ async function decryptWith(k,d){return JSON.parse(td.decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(d.iv)},k,unb64(d.ct))))}
+ async function load(){if(key)return key;try{const r=await invoke({op:"get"});if(r?.key)key=await importKey(r.key)}catch{}return key}
+ const isCheck=r=>r?.record_type===CHECK,isEnc=r=>r?.record_type===ENC;
+ // проверочная строка пароля из любого объекта (пароль один на всю компанию)
+ async function anyCheck(){
+  const objs=await irProject.data.objects.list().catch(()=>[]);
+  for(const o of objs||[]){const rows=await irProject.data.forObject(String(o.id)).section("finance").list().catch(()=>[]);const c=(rows||[]).find(isCheck);if(c)return c}
+  return null
+ }
+ // пароль → ключ; первый раз (проверки нет нигде) — пароль задаётся, иначе сверяется
+ async function unlock(password,again){
+  const pw=String(password||"");if(pw.length<8)throw Error("Пароль финансов — не короче 8 знаков");
+  const check=await anyCheck(),raw=await derive(pw),k=await importKey(raw);
+  if(check){let ok=false;try{ok=(await decryptWith(k,check.data||{}))===OK}catch{}if(!ok)throw Error("Неверный пароль финансов")}
+  else{if(window.irAccess?.role&&window.irAccess.role()!=="admin")throw Error("Пароль финансов ещё не задан — его задаёт администратор");if(again!==pw)throw Error("Пароли не совпадают")}
+  await invoke({op:"set",key:raw});key=k;return{first:!check}
+ }
+ async function forget(){key=null;await invoke({op:"clear"}).catch(()=>{})}
+ const checkRecord=async()=>({record_type:CHECK,title:"",data:await encryptWith(await load(),OK)});
+ const seal=async payload=>({record_type:ENC,title:"",data:await encryptWith(await load(),{record_type:payload.record_type||"",title:payload.title||"",data:payload.data||{}})});
+ // строки из базы → как раньше {id, record_type, title, data}; проверка пропускается; не расшифрованные считаются
+ async function open(rows){
+  const k=await load(),out=[];let bad=0;
+  for(const r of rows||[]){if(isCheck(r))continue;
+   if(isEnc(r)){if(!k){bad++;continue}try{const v=await decryptWith(k,r.data||{});out.push({...r,record_type:v.record_type,title:v.title,data:v.data||{}})}catch{bad++}}
+   else out.push({...r,plain:true})}
+  out.bad=bad;return out
+ }
+ // все объекты сразу: старые открытые строки — в шифр, проверка пароля — в каждый объект с финансами (у кого право изменять)
+ async function sealAll(){
+  if(!await load()||!(window.irAccess?.canEdit?.("finance")))return 0;let n=0;
+  const objs=await irProject.data.objects.list().catch(()=>[]);
+  for(const o of objs||[]){const api=irProject.data.forObject(String(o.id)).section("finance");const rows=await api.list().catch(()=>[]);if(!rows?.length)continue;
+   for(const r of rows)if(["finance_rate","finance_document"].includes(r.record_type)){await api.update(r.id,await seal(r));n++}
+   if(!rows.some(isCheck))await api.create(await checkRecord())}
+  return n
+ }
+ return{load,unlock,forget,open,seal,sealAll,checkRecord,anyCheck,isCheck,ENC,CHECK}
+})();
 window.irFinancePage=async function(objectId){
  const oid=String(objectId||"");if(!oid)return;
+ // без права «Финансы» по роли — ни одной строки финансов из базы (просьба инженера 02.12.2026)
+ if(window.irAccess?.canView&&!window.irAccess.canView("finance")){location.hash=`/objects/object/${oid}`;return}
  const app=document.getElementById("app"),root=irProject.data.forObject(oid),api=root.section("finance"),wtApi=root.section("work-types"),marksApi=root.section("marks"),object=await irProject.data.objects.get(oid);
  if(!object){location.hash="/objects";return}
+ const fc=window.irFinanceCrypto;
+ if(!await fc.load())return lockScreen();
  const canEdit=()=>window.irAccess?window.irAccess.canEdit("finance"):false;
  const arr=v=>Array.isArray(v)?v:[];
  const esc=v=>String(v??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -13,7 +75,15 @@ window.irFinancePage=async function(objectId){
  const norm=v=>String(v??"").trim().toLowerCase().replace(/\s+/g," ");
  const markTotal=x=>{const d=x?.data||x||{},raw=d.total_value??d.total_volume;if(raw!==undefined&&raw!==null&&String(raw).trim()!=="")return num(raw);return num(d.qty??d.count)*num(d.unit_volume??d.volume_one)};
  const docTypeText=t=>t==="invoice"?"Накладная":"АВР";
- let [financeRows,workRows,markRows]=await Promise.all([api.list().catch(()=>[]),wtApi.list().catch(()=>[]),marksApi.list().catch(()=>[])]);
+ let [rawRows,workRows,markRows]=await Promise.all([api.list().catch(()=>[]),wtApi.list().catch(()=>[]),marksApi.list().catch(()=>[])]);
+ let financeRows=await fc.open(rawRows);
+ const reload=async()=>{financeRows=await fc.open(await api.list().catch(()=>[]))};
+ const save=async(id,payload)=>{const sealed=await fc.seal(payload);if(id)await api.update(id,sealed);else await api.create(sealed)};
+ // проверка пароля в этом объекте и старые открытые строки — в шифр (только у кого право изменять)
+ if(canEdit()){try{
+  if(!rawRows.some(fc.isCheck))await api.create(await fc.checkRecord());
+  if(financeRows.some(r=>r.plain)&&await fc.sealAll())await reload()
+ }catch(e){console.warn("Finance encryption:",e)}}
  const rec=r=>({id:r.id,record_type:r.record_type||"",title:r.title||"",...(r.data||{})});
  const finance=()=>financeRows.map(rec);
  const rateRows=()=>finance().filter(x=>x.record_type==="finance_rate");
@@ -40,7 +110,7 @@ window.irFinancePage=async function(objectId){
  }
  function draw(){
   const works=workTypes();
-  app.innerHTML=`<div class="finance-page"><div class="finance-head"><button class="back" id="financeBack">← Назад</button><div><h1>Финансы</h1><p>${esc(object.name||"")}</p></div></div>${summary(works)}${workTable(works)}${docsTable()}${rateDialog()}${docDialog()}</div>`;
+  app.innerHTML=`<div class="finance-page"><div class="finance-head"><button class="back" id="financeBack">← Назад</button><div><h1>Финансы</h1><p>${esc(object.name||"")}</p></div></div>${financeRows.bad?`<div class="finance-form-error">Не расшифровано записей: ${financeRows.bad} — другой пароль финансов</div>`:""}${summary(works)}${workTable(works)}${docsTable()}${rateDialog()}${docDialog()}</div>`;
   document.getElementById("financeBack").onclick=()=>location.hash=`/objects/object/${oid}`;
   if(canEdit())bind(works);
  }
@@ -49,7 +119,7 @@ window.irFinancePage=async function(objectId){
   const openRate=wid=>{const w=works.find(x=>x.id===String(wid)),r=rateFor(wid);if(!w)return;rateForm.reset();rateErr.hidden=true;rateForm.elements.id.value=r?.id||"";rateForm.elements.work_type_id.value=w.id;rateForm.elements.price.value=r?.price??"";rateForm.elements.closing_type.value=r?.closing_type||"avr";document.getElementById("financeRateWork").textContent=`${w.name} · ${w.plan?fmt(w.plan)+" "+w.unit:"объём не задан"}`;rateDialogEl.showModal()};
   document.querySelectorAll("[data-rate]").forEach(b=>b.onclick=()=>openRate(b.dataset.rate));
   document.getElementById("financeRateX").onclick=()=>rateDialogEl.close();document.getElementById("financeRateCancel").onclick=()=>rateDialogEl.close();
-  rateForm.onsubmit=async e=>{e.preventDefault();rateErr.hidden=true;const fd=new FormData(rateForm),id=String(fd.get("id")||""),wid=String(fd.get("work_type_id")||""),price=num(fd.get("price")),closing=String(fd.get("closing_type")||"avr"),w=works.find(x=>x.id===wid);if(!w||price<=0){rateErr.textContent="Укажите цену за 1 ед. больше 0.";rateErr.hidden=false;return}const payload={record_type:"finance_rate",title:w.name,data:{work_type_id:w.id,work_type:w.name,unit:w.unit,price,closing_type:closing}};if(id)await api.update(id,payload);else await api.create(payload);financeRows=await api.list().catch(()=>financeRows);rateDialogEl.close();draw()};
+  rateForm.onsubmit=async e=>{e.preventDefault();rateErr.hidden=true;const fd=new FormData(rateForm),id=String(fd.get("id")||""),wid=String(fd.get("work_type_id")||""),price=num(fd.get("price")),closing=String(fd.get("closing_type")||"avr"),w=works.find(x=>x.id===wid);if(!w||price<=0){rateErr.textContent="Укажите цену за 1 ед. больше 0.";rateErr.hidden=false;return}const payload={record_type:"finance_rate",title:w.name,data:{work_type_id:w.id,work_type:w.name,unit:w.unit,price,closing_type:closing}};await save(id,payload);await reload();rateDialogEl.close();draw()};
 
   const dialog=document.getElementById("financeDocDialog"),form=document.getElementById("financeDocForm"),itemsBox=document.getElementById("financeDocItems"),err=document.getElementById("financeDocError"),docType=form.elements.doc_type;
   const eligible=type=>works.filter(w=>{const r=rateFor(w.id);return r&&r.closing_type===type&&w.plan>0});
@@ -61,9 +131,20 @@ window.irFinancePage=async function(objectId){
   const refillOptions=()=>{itemsBox.querySelectorAll(".finance-doc-item").forEach(row=>{const s=row.querySelector('[name="item_work_type"]'),old=s.value;s.innerHTML=rowOptions(docType.value,old);if(![...s.options].some(o=>o.value===old))s.value="";s._irSelectUI?.refresh?.()});refreshTotal()};
   const openDoc=d=>{form.reset();itemsBox.innerHTML="";err.hidden=true;form.elements.id.value=d?.id||"";docType.value=d?.doc_type||"avr";form.elements.number.value=d?.number||"";form.elements.date.value=d?.date||new Date().toISOString().slice(0,10);document.getElementById("financeDocTitle").textContent=d?"Редактировать закрывающий документ":"Добавить закрывающий документ";arr(d?.items).forEach(addItem);if(!d?.items?.length)addItem({});dialog.showModal();docType._irSelectUI?.refresh?.();refreshTotal()};
   document.getElementById("financeAddDoc").onclick=()=>openDoc(null);document.querySelectorAll("[data-doc-edit]").forEach(b=>b.onclick=()=>openDoc(documents().find(x=>String(x.id)===String(b.dataset.docEdit))));
-  document.querySelectorAll("[data-doc-delete]").forEach(b=>b.onclick=async()=>{const d=documents().find(x=>String(x.id)===String(b.dataset.docDelete));if(!d||!confirm(`Удалить ${docTypeText(d.doc_type)} № ${d.number||"—"} на сумму ${money(totalDoc(d))}?`))return;await api.remove(d.id);financeRows=await api.list().catch(()=>financeRows);draw()});
+  document.querySelectorAll("[data-doc-delete]").forEach(b=>b.onclick=async()=>{const d=documents().find(x=>String(x.id)===String(b.dataset.docDelete));if(!d||!confirm(`Удалить ${docTypeText(d.doc_type)} № ${d.number||"—"} на сумму ${money(totalDoc(d))}?`))return;await api.remove(d.id);await reload();draw()});
   document.getElementById("financeDocX").onclick=()=>dialog.close();document.getElementById("financeDocCancel").onclick=()=>dialog.close();document.getElementById("financeAddItem").onclick=()=>addItem({});docType.onchange=refillOptions;
-  form.onsubmit=async e=>{e.preventDefault();err.hidden=true;const fd=new FormData(form),id=String(fd.get("id")||""),type=String(fd.get("doc_type")||"avr"),number=String(fd.get("number")||"").trim(),date=String(fd.get("date")||"");if(!number||!date){err.textContent="Укажите номер и дату документа.";err.hidden=false;return}const items=[];for(const row of itemsBox.querySelectorAll(".finance-doc-item")){const wid=String(row.querySelector('[name="item_work_type"]').value||""),qty=num(row.querySelector('[name="item_qty"]').value),w=works.find(x=>x.id===wid),r=rateFor(wid);if(!wid&&!qty)continue;if(!w||!r||r.closing_type!==type||qty<=0){err.textContent="Проверьте вид работы и объём в позициях документа.";err.hidden=false;return}const available=Math.max(0,w.plan-closedQty(wid,id));if(qty>available+1e-9){err.textContent=`По работе «${w.name}» доступно к закрытию ${fmt(available)} ${w.unit}, указано ${fmt(qty)}.`;err.hidden=false;return}items.push({work_type_id:w.id,work_type:w.name,unit:w.unit,qty,price:num(r.price),amount:qty*num(r.price)})}if(!items.length){err.textContent="Добавьте хотя бы одну позицию.";err.hidden=false;return}const payload={record_type:"finance_document",title:`${docTypeText(type)} № ${number}`,data:{doc_type:type,number,date,items}};if(id)await api.update(id,payload);else await api.create(payload);financeRows=await api.list().catch(()=>financeRows);dialog.close();draw()};
+  form.onsubmit=async e=>{e.preventDefault();err.hidden=true;const fd=new FormData(form),id=String(fd.get("id")||""),type=String(fd.get("doc_type")||"avr"),number=String(fd.get("number")||"").trim(),date=String(fd.get("date")||"");if(!number||!date){err.textContent="Укажите номер и дату документа.";err.hidden=false;return}const items=[];for(const row of itemsBox.querySelectorAll(".finance-doc-item")){const wid=String(row.querySelector('[name="item_work_type"]').value||""),qty=num(row.querySelector('[name="item_qty"]').value),w=works.find(x=>x.id===wid),r=rateFor(wid);if(!wid&&!qty)continue;if(!w||!r||r.closing_type!==type||qty<=0){err.textContent="Проверьте вид работы и объём в позициях документа.";err.hidden=false;return}const available=Math.max(0,w.plan-closedQty(wid,id));if(qty>available+1e-9){err.textContent=`По работе «${w.name}» доступно к закрытию ${fmt(available)} ${w.unit}, указано ${fmt(qty)}.`;err.hidden=false;return}items.push({work_type_id:w.id,work_type:w.name,unit:w.unit,qty,price:num(r.price),amount:qty*num(r.price)})}if(!items.length){err.textContent="Добавьте хотя бы одну позицию.";err.hidden=false;return}const payload={record_type:"finance_document",title:`${docTypeText(type)} № ${number}`,data:{doc_type:type,number,date,items}};await save(id,payload);await reload();dialog.close();draw()};
+ }
+ function lockScreen(){
+  fc.anyCheck().then(check=>{
+   const first=!check;
+   app.innerHTML=`<div class="finance-page"><div class="finance-head"><button class="back" id="financeBack">← Назад</button><div><h1>Финансы</h1><p>${esc(object.name||"")}</p></div></div><section class="finance-card finance-lock"><form id="financeLock" novalidate><h2>${first?"Задайте пароль финансов":"Пароль финансов"}</h2><label>Пароль<input type="password" name="pw" autocomplete="off" required></label>${first?'<label>Повторите<input type="password" name="again" autocomplete="off" required></label>':""}<div class="finance-form-error" id="financeLockError" hidden></div><div class="actions"><button type="submit" class="primary">Открыть</button></div></form></section></div>`;
+   document.getElementById("financeBack").onclick=()=>location.hash=`/objects/object/${oid}`;
+   const f=document.getElementById("financeLock"),err=document.getElementById("financeLockError");f.elements.pw.focus();
+   f.onsubmit=async e=>{e.preventDefault();err.hidden=true;const b=f.querySelector("button[type=submit]");b.disabled=true;
+    try{await fc.unlock(f.elements.pw.value,f.elements.again?.value);await fc.sealAll().catch(e=>console.warn("Finance encryption:",e));window.irFinancePage(oid)}
+    catch(x){err.textContent=String(x?.message||x);err.hidden=false;b.disabled=false}}
+  })
  }
  draw();
 };

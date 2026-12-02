@@ -53,9 +53,10 @@ function defaultRoles(){
  const all=v=>Object.fromEntries(SECTIONS.map(s=>[s.key,v]));
  return[
   {id:"admin",name:"Администратор",fixed:true,sections:all("edit"),actions:{create:true,delete:true,export:true}},
-  {id:"pto",name:"Инженер ПТО",sections:all("edit"),actions:{create:true,delete:true,export:true}},
-  {id:"foreman",name:"Прораб",sections:all("edit"),actions:{create:false,delete:true,export:true}},
-  {id:"guest",name:"Гость",sections:all("view"),actions:{create:false,delete:false,export:true}},
+  // «Финансы» по умолчанию только у администратора (02.12.2026): остальным раздел даёт администратор в «Роли и права»
+  {id:"pto",name:"Инженер ПТО",sections:{...all("edit"),finance:"none"},actions:{create:true,delete:true,export:true}},
+  {id:"foreman",name:"Прораб",sections:{...all("edit"),finance:"none"},actions:{create:false,delete:true,export:true}},
+  {id:"guest",name:"Гость",sections:{...all("view"),finance:"none"},actions:{create:false,delete:false,export:true}},
  ]
 }
 // Приводит сохранённое к порядку: встроенные роли всегда есть, у администратора все права, лишнее отбрасывается.
@@ -89,6 +90,11 @@ function levelOf(r){
  if(SECTIONS.some(s=>r.sections?.[s.key]==="edit"))return"foreman";
  return"guest"
 }
+
+// Право на «Финансы» на сервере (users.finance, pb_migrations/1764700000_ir_finance.js): без него сервер не отдаёт и не
+// принимает строки раздела «finance» (просьба инженера 02.12.2026 «из базы данных все что связано с финансами
+// загружается только у кого есть доступ по роли»). Ставит программа администратора по роли человека.
+function financeOf(r){return Boolean(r)&&(r.id==="admin"||["edit","view"].includes(r.sections?.finance))}
 
 // A password the person can type from a letter: no look-alike letters (0/O, 1/l/I), 14 signs, letters and digits.
 function generatePassword(n=14){
@@ -359,10 +365,19 @@ function createServerAccount({getUserDataPath,safeStorage,fetch,mail,objects,app
   for(const u of users){
    const rid=holder(u),r=next.roles.find(x=>x.id===rid);if(!r)continue;
    if(rid!=="admin"){if(rid!==r.level)next.people[u.id]=rid;else delete next.people[u.id]}
-   if(r.level!==u.role&&u.role!=="admin"&&r.id!=="admin"){await api(`/api/collections/users/records/${u.id}`,{method:"PATCH",body:{role:r.level}});changed.push(u.full_name||u.email)}
+   const body={};
+   if(r.level!==u.role&&u.role!=="admin"&&r.id!=="admin")body.role=r.level;
+   if(Boolean(u.finance)!==financeOf(r))body.finance=financeOf(r);
+   if(Object.keys(body).length){await api(`/api/collections/users/records/${u.id}`,{method:"PATCH",body});if(body.role)changed.push(u.full_name||u.email)}
   }
   await pushRoles(next);
   return{ok:true,changed,roles:next.roles}
+ }
+ // Право «Финансы» на сервере у каждого — по его роли (после выдачи роли с другого компьютера, после переустановки
+ // сервера: при каждом открытии панели).
+ async function financeFlags(users){
+  const cfg=roleConfig();
+  for(const u of users){const f=financeOf(roleOf(u.id,u.role,cfg));if(Boolean(u.finance)!==f){await api(`/api/collections/users/records/${u.id}`,{method:"PATCH",body:{finance:f}});u.finance=f}}
  }
  // Роль человеку: уровень сервера по её правам, сама роль — в people.
  async function assignRole(userId,roleId){
@@ -377,6 +392,7 @@ function createServerAccount({getUserDataPath,safeStorage,fetch,mail,objects,app
   requireAdmin();
   await pullRoles().catch(()=>{});
   const [users,rows,devs]=await Promise.all([list("users","sort=email"),list("access"),list("devices").catch(()=>[])]);
+  await financeFlags(users).catch(()=>{});
   const by={};for(const a of rows)(by[a.user]||(by[a.user]=[])).push(a);
   const seen={};for(const v of devs){const at=Date.parse(String(v.updated||"").replace(" ","T"));if(!v.author||!at)continue;
    const s=seen[v.author]||(seen[v.author]={lastSeen:0,machines:[]});if(at>s.lastSeen)s.lastSeen=at;
@@ -466,7 +482,7 @@ function createServerAccount({getUserDataPath,safeStorage,fetch,mail,objects,app
   const address=String(email||"").trim().toLowerCase();if(!EMAIL.test(address))throw Error("Неверный адрес почты");
   await pullRoles().catch(()=>{});
   const cfg=roleConfig(),ro=cfg.roles.find(x=>x.id===role)||cfg.roles.find(x=>x.id==="foreman"),r=ro.level,password=generatePassword();
-  const u=await api("/api/collections/users/records",{method:"POST",body:{email:address,emailVisibility:true,verified:true,password,passwordConfirm:password,role:r,full_name:String(name||"").trim().slice(0,200)}});
+  const u=await api("/api/collections/users/records",{method:"POST",body:{email:address,emailVisibility:true,verified:true,password,passwordConfirm:password,role:r,finance:financeOf(ro),full_name:String(name||"").trim().slice(0,200)}});
   await assignRole(u.id,ro.id);
   if(r!=="admin")await writeGrants(u.id,grants);
   const sent=await letter({email:address,name:String(name||"").trim(),role:r,roleName:ro.name,password,grants:r==="admin"?[]:grants});
@@ -477,7 +493,7 @@ function createServerAccount({getUserDataPath,safeStorage,fetch,mail,objects,app
   requireAdmin();if(!id)throw Error("Не выбран человек");
   if(id===load().user?.id&&role&&role!=="admin")throw Error("Себе роль администратора не снимайте — иначе панель закроется");
   const body={};if(name!==undefined)body.full_name=String(name||"").trim().slice(0,200);
-  if(role){await pullRoles().catch(()=>{});if(!roleConfig().roles.some(x=>x.id===role))throw Error("Нет такой роли");body.role=await assignRole(id,role)}
+  if(role){await pullRoles().catch(()=>{});if(!roleConfig().roles.some(x=>x.id===role))throw Error("Нет такой роли");body.role=await assignRole(id,role);body.finance=financeOf(roleConfig().roles.find(x=>x.id===role))}
   const u=Object.keys(body).length?await api(`/api/collections/users/records/${id}`,{method:"PATCH",body}):null;
   if(grants!==undefined)await writeGrants(id,(u?.role||role)==="admin"?[]:grants);
   return{ok:true}

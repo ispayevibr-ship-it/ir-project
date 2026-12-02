@@ -51,6 +51,8 @@
   const box=o.querySelector(".ir-trash-list");
   const refresh=async()=>{
    let rows=[];try{rows=await list({objectId,section,kind})}catch(e){box.innerHTML=`<div class="ir-trash-empty err">${esc(errText(e))}</div>`;return}
+   // удалённые финансы видны только тому, у кого есть право «Финансы» по роли (02.12.2026)
+   if(window.irAccess?.canView&&!window.irAccess.canView("finance"))rows=rows.filter(b=>b.section!=="finance"&&!(b.items||[]).some(i=>i.section==="finance"));
    box.innerHTML=rows.length?rows.map(b=>batchHtml(b,{showSection:!section})).join(""):`<div class="ir-trash-empty">За последние 7 дней ничего не удаляли.</div>`;
    bindRows(box,rows,refresh,onRestored)
   };

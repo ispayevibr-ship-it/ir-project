@@ -26,6 +26,11 @@ const LOCAL_ONLY=new Set(["ai-training","scheme-snapshots","ai-project-log"]);
 // heavy rows: sent when settled, taken one by one, longer waiting for the answer
 const HEAVY=new Set(["ai-scheme-draft"]);
 const PULL_PAGE=100;
+// Финансы (просьба инженера 02.12.2026 «из базы данных все что связано с финансами загружается только у кого есть
+// доступ по роли»): раздел «finance» приходит и уходит только у того, чья роль даёт «Финансы» (изменяет или просмотр);
+// сервер сам не отдаёт эти строки (users.finance, pb_migrations/1764700000_ir_finance.js), а уже взятые с сервера
+// копии на компьютере без права стираются (financePurge) — без отправки удаления на сервер.
+const FINANCE="finance";
 const DOCS="ai-documents";
 const SAFE_DOC=/^[a-f0-9]{32}\.(pdf|dxf|dwg|png|jpg|jpeg|tif|tiff)$/i;
 // the place of a drawing's file inside the program's folder, the same on every computer (an object keeps its number)
@@ -265,6 +270,7 @@ function createServerSync({dbFile,account,getUserDataPath,DatabaseSync=require("
   const t=byTable[tbl];if(!t)return"skip";
   const local=rowOf(tbl,rid);
   if(local&&tbl==="object_records"&&LOCAL_ONLY.has(local.section_key))return"skip";
+  if(local&&local.section_key===FINANCE&&!financeOk())return"skip";
   let sid=mapOf(tbl,rid)?.sid;
   if(!sid){const f=await account.api(`/api/collections/${t.coll}/records?perPage=1&fields=id,version&filter=${encodeURIComponent("rid="+Number(rid))}`);sid=f?.items?.[0]?.id||""}
   if(!local&&!sid)return"skip";
@@ -338,6 +344,7 @@ function createServerSync({dbFile,account,getUserDataPath,DatabaseSync=require("
     }else{
      const row=it.row&&typeof it.row==="object"?it.row:null;if(!row)continue;
      if(table==="object_records"&&LOCAL_ONLY.has(row.section_key))continue;
+     if(row.section_key===FINANCE&&!financeOk())continue;
      if(table==="object_records"&&typeof row.data_json==="string"&&userBase()){
       for(const rel of [...imagesIn(row.data_json),...ocrParts(row)]){const st=fileState(rel)?.state;if(st!=="up"&&st!=="down"&&!fs.existsSync(path.join(userBase(),...rel.split("/"))))setFile(rel,"need",Number(row.object_id),row.section_key)}
       const dr=docRel({...row,object_id:row.object_id});
@@ -372,11 +379,36 @@ function createServerSync({dbFile,account,getUserDataPath,DatabaseSync=require("
  async function accessChanged(){
   const u=account.info().user;if(!u||u.role==="admin")return null;
   const rows=await account.list("access",`filter=${encodeURIComponent(`user='${u.id}'`)}`);
-  const sig=u.id+":"+rows.map(a=>a.object_rid+"|"+(a.section_key||"")).sort().join(",");
+  const sig=u.id+":"+rows.map(a=>a.object_rid+"|"+(a.section_key||"")).sort().join(",")+(financeOk()?"|finance":"");
   return sig!==getState("access_sig")?sig:null
+ }
+ // право на «Финансы» у вошедшего: администратор — всегда; иначе по роли (Панель администратора → «Роли и права»)
+ function financeOk(){
+  const u=account.info().user;if(!u)return false;if(u.role==="admin")return true;
+  return["edit","view"].includes(u.perms?.sections?.[FINANCE])
+ }
+ // Копии финансов, взятые с сервера (есть в sync_map), на компьютере без права стираются тихо: триггеры молчат
+ // (applying), удаление на сервер не уходит, а при выдаче права обмен начнётся с начала (подпись accessChanged).
+ // Строки, которых на сервере нет (только здесь), не трогаются — окно их всё равно не показывает.
+ function financePurge(){
+  if(financeOk())return 0;
+  const d=open(),n={c:0};
+  const tables=[["object_records","records"],["object_sections","sections"]];
+  if(!tables.some(([t])=>d.prepare(`SELECT 1 FROM ${t} x JOIN sync_map m ON m.tbl=? AND m.rid=x.id WHERE x.section_key=? LIMIT 1`).get(t,FINANCE)))return 0;
+  d.exec("BEGIN");
+  try{
+   setState("applying","1");
+   for(const [t] of tables){
+    const ids=d.prepare(`SELECT x.id FROM ${t} x JOIN sync_map m ON m.tbl=? AND m.rid=x.id WHERE x.section_key=?`).all(t,FINANCE).map(r=>r.id);
+    for(const id of ids){d.prepare(`DELETE FROM ${t} WHERE id=?`).run(id);d.prepare("DELETE FROM sync_map WHERE tbl=? AND rid=?").run(t,id);d.prepare("DELETE FROM sync_outbox WHERE tbl=? AND rid=?").run(t,id);n.c++}
+   }
+   setState("applying","0");d.exec("COMMIT")
+  }catch(e){try{setState("applying","0")}catch{}d.exec("ROLLBACK");throw e}
+  return n.c
  }
  async function pullNow(){
   let changed=0;
+  try{if(financePurge())changed++}catch{}
   let sig=null;try{sig=await accessChanged()}catch{}
   if(sig)for(const {coll} of TABLES)setState("since_"+coll,"");
   for(const {table,coll} of TABLES){

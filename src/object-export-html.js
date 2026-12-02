@@ -1221,7 +1221,9 @@
    const nav=document.querySelector(".ir-object-sidebar-fixed .ir-object-nav");
    const visibleKeys=nav?[...nav.querySelectorAll("button[data-key]")].filter(b=>!b.disabled&&b.dataset.key!=="overview").map(b=>b.dataset.key):[];
    // (the trash is never in the report — not offered, not shown: the engineer, 06.11.2026 «корзина не выводится никогда»)
-   const availableKeys=[...new Set(visibleKeys.length?visibleKeys:sections.filter(s=>s.enabled).map(s=>s.section_key))].filter(key=>key!=="trash");
+   const availableKeys=[...new Set(visibleKeys.length?visibleKeys:sections.filter(s=>s.enabled).map(s=>s.section_key))].filter(key=>key!=="trash")
+    // («Финансы» — только у кого есть право по роли: без него раздела нет в выгрузке, 02.12.2026)
+    .filter(key=>key!=="finance"||!window.irAccess?.canView||window.irAccess.canView("finance"));
   const selection=await chooseExportSections(availableKeys,nav,!String(object?.general_contractor||"").trim());
   if(!selection)return false;
   const keys=selection.keys;
@@ -1234,6 +1236,8 @@
     catch(error){console.warn("Object HTML: failed to load section",key,error);return[key,[]]}
    }));
    const rows=Object.fromEntries(batches);
+   // финансы в базе зашифрованы (src/finance-page.js, irFinanceCrypto): в отчёт — расшифрованные, без ключа — ничего
+   if(rows.finance)rows.finance=window.irFinanceCrypto?await window.irFinanceCrypto.open(rows.finance).catch(()=>[]):[];
    const needsWork=["reports","marks","scheme","work-types","schedule","executive-docs"].some(k=>keys.includes(k));
    const needsReports=["reports","photos","marks","work-types","schedule","scheme","executive-docs"].some(k=>keys.includes(k));
    const needsMarks=["reports","marks","work-types","scheme"].some(k=>keys.includes(k));
