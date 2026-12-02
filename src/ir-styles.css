@@ -1024,6 +1024,7 @@ body.ir-delivery-form-route .delivery-form-page *{box-sizing:border-box}
 .finance-ppe-g{margin-bottom:8px;border:1px solid #e3eaef;border-radius:9px;background:#fff;overflow:hidden}.finance-ppe-gh{display:grid;grid-template-columns:minmax(0,1fr) auto 24px;gap:10px;align-items:center;padding:6px 8px;background:#f3f7fb;border-bottom:1px solid #e7edf1}.finance-ppe-gh select{height:32px!important;font-size:9.5px!important;font-weight:700}.finance-ppe-gh b{font-size:10px;color:#17364d}.finance-ppe-price input[data-item]{height:26px!important;padding:0 8px!important;font-size:9px!important}.finance-ppe-g .finance-ppe-price{border-top:1px solid #eef2f5}.finance-ppe-gf{display:flex;gap:8px;padding:6px 8px;border-top:1px solid #eef2f5}.finance-ppe-gf button,#financePpeAddW{height:26px;padding:0 10px;border:1px solid #d8e1e7;border-radius:7px;background:#fff;color:#1769e0;font-size:8.5px;font-weight:700;cursor:pointer}.finance-ppe-bar{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}.finance-ppe-bar label{width:160px}.finance-ppe-bar label[hidden]{display:none!important}.finance-ppe-grand{margin-left:auto;color:#718392;font-size:9px}.finance-ppe-grand b{margin-left:6px;color:#17364d;font-size:12px}
 
 .finance-subs .finance-acts{flex-wrap:nowrap;justify-content:flex-end}.finance-sub-wt{min-width:0}
+.finance-ppe-gh:has([data-sub]){grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto 24px}.finance-ppe-gh [data-sub]{font-weight:600!important;color:#5d7487}.finance-sub-ded{color:#b0662a}
 
 
 /* #38: src/scheme-page.css */
