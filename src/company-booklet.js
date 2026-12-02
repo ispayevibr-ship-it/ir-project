@@ -246,7 +246,7 @@
 .cv2 .bar img{max-height:24mm;max-width:62mm;object-fit:contain;display:block;mix-blend-mode:multiply}.cv2 .bar>b{display:block;color:#1d2228;font-size:16pt;font-weight:900;padding:4mm 0}
 .cv2 .ct{position:absolute;right:16mm;top:12mm;color:#ece8df;font-size:9pt;font-weight:700;letter-spacing:.1em;text-transform:none;text-shadow:0 .4mm 2mm rgba(0,0,0,.7)}.cv2 .ct span{color:#d29a00;margin-right:2mm}
 .cv2 .in{position:absolute;left:16mm;top:62mm;width:130mm}
-.cv2 .ln{width:72mm;height:9mm;margin:0 0 6mm;filter:drop-shadow(0 .4mm 1.5mm rgba(0,0,0,.6))}.cv2 .ln path{fill:none;stroke:#d29a00;stroke-linejoin:round;stroke-linecap:round}.cv2 .ln .ch{stroke-width:3.2}.cv2 .ln .lt{stroke-width:1.8;opacity:.85}.cv2 .ln circle{fill:#d29a00}
+.cv2 .lb{display:flex;width:max-content;align-items:center;gap:3.5mm;padding:2.6mm 5mm 2.6mm 3.5mm;margin:0 0 7mm;border:.35mm solid rgba(210,154,0,.8);border-radius:2.5mm;background:rgba(15,19,23,.45)}.cv2 .lb svg{width:8mm;height:9.3mm}.cv2 .lb svg path{fill:#d29a00}.cv2 .lb svg .ck{fill:none;stroke:#15191e;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}.cv2 .lb small{display:block;font-size:6.6pt;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:#d5d2cb}.cv2 .lb b{display:block;font-size:10pt;font-weight:800;letter-spacing:.06em;color:#d29a00;margin-top:.6mm}.cv2 .in .gap{height:16mm}
 .cv2 h1{margin:0;font:600 31pt/1.05 Oswald,Montserrat,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#ece8df;text-shadow:0 .5mm 3mm rgba(0,0,0,.55)}.cv2 h1 b{display:block;color:#d29a00;font-weight:600}
 .cv2 h1.s{font-size:25pt}.cv2 h1.xs{font-size:20pt}
 .cv2 .sl{margin-top:7mm;font-size:10pt;font-weight:600;letter-spacing:.18em;line-height:1.6;text-transform:uppercase;color:#d0d4d8;text-shadow:0 .4mm 2mm rgba(0,0,0,.6)}
@@ -550,6 +550,9 @@
    if(!t)return"";placed.push(t[3]);return`<text class="cn" x="${f(t[1])}" y="${f(t[2])}" text-anchor="${t[0]}">${esc(nm)}</text>`};
   const labels=dots.map(lab);
   return`<svg viewBox="0 0 1000 546"><path class="kz" d="${KZ_PATH}"/>${dots.map((d,i)=>`<circle class="hl" cx="${f(d.x)}" cy="${f(d.y)}" r="${f(d.r+8)}"/><circle class="dt" cx="${f(d.x)}" cy="${f(d.y)}" r="${f(d.r)}"/><text class="dn" x="${f(d.x)}" y="${f(d.y)}">${d.g.list.length}</text>${labels[i]}`).join("")}</svg>`}
+ // плашка лицензии над заголовком обложки журнала (выбор инженера 02.12.2026, вариант 1)
+ function licBadge(co){const l=String(co.license||"").trim();if(!l)return`<div class="gap"></div>`;const c=l.match(/([IV]+|\d+)\s*категори/i),smr=/строительно-монтаж/i.test(l);
+  return`<div class="lb"><svg viewBox="0 0 24 28"><path d="M12 1 23 5v9c0 7-5 11-11 13C6 25 1 21 1 14V5z"/><path class="ck" d="m7 14 3.5 3.5L17 10"/></svg><div><small>Государственная лицензия</small><b>${c?esc((smr?"СМР ":"")+c[1]+" категории"):esc(l.replace(/^Государственная лицензия\s*/i,""))}</b></div></div>`}
  function coverJ(co,logo,pics,firm){const ph=(pics||[]).filter(Boolean)[0]||"",t=String(co.title||"").trim().split(/\s+/),last=t.length>1?t.pop():"",fr=FRAME("cover");
   const L=Array.isArray(firm)?firm:[],groups=geoGroups(L),by=sumKinds(L),n=L.length;
   const st=[["с 2023","года на рынке"],...(n?[[String(n),objWord(n)]]:[]),...(by.get("mk")>0?[[fmtK(by.get("mk"),"т")+" т","металлоконструкций"]]:[]),...(by.get("sp")>0?[[fmtK(by.get("sp"),"м²")+" м²","сэндвич-панелей"]]:[]),
@@ -557,7 +560,7 @@
   const h1=String(co.title||"").length>48?" xs":String(co.title||"").length>38?" s":"";
   return`<section class="page cv2${groups.length?"":" nm"}">${ph?`<div class="bgp"${bg(ph)}></div>`:`<div class="bgp np">${fr?`<img src="${fr}" alt="">`:""}</div>`}<div class="sh"></div>
   <div class="bar">${logo?`<img src="${esc(logo)}" alt="">`:`<b>${esc(co.name)}</b>`}</div>${co.site?`<div class="ct"><span>●</span>${esc(co.site)}</div>`:""}
-  <div class="in"><svg class="ln" viewBox="0 0 284 36"><path class="ch" d="M30,3 H254 M2,33 H282"/><path class="lt" d="M2,33 L30,3 L58,33 L86,3 L114,33 L142,3 L170,33 L198,3 L226,33 L254,3 L282,33"/><circle cx="2" cy="33" r="2.6"/><circle cx="30" cy="3" r="2.6"/><circle cx="58" cy="33" r="2.6"/><circle cx="86" cy="3" r="2.6"/><circle cx="114" cy="33" r="2.6"/><circle cx="142" cy="3" r="2.6"/><circle cx="170" cy="33" r="2.6"/><circle cx="198" cy="3" r="2.6"/><circle cx="226" cy="33" r="2.6"/><circle cx="254" cy="3" r="2.6"/><circle cx="282" cy="33" r="2.6"/></svg><h1 class="${h1.trim()}">${esc(t.join(" "))}${last?`<b>${esc(last)}</b>`:""}</h1><div class="sl">${esc(co.slogan[0])}<br>${esc(String(co.slogan[1]||"").replace(/\.$/,""))}</div></div>
+  <div class="in">${licBadge(co)}<h1 class="${h1.trim()}">${esc(t.join(" "))}${last?`<b>${esc(last)}</b>`:""}</h1><div class="sl">${esc(co.slogan[0])}<br>${esc(String(co.slogan[1]||"").replace(/\.$/,""))}</div></div>
   ${groups.length?`<div class="mp">${coverMap(groups)}</div>`:""}
   <div class="bot${st.length>5?" n6":""}">${st.map(([b,s])=>`<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join("<i></i>")}</div></section>`}
  function aboutPage(objects,co,logo){
