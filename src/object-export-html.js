@@ -154,7 +154,7 @@
   return realMark?'<b>'+esc(realMark)+'</b>'+(name?'<small class="ir-export-work-mark-name">'+esc(name)+'</small>':""):esc(name||"—")
  }
 
- let EXP_CODE2=new Map();
+ let EXP_CODE2=new Map(),EXP_CTRS=[];const expCtrs=id=>EXP_CTRS.filter(c=>(!Array.isArray(c.data?.show_in)||c.data.show_in.includes("export"))&&id&&(c.data?.work_type_ids||[]).map(String).includes(String(id))).map(c=>{const d=c.data||{},m=String(d.date||"").match(/^(\d{4})-(\d{2})-(\d{2})/);return"Договор № "+(d.number||"—")+(m?" от "+m[3]+"."+m[2]+"."+m[1]:"")});
  function reportWorkTable(works,markNames){
   if(!works.length)return'<p class="ir-export-muted">Работы не проводились</p>';
   const rows=works.map(w=>{
@@ -315,7 +315,7 @@
   const pct=v=>exportFormat(Math.round(v*10)/10)+"%";
   return'<article class="ir-export-mark-row">'+
    '<div class="ir-export-mark-name"><b>'+esc(group.name)+'</b><small>'+esc(countText(group.positions,"позиция","позиции","позиций"))+'</small></div>'+
-   '<div class="ir-export-mark-code"><b>'+esc(codeText(group.code)||"Без шифра")+'</b>'+(group.code2?'<small>Доп. шифр: '+esc(group.code2)+'</small>':"")+'</div>'+
+   '<div class="ir-export-mark-code"><b>'+esc(codeText(group.code)||"Без шифра")+'</b>'+(group.code2?'<small>Доп. шифр: '+esc(group.code2)+'</small>':"")+expCtrs(group.workId).map(t=>'<small>'+esc(t)+'</small>').join("")+'</div>'+
    '<div class="ir-export-mark-count"><b>'+esc(exportFormat(group.total))+'</b><small>шт.</small></div>'+
    '<div class="ir-export-mark-progress" role="img" aria-label="Смонтировано '+esc(pct(mounted))+'"><div class="ir-export-mark-track"><i style="width:'+mounted.toFixed(2)+'%"></i></div><small>'+esc(pct(mounted))+' готовность</small></div>'+
    '<div class="ir-export-mark-fact"><b>'+esc(exportFormat(group.mounted))+' шт.</b><small>'+esc(pct(mounted))+'</small></div>'+
@@ -768,6 +768,7 @@
    api.section("object-meta").list().catch(error=>{console.warn("Object HTML: company logos unavailable",error);return []}),
    irProject.company.get().catch(error=>{console.warn("Object HTML: company profile unavailable",error);return {name:"",logo:""}})
   ]);
+  EXP_CTRS=array(rows).filter(r=>r.record_type==="contract");
   const records=new Map(array(rows).filter(r=>["customer_logo","general_contractor_logo"].includes(r.record_type)).map(r=>[r.record_type,r]));
   const filePath=key=>String(records.get(key)?.data?.file_path||"");
   const readLogo=async path=>{

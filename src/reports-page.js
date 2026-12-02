@@ -13,19 +13,19 @@
  const peopleCount=d=>arr(d.workers).reduce((s,x)=>s+num(x.count),0)+arr(d.people).reduce((s,x)=>s+num(x.count),0);
  const equipmentCount=d=>arr(d.equipment).reduce((s,x)=>s+num(x.count),0);
  const reportData=r=>({id:String(r.id),record_type:r.record_type||"item",title:r.title||"",...(r.data||{})});
- let CODE2=new Map();const fullCode=(c,w)=>[c,w?.project_code_2||CODE2.get(String(w?.work_type_id||""))].map(v=>String(v||"").trim()).filter(Boolean).join(" / ");
+ let CODE2=new Map(),CTRS=[];const ctrShow=(c,k)=>!Array.isArray(c?.data?.show_in)||c.data.show_in.includes(k);const ctrName=c=>{const d=c?.data||{},m=String(d.date||"").match(/^(\d{4})-(\d{2})-(\d{2})/);return"Договор № "+(d.number||"—")+(m?` от ${m[3]}.${m[2]}.${m[1]}`:"")};const ctrsOf=id=>CTRS.filter(c=>ctrShow(c,"reports")&&id&&(c.data?.work_type_ids||[]).map(String).includes(String(id))).map(ctrName);const fullCode=(c,w)=>[c,w?.project_code_2||CODE2.get(String(w?.work_type_id||""))].map(v=>String(v||"").trim()).filter(Boolean).join(" / ");
  const groupedWorks=d=>{
   const map=new Map();
   for(const w of arr(d.items||d.works)){
    const service=w.accounting_type==="service"||w.is_service===true||norm(w.unit)==="услуга",key=[w.work_type_id||w.work_type||"",w.project_code||"",service?"service":w.unit||""].join("|");
-   if(!map.has(key))map.set(key,{work_type:w.work_type||"Работа",project_code:fullCode(w.project_code,w),unit:w.unit||"",volume:0,service,completed:false});
+   if(!map.has(key))map.set(key,{work_type:w.work_type||"Работа",project_code:fullCode(w.project_code,w),contracts:ctrsOf(w.work_type_id),unit:w.unit||"",volume:0,service,completed:false});
    if(service)map.get(key).completed=map.get(key).completed||serviceDone(w);else map.get(key).volume+=num(w.volume)||num(w.qty)*num(w.unit_volume);
   }
   return [...map.values()];
  };
  window.irReportsPage=async(oid,route={})=>{
   const app=document.getElementById("app"),root=irProject.data.forObject(oid),api=root.section("reports"),wtApi=root.section("work-types"),marksApi=root.section("marks"),object=await irProject.data.objects.get(oid);
-  let reportRows=await api.list().catch(()=>[]),query="",workRows=null,markRows=null;try{CODE2=new Map((await wtApi.list()).map(r=>[String(r.id),String(r.data?.project_code_2||"").trim()]))}catch{}
+  let reportRows=await api.list().catch(()=>[]),query="",workRows=null,markRows=null;try{CODE2=new Map((await wtApi.list()).map(r=>[String(r.id),String(r.data?.project_code_2||"").trim()]))}catch{}try{CTRS=(await root.section("object-meta").list()).filter(r=>r.record_type==="contract")}catch{}
   const reports=()=>reportRows.map(reportData).sort((a,b)=>String(b.date||b.report_date||"").localeCompare(String(a.date||a.report_date||""))||Number(b.id)-Number(a.id));
   const canEdit=()=>window.irAccess?window.irAccess.canEdit("reports"):false;
   const loadRefs=async()=>{if(!workRows||!markRows)[workRows,markRows]=await Promise.all([wtApi.list().catch(()=>[]),marksApi.list().catch(()=>[])]);};
@@ -50,7 +50,7 @@
    const groups=groupedWorks(r),w=weatherText(r),wind=String(r.wind||"").trim(),people=peopleCount(r),equipment=equipmentCount(r);
    const measured=groups.filter(g=>!g.service&&g.volume>0),services=groups.filter(g=>g.service),activity=window.irReportActivityPreview?.(r);
     const showText=!measured.length&&activity?.kind!=="empty",content=measured.length?[...measured,...services]:showText?[]:services;
-    const workHtml=content.length?content.map(g=>`<div class="report-work-line"><strong>${esc(workLabel(g.work_type,"mount"))}</strong><span>${g.service?(g.completed?"✓ Выполнено":"Не выполнено"):`${g.project_code?`Шифр: ${esc(g.project_code)} · `:""}Объём: ${fmt(g.volume)} ${esc(g.unit)}`}</span></div>`).join(""):(activity?.lines||["Работы не проводились"]).slice(0,4).map(t=>'<div class="report-work-line"><strong>'+esc(workLabel(t,"mount"))+'</strong></div>').join("");
+    const workHtml=content.length?content.map(g=>`<div class="report-work-line"><strong>${esc(workLabel(g.work_type,"mount"))}</strong><span>${g.service?(g.completed?"✓ Выполнено":"Не выполнено"):`${g.project_code?`Шифр: ${esc(g.project_code)} · `:""}${(g.contracts||[]).map(t=>esc(t)+" · ").join("")}Объём: ${fmt(g.volume)} ${esc(g.unit)}`}</span></div>`).join(""):(activity?.lines||["Работы не проводились"]).slice(0,4).map(t=>'<div class="report-work-line"><strong>'+esc(workLabel(t,"mount"))+'</strong></div>').join("");
    return `<article class="report-row" data-report-id="${r.id}"><div class="report-date"><b>${date(r.date||r.report_date)}</b><span>Отчёт #${r.id}</span></div><div class="report-main">${workHtml}<div class="report-meta"><span>${weatherIcon(w)} ${esc(w)}</span>${wind?`<span>🌬 ${esc(wind)}</span>`:""}<span>♟ ${fmt(people)} чел.</span><span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px"><path d="M2 17v-3h12v3M14 17v-6h4l3 3.5V17M2 17h19M12 14 5 4.5M5 4.5V10M4 10.5h2"/><circle cx="6" cy="18.5" r="1.6"/><circle cx="17.5" cy="18.5" r="1.6"/></svg> ${fmt(equipment)} ед. техники</span></div></div><div class="report-side"><span>${arr(r.items||r.works).length} работ</span>${canEdit()?`<div class="report-actions"><button data-report-edit="${r.id}" title="Редактировать">✎</button><button data-report-copy="${r.id}" title="Копировать">⧉</button><button data-report-delete="${r.id}" class="report-delete" title="Удалить">⌫</button></div>`:""}</div></article>`;
   }
   const wtOptions=selected=>`<option value="">Выберите вид работы</option>${workTypes().map(w=>`<option value="${w.id}" ${String(selected||"")===w.id?"selected":""}>${esc(workLabel(w.name,"mount"))}${w.accounting_type==="service"?" · Услуга":w.has_marks?`${w.code?" · "+esc(w.code):""} · ${esc(w.unit)}`:` · ${esc(w.unit)}`}</option>`).join("")}`;

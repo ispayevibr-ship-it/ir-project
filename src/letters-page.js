@@ -72,11 +72,15 @@
    ${ed?"":'<div class="ltr-actions"><button id="ltrHeadSave">Сохранить бланк</button></div>'}`:""}</div>`
   }
   // Объект и договор: полное название и договор подставляются в каждое новое письмо этого объекта.
-  async function loadObj(){const all=await api.list().catch(()=>[]);objSet=all.find(r=>r.record_type==="settings")||null}
-  const objData=()=>({object_name:objSet?.data?.object_name||object?.name||"",contract:objSet?.data?.contract||""});
+  // договоры объекта с галочкой «Исходящие письма» (инженер 02.12.2026) — на выбор в поле «Договор», один — сам по умолчанию
+  let ctrs=[];const ctrText=c=>{const d=c.data||{},m=String(d.date||"").match(/^(\d{4})-(\d{2})-(\d{2})/);return"№ "+(d.number||"—")+(m?` от ${m[3]}.${m[2]}.${m[1]} г.`:"")};
+  const ctrList=()=>ctrs.length?`<datalist id="ltrCtrList">${ctrs.map(c=>`<option value="${esc(ctrText(c))}">`).join("")}</datalist>`:"";
+  async function loadObj(){const all=await api.list().catch(()=>[]);objSet=all.find(r=>r.record_type==="settings")||null;
+   ctrs=(await irProject.data.forObject(oid).section("object-meta").list().catch(()=>[])).filter(r=>r.record_type==="contract"&&(!Array.isArray(r.data?.show_in)||r.data.show_in.includes("letters"))).sort((a,b)=>String(a.data?.date||"").localeCompare(String(b.data?.date||"")))}
+  const objData=()=>({object_name:objSet?.data?.object_name||object?.name||"",contract:objSet?.data?.contract||(ctrs.length===1?ctrText(ctrs[0]):"")});
   function objectHtml(){
    const d=objData(),ed=canEdit()?"":"disabled";
-   return`<div class="ltr-card ltr-obj"><label>Полное название объекта<input id="ltrObjName" value="${esc(d.object_name)}" placeholder="напр. «Строительство цеха в Республике Казахстан, … область, г. …»" ${ed}></label><label>Договор<input id="ltrContract" value="${esc(d.contract)}" placeholder="№ 15/2026 от 01.03.2026 г." ${ed}></label>${ed?"":'<button id="ltrObjSave">Сохранить</button>'}<small>Подставляются в каждое новое письмо объекта (в письме можно изменить).</small></div>`
+   return`<div class="ltr-card ltr-obj"><label>Полное название объекта<input id="ltrObjName" value="${esc(d.object_name)}" placeholder="напр. «Строительство цеха в Республике Казахстан, … область, г. …»" ${ed}></label><label>Договор<input id="ltrContract" list="ltrCtrList" value="${esc(d.contract)}" placeholder="№ 15/2026 от 01.03.2026 г." ${ed}></label>${ctrList()}${ed?"":'<button id="ltrObjSave">Сохранить</button>'}<small>Подставляются в каждое новое письмо объекта (в письме можно изменить).</small></div>`
   }
   function mailLine(){
    if(mailInfo?.error)return`<div class="ltr-mail warn">${esc(mailInfo.error)}</div>`;
@@ -118,14 +122,14 @@
   }
   // ---- письмо ----
   function editHtml(){
-   const d=cur.data||{},ed=canEdit()?"":"disabled",f=(k,l,o={})=>`<label class="${o.cls||""}">${esc(l)}<input data-f="${k}" ${o.type?`type="${o.type}"`:""} value="${esc(d[k]||"")}" placeholder="${esc(o.ph||"")}" ${ed}></label>`;
+   const d=cur.data||{},ed=canEdit()?"":"disabled",f=(k,l,o={})=>`<label class="${o.cls||""}">${esc(l)}<input data-f="${k}" ${o.type?`type="${o.type}"`:""} ${k==="contract"&&ctrs.length?'list="ltrCtrList"':""} value="${esc(d[k]||"")}" placeholder="${esc(o.ph||"")}" ${ed}></label>`;
    const sent=arr(d.sent);
    return`<div class="letters-page"><div class="marks-top"><button class="back" id="ltrToList">← К списку писем</button><div><h1>${esc(d.title||"Новое письмо")}</h1><p>${esc(d.object_name||object?.name||"")} · Исх. № ${esc(d.number||"б/н")}</p></div><span class="ltr-saved" data-saved>${dirty?"Не сохранено":"Сохранено"}</span></div>
    <div class="ltr-note ${noteKind}" data-note>${esc(note)}</div>
    <div class="ltr-edit"><div class="ltr-side">
     <div class="ltr-card"><label class="ltr-lbl">Кому (адресат)<textarea data-f="to" rows="4" placeholder="Директору ТОО «…»&#10;Иванову И.И." ${ed}>${esc(d.to||"")}</textarea></label>
     <div class="ltr-grid two">${f("number","Исх. №")}${f("date","Дата",{type:"date"})}${f("reply_number","На ваш №",{ph:"если ответ"})}${f("reply_date","от",{type:"date"})}</div>
-    <label class="ltr-lbl">Объект<textarea data-f="object_name" rows="2" ${ed}>${esc(d.object_name||"")}</textarea></label>${f("contract","Договор",{ph:"№ … от …",cls:"ltr-lbl"})}
+    <label class="ltr-lbl">Объект<textarea data-f="object_name" rows="2" ${ed}>${esc(d.object_name||"")}</textarea></label>${f("contract","Договор",{ph:"№ … от …",cls:"ltr-lbl"})}${ctrList()}
     ${f("email","Эл. почта получателя",{ph:"name@company.kz; можно несколько через ;",cls:"ltr-lbl"})}${f("cc","Копия",{ph:"необязательно",cls:"ltr-lbl"})}</div>
     <div class="ltr-card"><label class="ltr-lbl">Должность подписанта<textarea data-f="sign_position" rows="2" ${ed}>${esc(d.sign_position||"")}</textarea></label>${f("sign_name","ФИО подписанта",{cls:"ltr-lbl"})}
     <label class="ltr-lbl">Исполнитель<textarea data-f="executor" rows="2" ${ed}>${esc(d.executor||"")}</textarea></label></div>

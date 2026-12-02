@@ -157,7 +157,7 @@ window.irFinancePage=async function(objectId){
  const fc=window.irFinanceCrypto;
  if(!await fc.load())return lockScreen();
  let [rawRows,workRows,markRows]=await Promise.all([api.list().catch(()=>[]),wtApi.list().catch(()=>[]),marksApi.list().catch(()=>[])]);
- const contractsOf=await root.section("object-meta").list().then(r=>{const c=(r||[]).filter(x=>x.record_type==="contract");return id=>c.filter(x=>(x.data?.work_type_ids||[]).map(String).includes(String(id))).map(x=>{const d=x.data||{},m=String(d.date||"").match(/^(\d{4})-(\d{2})-(\d{2})/);return"Договор № "+(d.number||"—")+(m?` от ${m[3]}.${m[2]}.${m[1]}`:"")})}).catch(()=>()=>[]);
+ const contractsOf=await root.section("object-meta").list().then(r=>{const c=(r||[]).filter(x=>x.record_type==="contract"&&(!Array.isArray(x.data?.show_in)||x.data.show_in.includes("finance")));return id=>c.filter(x=>(x.data?.work_type_ids||[]).map(String).includes(String(id))).map(x=>{const d=x.data||{},m=String(d.date||"").match(/^(\d{4})-(\d{2})-(\d{2})/);return"Договор № "+(d.number||"—")+(m?` от ${m[3]}.${m[2]}.${m[1]}`:"")})}).catch(()=>()=>[]);
  let financeRows=await fc.open(rawRows);
  let tax=await window.irFinanceTax.load(),workersData=await window.irCompanyData.get("workers").catch(()=>null);
  const reload=async()=>{financeRows=await fc.open(await api.list().catch(()=>[]))};
