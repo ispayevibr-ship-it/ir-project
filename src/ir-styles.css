@@ -1010,6 +1010,7 @@ body.ir-delivery-form-route .delivery-form-page *{box-sizing:border-box}
 .finance-month{display:grid;grid-template-columns:1fr 100px;gap:8px}
 .finance-checks{display:flex;flex-wrap:wrap;gap:8px 22px}.finance-check{display:inline-flex!important;flex-direction:row!important;align-items:center;gap:8px;font-weight:600;color:#334a5c;cursor:pointer}.finance-check input{width:16px;height:16px;margin:0;accent-color:#1769e0}
 .finance-checks[hidden]{display:none}
+.finance-sub-wt{grid-column:1/-1;margin-top:4px;border:1px solid #e3eaef;border-radius:9px;overflow:hidden}.finance-sub-wthead,.finance-sub-wtrow{display:grid;grid-template-columns:minmax(180px,1.4fr) minmax(200px,1.6fr) 130px 150px 160px;gap:10px;align-items:center;padding:8px 12px}.finance-sub-wthead{background:#f3f6f8;color:#718392;font-size:9px}.finance-sub-wtrow{border-top:1px solid #e7edf1;font-size:10px;color:#3d5566}.finance-sub-wtrow b{color:#17364d;font-size:10px}.finance-sub-wtrow b:last-child{text-align:right}.finance-sub-wthead span:last-child{text-align:right}@media(max-width:900px){.finance-sub-wthead{display:none}.finance-sub-wtrow{grid-template-columns:1fr 1fr}}
 
 
 /* #38: src/scheme-page.css */
