@@ -89,7 +89,7 @@
  }
 
  const exportNumber=v=>{const n=Number(String(v??0).replace(/\s/g,"").replace(",","."));return Number.isFinite(n)?n:0};
- const exportFormat=v=>{const n=exportNumber(v);return Number.isInteger(n)?String(n):String(Number(n.toFixed(4))).replace(".",",")};
+ const exportFormat=v=>{const n=Number(exportNumber(v).toFixed(4)),[i,f]=String(Math.abs(n)).split(".");return(n<0?"−":"")+i.replace(/\B(?=(\d{3})+(?!\d))/g," ")+(f?","+f:"")};
  const exportDate=v=>{const d=String(v||"").slice(0,10),p=d.split("-");return p.length===3?p[2]+"."+p[1]+"."+p[0]:(d||"—")};
  const reportPeople=r=>array(r.workers).length?array(r.workers):array(r.people);
  const reportResponsible=r=>array(r.responsible).length?array(r.responsible):array(r.responsibles);
@@ -154,11 +154,12 @@
   return realMark?'<b>'+esc(realMark)+'</b>'+(name?'<small class="ir-export-work-mark-name">'+esc(name)+'</small>':""):esc(name||"—")
  }
 
+ let EXP_CODE2=new Map();
  function reportWorkTable(works,markNames){
   if(!works.length)return'<p class="ir-export-muted">Работы не проводились</p>';
   const rows=works.map(w=>{
    const service=reportService(w),status=service?(w.completed===true||w.service_completed===true||w.status==="done"?"Выполнено":"Не выполнено"):exportFormat(reportVolume(w))+" "+String(w.unit||"");
-   return'<tr><td><b>'+esc(workLabel(w.work_type||w.type||"Работа","mount"))+'</b></td><td>'+esc(w.project_code||w.code||"—")+'</td><td>'+reportMarkLabel(w,markNames)+'</td><td>'+esc(w.qty??w.count??w.quantity??"—")+'</td><td><b>'+esc(status)+'</b></td></tr>'
+   return'<tr><td><b>'+esc(workLabel(w.work_type||w.type||"Работа","mount"))+'</b></td><td>'+esc([w.project_code||w.code,w.project_code_2||EXP_CODE2.get(String(w.work_type_id||""))].map(v=>String(v||"").trim()).filter(Boolean).join(" / ")||"—")+'</td><td>'+reportMarkLabel(w,markNames)+'</td><td>'+esc(w.qty??w.count??w.quantity??"—")+'</td><td><b>'+esc(status)+'</b></td></tr>'
   }).join("");
   return'<div class="ir-export-daily-table"><table><thead><tr><th>Вид работы</th><th>Шифр</th><th>Марка / наименование</th><th>Кол-во</th><th>Выполнено</th></tr></thead><tbody>'+rows+'</tbody></table></div>'
  }
@@ -502,7 +503,7 @@
   const norm=v=>String(v??"").trim().toLowerCase().replace(/\s+/g," ");
   const marks=markDetailData(markRows,rows,reportRows),reports=array(reportRows),main=[],other=[];
   const display=array(rows).map(r=>{
-   const d=r.data||{},id=String(r.id),name=String(d.work_type||r.title||"Без вида работ"),code=String(d.project_code||""),service=d.accounting_type==="service"||norm(d.unit)==="услуга";
+   const d=r.data||{},id=String(r.id),name=String(d.work_type||r.title||"Без вида работ"),code=String(d.project_code||""),code2=String(d.project_code_2||"").trim(),service=d.accounting_type==="service"||norm(d.unit)==="услуга";
    let category=d.work_category;
    if(!["installation","fabrication","other"].includes(category))category=d.has_marks===false||service?"other":/изготов/i.test(name)?"fabrication":/монтаж/i.test(name)?"installation":marks.some(m=>m.workId===id)?"installation":"other";
    const same=w=>String(w.work_type_id||"")===id||(!w.work_type_id&&norm(w.work_type||w.type)===norm(name));
@@ -520,11 +521,11 @@
     note=count?count+" поз.":"Ведомость не загружена"
    }
    const ready=plan>0?Math.min(100,Math.max(0,done/plan*100)):0;
-   return{category,service,name,code,unit:service?"услуга":String(d.unit||"—"),plan,ready,note}
+   return{category,service,name,code,code2,unit:service?"услуга":String(d.unit||"—"),plan,ready,note}
   });
   for(const w of display)(w.category==="other"?other:main).push(w);
   const tableHead='<div class="ir-export-wt-head"><span>Вид работы</span><span>Шифр проекта</span><span>Ед. изм.</span><span>Общий объём</span><span>Готовность</span></div>';
-  const table=items=>tableHead+(items.length?items.map(w=>'<div class="ir-export-wt-row"><div><small>Вид работы</small><b>'+esc(workLabel(w.name))+'</b></div><div><small>Шифр проекта</small><b>'+esc(w.category==="other"?"—":codeText(w.code)||"—")+'</b></div><div><small>Ед. изм.</small><b>'+esc(w.unit)+'</b></div><div><small>Общий объём</small><b>'+(w.service?"Не требуется":w.plan>0?esc(exportFormat(w.plan))+" "+esc(w.unit):"—")+'</b><small>'+esc(w.service?"Без ведомости марок":w.note)+'</small></div><div class="ir-export-wt-ready"><small>Готовность</small>'+(w.service?'<b>'+esc(w.note)+'</b>':w.plan>0?'<b>'+exportFormat(Math.round(w.ready*10)/10)+'%</b><i class="ir-export-wt-track"><em style="width:'+w.ready.toFixed(2)+'%"></em></i>':'<b>—</b>')+'</div></div>').join(""):'<div class="ir-export-wt-empty">Виды работ не добавлены</div>');
+  const table=items=>tableHead+(items.length?items.map(w=>'<div class="ir-export-wt-row"><div><small>Вид работы</small><b>'+esc(workLabel(w.name))+'</b></div><div><small>Шифр проекта</small><b>'+esc(w.category==="other"?"—":codeText(w.code)+(w.code2?" / "+w.code2:"")||"—")+'</b></div><div><small>Ед. изм.</small><b>'+esc(w.unit)+'</b></div><div><small>Общий объём</small><b>'+(w.service?"Не требуется":w.plan>0?esc(exportFormat(w.plan))+" "+esc(w.unit):"—")+'</b><small>'+esc(w.service?"Без ведомости марок":w.note)+'</small></div><div class="ir-export-wt-ready"><small>Готовность</small>'+(w.service?'<b>'+esc(w.note)+'</b>':w.plan>0?'<b>'+exportFormat(Math.round(w.ready*10)/10)+'%</b><i class="ir-export-wt-track"><em style="width:'+w.ready.toFixed(2)+'%"></em></i>':'<b>—</b>')+'</div></div>').join(""):'<div class="ir-export-wt-empty">Виды работ не добавлены</div>');
   return'<div class="ir-export-wt"><input type="radio" class="ir-export-wt-radio" id="ir-export-wt-main" name="ir-export-wt-group" checked><input type="radio" class="ir-export-wt-radio" id="ir-export-wt-other" name="ir-export-wt-group"><div class="ir-export-wt-tabs"><label for="ir-export-wt-main">Монтаж / изготовление <span>'+main.length+'</span></label><label for="ir-export-wt-other">Другие виды работ <span>'+other.length+'</span></label></div><div class="ir-export-wt-list ir-export-wt-main">'+table(main)+'</div><div class="ir-export-wt-list ir-export-wt-other">'+table(other)+'</div></div>'
  }
 
@@ -735,7 +736,7 @@
   // The montage scheme — the page of the exported scheme itself (src/scheme-export-html.js, build), opened in a frame
   // when «Монтажная схема» is chosen: the same 3D, panel, card and nodes as the «HTML» button gives.
   if(key==="scheme"&&support.schemePage)return'<div class="ir-export-group ir-export-scheme3d-group" id="section-scheme"><section class="ir-export-section ir-export-scheme3d-section"><header class="ir-export-section-head"><h2>Монтажная схема</h2></header><div class="ir-export-scheme3d" id="ir-export-scheme3d"><div class="ir-export-scheme3d-wait">Монтажная схема открывается…</div></div></section></div>';
-  const body=key==="reports"?renderDailyReports(rows,images,support.markNames):key==="work-types"?renderExportWorkTypes(rows,support.marks||[],support.reports||[]):key==="marks"?renderMarkSection(rows,support.workTypes||[],support.reports||[],images):
+  EXP_CODE2=new Map((support.workTypes||[]).map(r=>[String(r.id),String(r.data?.project_code_2||"").trim()]));const body=key==="reports"?renderDailyReports(rows,images,support.markNames):key==="work-types"?renderExportWorkTypes(rows,support.marks||[],support.reports||[]):key==="marks"?renderMarkSection(rows,support.workTypes||[],support.reports||[],images):
    key==="deliveries"?extras.deliveries(rows):key==="photos"?extras.recentPhotos(support.reports||[],images):
    key==="scheme"?extras.schemeHtml(extras.schemeData(rows,support.schemeDetails||[])):["schedule","acted-days","penalties"].includes(key)?"":
    key==="letters"?renderLetters(rows):key==="executive-docs"?renderExecDocs(rows,support.workTypes||[],support.reports||[]):key==="fasteners"?renderFasteners(rows):renderRows(rows,key,images);

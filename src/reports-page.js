@@ -13,18 +13,19 @@
  const peopleCount=d=>arr(d.workers).reduce((s,x)=>s+num(x.count),0)+arr(d.people).reduce((s,x)=>s+num(x.count),0);
  const equipmentCount=d=>arr(d.equipment).reduce((s,x)=>s+num(x.count),0);
  const reportData=r=>({id:String(r.id),record_type:r.record_type||"item",title:r.title||"",...(r.data||{})});
+ let CODE2=new Map();const fullCode=(c,w)=>[c,w?.project_code_2||CODE2.get(String(w?.work_type_id||""))].map(v=>String(v||"").trim()).filter(Boolean).join(" / ");
  const groupedWorks=d=>{
   const map=new Map();
   for(const w of arr(d.items||d.works)){
    const service=w.accounting_type==="service"||w.is_service===true||norm(w.unit)==="услуга",key=[w.work_type_id||w.work_type||"",w.project_code||"",service?"service":w.unit||""].join("|");
-   if(!map.has(key))map.set(key,{work_type:w.work_type||"Работа",project_code:w.project_code||"",unit:w.unit||"",volume:0,service,completed:false});
+   if(!map.has(key))map.set(key,{work_type:w.work_type||"Работа",project_code:fullCode(w.project_code,w),unit:w.unit||"",volume:0,service,completed:false});
    if(service)map.get(key).completed=map.get(key).completed||serviceDone(w);else map.get(key).volume+=num(w.volume)||num(w.qty)*num(w.unit_volume);
   }
   return [...map.values()];
  };
  window.irReportsPage=async(oid,route={})=>{
   const app=document.getElementById("app"),root=irProject.data.forObject(oid),api=root.section("reports"),wtApi=root.section("work-types"),marksApi=root.section("marks"),object=await irProject.data.objects.get(oid);
-  let reportRows=await api.list().catch(()=>[]),query="",workRows=null,markRows=null;
+  let reportRows=await api.list().catch(()=>[]),query="",workRows=null,markRows=null;try{CODE2=new Map((await wtApi.list()).map(r=>[String(r.id),String(r.data?.project_code_2||"").trim()]))}catch{}
   const reports=()=>reportRows.map(reportData).sort((a,b)=>String(b.date||b.report_date||"").localeCompare(String(a.date||a.report_date||""))||Number(b.id)-Number(a.id));
   const canEdit=()=>window.irAccess?window.irAccess.canEdit("reports"):false;
   const loadRefs=async()=>{if(!workRows||!markRows)[workRows,markRows]=await Promise.all([wtApi.list().catch(()=>[]),marksApi.list().catch(()=>[])]);};

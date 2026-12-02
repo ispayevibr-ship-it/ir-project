@@ -82,7 +82,7 @@ window.irAiRecognitionPage=async function(objectId){
  // together or each apart.
  let works=[];
  async function loadWorks(){
-  try{works=(await irProject.data.forObject(id).section("work-types").list()).map(r=>({id:String(r.id),name:String(r.data?.work_type||r.title||"Без названия"),code:String(r.data?.project_code||"")}))}
+  try{works=(await irProject.data.forObject(id).section("work-types").list()).map(r=>({id:String(r.id),name:String(r.data?.work_type||r.title||"Без названия"),code:[r.data?.project_code,r.data?.project_code_2].map(v=>String(v||"").trim()).filter(Boolean).join(" / ")}))}
   catch{works=[]}
  }
  // A drawing may have several work types (the engineer, 31.10.2026: «в АР идет Монтаж окон, сэндвич-панелей, дверей и

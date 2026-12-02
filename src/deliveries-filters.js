@@ -17,6 +17,7 @@
   return{
    work:item.work_type||item.type||wt?.name||"",
    code:item.project_code||item.code||wt?.code||"",
+   code2:String(item.project_code_2||wt?.code2||"").trim(),
    mark:item.mark||item.title||"",
    name:item.name||item.mark_name||item.item_name||""
   };
@@ -34,15 +35,15 @@
   ]);
   if(!route()||route().oid!==r.oid)return true;
   const deliveries=rawDeliveries.map(rec);
-  const types=rawTypes.map(x=>({id:String(x.id),name:x.data?.work_type||x.title||"",code:x.data?.project_code||""}));
+  const types=rawTypes.map(x=>({id:String(x.id),name:x.data?.work_type||x.title||"",code:x.data?.project_code||"",code2:String(x.data?.project_code_2||"").trim()}));
   const byTypeId=new Map(types.map(x=>[x.id,x]));
   const byDeliveryId=new Map(deliveries.map(x=>[x.id,x]));
   const worksMap=new Map(),codesByWork=new Map(),allCodes=new Map();
   for(const d of deliveries)for(const raw of itemsOf(d)){
    const x=resolveItem(raw,byTypeId),wk=norm(x.work),ck=norm(x.code);
    if(wk&&!worksMap.has(wk))worksMap.set(wk,x.work);
-   if(ck&&!allCodes.has(ck))allCodes.set(ck,x.code);
-   if(wk&&ck){if(!codesByWork.has(wk))codesByWork.set(wk,new Map());if(!codesByWork.get(wk).has(ck))codesByWork.get(wk).set(ck,x.code)}
+   if(ck&&!allCodes.has(ck))allCodes.set(ck,x.code+(x.code2?" / "+x.code2:""));
+   if(wk&&ck){if(!codesByWork.has(wk))codesByWork.set(wk,new Map());if(!codesByWork.get(wk).has(ck))codesByWork.get(wk).set(ck,x.code+(x.code2?" / "+x.code2:""))}
   }
   let state=states.get(String(r.oid));if(!state){state={q:"",work:"",code:""};states.set(String(r.oid),state)}
   const workOptions=[...worksMap.entries()].sort((a,b)=>a[1].localeCompare(b[1],"ru",{numeric:true}));
