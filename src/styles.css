@@ -187,4 +187,5 @@ html,body{margin:0;min-height:100%;font-family:Inter,"Segoe UI",Arial,sans-serif
 .ir-about-done{min-height:37px;padding:9px 22px;border:0;border-radius:8px;background:#176fcb;color:#fff;font-size:12px;font-weight:750;cursor:pointer}
 .ir-about-done:hover{background:#105dab}
 .ir-about-dialog button:focus-visible{outline:2px solid #3186d8;outline-offset:2px}
-.status.prep i{background:#e3a21a}
+.status.prep i{background:#e3a21a}/* кнопки окон одного вида (просьба инженера 02.12.2026 «кнопки везде пройдись и нормально сделай»): основная — синяя, обычная — белая, удалить — красная, размер один */
+.actions button{min-height:34px;padding:0 14px;font-size:11px;font-weight:600;line-height:1}.actions button.primary{background:#1769e0;border-color:#1769e0;color:#fff;box-shadow:none}.actions button.primary:hover{background:#1259c4;border-color:#1259c4}.actions button.primary:disabled{opacity:.5}.actions button.danger{background:#fff7f6;border-color:#efd1d1;color:#c0392b}.actions button.danger:hover{background:#fdeceb}
