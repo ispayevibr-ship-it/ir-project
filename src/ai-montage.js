@@ -436,6 +436,8 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   }
   return{step:g.step,state:g.state}
  }
+ // How long a step took, for the journal: «12 мин 5 с» (the engineer: «поставь таймер анализа»).
+ const took=ms=>{const t=Math.round(ms/1000),m=Math.floor(t/60);return(m?m+" мин ":"")+(t%60)+" с"};
  // Step 1 for every stored PDF of the object (or the given ones) as one set of sheets. resume: the last analysis was
  // stopped — its sheets are kept, the sheets and files it did not read are read now.
  async function analyze(id,documentIds=null,{resume=false}={}){
@@ -460,10 +462,10 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    const had=sources.findIndex(x=>String(x.documentId)===String(file.id));
    if(had>=0&&!sources[had].partial||failed.some(f=>String(f.documentId)===String(file.id)))continue;
    if(!(await gate.wait())){stopped={file:i+1,files:files.length,name:file.name};break}
-   onProgress({objectId:oid,step:"analyze",file:i+1,files:files.length,name:file.name});
+   onProgress({objectId:oid,step:"analyze",file:i+1,files:files.length,name:file.name,since:started});
    const read=new Set(pages.filter(p=>String(p.documentId)===String(file.id)).map(p=>Number(p.pdfPage)));
    try{
-    const result=await drafts.scan(oid,file.id,point=>onProgress({objectId:oid,step:"analyze",file:i+1,files:files.length,name:file.name,page:point.page,total:point.total,ocr:point.ocr===true,
+    const result=await drafts.scan(oid,file.id,point=>onProgress({objectId:oid,step:"analyze",file:i+1,files:files.length,name:file.name,since:started,page:point.page,total:point.total,ocr:point.ocr===true,
      ...(point.paused?{paused:true,done:read.size+point.done}:{})}),[...(file.excluded||[]),...read],gate);
     const type=isKmd(file.kind)?"КМД":file.kind;
     // Sheets are numbered through the whole set; the PDF page is kept for rendering.
@@ -493,7 +495,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   const types={};for(const x of sources)types[x.type]=(types[x.type]||0)+1;
   const kmdSheets=pages.filter(p=>p.docTypeBy),kmdAsm=kmdSheets.filter(p=>p.docType===KMD_ASSEMBLY).length;
   const text="Анализ PDF"+(kept?" (продолжение после остановки, прочитано листов "+fresh.length+")":"")+": файлов "+sources.length+" ("+Object.entries(types).map(([k,v])=>k+" — "+v).join(", ")+"), листов "+pages.length+
-   (kmdSheets.length?" (КМД: монтажных "+(kmdSheets.length-kmdAsm)+", сборочных "+kmdAsm+" — определено по листам)":"")+", схем "+sources.reduce((n,x)=>n+x.schemes,0)+(skippedFiles?", не анализировались "+skippedFiles:"")+(failed.length?", не разобрано "+failed.length:"")+" · "+Math.round((Date.now()-started)/1000)+" с"+
+   (kmdSheets.length?" (КМД: монтажных "+(kmdSheets.length-kmdAsm)+", сборочных "+kmdAsm+" — определено по листам)":"")+", схем "+sources.reduce((n,x)=>n+x.schemes,0)+(skippedFiles?", не анализировались "+skippedFiles:"")+(failed.length?", не разобрано "+failed.length:"")+" · "+took(Date.now()-started)+
    (stopped?" · остановлен инженером на файле "+stopped.file+" из "+stopped.files+" («"+stopped.name+"»), прочитанное сохранено — можно продолжить":"");
   // (stopped: the files of the run, to continue with the same ones; a continued analysis asks Claude anew)
   const halt=stopped?{at:new Date().toISOString(),...stopped,documents:files.map(d=>d.id)}:null;

@@ -20,7 +20,7 @@ window.irAiRecognitionPage=async function(objectId){
  const readLock=()=>irProject.data.forObject(id).section("object-meta").list().then(r=>{locked=(Array.isArray(r)?r:[]).find(x=>x.record_type==="scheme_lock"&&x.data?.value===true)||null}).catch(()=>{locked=null});
  const TABS=[["drawings","Чертежи"],["analyze","Анализ"],["claude","Обработка Claude"],["place","Монтажная схема"],["journal","Журнал"]];
  const tabKey="ir-ms-tab-"+id;
- let object,coming=0,pdfs=[],picked=new Set(),view=null,engine=null,busy="",error="",heights={},progress="",filter="";
+ let object,coming=0,pdfs=[],picked=new Set(),view=null,engine=null,busy="",error="",heights={},progress="",since=0,filter="";
  // A run of this object in the program (analysis or Claude) and the engineer's pause or stop of it (ai-montage:control).
  let ctl={step:"",state:"idle"};
  // The engineer's comment to Claude for this analysis: null until edited, then the typed text (saved with the run).
@@ -61,7 +61,7 @@ window.irAiRecognitionPage=async function(objectId){
  async function run(step,job){
   if(busy)return;busy=step;error="";render();
   try{await job()}catch(e){error=String(e.message||e)}
-  finally{busy="";progress="";if(alive())render()}
+  finally{busy="";progress="";since=0;if(alive())render()}
  }
  function go(next){tab=next;try{localStorage.setItem(tabKey,next)}catch{}render();if(next==="drawings")loadSheets(selected)}
 
@@ -626,10 +626,17 @@ window.irAiRecognitionPage=async function(objectId){
   if(String(d?.objectId)!==id)return;
   // (pause, stop, the end of a run — of this page or another window: the buttons follow it)
   if(d.step==="control"){const was=ctl.state;ctl={step:d.state==="idle"?"":d.run||ctl.step,state:d.state};if(d.state==="idle"&&!busy&&was!=="idle")load();else render();return}
+  if(d.step==="analyze"&&d.since)since=d.since;
   progress=d.step==="analyze"?"Файл "+d.file+" из "+d.files+": "+d.name+(d.paused?" — пауза, прочитано листов "+d.done:d.page?" — лист "+d.page+" из "+d.total+(d.ocr?" · распознаём текст-кривые (OCR)":""):""):
    d.step==="ai"?"Claude обрабатывает листы: пакет "+d.batch+" из "+d.batches+(d.resumed?" (продолжение, готово ранее: "+d.resumed+")":"")+"…":"";
-  const el=app.querySelector("[data-ms-progress]");if(el)el.textContent=progress
+  paintProgress()
  });
+ // The analysis timer: how long it has been reading, every second under the spinner (the engineer 02.12.2026).
+ function paintProgress(){const el=app.querySelector("[data-ms-progress]");if(!el)return;
+  const run=running("analyze")&&since?Math.max(0,Math.round((Date.now()-since)/1000)):-1;
+  el.textContent=(progress||"Разбираем PDF…")+(run>=0?" · идёт "+(run>=60?Math.floor(run/60)+" мин ":"")+(run%60)+" с":"")}
+ const tick=setInterval(()=>{if(!app.isConnected){clearInterval(tick);return}if(running("analyze"))paintProgress()},1000);
+ window.addEventListener("hashchange",()=>clearInterval(tick),{once:true});
  window.addEventListener("hashchange",()=>stopProgress?.(),{once:true});
  render();
  await load();
