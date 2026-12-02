@@ -72,7 +72,7 @@
   ".sx-empty{padding:30px;text-align:center;color:var(--muted)}",
   ".sx-sign{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 18px;font-size:13px}.sx-sign i{font-style:normal;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.4px}.sx-sign b{font-weight:700}.sx-sign .ln{flex:1 1 140px;max-width:220px;border-bottom:1px solid var(--muted);height:18px}",
   ".sx-foot{max-width:1280px;margin:0 auto;padding:0 20px 24px;color:var(--muted);font-size:11px;text-align:right}",
-  "@media(max-width:820px){.sx-sum{grid-template-columns:repeat(2,minmax(0,1fr))}.sx-g{grid-template-columns:42% 1fr}main{padding:12px 8px}.sx-card{padding:10px}.sx-top-in{flex-wrap:wrap;gap:9px;padding:7px 10px}.sx-logo{max-height:26px;max-width:90px}.sx-name{flex-basis:calc(100% - 140px)}.sx-date{order:3;padding:5px 11px;font-size:12px}.sx-lang{margin-left:auto}}",
+  "@media screen and (max-width:820px){.sx-sum{grid-template-columns:repeat(2,minmax(0,1fr))}.sx-g{grid-template-columns:42% 1fr}main{padding:12px 8px}.sx-card{padding:10px}.sx-top-in{flex-wrap:wrap;gap:9px;padding:7px 10px}.sx-logo{max-height:26px;max-width:90px}.sx-name{flex-basis:calc(100% - 140px)}.sx-date{order:3;padding:5px 11px;font-size:12px}.sx-lang{margin-left:auto}}",
   "@media print{@page{size:A4 landscape;margin:8mm}html,body,html.ir-dark,html.ir-dark body{background:#fff!important}.sx-top{position:static;box-shadow:none}.sx-btn{display:none!important}main{max-width:none;padding:0}.sx-card,.sx-m{box-shadow:none;break-inside:avoid}.sx-tw{overflow:visible}tr{break-inside:avoid}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}"
  ].join("\n");
 
@@ -228,6 +228,20 @@
   if(result&&typeof window.irProjectNotice==="function")window.irProjectNotice("График работ сохранён в HTML. Файл только для просмотра, печатается на А4 (альбом).","success");
   return result
  }
+ // PDF — та же страница, что HTML, печатью программы на А4 (альбом) через ai-documents:exec-export (инженер 02.12.2026
+ // «выгрузку в пдф сделай», «чтобы смотрелось также красиво как в html»); окно печати без скриптов — светлая тема.
+ async function savePdf(o){
+  const signer=o.signer||await askSigner();if(!signer)return null;
+  const company=await companyLogo();
+  const kk=window.irReportKk&&typeof window.irReportKk.runtime==="function"?window.irReportKk:null;
+  const today=o.today??(()=>{const d=new Date();return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())})();
+  const html=build({...o,today,company,kk,signer});
+  const object=o.object||{},name=fileSafe(object.short_name||object.name||"Объект");
+  const fileName=["График работ",fileSafe(company.name||""),name].map(x=>x.replace(/[.\s]+$/,"")).filter(Boolean).join(". ");
+  const result=await irProject.ai.invoke("ai-documents:exec-export",{format:"pdf",name:fileName,html});
+  if(result&&typeof window.irProjectNotice==="function")window.irProjectNotice("График работ сохранён в PDF (А4, альбом).","success");
+  return result
+ }
  // Excel без диаграмм: разделы «Монтаж» и «Изготовление», сроки и объёмы (src/schedule-excel.js — канал ai-settings:schedule-excel)
  function excelModel(o,company,signer){
   const items=o.items||[],today=o.today,iso=ms=>ms==null?"":new Date(ms).toISOString().slice(0,10);
@@ -250,5 +264,5 @@
   if(result&&typeof window.irProjectNotice==="function")window.irProjectNotice("График работ сохранён в Excel.","success");
   return result
  }
- window.irScheduleHtml={save,build,saveExcel,excelModel};
+ window.irScheduleHtml={save,savePdf,build,saveExcel,excelModel};
 })();

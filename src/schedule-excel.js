@@ -116,7 +116,7 @@ function sheetXml(m){
     cell(4,serial(it.start)??"—",serial(it.start)==null?S.center:S.date),cell(5,serial(it.end)??"—",serial(it.end)==null?S.center:S.date),cell(6,it.unit,S.center),
     service?cell(7,"",S.number):cell(7,num(it.plan),S.number),service?cell(8,"",S.number):cell(8,num(it.fact),S.number),service?cell(9,"",S.number):cell(9,num(it.remain),S.number),
     service?cell(10,it.status||"",S.center):cell(10,num(it.pct),S.pct),...grid(it)]);
-   if(!service&&/^т\.?$/i.test(String(it.unit||"").trim())){tons.plan+=num(it.plan)||0;tons.fact+=num(it.fact)||0;tons.remain+=num(it.remain)||0;tons.n++}
+   if(!service&&/^(т|тн|тонн[аы]?)\.?$/i.test(String(it.unit||"").trim())){tons.plan+=num(it.plan)||0;tons.fact+=num(it.fact)||0;tons.remain+=num(it.remain)||0;tons.n++}
   }
   if(tons.n){const round=v=>Math.round(v*100)/100;span(0,6);
    row([cell(0,"Итого, т",S.totalLabel),...[1,2,3,4,5,6].map(i=>cell(i,"",S.totalLabel)),cell(7,round(tons.plan),S.totalNum),cell(8,round(tons.fact),S.totalNum),cell(9,round(tons.remain),S.totalNum),
