@@ -207,7 +207,7 @@ function createStore({getUserDataPath,dialog,shell,database,getWindow=()=>undefi
  // чертежи и разборы. Остается только схема»): чертежи с их файлами и разборы Claude — одной пачкой в корзину на 30 дней;
  // удаление уходит на сервер и на другие компьютеры, сервер хранит файлы те же 30 дней. Схема, отметки монтажа,
  // отчёты, картинки узлов остаются.
- const PURGE=["ai-documents","ai-scheme-draft"];
+ const PURGE=["ai-documents","ai-scheme-draft","ai-ocr-cache"];
  function purgeInfo(id){
   id=objectId(id);
   const docs=database.listEntity(id,"ai-documents").filter(x=>x.record_type==="document");

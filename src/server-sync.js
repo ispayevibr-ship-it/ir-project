@@ -36,7 +36,9 @@ function docRel(row){
  return SAFE_DOC.test(name)&&Number.isSafeInteger(oid)&&oid>0?`ir-project-ai/objects/${oid}/${name}`:""
 }
 function docInfo(row){let d=null;try{d=JSON.parse(row.data_json||"{}")}catch{d=null}return{sha:String(d?.sha256||""),size:Number(d?.size)||0}}
-function filesOf(row){const out=imagesIn(row?.data_json);const r=docRel(row);if(r)out.add(r);return out}
+// (the parts of the readings of OCR of a drawing file — src/ai-ocr-memory.js — go and come with their record)
+const ocrParts=row=>{try{return require("./ai-ocr-memory").ocrParts(row)}catch{return[]}};
+function filesOf(row){const out=imagesIn(row?.data_json);const r=docRel(row);if(r)out.add(r);for(const p of ocrParts(row))out.add(p);return out}
 const TABLES=[
  {table:"objects",coll:"objects",fields:r=>({row:r})},
  {table:"object_sections",coll:"sections",fields:r=>({object_rid:r.object_id,section_key:r.section_key,row:r})},
@@ -337,7 +339,7 @@ function createServerSync({dbFile,account,getUserDataPath,DatabaseSync=require("
      const row=it.row&&typeof it.row==="object"?it.row:null;if(!row)continue;
      if(table==="object_records"&&LOCAL_ONLY.has(row.section_key))continue;
      if(table==="object_records"&&typeof row.data_json==="string"&&userBase()){
-      for(const rel of imagesIn(row.data_json)){const st=fileState(rel)?.state;if(st!=="up"&&st!=="down"&&!fs.existsSync(path.join(userBase(),...rel.split("/"))))setFile(rel,"need",Number(row.object_id),row.section_key)}
+      for(const rel of [...imagesIn(row.data_json),...ocrParts(row)]){const st=fileState(rel)?.state;if(st!=="up"&&st!=="down"&&!fs.existsSync(path.join(userBase(),...rel.split("/"))))setFile(rel,"need",Number(row.object_id),row.section_key)}
       const dr=docRel({...row,object_id:row.object_id});
       if(dr&&!fs.existsSync(path.join(userBase(),...dr.split("/")))){
        // the same file here already (loaded on this computer too) — a copy instead of taking it from the server

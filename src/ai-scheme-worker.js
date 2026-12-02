@@ -41,6 +41,11 @@ parentPort.on("message",m=>{if(m?.type==="pause")paused=true;else if(m?.type==="
 // (src/ai-scheme-draft.js) gives a file up only after minutes of silence; a sheet of ГПЭС АР-1 read by OCR is silent up
 // to 3 minutes between its areas on the stand (04.11.2026).
 setInterval(()=>parentPort.postMessage({type:"alive"}),20000).unref();
+// The readings of OCR remembered for this file (src/ai-ocr.js withMemory): those of earlier analyses come in, the new
+// ones go out after each sheet, so a stopped analysis keeps them too.
+const known=new Map(Object.entries(workerData.ocrMemo||{})),fresh={};
+const memo={get:k=>known.get(k)||null,set:(k,v)=>{known.set(k,v);fresh[k]=v}};
+function sendMemo(){const keys=Object.keys(fresh);if(!keys.length)return;parentPort.postMessage({type:"ocr",entries:{...fresh}});for(const k of keys)delete fresh[k]}
 (async()=>{
  let loading,ocrWorker=null;
  try{
@@ -84,7 +89,7 @@ setInterval(()=>parentPort.postMessage({type:"alive"}),20000).unref();
    if((noText||pictures.length)&&workerData.ocr!==false&&workerData.packages?.ocr){
     parentPort.postMessage({type:"progress",page:n,total:pages.length,ocr:true});
     try{
-     ocrWorker=ocrWorker||await createOcrWorker(workerData.packages.ocr);
+     ocrWorker=ocrWorker||await createOcrWorker(workerData.packages.ocr,memo);
      const options={canvas:requireCanvas(workerData.packages),worker:ocrWorker,
       onArea:()=>parentPort.postMessage({type:"progress",page:n,total:pages.length,ocr:true})};
      let turn=0;
@@ -178,6 +183,7 @@ setInterval(()=>parentPort.postMessage({type:"alive"}),20000).unref();
    // The check of the sheet (the engineer's hard rule of 02.11.2026): every label of it against what was taken from it.
    {const p=results[results.length-1];try{p.audit=auditSheet(geometry,p)}catch(error){p.audit={error:String(error?.message||error).slice(0,200)}}p.ms=Date.now()-started}
    // (each sheet sent as soon as it is read: a stopped analysis keeps it)
+   sendMemo();
    parentPort.postMessage({type:"page",page:results.pop()});sent++;
    parentPort.postMessage({type:"progress",page:n,total:pages.length});
    page.cleanup()

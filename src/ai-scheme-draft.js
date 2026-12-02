@@ -8,7 +8,7 @@ const {workerPackages}=require("./ai-packages");
 // more, silent up to 3 minutes between its areas). The worker now says it is alive while it waits for OCR (alive), and a
 // stall of this process itself is not its silence (WATCH).
 const MAX_PDF_BYTES=48*1024*1024,DEADLINE=600000,WATCH=5000;
-function createSchemeDrafts({database,documents,aliases=()=>[],workerFactory=(file,options)=>new Worker(file,options),deadline=DEADLINE,watch=WATCH,clock=()=>Date.now()}){
+function createSchemeDrafts({database,documents,aliases=()=>[],ocrMemory=null,workerFactory=(file,options)=>new Worker(file,options),deadline=DEADLINE,watch=WATCH,clock=()=>Date.now()}){
  if(!database||!documents)throw Error("Scheme drafts need document store and database");
  const object=id=>{
   const n=Number(id);
@@ -20,7 +20,8 @@ function createSchemeDrafts({database,documents,aliases=()=>[],workerFactory=(fi
  // (stopped: true) — the sheet it was reading is read again when the analysis is continued.
  function run(bytes,progress,options={},gate=null){
   return new Promise((resolve,reject)=>{
-   const w=workerFactory(path.join(__dirname,"ai-scheme-worker.js"),{workerData:{bytes:new Uint8Array(bytes),packages:workerPackages(),aliases:(()=>{try{return aliases()||[]}catch{return[]}})(),...options},
+   const {onMemo,...data}=options;
+   const w=workerFactory(path.join(__dirname,"ai-scheme-worker.js"),{workerData:{bytes:new Uint8Array(bytes),packages:workerPackages(),aliases:(()=>{try{return aliases()||[]}catch{return[]}})(),...data},
     resourceLimits:{maxOldGenerationSizeMb:512,maxYoungGenerationSizeMb:64},execArgv:[]});
    let completed=false,paused=false,off=null;
    // Every sheet as it is read (the worker sends them one by one).
@@ -51,6 +52,7 @@ function createSchemeDrafts({database,documents,aliases=()=>[],workerFactory=(fi
    if(gate){off=gate.listen(steer);if(gate.state==="pause"||gate.state==="stop")steer(gate.state)}
    w.on("message",event=>{
     if(event?.type==="alive")return arm();
+    if(event?.type==="ocr"){arm();try{options.onMemo?.(event.entries||{})}catch{}return}
     if(event?.type==="page"){arm();if(event.page)pages.push(event.page);return}
     if(event?.type==="progress"){arm();return progress({page:event.page,total:event.total,...(event.ocr?{ocr:true}:{}),...(event.paused?{paused:true,done:event.done}:{})})}
     if(event?.type==="error")finish(new Error(event.message||"Ошибка разбора PDF"));
@@ -73,9 +75,12 @@ function createSchemeDrafts({database,documents,aliases=()=>[],workerFactory=(fi
  }
  // Every page of one stored PDF except the excluded ones: schemes found by geometry plus the sheet context.
  async function scan(id,documentId,progress=()=>{},exclude=[],gate=null){
-  const input=await read(id,documentId);
-  const result=await run(input.buffer,progress,{exclude},gate);
-  return{source:input.source,pages:result.pages,totalPages:result.totalPages,...(result.stopped?{stopped:true}:{})}
+  const input=await read(id,documentId),sha=String(input.source?.sha256||"");
+  const memory=ocrMemory?.open(object(id),sha)||null;
+  // (what was read is kept even if the file fails part way)
+  let result,ocr=null;
+  try{result=await run(input.buffer,progress,{exclude,...(memory?{ocrMemo:memory.entries,onMemo:memory.add}:{})},gate)}finally{ocr=memory?memory.close():null}
+  return{source:input.source,pages:result.pages,totalPages:result.totalPages,...(ocr?{ocr}:{}),...(result.stopped?{stopped:true}:{})}
  }
  // Sheet list with stamp names, read from text only.
  async function sheets(id,documentId){

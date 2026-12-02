@@ -12,14 +12,41 @@
 const SCALE=3.5,MIN_CONFIDENCE=60,TILE_PT=700,OVERLAP_PT=40,MAX_PIXELS=60e6,SHEAR=Math.tan(12*Math.PI/180),RULE_PT=12;
 // Words worth keeping: letters or digits, not stray strokes read as "|", "=", "—".
 const WORD=/[0-9A-Za-zА-Яа-яЁё]/u;
-async function createOcrWorker(ocr){
+// What Tesseract read, remembered by the image itself (the engineer 02.12.2026: «ускорить … не ломая качество», «и на пк и на
+// сервере»): the same pixels with the same reading mode give the same words, so a sheet read again — a new «Анализ» of
+// the same files, new rules — takes them instead of reading again. The key is the hash of the image as drawn (PNG) with
+// the mode; another drawing (another pdf.js, scale, a cell read taller) is another key. Only what the readers use is kept.
+const ocrKey=(buffer,mode,blocks)=>require("node:crypto").createHash("sha1").update(buffer).digest("hex").slice(0,32)+"-"+mode+(blocks?"b":"");
+const box=b=>b?{x0:b.x0,y0:b.y0,x1:b.x1,y1:b.y1}:b;
+function ocrSlim(data){
+ const sign=c=>({text:c.text,confidence:c.confidence,bbox:box(c.bbox)});
+ const word=w=>({text:w.text,confidence:w.confidence,bbox:box(w.bbox),symbols:(w.symbols||[]).map(sign)});
+ return{text:data?.text||"",confidence:data?.confidence||0,blocks:(data?.blocks||[]).map(b=>({paragraphs:(b.paragraphs||[]).map(p=>({lines:(p.lines||[]).map(l=>({text:l.text,confidence:l.confidence,bbox:box(l.bbox),words:(l.words||[]).map(word)}))}))}))}
+}
+// memo: {get(key), set(key, data)} — the remembered readings of this file (src/ai-scheme-draft.js keeps them on the
+// computer and on the server). counts: how many were taken and how many read.
+function withMemory(worker,memo){
+ if(!memo)return worker;
+ let mode="11";const recognize=worker.recognize.bind(worker),setParameters=worker.setParameters.bind(worker);
+ worker.setParameters=async params=>{const r=await setParameters(params);if(params&&params.tessedit_pageseg_mode!==undefined)mode=String(params.tessedit_pageseg_mode);return r};
+ worker.recognize=async(image,options,output)=>{
+  const blocks=!!output?.blocks,key=Buffer.isBuffer(image)&&(!options||!Object.keys(options).length)?ocrKey(image,mode,blocks):"";
+  const had=key?memo.get(key):null;
+  if(had){memo.taken=(memo.taken||0)+1;return{data:had}}
+  const r=await recognize(image,options,output);
+  if(key){memo.set(key,ocrSlim(r.data));memo.read=(memo.read||0)+1}
+  return r
+ };
+ return worker
+}
+async function createOcrWorker(ocr,memo=null){
  // Packages tesseract.js needs that the installed app keeps in app.asar, copied out by the main process (ai-packages.js).
  if(ocr.nodePath&&!String(process.env.NODE_PATH||"").split(require("node:path").delimiter).includes(ocr.nodePath)){
   process.env.NODE_PATH=[ocr.nodePath,process.env.NODE_PATH].filter(Boolean).join(require("node:path").delimiter);require("node:module")._initPaths()}
  const worker=await require(ocr.tesseract).createWorker("rus",1,{langPath:ocr.langPath,gzip:true,cacheMethod:"none",...(ocr.workerPath?{workerPath:ocr.workerPath}:{})});
  // Sparse text: a drawing has scattered labels, not paragraphs.
  await worker.setParameters({tessedit_pageseg_mode:"11"});
- return worker
+ return withMemory(worker,memo)
 }
 // A word Tesseract doubts as a whole while every sign of it is read surely (≥ 90): a number (the Ø it does not know
 // comes as "@" or "©"), a mark ("П4", "ПЗ") or a word of four letters or more. Short words of letters are left out:
@@ -481,4 +508,4 @@ function dropLettering(segments,texts){
  const inside=(p,b)=>p.x>=b.x0&&p.x<=b.x1&&p.y>=b.y0&&p.y<=b.y1;
  return segments.filter(s=>!boxes.some(b=>inside(s.a,b)&&inside(s.b,b)))
 }
-module.exports={wipeColour,ocrPage,ocrImages,readCells,tableRules,readTableCells,verticalRules,horizontalRules,SHEAR,dropLettering,createOcrWorker,readArea,sheetTurn,turnGeometry,clean,keep,recognise,strokeWidth,clearSpecks,ringsOf,readRings,ringLabels,shelvesOf,readShelves,flatThree};
+module.exports={withMemory,ocrSlim,ocrKey,wipeColour,ocrPage,ocrImages,readCells,tableRules,readTableCells,verticalRules,horizontalRules,SHEAR,dropLettering,createOcrWorker,readArea,sheetTurn,turnGeometry,clean,keep,recognise,strokeWidth,clearSpecks,ringsOf,readRings,ringLabels,shelvesOf,readShelves,flatThree};

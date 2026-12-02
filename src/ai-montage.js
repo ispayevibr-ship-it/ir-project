@@ -436,6 +436,8 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   }
   return{step:g.step,state:g.state}
  }
+ // How many files are read at once: half the cores of the computer, 1 to 3 (each worker holds a sheet and its OCR).
+ const scanAtOnce=()=>{try{return Math.max(1,Math.min(3,Math.floor(require("node:os").cpus().length/2)))}catch{return 1}};
  // How long a step took, for the journal: «12 мин 5 с» (the engineer: «поставь таймер анализа»).
  const took=ms=>{const t=Math.round(ms/1000),m=Math.floor(t/60);return(m?m+" мин ":"")+(t%60)+" с"};
  // Step 1 for every stored PDF of the object (or the given ones) as one set of sheets. resume: the last analysis was
@@ -457,16 +459,30 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   if(!files.length)throw Error("Нет PDF для анализа. Загрузите чертежи и укажите их тип.");
   const started=Date.now(),pages=kept?[...(kept.pages||[])]:[],sources=kept?(kept.source?.documents||[]).map(x=>({...x})):[],failed=kept?[...(kept.failed||[])]:[];
   // (what this run read: the project base gets it once; the files read in full before the stop are not read again)
-  const fresh=[],touched=[];let stopped=null;
+  const fresh=[],touched=[];let stopped=null,ocrAdded=0,ocrHad=0;
+  // Several files read at once, each in its own worker (the engineer 02.12.2026: «ускорить … не ломая качество»): the
+  // reading of a file does not depend on the others; the results are taken in the order of the files as before, so the
+  // sheets are numbered the same. A stop ends every worker; a file read ahead of the stopped one is read again on «Продолжить».
+  const todo=(i,file)=>{const had=sources.findIndex(x=>String(x.documentId)===String(file.id));return!(had>=0&&!sources[had].partial||failed.some(f=>String(f.documentId)===String(file.id)))};
+  const ahead=new Map(),AT_ONCE=scanAtOnce();
+  const startScan=(i,file)=>{
+   const read=new Set(pages.filter(p=>String(p.documentId)===String(file.id)).map(p=>Number(p.pdfPage)));
+   onProgress({objectId:oid,step:"analyze",file:i+1,files:files.length,name:file.name,since:started});
+   ahead.set(i,drafts.scan(oid,file.id,point=>onProgress({objectId:oid,step:"analyze",file:i+1,files:files.length,name:file.name,since:started,page:point.page,total:point.total,ocr:point.ocr===true,
+    ...(point.paused?{paused:true,done:read.size+point.done}:{})}),[...(file.excluded||[]),...read],gate).then(result=>({result}),error=>({error})))
+  };
+  const fill=from=>{if(gate.state==="stop")return;let n=[...ahead.keys()].filter(k=>k>=from).length;for(let j=from;j<files.length&&n<AT_ONCE;j++)if(!ahead.has(j)&&todo(j,files[j])){startScan(j,files[j]);n++}};
   for(const [i,file] of files.entries()){
    const had=sources.findIndex(x=>String(x.documentId)===String(file.id));
-   if(had>=0&&!sources[had].partial||failed.some(f=>String(f.documentId)===String(file.id)))continue;
-   if(!(await gate.wait())){stopped={file:i+1,files:files.length,name:file.name};break}
-   onProgress({objectId:oid,step:"analyze",file:i+1,files:files.length,name:file.name,since:started});
-   const read=new Set(pages.filter(p=>String(p.documentId)===String(file.id)).map(p=>Number(p.pdfPage)));
+   if(!todo(i,file))continue;
+   // (a file already being read ahead is taken as its worker ends it — at a stop with the sheets it read)
+   if(!ahead.has(i)&&!(await gate.wait())){stopped={file:i+1,files:files.length,name:file.name};break}
+   fill(i);
    try{
-    const result=await drafts.scan(oid,file.id,point=>onProgress({objectId:oid,step:"analyze",file:i+1,files:files.length,name:file.name,since:started,page:point.page,total:point.total,ocr:point.ocr===true,
-     ...(point.paused?{paused:true,done:read.size+point.done}:{})}),[...(file.excluded||[]),...read],gate);
+    const got=await ahead.get(i);ahead.delete(i);fill(i+1);
+    if(got.error)throw got.error;
+    const result=got.result;
+    if(result.ocr){ocrAdded+=result.ocr.added||0;ocrHad+=result.ocr.had||0}
     const type=isKmd(file.kind)?"КМД":file.kind;
     // Sheets are numbered through the whole set; the PDF page is kept for rendering.
     const own=result.pages.map((p,k)=>({...p,page:pages.length+k+1,pdfPage:p.page,documentId:file.id,sourceName:file.name,docType:type}));
@@ -485,6 +501,8 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
     if(result.stopped){stopped={file:i+1,files:files.length,name:file.name,sheets:mine.length};break}
    }catch(error){failed.push({documentId:file.id,name:file.name,error:String(error.message||error)})}
   }
+  // (the files read ahead of a stop: their workers have ended with the stop, what they read is dropped)
+  for(const p of ahead.values())p.catch?.(()=>{});ahead.clear();
   // (the КМД sheets nothing told: as most sheets of the set; the scheme counts of their files again)
   if(pages.some(p=>p.docTypeBy==="default")){
    kmdSetTypes(pages.filter(p=>p.docTypeBy));
@@ -495,7 +513,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   const types={};for(const x of sources)types[x.type]=(types[x.type]||0)+1;
   const kmdSheets=pages.filter(p=>p.docTypeBy),kmdAsm=kmdSheets.filter(p=>p.docType===KMD_ASSEMBLY).length;
   const text="Анализ PDF"+(kept?" (продолжение после остановки, прочитано листов "+fresh.length+")":"")+": файлов "+sources.length+" ("+Object.entries(types).map(([k,v])=>k+" — "+v).join(", ")+"), листов "+pages.length+
-   (kmdSheets.length?" (КМД: монтажных "+(kmdSheets.length-kmdAsm)+", сборочных "+kmdAsm+" — определено по листам)":"")+", схем "+sources.reduce((n,x)=>n+x.schemes,0)+(skippedFiles?", не анализировались "+skippedFiles:"")+(failed.length?", не разобрано "+failed.length:"")+" · "+took(Date.now()-started)+
+   (kmdSheets.length?" (КМД: монтажных "+(kmdSheets.length-kmdAsm)+", сборочных "+kmdAsm+" — определено по листам)":"")+", схем "+sources.reduce((n,x)=>n+x.schemes,0)+(skippedFiles?", не анализировались "+skippedFiles:"")+(failed.length?", не разобрано "+failed.length:"")+(ocrHad||ocrAdded?", распознанное OCR: готовых кусков "+ocrHad+", прочитано заново "+ocrAdded:"")+" · "+took(Date.now()-started)+
    (stopped?" · остановлен инженером на файле "+stopped.file+" из "+stopped.files+" («"+stopped.name+"»), прочитанное сохранено — можно продолжить":"");
   // (stopped: the files of the run, to continue with the same ones; a continued analysis asks Claude anew)
   const halt=stopped?{at:new Date().toISOString(),...stopped,documents:files.map(d=>d.id)}:null;

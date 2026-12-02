@@ -57,7 +57,8 @@ function registerAll({ipcMain,getUserDataPath,safeStorage,netFetch,dialog:native
  const raster=createPdfRenderer({database,documents});
  const knowledge=createKnowledge({getUserDataPath});
  // The abbreviations learned from Claude's processing are written out on every sheet before it is read.
- const drafts=createSchemeDrafts({database,documents,aliases:()=>knowledge.aliases()});
+ // (the readings of OCR of each drawing file remembered on this computer and on the server: src/ai-ocr-memory.js)
+ const drafts=createSchemeDrafts({database,documents,aliases:()=>knowledge.aliases(),ocrMemory:require("./ai-ocr-memory").createOcrMemory({database,getUserDataPath})});
  const base=createKnowledgeBase({getUserDataPath});
  // The engineer's own structure types join the catalog before anything is read or sent to Claude.
  try{knowledge.list()}catch(error){console.warn("IR Project: engineer's types not loaded",error)}

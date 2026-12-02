@@ -22,7 +22,7 @@ const SKIP_SECTIONS=new Set(["scheme-snapshots","trash"]);
 const SECTION_NAMES={scheme:"Монтажная схема",marks:"Ведомость марок",fasteners:"Ведомость метизов",reports:"Ежедневные отчёты",
  "extra-works":"Доп. работы","work-types":"Виды работ",deliveries:"Поставки",schedule:"График работ",photos:"Фотографии объекта",
  "acted-days":"Актированные дни",penalties:"Штрафы",finance:"Финансы",letters:"Исходящие письма","executive-docs":"Исполнительная документация",
- "ai-documents":"Чертежи (ИИ-распознавание)"};
+ "ai-documents":"Чертежи (ИИ-распознавание)","ai-ocr-cache":"Распознанное OCR чертежей"};
 const sectionName=k=>SECTION_NAMES[k]||k;
 // срок пачки: свой (info.keep_days, до 90) или общий 7 дней
 const keepMs=b=>{let d=0;try{d=Number(JSON.parse(b.info_json||"{}").keep_days)||0}catch{d=0}return(d>0?Math.min(d,90):KEEP_DAYS)*864e5};
