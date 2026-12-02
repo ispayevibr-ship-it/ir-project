@@ -128,3 +128,10 @@ html body #app :is(.acted-head,.penalties-head,.deliveries-head,.reports-titleba
 .schedule-row .schedule-code1{font-weight:800;color:#18364b}.schedule-row .schedule-code2{display:block;margin-top:2px;color:#5d7282;font-size:10.5px;font-weight:400}
 .schedule-pick{min-width:min(460px,88vw)}.schedule-pick-all{display:flex;gap:8px;margin:0 0 8px}.schedule-pick-all button{padding:5px 10px;border:1px solid #d8e0e7;border-radius:7px;background:#fff;color:#526170;font-size:11px}.schedule-pick-list{max-height:52vh;overflow:auto;display:grid;gap:10px}.schedule-pick fieldset{margin:0;padding:6px 10px 8px;border:1px solid #e0e7ec;border-radius:8px}.schedule-pick legend{padding:0 4px;font-weight:700}.schedule-pick label{display:flex;align-items:flex-start;gap:8px;padding:4px 0;font-size:12px;cursor:pointer}.schedule-pick label input{margin-top:2px}.schedule-pick label b{font-weight:800}
 .schedule-dialog .schedule-pick input[type=checkbox]{width:16px!important;height:16px!important;min-height:0!important;padding:0!important;margin:1px 0 0!important;flex:none;border:0;box-shadow:none;background:none}.schedule-dialog .schedule-pick label{flex-direction:row!important;display:flex!important;font-weight:500;color:inherit}.schedule-dialog .schedule-pick legend label{font-weight:700}.schedule-pick .actions{margin-top:12px}
+/* График работ: колонки строк в связке ровно под шапкой, анализ — под видом работы, исполнитель строкой (инженер 02.12.2026 «расставь удобнее») */
+.schedule-chain>.schedule-row{padding-left:2px;padding-right:5px}
+.schedule-analysis,.schedule-row-comment{margin:0 16px 12px 76px}
+.schedule-chain>.schedule-analysis,.schedule-chain>.schedule-row+.schedule-row-comment,.schedule-chain>.schedule-row-comment{margin:0 5px 12px 62px}
+.schedule-row .schedule-ext-badge{margin-top:2px;padding:0;border:0;border-radius:0;background:none;gap:5px;font-size:10.5px}
+.schedule-row .schedule-ext-badge svg{width:13px;height:13px}
+.schedule-row .schedule-ext-badge span{display:block;font-size:10.5px;font-weight:600;color:#8a5a1c}
