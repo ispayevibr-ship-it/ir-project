@@ -241,10 +241,10 @@
 .cv2{background:#15191e;color:#fff}
 .cv2 .bgp{position:absolute;inset:0;background:#2a3038 center/cover no-repeat}
 .cv2 .bgp.np{background:#0f1317}.cv2 .bgp.np img{position:absolute;left:30%;width:70%;bottom:14%;filter:invert(1);mix-blend-mode:screen;opacity:.4}
-.cv2 .sh{position:absolute;inset:0;background:linear-gradient(90deg,rgba(12,15,18,.68) 0,rgba(12,15,18,.42) 32%,rgba(12,15,18,.08) 55%,rgba(12,15,18,0) 100%),radial-gradient(ellipse 34% 40% at 76% 42%,rgba(12,15,18,.28),rgba(12,15,18,0))}
-.cv2 .bar{position:absolute;left:0;right:0;top:0;height:34mm;background:#f4f1ea;display:flex;align-items:center;justify-content:space-between;padding:0 16mm;border-bottom:1.2mm solid #d29a00}
-.cv2 .bar img{max-height:24mm;max-width:90mm;display:block;mix-blend-mode:multiply}.cv2 .bar>b{color:#1d2228;font-size:18pt;font-weight:900}
-.cv2 .bar .ct{color:#1d2228;font-size:8pt;font-weight:700;letter-spacing:.14em;text-transform:uppercase}.cv2 .bar .ct span{color:#a87b00;margin-right:2mm}
+.cv2 .sh{position:absolute;inset:0;background:linear-gradient(180deg,rgba(12,15,18,.35) 0,rgba(12,15,18,0) 22%),linear-gradient(90deg,rgba(12,15,18,.68) 0,rgba(12,15,18,.42) 32%,rgba(12,15,18,.08) 55%,rgba(12,15,18,0) 100%),radial-gradient(ellipse 34% 40% at 76% 42%,rgba(12,15,18,.28),rgba(12,15,18,0))}
+.cv2 .bar{position:absolute;left:0;top:0;background:#fff;padding:5mm 9mm 5mm 14mm;border-radius:0 0 4mm 0;border-bottom:1.2mm solid #d29a00;box-shadow:0 1.5mm 5mm rgba(0,0,0,.3)}
+.cv2 .bar img{max-height:22mm;max-width:80mm;display:block;mix-blend-mode:multiply}.cv2 .bar>b{display:block;color:#1d2228;font-size:16pt;font-weight:900;padding:4mm 0}
+.cv2 .ct{position:absolute;right:16mm;top:12mm;color:#ece8df;font-size:8.5pt;font-weight:700;letter-spacing:.16em;text-transform:uppercase;text-shadow:0 .4mm 2mm rgba(0,0,0,.7)}.cv2 .ct span{color:#d29a00;margin-right:2mm}
 .cv2 .in{position:absolute;left:16mm;top:70mm;width:130mm}
 .cv2 .ln{width:22mm;height:1.2mm;background:#d29a00;margin:0 0 7mm}
 .cv2 h1{margin:0;font:600 31pt/1.05 Oswald,Montserrat,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#ece8df;text-shadow:0 .5mm 3mm rgba(0,0,0,.55)}.cv2 h1 b{display:block;color:#d29a00;font-weight:600}
@@ -539,7 +539,7 @@
  const clientList=(objects,co)=>{const seen=new Set(),out=[];for(const t of parties(objects)){const k=String(t).toLowerCase().replace(/ё/g,"е").replace(/[«»"“”'\s.,-]|^(тоо|ао|ип)/g,"");if(t&&!seen.has(k)){seen.add(k);out.push(t)}}return out};
  // обложка журнала (инженер 02.12.2026, вариант «В»: «не такие яркие цвета для текстов, сделай как в буклетах»,
  // «вставь карту нашу как-нибудь поверх картинки красиво», «города на карте пропиши и сделай снизу еще, логотип меньше»):
- // сверху светлая полоса с логотипом в его цветах и сайтом, фото объекта на весь лист (своё — «Фото обложки» в окне
+ // логотип в его цветах на белой плашке в углу, остальное — фото (инженер «здесь можно только логотип сделать фон цветом остальное картинку оставить»), сайт справа сверху, фото объекта на весь лист (своё — «Фото обложки» в окне
  // «Журнал», иначе фото фирмы), слева заголовок (последнее слово золотом) и слоган, справа поверх фото карта Казахстана
  // с городами объектов фирмы, снизу тёмная полоса с итогами фирмы — годы, объекты, тонны, м² сэндвича и профнастила, тонны оборудования (инженер 02.12.2026 «вместо 6 городов профлист объем», «и еще оборудования добавь»)
  function coverMap(groups){const f=v=>v.toFixed(1),hit=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
@@ -556,7 +556,7 @@
    ...(by.get("pn")>0?[[fmtK(by.get("pn"),"м²")+" м²","профнастила"]]:[]),...(by.get("eq")>0?[[fmtK(by.get("eq"),"т")+" т","оборудования"]]:[])];
   const h1=String(co.title||"").length>48?" xs":String(co.title||"").length>38?" s":"";
   return`<section class="page cv2${groups.length?"":" nm"}">${ph?`<div class="bgp"${bg(ph)}></div>`:`<div class="bgp np">${fr?`<img src="${fr}" alt="">`:""}</div>`}<div class="sh"></div>
-  <div class="bar">${logo?`<img src="${esc(logo)}" alt="">`:`<b>${esc(co.name)}</b>`}${co.site?`<div class="ct"><span>●</span>${esc(co.site)}</div>`:""}</div>
+  <div class="bar">${logo?`<img src="${esc(logo)}" alt="">`:`<b>${esc(co.name)}</b>`}</div>${co.site?`<div class="ct"><span>●</span>${esc(co.site)}</div>`:""}
   <div class="in"><div class="ln"></div><h1 class="${h1.trim()}">${esc(t.join(" "))}${last?`<b>${esc(last)}</b>`:""}</h1><div class="sl">${esc(co.slogan[0])}<br>${esc(String(co.slogan[1]||"").replace(/\.$/,""))}</div></div>
   ${groups.length?`<div class="mp">${coverMap(groups)}<div class="cap"><b>География работ</b>Республика Казахстан</div></div>`:""}
   <div class="bot${st.length>5?" n6":""}">${st.map(([b,s])=>`<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join("<i></i>")}</div></section>`}
