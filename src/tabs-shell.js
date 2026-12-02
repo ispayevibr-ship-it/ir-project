@@ -570,7 +570,9 @@
   const dirty=[...frames.values()].filter(tab=>tab.dirty);
   for(const tab of dirty){
    for(const form of [...(tab.dirtyForms||[])]){
-    try{if(!form.isConnected){tab.dirtyForms.delete(form);continue}
+    // форма закрытого окна (<dialog> без open) — не черновик: её отправка запускала бы действие окна — у «Финансов»
+    // выгрузку отчёта перед перезапуском на обновление (инженер 02.12.2026)
+    try{const dl=form.closest("dialog");if(!form.isConnected||dl&&!dl.open||form.matches("[data-view-form]")){tab.dirtyForms.delete(form);continue}
      if(form.checkValidity&&!form.checkValidity())continue;
      if(form.requestSubmit)form.requestSubmit();else form.dispatchEvent(new (form.ownerDocument.defaultView.Event)("submit",{bubbles:true,cancelable:true}))}catch{}
    }
