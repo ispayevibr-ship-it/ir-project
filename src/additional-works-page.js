@@ -10,7 +10,7 @@ window.irAdditionalWorksPage=async function(objectId,route={}){
  const legacyId=(rid,index)=>"EW-"+String(rid)+"-"+String(index+1);
  const listRoute="/objects/object/"+encodeURIComponent(oid)+"/extra-works";
  const itemRoute=id=>listRoute+"/"+encodeURIComponent(id);
- const canEdit=()=>window.irAccess?window.irAccess.canEdit("reports"):false;
+ const canEdit=()=>window.irAccess?window.irAccess.canEdit("extra-works"):false;
  const safeAct=act=>act&&typeof act==="object"&&typeof act.path==="string"&&act.path?{path:act.path,name:String(act.name||"Подписанный акт")}:null;
  const sections=await Promise.all([irProject.data.objects.get(oid),reportsApi.list()]);
  let [object,reportRows]=sections;

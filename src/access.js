@@ -11,8 +11,9 @@ window.irAccess=(()=>{
  // Права роли с сервера (Панель администратора → «Роли и права», src/server-account.js): у каждого раздела
  // «edit» / «view» / «none» и действия create / delete / export. Без входа на сервер — как раньше (профиль компьютера).
  // Разделы окон → разделы прав: доп. работы — с отчётами, метизы — с ведомостью марок, ИИ — со схемой.
- const GROUP={"extra-works":"reports",fasteners:"marks","ai-recognition":"scheme","ai-scheme-draft":"scheme"};
- const OLD={"executive-docs":"reports",letters:"reports"};
+ const GROUP={"ai-recognition":"scheme","ai-scheme-draft":"scheme"};
+ // свои права с 02.12.2026; роль, где их ещё нет, — по родительскому разделу
+ const OLD={"executive-docs":"reports",letters:"reports","extra-works":"reports",fasteners:"marks",contracts:"work-types",workers:"reports"};
  function perms(){try{const p=JSON.parse(localStorage.getItem("ir-role-perms")||"null");return p&&typeof p==="object"&&p.sections?p:null}catch{return null}}
  function setPerms(p){try{if(p&&p.sections)localStorage.setItem("ir-role-perms",JSON.stringify(p));else localStorage.removeItem("ir-role-perms")}catch{}}
  const levelOf=(p,section)=>{const k=GROUP[section]||section;return p.sections[k]||(OLD[k]&&p.sections[OLD[k]])||"view"};

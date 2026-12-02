@@ -31,6 +31,12 @@ const SECTIONS=[
  {key:"acted-days",name:"Актированные дни",keys:["acted-days"]},
  {key:"penalties",name:"Штрафы",keys:["penalties"]},
  {key:"finance",name:"Финансы",keys:["finance"]},
+ // разделы меню объекта, у которых раньше не было своего права (инженер 02.12.2026 «разделы не обновляешь»): пока
+ // роль их не задала — право родительского раздела; данные синхронизируются с ним (keys пустые)
+ {key:"extra-works",name:"Дополнительные работы",keys:[],parent:"reports"},
+ {key:"fasteners",name:"Ведомость метизов",keys:[],parent:"marks"},
+ {key:"contracts",name:"Договоры",keys:[],parent:"work-types"},
+ {key:"workers",name:"Работники",keys:[],parent:"reports",levels:["view","none"]},
 ];
 const EMAIL=/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
 
@@ -66,7 +72,7 @@ function normalizeRoles(cfg){
  const clean=(r,base)=>{
   const name=String(r?.name??base?.name??"").replace(/\s+/g," ").trim().slice(0,60)||base?.name||"Роль";
   const sections={},actions={};
-  for(const s of SECTIONS){const v=r?.sections?.[s.key];sections[s.key]=ROLE_LEVELS.includes(v)?v:(base?.sections?.[s.key]||"view")}
+  for(const s of SECTIONS){const v=r?.sections?.[s.key],pv=s.parent?r?.sections?.[s.parent]:"";let lv=ROLE_LEVELS.includes(v)?v:ROLE_LEVELS.includes(pv)?pv:(base?.sections?.[s.key]||"view");if(s.levels&&!s.levels.includes(lv))lv=s.levels[0];sections[s.key]=lv}
   for(const a of ROLE_ACTIONS){const v=r?.actions?.[a.key];actions[a.key]=typeof v==="boolean"?v:Boolean(base?.actions?.[a.key])}
   return{name,sections,actions}
  };
@@ -253,7 +259,7 @@ function createServerAccount({getUserDataPath,safeStorage,fetch,mail,objects,app
  function info(){
   const d=load();
   return{server:server(),signedIn:Boolean(d.token&&d.user),user:d.user||null,lastEmail:d.lastEmail||d.user?.email||"",
-   checkedAt:d.checkedAt||"",adminTrusted:isAdmin(),roles:Object.fromEntries(roleConfig().roles.map(r=>[r.id,r.name])),roleList:roleConfig().roles.map(r=>({id:r.id,name:r.name,level:r.level})),sections:SECTIONS.map(({key,name})=>({key,name})),mailReady:Boolean(mail?.info?.().ready)}
+   checkedAt:d.checkedAt||"",adminTrusted:isAdmin(),roles:Object.fromEntries(roleConfig().roles.map(r=>[r.id,r.name])),roleList:roleConfig().roles.map(r=>({id:r.id,name:r.name,level:r.level})),sections:SECTIONS.map(({key,name,levels})=>({key,name,levels})),mailReady:Boolean(mail?.info?.().ready)}
  }
  async function login({email,password}={}){
   const identity=String(email||"").trim().toLowerCase();
@@ -343,7 +349,7 @@ function createServerAccount({getUserDataPath,safeStorage,fetch,mail,objects,app
  async function rolesGet(){
   requireAdmin();await pullRoles().catch(()=>{});
   const cfg=roleConfig();
-  return{roles:cfg.roles,sections:SECTIONS.map(({key,name})=>({key,name})),actions:ROLE_ACTIONS,
+  return{roles:cfg.roles,sections:SECTIONS.map(({key,name,levels})=>({key,name,levels})),actions:ROLE_ACTIONS,
    counts:Object.fromEntries(cfg.roles.map(r=>[r.id,0]))}
  }
  // Сохранить роли; у людей с изменённой ролью уровень на сервере ставится по новым правам.

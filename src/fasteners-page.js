@@ -11,7 +11,7 @@
  const fmt=(v,dp=0)=>v==null||!Number.isFinite(v)?"—":Number(v).toLocaleString("ru-RU",{minimumFractionDigits:dp,maximumFractionDigits:dp});
  const kg=v=>v==null?"—":fmt(v,v<10?3:v<1000?1:0);
  const g=v=>v==null?"—":v<1?fmt(v*1000,1)+" г":fmt(v,3)+" кг";
- const canEdit=()=>window.irAccess?window.irAccess.canEdit("marks"):false;
+ const canEdit=()=>window.irAccess?window.irAccess.canEdit("fasteners"):false;
  const sizeText=r=>(r.d?(r.item==="washer"?"":"М")+String(r.d).replace(".",",")+(r.item==="washer"?" мм":""):"")+(r.len?"×"+r.len:"");
  const itemText=r=>(F.ITEM_NAME[r.item]||r.item||"")+(r.high?" <small>высокопрочный</small>":"");
  const sumCard=(title,pcs,mass,cls="")=>`<div class="fst-card ${cls}"><small>${esc(title)}</small><b>${fmt(pcs)} шт.</b><span>${kg(mass)} кг</span></div>`;
