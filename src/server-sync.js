@@ -93,7 +93,7 @@ CREATE INDEX IF NOT EXISTS idx_sync_outbox_row ON sync_outbox(tbl,rid);
 CREATE TABLE IF NOT EXISTS sync_map(tbl TEXT NOT NULL,rid INTEGER NOT NULL,sid TEXT NOT NULL,version INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(tbl,rid));
 CREATE TABLE IF NOT EXISTS sync_files(rel TEXT PRIMARY KEY,state TEXT NOT NULL,object_rid INTEGER,section_key TEXT,tries INTEGER NOT NULL DEFAULT 0,at TEXT DEFAULT CURRENT_TIMESTAMP);`;
 
-function createServerSync({dbFile,account,getUserDataPath,DatabaseSync=require("node:sqlite").DatabaseSync,timers=true,now=()=>Date.now(),onCompany=null}){
+function createServerSync({dbFile,account,getUserDataPath,DatabaseSync=require("node:sqlite").DatabaseSync,timers=true,now=()=>Date.now(),onCompany=null,onCompanyData=null}){
  let db=null;
  const open=()=>{if(!db){db=new DatabaseSync(dbFile());db.exec("PRAGMA busy_timeout=8000");db.exec("PRAGMA foreign_keys=OFF");db.exec(SCHEMA);upgradeTriggers()}return db};
  function upgradeTriggers(){try{
@@ -504,11 +504,37 @@ function createServerSync({dbFile,account,getUserDataPath,DatabaseSync=require("
   }
   return""
  }
+ // ---- общие данные компании (02.12.2026): налоговый режим и ставки, работники с удостоверениями ----
+ // Лежат в company-data.json компьютера (src/company-data.js). Как карточка компании: администратор отдаёт на сервер
+ // (meta, ключи company_tax / company_workers), остальные берут; сумма последнего отданного или взятого — в state.
+ const DATA_KEYS=[["tax","company_tax",3],["workers","company_workers",4]];
+ let cdata=null;
+ const companyData=()=>cdata||(cdata=require("./company-data").createCompanyData({getUserDataPath:userBase}));
+ const dataSum=v=>require("node:crypto").createHash("sha1").update(JSON.stringify(v??null)).digest("hex");
+ async function dataExchange(){
+  if(!userBase()||!account.info().signedIn)return"";
+  const admin=account.info().user?.role==="admin",cd=companyData();let changed=false;
+  for(const[key,mkey,rid]of DATA_KEYS){
+   const r=await account.api(`/api/collections/meta/records?perPage=1&filter=${encodeURIComponent(`key="${mkey}"`)}`);
+   const it=r?.items?.[0]||null,srv=it&&it.row&&typeof it.row==="object"&&!it.deleted?it.row:null;
+   const last=getState("data_sum_"+key),here=cd.get(key),hereSum=dataSum(here);
+   if(admin&&here&&hereSum!==last&&(last||!srv)){
+    const row={value:here};
+    if(it)await account.api(`/api/collections/meta/records/${it.id}`,{method:"PATCH",body:{row,deleted:false}});
+    else await account.api("/api/collections/meta/records",{method:"POST",body:{rid,key:mkey,row,device:Number(getState("range"))||0}});
+    setState("data_sum_"+key,hereSum);continue
+   }
+   if(srv){const v=srv.value??null,s=dataSum(v);if(s!==last){if(s!==hereSum){cd.set(key,v);changed=true}setState("data_sum_"+key,s)}}
+  }
+  if(changed)try{onCompanyData?.()}catch{}
+  return changed?"taken":""
+ }
  let lastCompany=0;
  function companyTick(force){
   if(!force&&now()-lastCompany<60e3)return;
   lastCompany=now();
-  serial(companyExchange).catch(e=>{status.companyError=String(e?.message||e)})
+  serial(companyExchange).catch(e=>{status.companyError=String(e?.message||e)});
+  serial(dataExchange).catch(e=>{status.companyDataError=String(e?.message||e)})
  }
 
  // ---- the loop ----

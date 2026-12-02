@@ -1,4 +1,59 @@
 "use strict";
+// Общие данные компании (02.12.2026): налоговый режим и ставки, работники с удостоверениями — в company-data.json
+// компьютера (src/company-data.js), на сервер их отдаёт администратор (src/server-sync.js). Окна читают через канал.
+window.irCompanyData=(()=>{
+ const call=m=>window.irProject?.ai?.invoke?irProject.ai.invoke("ai-settings:company-data",m).catch(e=>{if(/no handler/i.test(String(e?.message||e)))throw Error("Закройте и снова откройте программу — после обновления");throw e}):Promise.reject(Error("Нет связи с программой"));
+ const cache={};
+ async function get(key,fresh){if(!fresh&&key in cache)return cache[key];const r=await call({op:"get",key});cache[key]=r?.value??null;return cache[key]}
+ async function set(key,value){const r=await call({op:"set",key,value});cache[key]=r?.value??null;try{localStorage.setItem("ir-company-data-updated",String(Date.now()))}catch{}window.dispatchEvent(new Event("ir-company-data-changed"));return cache[key]}
+ window.addEventListener?.("storage",e=>{if(e.key==="ir-company-data-updated"){for(const k in cache)delete cache[k];window.dispatchEvent(new Event("ir-company-data-changed"))}});
+ return{get,set}
+})();
+// Налоги (просьба инженера 02.12.2026 «подсчет налогов делай автоматически»; режим — «ОУР с НДС»). Ставки по
+// Налоговому кодексу РК 2026 года; меняются в «Профиль компании → Налоги». Расчёт: НДС с закрытых АВР и накладных
+// минус НДС в расходах; с зарплаты — ОПВ, ВОСМС, ИПН (удерживаются из начисленного), ОПВР, СО, ООСМС, соцналог
+// (сверху, за счёт работодателя); КПН с прибыли; упрощённая декларация — процент с дохода без КПН и НДС.
+window.irFinanceTax=(()=>{
+ const REGIMES={our_vat:"Общеустановленный режим, плательщик НДС",our:"Общеустановленный режим, без НДС",simple:"Упрощённая декларация"};
+ const DEFAULTS={regime:"our_vat",prices_with_vat:true,vat:16,cit:20,simple:4,ipn:10,ipn_high:15,ipn_year_mrp:8500,deduction_mrp:30,opv:10,vosms:2,opvr:3.5,so:5,oosms:3,sn:6,mrp:4325,mzp:85000,opv_cap_mzp:50,vosms_cap_mzp:20,oosms_cap_mzp:40,so_min_mzp:1,so_max_mzp:7};
+ const FIELDS=[["vat","НДС, %"],["cit","КПН, %"],["simple","Упрощённая декларация, % с дохода"],["ipn","ИПН, %"],["ipn_high","ИПН свыше порога, %"],["ipn_year_mrp","Порог ИПН в год, МРП"],["deduction_mrp","Вычет ИПН в месяц, МРП"],["opv","ОПВ работника, %"],["vosms","ВОСМС работника, %"],["opvr","ОПВР работодателя, %"],["so","Соц. отчисления (СО), %"],["oosms","ООСМС работодателя, %"],["sn","Социальный налог, %"],["mrp","МРП, тг"],["mzp","МЗП, тг"]];
+ const n=v=>{const x=Number(String(v??"").replace(/\s/g,"").replace(",","."));return Number.isFinite(x)?x:0};
+ const norm=t=>{const o={...DEFAULTS,...(t&&typeof t==="object"?t:{})};for(const k in DEFAULTS)if(typeof DEFAULTS[k]==="number")o[k]=n(o[k]);if(!REGIMES[o.regime])o.regime=DEFAULTS.regime;o.prices_with_vat=o.prices_with_vat!==false;return o};
+ async function load(){try{return norm(await window.irCompanyData.get("tax"))}catch{return norm(null)}}
+ const vatOn=t=>t.regime==="our_vat";
+ // НДС внутри суммы (сумма с НДС) или сверху (сумма без НДС)
+ const vatIn=(amount,t,withVat=true)=>vatOn(t)&&withVat?amount*t.vat/(100+t.vat):0;
+ // зарплата за месяц одного работника: начислено → удержания, на руки, налоги работодателя
+ function salary(gross,t){
+  const g=Math.max(0,n(gross)),mzp=t.mzp,mrp=t.mrp,p=x=>x/100;
+  const opv=Math.min(g,t.opv_cap_mzp*mzp)*p(t.opv),vosms=Math.min(g,t.vosms_cap_mzp*mzp)*p(t.vosms);
+  const base=Math.max(0,g-opv-vosms-t.deduction_mrp*mrp),thr=t.ipn_year_mrp*mrp/12;
+  const ipn=Math.min(base,thr)*p(t.ipn)+Math.max(0,base-thr)*p(t.ipn_high);
+  const opvr=Math.min(g,t.opv_cap_mzp*mzp)*p(t.opvr),so=g>0?Math.min(Math.max(g-opv,t.so_min_mzp*mzp),t.so_max_mzp*mzp)*p(t.so):0;
+  const oosms=Math.min(g,t.oosms_cap_mzp*mzp)*p(t.oosms),sn=t.regime==="simple"?0:Math.max(0,g-opv-vosms)*p(t.sn);
+  const held=opv+vosms+ipn,employer=opvr+so+oosms+sn;
+  return{gross:g,opv,vosms,ipn,held,net:g-held,opvr,so,oosms,sn,employer,cost:g+employer}
+ }
+ // итог объекта: docs — закрывающие документы [{date,amount}], exps — расходы [{month,category,amount,with_vat,worker}]
+ function totals(docs,exps,t){
+  const months={},m=k=>months[k]||(months[k]={month:k,revenue:0,vat_out:0,expenses:0,vat_in:0,salary:0,held:0,employer:0,by:{}});
+  for(const d of docs){const k=String(d.date||"").slice(0,7)||"—",r=m(k),a=n(d.amount);const v=vatOn(t)?(t.prices_with_vat?a*t.vat/(100+t.vat):a*t.vat/100):0;r.revenue+=t.prices_with_vat||!vatOn(t)?a:a+v;r.vat_out+=v}
+  const pay={};
+  for(const e of exps){const k=String(e.month||"").slice(0,7)||"—",r=m(k),a=n(e.amount);r.by[e.category]=(r.by[e.category]||0)+a;
+   if(e.category==="salary"){const w=k+"|"+(e.worker_id||e.worker||e.id);pay[w]=(pay[w]||0)+a;r.salary+=a}
+   else{const v=vatIn(a,t,e.with_vat);r.expenses+=a;r.vat_in+=v}}
+  for(const w in pay){const s=salary(pay[w],t),r=m(w.split("|")[0]);r.held+=s.held;r.employer+=s.employer}
+  const list=Object.values(months).sort((a,b)=>a.month.localeCompare(b.month));
+  const sum=k=>list.reduce((s,r)=>s+r[k],0);
+  const revenue=sum("revenue"),vat_out=sum("vat_out"),vat_in=sum("vat_in"),expenses=sum("expenses"),sal=sum("salary"),held=sum("held"),employer=sum("employer");
+  const netRevenue=revenue-vat_out,netExp=expenses-vat_in,vat_pay=Math.max(0,vat_out-vat_in);
+  const before=netRevenue-netExp-sal-employer;
+  const income_tax=t.regime==="simple"?netRevenue*t.simple/100:Math.max(0,before)*t.cit/100;
+  for(const r of list){r.vat_pay=r.vat_out-r.vat_in}
+  return{months:list,revenue,vat_out,vat_in,vat_pay,expenses,salary:sal,held,employer,netRevenue,before,income_tax,profit:before-income_tax,taxes:vat_pay+held+employer+income_tax,spent:expenses+sal+employer}
+ }
+ return{REGIMES,DEFAULTS,FIELDS,norm,load,salary,totals,vatOn}
+})();
 // Шифрование финансов (просьба инженера 02.12.2026 «финансы надо зашифровать чтобы при утечке базы ничего не понятно
 // было»): строка раздела «finance» в базе и на сервере — record_type "finance_enc", пустое название и data {v,iv,ct}:
 // AES-256-GCM от {record_type,title,data}. Ключ — из пароля финансов (PBKDF2-SHA256, 600 000 повторов); пароль задаёт
@@ -79,6 +134,7 @@ window.irFinancePage=async function(objectId){
  if(!await fc.load())return lockScreen();
  let [rawRows,workRows,markRows]=await Promise.all([api.list().catch(()=>[]),wtApi.list().catch(()=>[]),marksApi.list().catch(()=>[])]);
  let financeRows=await fc.open(rawRows);
+ let tax=await window.irFinanceTax.load(),workersData=await window.irCompanyData.get("workers").catch(()=>null);
  const reload=async()=>{financeRows=await fc.open(await api.list().catch(()=>[]))};
  const save=async(id,payload)=>{const sealed=await fc.seal(payload);if(id)await api.update(id,sealed);else await api.create(sealed)};
  // проверка пароля в этом объекте и старые открытые строки — в шифр (только у кого право изменять)
@@ -90,6 +146,60 @@ window.irFinancePage=async function(objectId){
  const finance=()=>financeRows.map(rec);
  const rateRows=()=>finance().filter(x=>x.record_type==="finance_rate");
  const documents=()=>finance().filter(x=>x.record_type==="finance_document").sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))||Number(b.id)-Number(a.id));
+ // ---- Расходы и налоги (просьба инженера 02.12.2026: зарплаты по месяцам, субподрядчики, техника и крановщики…) ----
+ const CATS={salary:"Зарплата",subcontract:"Субподрядчики",equipment:"Техника и крановщики",materials:"Материалы и расходники",travel:"Командировочные",transport:"Доставка и транспорт",rent:"Аренда",fuel:"ГСМ",ppe:"СИЗ и спецодежда",other:"Прочие"};
+ const WHO={salary:"Работник",subcontract:"Организация",equipment:"Техника",materials:"Поставщик",travel:"Кому",transport:"Перевозчик",rent:"Что арендовано",fuel:"Поставщик",ppe:"Поставщик",other:"Кому / за что"};
+ const MONTHS=["январь","февраль","март","апрель","май","июнь","июль","август","сентябрь","октябрь","ноябрь","декабрь"];
+ const monthText=k=>{const m=/^(\d{4})-(\d{2})$/.exec(String(k||""));return m?MONTHS[Number(m[2])-1]+" "+m[1]:"—"};
+ const expenses=()=>finance().filter(x=>x.record_type==="finance_expense").map(x=>({...x,month:x.category==="salary"?String(x.month||"").slice(0,7):String(x.date||x.month||"").slice(0,7)})).sort((a,b)=>String(b.category==="salary"?b.month:b.date||"").localeCompare(String(a.category==="salary"?a.month:a.date||""))||Number(b.id)-Number(a.id));
+ let expFilter="all";
+ const T=window.irFinanceTax;
+ const calc=()=>T.totals(documents().map(d=>({date:d.date,amount:totalDoc(d)})),expenses(),tax);
+ const workerList=()=>Array.isArray(workersData?.list)?workersData.list:[];
+ function moneySummary(t){
+  const vat=T.vatOn(tax);
+  return`<div class="finance-summary finance-summary-2"><div><span>Расходы</span><b>${money(t.spent)}</b><small>Все статьи + налоги работодателя с зарплаты</small></div><div><span>Налоги к уплате</span><b>${money(t.taxes)}</b><small>${vat?"НДС, ":""}с зарплаты, ${tax.regime==="simple"?"упрощённая декларация":"КПН"}</small></div><div><span>Прибыль до ${tax.regime==="simple"?"налога":"КПН"}</span><b class="${t.before<0?"neg":""}">${money(t.before)}</b><small>Закрыто${vat?" без НДС":""} − расходы${vat?" без НДС":""} − зарплата</small></div><div><span>Чистая прибыль</span><b class="${t.profit<0?"neg":""}">${money(t.profit)}</b><small>После ${tax.regime==="simple"?"налога по упрощённой":"КПН "+fmt(tax.cit)+"%"}</small></div></div>`
+ }
+ function expensesTable(){
+  const all=expenses(),list=expFilter==="all"?all:all.filter(x=>x.category===expFilter),by={};for(const e of all)by[e.category]=(by[e.category]||0)+num(e.amount);
+  const chips=`<div class="finance-chips"><button type="button" data-exp-filter="all" class="${expFilter==="all"?"on":""}">Все · ${money(all.reduce((s,e)=>s+num(e.amount),0))}</button>${Object.keys(CATS).filter(k=>by[k]).map(k=>`<button type="button" data-exp-filter="${k}" class="${expFilter===k?"on":""}">${CATS[k]} · ${money(by[k])}</button>`).join("")}</div>`;
+  const rows=list.map(e=>{const sal=e.category==="salary",s=sal?T.salary(num(e.amount),tax):null,eq=e.category==="equipment";
+   const what=[esc(e.who||e.worker||"—"),eq&&e.operator?"крановщик: "+esc(e.operator):"",eq&&num(e.qty)?fmt(e.qty)+" ч × "+money(e.rate):"",e.note?esc(e.note):""].filter(Boolean);
+   return`<div class="finance-exp-row"><div><span>Дата</span><b>${sal?monthText(e.month):dmy(e.date)}</b></div><div><span>Статья</span><b>${CATS[e.category]||"Прочие"}</b></div><div><span>Кому / что</span><b>${what[0]}</b>${what.length>1?`<small>${what.slice(1).join(" · ")}</small>`:""}</div><div><span>Сумма</span><b>${money(e.amount)}</b>${sal?`<small>на руки ${money(s.net)} · работодатель +${money(s.employer)}</small>`:T.vatOn(tax)&&e.with_vat?`<small>в т.ч. НДС ${money(num(e.amount)*tax.vat/(100+tax.vat))}</small>`:""}</div>${canEdit()?`<div class="finance-doc-actions"><button type="button" data-exp-edit="${e.id}" title="Редактировать">✎</button><button type="button" class="danger" data-exp-delete="${e.id}" title="Удалить">×</button></div>`:"<div></div>"}</div>`}).join("");
+  return`<section class="finance-card finance-expenses"><div class="finance-card-head"><div><h2>Расходы</h2><p>Зарплата по месяцам, субподрядчики, техника и крановщики, материалы и прочее</p></div>${canEdit()?'<button type="button" id="financeAddExp">＋ Добавить расход</button>':""}</div>${all.length?chips:""}<div class="finance-exp-head"><span>Дата / месяц</span><span>Статья</span><span>Кому / что</span><span>Сумма</span><span></span></div><div class="finance-exp-list">${rows||'<div class="finance-empty">Расходы пока не добавлены</div>'}</div></section>`
+ }
+ function taxCard(t){
+  const vat=T.vatOn(tax);
+  const rows=t.months.map(r=>`<div class="finance-tax-row"><div><span>Месяц</span><b>${monthText(r.month)}</b></div><div><span>Закрыто</span><b>${money(r.revenue)}</b></div><div><span>Расходы</span><b>${money(r.expenses+r.salary)}</b></div>${vat?`<div><span>НДС к уплате</span><b class="${r.vat_pay<0?"neg":""}">${money(r.vat_pay)}</b><small>${money(r.vat_out)} − ${money(r.vat_in)}</small></div>`:""}<div><span>С зарплаты</span><b>${money(r.held+r.employer)}</b><small>удержано ${money(r.held)} · работодатель ${money(r.employer)}</small></div></div>`).join("");
+  return`<section class="finance-card finance-taxes"><div class="finance-card-head"><div><h2>Налоги</h2><p>${esc(T.REGIMES[tax.regime])}. Считаются сами; ставки — «Профиль компании → Налоги»</p></div></div><div class="finance-tax-head ${vat?"":"novat"}"><span>Месяц</span><span>Закрыто</span><span>Расходы</span>${vat?"<span>НДС к уплате</span>":""}<span>С зарплаты</span></div><div class="finance-tax-list ${vat?"":"novat"}">${rows||'<div class="finance-empty">Нет закрытых документов и расходов</div>'}</div><div class="finance-tax-total">${vat?`<div><span>НДС ${fmt(tax.vat)}% к уплате</span><b>${money(t.vat_pay)}</b><small>начислено ${money(t.vat_out)} − в зачёт ${money(t.vat_in)}</small></div>`:""}<div><span>С зарплаты</span><b>${money(t.held+t.employer)}</b><small>ИПН, ОПВ, ВОСМС ${money(t.held)} · ОПВР, СО, ООСМС, соцналог ${money(t.employer)}</small></div><div><span>${tax.regime==="simple"?"Упрощённая декларация "+fmt(tax.simple)+"%":"КПН "+fmt(tax.cit)+"% (оценка)"}</span><b>${money(t.income_tax)}</b><small>${tax.regime==="simple"?"с дохода":"с прибыли объекта"}</small></div><div class="all"><span>Всего налогов</span><b>${money(t.taxes)}</b></div></div></section>`
+ }
+ function expDialog(){if(!canEdit())return"";return`<dialog id="financeExpDialog" class="finance-dialog finance-exp-dialog"><form id="financeExpForm" novalidate><input type="hidden" name="id"><div class="finance-form-head"><div><h2 id="financeExpTitle">Добавить расход</h2><p>Выберите статью расхода</p></div><button type="button" class="finance-x" id="financeExpX">×</button></div><datalist id="financeWorkers"></datalist><div class="finance-rate-grid"><label>Статья<select name="category">${Object.entries(CATS).map(([k,v])=>`<option value="${k}">${v}</option>`).join("")}</select></label><label data-f="date">Дата<input type="date" name="date"></label><label data-f="month">Месяц<input type="month" name="month"></label><label data-f="who" class="finance-rate-work"><em id="financeExpWho">Кому</em><input name="who" list="" placeholder=""></label><label data-f="operator">Крановщик<input name="operator" list="financeWorkers" placeholder="ФИО"></label><label data-f="qty">Часов (смен)<input name="qty" inputmode="decimal" placeholder="0"></label><label data-f="rate">Ставка за час, тг<input name="rate" inputmode="decimal" placeholder="0"></label><label><em id="financeExpAmountL">Сумма, тг</em><input name="amount" inputmode="decimal" placeholder="0"></label><label data-f="vat" class="finance-check"><input type="checkbox" name="with_vat"> Сумма с НДС (в зачёт)</label><label data-f="note" class="finance-rate-work">Примечание<input name="note" placeholder="Договор, счёт, что именно"></label><div class="finance-rate-sum" id="financeExpCalc"></div></div><div class="finance-form-error" id="financeExpError" hidden></div><div class="actions"><button type="button" id="financeExpCancel">Отмена</button><button type="submit" class="primary">Сохранить</button></div></form></dialog>`}
+ function bindExpenses(){
+  document.querySelectorAll("[data-exp-filter]").forEach(b=>b.onclick=()=>{expFilter=b.dataset.expFilter;draw()});
+  if(!canEdit())return;
+  const dlg=document.getElementById("financeExpDialog"),f=document.getElementById("financeExpForm"),err=document.getElementById("financeExpError"),E=f.elements;
+  document.getElementById("financeWorkers").innerHTML=workerList().map(w=>`<option value="${esc(w.name)}">${esc(w.position||"")}</option>`).join("");
+  const show=()=>{const c=E.category.value,sal=c==="salary",eq=c==="equipment",vis={date:!sal,month:sal,who:true,operator:eq,qty:eq,rate:eq,vat:!sal&&T.vatOn(tax),note:!sal};
+   f.querySelectorAll("[data-f]").forEach(l=>l.hidden=!vis[l.dataset.f]);document.getElementById("financeExpWho").textContent=WHO[c]||"Кому";E.who.setAttribute("list",sal?"financeWorkers":"");E.who.placeholder=sal?"ФИО — из списка «Работники» или вручную":eq?"Например: автокран 25 т":"";
+   document.getElementById("financeExpAmountL").textContent=sal?"Начислено за месяц, тг":"Сумма, тг";E.amount.readOnly=eq;calcShow()};
+  const calcShow=()=>{const c=E.category.value,box=document.getElementById("financeExpCalc");if(c==="equipment")E.amount.value=num(E.qty.value)*num(E.rate.value)||"";
+   if(c==="salary"){const s=T.salary(num(E.amount.value),tax);box.innerHTML=`<span>На руки ${money(s.net)} · удержано ${money(s.held)} (ИПН ${money(s.ipn)}, ОПВ ${money(s.opv)}, ВОСМС ${money(s.vosms)})<br>Сверху работодатель ${money(s.employer)} (ОПВР ${money(s.opvr)}, СО ${money(s.so)}, ООСМС ${money(s.oosms)}, соцналог ${money(s.sn)})</span><b>${money(s.cost)}</b>`}
+   else box.innerHTML=`<span>${E.with_vat.checked&&T.vatOn(tax)?"в т.ч. НДС "+money(num(E.amount.value)*tax.vat/(100+tax.vat)):"Сумма расхода"}</span><b>${money(E.amount.value)}</b>`};
+  ["amount","qty","rate"].forEach(k=>E[k].oninput=calcShow);E.with_vat.onchange=calcShow;E.category.onchange=()=>{E.with_vat.checked=["subcontract","equipment","materials","fuel","rent","ppe","transport"].includes(E.category.value);show()};
+  const open=x=>{f.reset();err.hidden=true;E.id.value=x?.id||"";E.category.value=x?.category||(expFilter!=="all"?expFilter:"salary");const today=new Date().toISOString();E.date.value=x?.date||today.slice(0,10);E.month.value=x?.month||today.slice(0,7);E.who.value=x?.who||"";E.operator.value=x?.operator||"";E.qty.value=x?.qty??"";E.rate.value=x?.rate??"";E.amount.value=x?.amount??"";E.note.value=x?.note||"";E.with_vat.checked=x?!!x.with_vat:["subcontract","equipment","materials","fuel","rent","ppe","transport"].includes(E.category.value);document.getElementById("financeExpTitle").textContent=x?"Изменить расход":"Добавить расход";show();dlg.showModal()};
+  document.getElementById("financeAddExp").onclick=()=>open(null);
+  document.querySelectorAll("[data-exp-edit]").forEach(b=>b.onclick=()=>open(expenses().find(x=>String(x.id)===String(b.dataset.expEdit))));
+  document.querySelectorAll("[data-exp-delete]").forEach(b=>b.onclick=async()=>{const x=expenses().find(e=>String(e.id)===String(b.dataset.expDelete));if(!x||!confirm(`Удалить расход «${CATS[x.category]||""}» на ${money(x.amount)}?`))return;await api.remove(x.id);await reload();draw()});
+  document.getElementById("financeExpX").onclick=document.getElementById("financeExpCancel").onclick=()=>dlg.close();
+  f.onsubmit=async e=>{e.preventDefault();err.hidden=true;const c=E.category.value,sal=c==="salary",amount=num(E.amount.value),who=String(E.who.value||"").trim();
+   const bad=t=>{err.textContent=t;err.hidden=false};
+   if(sal&&!/^\d{4}-\d{2}$/.test(E.month.value))return bad("Укажите месяц.");if(!sal&&!E.date.value)return bad("Укажите дату.");if(!who)return bad(`Укажите: ${WHO[c]||"кому"}.`);if(amount<=0)return bad(c==="equipment"?"Укажите часы и ставку.":"Укажите сумму больше 0.");
+   const w=sal?workerList().find(x=>String(x.name||"").trim().toLowerCase()===who.toLowerCase()):null;
+   const data={category:c,who,amount,with_vat:!sal&&T.vatOn(tax)&&E.with_vat.checked};
+   if(sal){data.month=E.month.value;data.worker_id=w?.id||"";data.position=w?.position||""}else{data.date=E.date.value;data.note=String(E.note.value||"").trim()}
+   if(c==="equipment"){data.operator=String(E.operator.value||"").trim();data.qty=num(E.qty.value);data.rate=num(E.rate.value)}
+   await save(E.id.value,{record_type:"finance_expense",title:CATS[c],data});await reload();dlg.close();draw()};
+ }
  const workTypes=()=>workRows.map(r=>{const d=r.data||{},id=String(r.id),unit=d.accounting_type==="service"||norm(d.unit)==="услуга"?"услуга":String(d.unit||""),service=unit==="услуга",marked=!service&&(d.has_marks===true||["installation","fabrication"].includes(d.work_category)||(!d.work_category&&d.has_marks!==false&&arr(markRows).some(m=>String(m.data?.work_type_id||"")===id))),workPlan=num(d.planned_volume??d.plan_volume),marksPlan=markRows.filter(m=>String(m.data?.work_type_id||"")===id).reduce((s,m)=>s+markTotal(m),0),plan=service?1:Math.max(workPlan,marksPlan);return{id,name:d.work_type||r.title||"Без названия",code:d.project_code||"",unit,service,marked,workPlan,marksPlan,plan}});
  const rateFor=id=>rateRows().find(r=>String(r.work_type_id||"")===String(id));
  const vol=w=>{const r=rateFor(w.id),v=num(r?.volume);return v>0?v:w.plan};
@@ -113,9 +223,10 @@ window.irFinancePage=async function(objectId){
  }
  function draw(){
   const works=workTypes();
-  app.innerHTML=`<div class="finance-page"><div class="finance-head"><button class="back" id="financeBack">← Назад</button><div><h1>Финансы</h1><p>${esc(object.name||"")}</p></div></div>${financeRows.bad?`<div class="finance-form-error">Не расшифровано записей: ${financeRows.bad} — другой пароль финансов</div>`:""}${summary(works)}${workTable(works)}${docsTable()}${rateDialog()}${docDialog()}</div>`;
+  app.innerHTML=`<div class="finance-page"><div class="finance-head"><button class="back" id="financeBack">← Назад</button><div><h1>Финансы</h1><p>${esc(object.name||"")}</p></div></div>${financeRows.bad?`<div class="finance-form-error">Не расшифровано записей: ${financeRows.bad} — другой пароль финансов</div>`:""}${summary(works)}${moneySummary(calc())}${workTable(works)}${docsTable()}${expensesTable()}${taxCard(calc())}${rateDialog()}${docDialog()}${expDialog()}</div>`;
   document.getElementById("financeBack").onclick=()=>location.hash=`/objects/object/${oid}`;
   if(canEdit())bind(works);
+  bindExpenses();
  }
  function bind(works){
   const rateDialogEl=document.getElementById("financeRateDialog"),rateForm=document.getElementById("financeRateForm"),rateErr=document.getElementById("financeRateError");

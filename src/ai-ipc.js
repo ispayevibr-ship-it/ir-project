@@ -123,6 +123,9 @@ function registerAll({ipcMain,getUserDataPath,safeStorage,netFetch,dialog:native
  // Ключ шифрования финансов на этом компьютере (src/finance-key.js, 02.12.2026)
  const financeKey=require("./finance-key").createFinanceKey({getUserDataPath,safeStorage});
  handle("ai-settings:finance-key",(_e,m)=>financeKey.call(m||{}));
+ // Общие данные компании: налоговый режим и ставки, работники с удостоверениями (src/company-data.js, 02.12.2026)
+ const companyData=require("./company-data").createCompanyData({getUserDataPath});
+ handle("ai-settings:company-data",(_e,m)=>companyData.call(m||{}));
  // «График работ» в Excel без диаграмм (src/schedule-excel.js)
  handle("ai-settings:schedule-excel",(e,m)=>require("./schedule-excel").save(dialog,senderWindow(e),m||{}));
  // The strip under the buttons of the window in the colour of the shade of an open window (src/ir-dialog-guard.js).
@@ -338,7 +341,7 @@ accountCall("open-site",({path}={})=>{const p=path==="/_/"?"/_/":"/";return shel
  let sync=null;
  // (the company card taken from the server — the windows paint the new name and logo at once: src/company-profile.js listens to it)
  const companyChanged=()=>{try{for(const w of require("electron").BrowserWindow.getAllWindows())w.webContents.executeJavaScript('window.dispatchEvent(new StorageEvent("storage",{key:"ir-company-profile-updated"}))').catch(()=>{})}catch{}};
- try{sync=require("./server-sync").createServerSync({dbFile:()=>require("node:path").join(getUserDataPath(),"ir-project.db"),account,getUserDataPath,onCompany:companyChanged})}
+ try{sync=require("./server-sync").createServerSync({dbFile:()=>require("node:path").join(getUserDataPath(),"ir-project.db"),account,getUserDataPath,onCompany:companyChanged,onCompanyData:()=>{try{for(const w of require("electron").BrowserWindow.getAllWindows())w.webContents.executeJavaScript('window.dispatchEvent(new StorageEvent("storage",{key:"ir-company-data-updated"}))').catch(()=>{})}catch{}}})}
  catch(e){console.error("IR sync:",e)}
  const syncCall=(name,fn)=>accountCall("sync-"+name,v=>{if(!sync)throw Error("Синхронизация недоступна в этой версии программы — нужен установщик");return fn(v)});
  syncCall("info",()=>sync.info());syncCall("enable",()=>sync.enable());syncCall("disable",()=>sync.disable());

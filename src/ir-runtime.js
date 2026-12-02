@@ -1135,6 +1135,61 @@ window.irPenaltiesPageV2=async function(objectId){
 
 /* #26: src/finance-page.js */
 "use strict";
+// Общие данные компании (02.12.2026): налоговый режим и ставки, работники с удостоверениями — в company-data.json
+// компьютера (src/company-data.js), на сервер их отдаёт администратор (src/server-sync.js). Окна читают через канал.
+window.irCompanyData=(()=>{
+ const call=m=>window.irProject?.ai?.invoke?irProject.ai.invoke("ai-settings:company-data",m).catch(e=>{if(/no handler/i.test(String(e?.message||e)))throw Error("Закройте и снова откройте программу — после обновления");throw e}):Promise.reject(Error("Нет связи с программой"));
+ const cache={};
+ async function get(key,fresh){if(!fresh&&key in cache)return cache[key];const r=await call({op:"get",key});cache[key]=r?.value??null;return cache[key]}
+ async function set(key,value){const r=await call({op:"set",key,value});cache[key]=r?.value??null;try{localStorage.setItem("ir-company-data-updated",String(Date.now()))}catch{}window.dispatchEvent(new Event("ir-company-data-changed"));return cache[key]}
+ window.addEventListener?.("storage",e=>{if(e.key==="ir-company-data-updated"){for(const k in cache)delete cache[k];window.dispatchEvent(new Event("ir-company-data-changed"))}});
+ return{get,set}
+})();
+// Налоги (просьба инженера 02.12.2026 «подсчет налогов делай автоматически»; режим — «ОУР с НДС»). Ставки по
+// Налоговому кодексу РК 2026 года; меняются в «Профиль компании → Налоги». Расчёт: НДС с закрытых АВР и накладных
+// минус НДС в расходах; с зарплаты — ОПВ, ВОСМС, ИПН (удерживаются из начисленного), ОПВР, СО, ООСМС, соцналог
+// (сверху, за счёт работодателя); КПН с прибыли; упрощённая декларация — процент с дохода без КПН и НДС.
+window.irFinanceTax=(()=>{
+ const REGIMES={our_vat:"Общеустановленный режим, плательщик НДС",our:"Общеустановленный режим, без НДС",simple:"Упрощённая декларация"};
+ const DEFAULTS={regime:"our_vat",prices_with_vat:true,vat:16,cit:20,simple:4,ipn:10,ipn_high:15,ipn_year_mrp:8500,deduction_mrp:30,opv:10,vosms:2,opvr:3.5,so:5,oosms:3,sn:6,mrp:4325,mzp:85000,opv_cap_mzp:50,vosms_cap_mzp:20,oosms_cap_mzp:40,so_min_mzp:1,so_max_mzp:7};
+ const FIELDS=[["vat","НДС, %"],["cit","КПН, %"],["simple","Упрощённая декларация, % с дохода"],["ipn","ИПН, %"],["ipn_high","ИПН свыше порога, %"],["ipn_year_mrp","Порог ИПН в год, МРП"],["deduction_mrp","Вычет ИПН в месяц, МРП"],["opv","ОПВ работника, %"],["vosms","ВОСМС работника, %"],["opvr","ОПВР работодателя, %"],["so","Соц. отчисления (СО), %"],["oosms","ООСМС работодателя, %"],["sn","Социальный налог, %"],["mrp","МРП, тг"],["mzp","МЗП, тг"]];
+ const n=v=>{const x=Number(String(v??"").replace(/\s/g,"").replace(",","."));return Number.isFinite(x)?x:0};
+ const norm=t=>{const o={...DEFAULTS,...(t&&typeof t==="object"?t:{})};for(const k in DEFAULTS)if(typeof DEFAULTS[k]==="number")o[k]=n(o[k]);if(!REGIMES[o.regime])o.regime=DEFAULTS.regime;o.prices_with_vat=o.prices_with_vat!==false;return o};
+ async function load(){try{return norm(await window.irCompanyData.get("tax"))}catch{return norm(null)}}
+ const vatOn=t=>t.regime==="our_vat";
+ // НДС внутри суммы (сумма с НДС) или сверху (сумма без НДС)
+ const vatIn=(amount,t,withVat=true)=>vatOn(t)&&withVat?amount*t.vat/(100+t.vat):0;
+ // зарплата за месяц одного работника: начислено → удержания, на руки, налоги работодателя
+ function salary(gross,t){
+  const g=Math.max(0,n(gross)),mzp=t.mzp,mrp=t.mrp,p=x=>x/100;
+  const opv=Math.min(g,t.opv_cap_mzp*mzp)*p(t.opv),vosms=Math.min(g,t.vosms_cap_mzp*mzp)*p(t.vosms);
+  const base=Math.max(0,g-opv-vosms-t.deduction_mrp*mrp),thr=t.ipn_year_mrp*mrp/12;
+  const ipn=Math.min(base,thr)*p(t.ipn)+Math.max(0,base-thr)*p(t.ipn_high);
+  const opvr=Math.min(g,t.opv_cap_mzp*mzp)*p(t.opvr),so=g>0?Math.min(Math.max(g-opv,t.so_min_mzp*mzp),t.so_max_mzp*mzp)*p(t.so):0;
+  const oosms=Math.min(g,t.oosms_cap_mzp*mzp)*p(t.oosms),sn=t.regime==="simple"?0:Math.max(0,g-opv-vosms)*p(t.sn);
+  const held=opv+vosms+ipn,employer=opvr+so+oosms+sn;
+  return{gross:g,opv,vosms,ipn,held,net:g-held,opvr,so,oosms,sn,employer,cost:g+employer}
+ }
+ // итог объекта: docs — закрывающие документы [{date,amount}], exps — расходы [{month,category,amount,with_vat,worker}]
+ function totals(docs,exps,t){
+  const months={},m=k=>months[k]||(months[k]={month:k,revenue:0,vat_out:0,expenses:0,vat_in:0,salary:0,held:0,employer:0,by:{}});
+  for(const d of docs){const k=String(d.date||"").slice(0,7)||"—",r=m(k),a=n(d.amount);const v=vatOn(t)?(t.prices_with_vat?a*t.vat/(100+t.vat):a*t.vat/100):0;r.revenue+=t.prices_with_vat||!vatOn(t)?a:a+v;r.vat_out+=v}
+  const pay={};
+  for(const e of exps){const k=String(e.month||"").slice(0,7)||"—",r=m(k),a=n(e.amount);r.by[e.category]=(r.by[e.category]||0)+a;
+   if(e.category==="salary"){const w=k+"|"+(e.worker_id||e.worker||e.id);pay[w]=(pay[w]||0)+a;r.salary+=a}
+   else{const v=vatIn(a,t,e.with_vat);r.expenses+=a;r.vat_in+=v}}
+  for(const w in pay){const s=salary(pay[w],t),r=m(w.split("|")[0]);r.held+=s.held;r.employer+=s.employer}
+  const list=Object.values(months).sort((a,b)=>a.month.localeCompare(b.month));
+  const sum=k=>list.reduce((s,r)=>s+r[k],0);
+  const revenue=sum("revenue"),vat_out=sum("vat_out"),vat_in=sum("vat_in"),expenses=sum("expenses"),sal=sum("salary"),held=sum("held"),employer=sum("employer");
+  const netRevenue=revenue-vat_out,netExp=expenses-vat_in,vat_pay=Math.max(0,vat_out-vat_in);
+  const before=netRevenue-netExp-sal-employer;
+  const income_tax=t.regime==="simple"?netRevenue*t.simple/100:Math.max(0,before)*t.cit/100;
+  for(const r of list){r.vat_pay=r.vat_out-r.vat_in}
+  return{months:list,revenue,vat_out,vat_in,vat_pay,expenses,salary:sal,held,employer,netRevenue,before,income_tax,profit:before-income_tax,taxes:vat_pay+held+employer+income_tax,spent:expenses+sal+employer}
+ }
+ return{REGIMES,DEFAULTS,FIELDS,norm,load,salary,totals,vatOn}
+})();
 // Шифрование финансов (просьба инженера 02.12.2026 «финансы надо зашифровать чтобы при утечке базы ничего не понятно
 // было»): строка раздела «finance» в базе и на сервере — record_type "finance_enc", пустое название и data {v,iv,ct}:
 // AES-256-GCM от {record_type,title,data}. Ключ — из пароля финансов (PBKDF2-SHA256, 600 000 повторов); пароль задаёт
@@ -1215,6 +1270,7 @@ window.irFinancePage=async function(objectId){
  if(!await fc.load())return lockScreen();
  let [rawRows,workRows,markRows]=await Promise.all([api.list().catch(()=>[]),wtApi.list().catch(()=>[]),marksApi.list().catch(()=>[])]);
  let financeRows=await fc.open(rawRows);
+ let tax=await window.irFinanceTax.load(),workersData=await window.irCompanyData.get("workers").catch(()=>null);
  const reload=async()=>{financeRows=await fc.open(await api.list().catch(()=>[]))};
  const save=async(id,payload)=>{const sealed=await fc.seal(payload);if(id)await api.update(id,sealed);else await api.create(sealed)};
  // проверка пароля в этом объекте и старые открытые строки — в шифр (только у кого право изменять)
@@ -1226,6 +1282,60 @@ window.irFinancePage=async function(objectId){
  const finance=()=>financeRows.map(rec);
  const rateRows=()=>finance().filter(x=>x.record_type==="finance_rate");
  const documents=()=>finance().filter(x=>x.record_type==="finance_document").sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))||Number(b.id)-Number(a.id));
+ // ---- Расходы и налоги (просьба инженера 02.12.2026: зарплаты по месяцам, субподрядчики, техника и крановщики…) ----
+ const CATS={salary:"Зарплата",subcontract:"Субподрядчики",equipment:"Техника и крановщики",materials:"Материалы и расходники",travel:"Командировочные",transport:"Доставка и транспорт",rent:"Аренда",fuel:"ГСМ",ppe:"СИЗ и спецодежда",other:"Прочие"};
+ const WHO={salary:"Работник",subcontract:"Организация",equipment:"Техника",materials:"Поставщик",travel:"Кому",transport:"Перевозчик",rent:"Что арендовано",fuel:"Поставщик",ppe:"Поставщик",other:"Кому / за что"};
+ const MONTHS=["январь","февраль","март","апрель","май","июнь","июль","август","сентябрь","октябрь","ноябрь","декабрь"];
+ const monthText=k=>{const m=/^(\d{4})-(\d{2})$/.exec(String(k||""));return m?MONTHS[Number(m[2])-1]+" "+m[1]:"—"};
+ const expenses=()=>finance().filter(x=>x.record_type==="finance_expense").map(x=>({...x,month:x.category==="salary"?String(x.month||"").slice(0,7):String(x.date||x.month||"").slice(0,7)})).sort((a,b)=>String(b.category==="salary"?b.month:b.date||"").localeCompare(String(a.category==="salary"?a.month:a.date||""))||Number(b.id)-Number(a.id));
+ let expFilter="all";
+ const T=window.irFinanceTax;
+ const calc=()=>T.totals(documents().map(d=>({date:d.date,amount:totalDoc(d)})),expenses(),tax);
+ const workerList=()=>Array.isArray(workersData?.list)?workersData.list:[];
+ function moneySummary(t){
+  const vat=T.vatOn(tax);
+  return`<div class="finance-summary finance-summary-2"><div><span>Расходы</span><b>${money(t.spent)}</b><small>Все статьи + налоги работодателя с зарплаты</small></div><div><span>Налоги к уплате</span><b>${money(t.taxes)}</b><small>${vat?"НДС, ":""}с зарплаты, ${tax.regime==="simple"?"упрощённая декларация":"КПН"}</small></div><div><span>Прибыль до ${tax.regime==="simple"?"налога":"КПН"}</span><b class="${t.before<0?"neg":""}">${money(t.before)}</b><small>Закрыто${vat?" без НДС":""} − расходы${vat?" без НДС":""} − зарплата</small></div><div><span>Чистая прибыль</span><b class="${t.profit<0?"neg":""}">${money(t.profit)}</b><small>После ${tax.regime==="simple"?"налога по упрощённой":"КПН "+fmt(tax.cit)+"%"}</small></div></div>`
+ }
+ function expensesTable(){
+  const all=expenses(),list=expFilter==="all"?all:all.filter(x=>x.category===expFilter),by={};for(const e of all)by[e.category]=(by[e.category]||0)+num(e.amount);
+  const chips=`<div class="finance-chips"><button type="button" data-exp-filter="all" class="${expFilter==="all"?"on":""}">Все · ${money(all.reduce((s,e)=>s+num(e.amount),0))}</button>${Object.keys(CATS).filter(k=>by[k]).map(k=>`<button type="button" data-exp-filter="${k}" class="${expFilter===k?"on":""}">${CATS[k]} · ${money(by[k])}</button>`).join("")}</div>`;
+  const rows=list.map(e=>{const sal=e.category==="salary",s=sal?T.salary(num(e.amount),tax):null,eq=e.category==="equipment";
+   const what=[esc(e.who||e.worker||"—"),eq&&e.operator?"крановщик: "+esc(e.operator):"",eq&&num(e.qty)?fmt(e.qty)+" ч × "+money(e.rate):"",e.note?esc(e.note):""].filter(Boolean);
+   return`<div class="finance-exp-row"><div><span>Дата</span><b>${sal?monthText(e.month):dmy(e.date)}</b></div><div><span>Статья</span><b>${CATS[e.category]||"Прочие"}</b></div><div><span>Кому / что</span><b>${what[0]}</b>${what.length>1?`<small>${what.slice(1).join(" · ")}</small>`:""}</div><div><span>Сумма</span><b>${money(e.amount)}</b>${sal?`<small>на руки ${money(s.net)} · работодатель +${money(s.employer)}</small>`:T.vatOn(tax)&&e.with_vat?`<small>в т.ч. НДС ${money(num(e.amount)*tax.vat/(100+tax.vat))}</small>`:""}</div>${canEdit()?`<div class="finance-doc-actions"><button type="button" data-exp-edit="${e.id}" title="Редактировать">✎</button><button type="button" class="danger" data-exp-delete="${e.id}" title="Удалить">×</button></div>`:"<div></div>"}</div>`}).join("");
+  return`<section class="finance-card finance-expenses"><div class="finance-card-head"><div><h2>Расходы</h2><p>Зарплата по месяцам, субподрядчики, техника и крановщики, материалы и прочее</p></div>${canEdit()?'<button type="button" id="financeAddExp">＋ Добавить расход</button>':""}</div>${all.length?chips:""}<div class="finance-exp-head"><span>Дата / месяц</span><span>Статья</span><span>Кому / что</span><span>Сумма</span><span></span></div><div class="finance-exp-list">${rows||'<div class="finance-empty">Расходы пока не добавлены</div>'}</div></section>`
+ }
+ function taxCard(t){
+  const vat=T.vatOn(tax);
+  const rows=t.months.map(r=>`<div class="finance-tax-row"><div><span>Месяц</span><b>${monthText(r.month)}</b></div><div><span>Закрыто</span><b>${money(r.revenue)}</b></div><div><span>Расходы</span><b>${money(r.expenses+r.salary)}</b></div>${vat?`<div><span>НДС к уплате</span><b class="${r.vat_pay<0?"neg":""}">${money(r.vat_pay)}</b><small>${money(r.vat_out)} − ${money(r.vat_in)}</small></div>`:""}<div><span>С зарплаты</span><b>${money(r.held+r.employer)}</b><small>удержано ${money(r.held)} · работодатель ${money(r.employer)}</small></div></div>`).join("");
+  return`<section class="finance-card finance-taxes"><div class="finance-card-head"><div><h2>Налоги</h2><p>${esc(T.REGIMES[tax.regime])}. Считаются сами; ставки — «Профиль компании → Налоги»</p></div></div><div class="finance-tax-head ${vat?"":"novat"}"><span>Месяц</span><span>Закрыто</span><span>Расходы</span>${vat?"<span>НДС к уплате</span>":""}<span>С зарплаты</span></div><div class="finance-tax-list ${vat?"":"novat"}">${rows||'<div class="finance-empty">Нет закрытых документов и расходов</div>'}</div><div class="finance-tax-total">${vat?`<div><span>НДС ${fmt(tax.vat)}% к уплате</span><b>${money(t.vat_pay)}</b><small>начислено ${money(t.vat_out)} − в зачёт ${money(t.vat_in)}</small></div>`:""}<div><span>С зарплаты</span><b>${money(t.held+t.employer)}</b><small>ИПН, ОПВ, ВОСМС ${money(t.held)} · ОПВР, СО, ООСМС, соцналог ${money(t.employer)}</small></div><div><span>${tax.regime==="simple"?"Упрощённая декларация "+fmt(tax.simple)+"%":"КПН "+fmt(tax.cit)+"% (оценка)"}</span><b>${money(t.income_tax)}</b><small>${tax.regime==="simple"?"с дохода":"с прибыли объекта"}</small></div><div class="all"><span>Всего налогов</span><b>${money(t.taxes)}</b></div></div></section>`
+ }
+ function expDialog(){if(!canEdit())return"";return`<dialog id="financeExpDialog" class="finance-dialog finance-exp-dialog"><form id="financeExpForm" novalidate><input type="hidden" name="id"><div class="finance-form-head"><div><h2 id="financeExpTitle">Добавить расход</h2><p>Выберите статью расхода</p></div><button type="button" class="finance-x" id="financeExpX">×</button></div><datalist id="financeWorkers"></datalist><div class="finance-rate-grid"><label>Статья<select name="category">${Object.entries(CATS).map(([k,v])=>`<option value="${k}">${v}</option>`).join("")}</select></label><label data-f="date">Дата<input type="date" name="date"></label><label data-f="month">Месяц<input type="month" name="month"></label><label data-f="who" class="finance-rate-work"><em id="financeExpWho">Кому</em><input name="who" list="" placeholder=""></label><label data-f="operator">Крановщик<input name="operator" list="financeWorkers" placeholder="ФИО"></label><label data-f="qty">Часов (смен)<input name="qty" inputmode="decimal" placeholder="0"></label><label data-f="rate">Ставка за час, тг<input name="rate" inputmode="decimal" placeholder="0"></label><label><em id="financeExpAmountL">Сумма, тг</em><input name="amount" inputmode="decimal" placeholder="0"></label><label data-f="vat" class="finance-check"><input type="checkbox" name="with_vat"> Сумма с НДС (в зачёт)</label><label data-f="note" class="finance-rate-work">Примечание<input name="note" placeholder="Договор, счёт, что именно"></label><div class="finance-rate-sum" id="financeExpCalc"></div></div><div class="finance-form-error" id="financeExpError" hidden></div><div class="actions"><button type="button" id="financeExpCancel">Отмена</button><button type="submit" class="primary">Сохранить</button></div></form></dialog>`}
+ function bindExpenses(){
+  document.querySelectorAll("[data-exp-filter]").forEach(b=>b.onclick=()=>{expFilter=b.dataset.expFilter;draw()});
+  if(!canEdit())return;
+  const dlg=document.getElementById("financeExpDialog"),f=document.getElementById("financeExpForm"),err=document.getElementById("financeExpError"),E=f.elements;
+  document.getElementById("financeWorkers").innerHTML=workerList().map(w=>`<option value="${esc(w.name)}">${esc(w.position||"")}</option>`).join("");
+  const show=()=>{const c=E.category.value,sal=c==="salary",eq=c==="equipment",vis={date:!sal,month:sal,who:true,operator:eq,qty:eq,rate:eq,vat:!sal&&T.vatOn(tax),note:!sal};
+   f.querySelectorAll("[data-f]").forEach(l=>l.hidden=!vis[l.dataset.f]);document.getElementById("financeExpWho").textContent=WHO[c]||"Кому";E.who.setAttribute("list",sal?"financeWorkers":"");E.who.placeholder=sal?"ФИО — из списка «Работники» или вручную":eq?"Например: автокран 25 т":"";
+   document.getElementById("financeExpAmountL").textContent=sal?"Начислено за месяц, тг":"Сумма, тг";E.amount.readOnly=eq;calcShow()};
+  const calcShow=()=>{const c=E.category.value,box=document.getElementById("financeExpCalc");if(c==="equipment")E.amount.value=num(E.qty.value)*num(E.rate.value)||"";
+   if(c==="salary"){const s=T.salary(num(E.amount.value),tax);box.innerHTML=`<span>На руки ${money(s.net)} · удержано ${money(s.held)} (ИПН ${money(s.ipn)}, ОПВ ${money(s.opv)}, ВОСМС ${money(s.vosms)})<br>Сверху работодатель ${money(s.employer)} (ОПВР ${money(s.opvr)}, СО ${money(s.so)}, ООСМС ${money(s.oosms)}, соцналог ${money(s.sn)})</span><b>${money(s.cost)}</b>`}
+   else box.innerHTML=`<span>${E.with_vat.checked&&T.vatOn(tax)?"в т.ч. НДС "+money(num(E.amount.value)*tax.vat/(100+tax.vat)):"Сумма расхода"}</span><b>${money(E.amount.value)}</b>`};
+  ["amount","qty","rate"].forEach(k=>E[k].oninput=calcShow);E.with_vat.onchange=calcShow;E.category.onchange=()=>{E.with_vat.checked=["subcontract","equipment","materials","fuel","rent","ppe","transport"].includes(E.category.value);show()};
+  const open=x=>{f.reset();err.hidden=true;E.id.value=x?.id||"";E.category.value=x?.category||(expFilter!=="all"?expFilter:"salary");const today=new Date().toISOString();E.date.value=x?.date||today.slice(0,10);E.month.value=x?.month||today.slice(0,7);E.who.value=x?.who||"";E.operator.value=x?.operator||"";E.qty.value=x?.qty??"";E.rate.value=x?.rate??"";E.amount.value=x?.amount??"";E.note.value=x?.note||"";E.with_vat.checked=x?!!x.with_vat:["subcontract","equipment","materials","fuel","rent","ppe","transport"].includes(E.category.value);document.getElementById("financeExpTitle").textContent=x?"Изменить расход":"Добавить расход";show();dlg.showModal()};
+  document.getElementById("financeAddExp").onclick=()=>open(null);
+  document.querySelectorAll("[data-exp-edit]").forEach(b=>b.onclick=()=>open(expenses().find(x=>String(x.id)===String(b.dataset.expEdit))));
+  document.querySelectorAll("[data-exp-delete]").forEach(b=>b.onclick=async()=>{const x=expenses().find(e=>String(e.id)===String(b.dataset.expDelete));if(!x||!confirm(`Удалить расход «${CATS[x.category]||""}» на ${money(x.amount)}?`))return;await api.remove(x.id);await reload();draw()});
+  document.getElementById("financeExpX").onclick=document.getElementById("financeExpCancel").onclick=()=>dlg.close();
+  f.onsubmit=async e=>{e.preventDefault();err.hidden=true;const c=E.category.value,sal=c==="salary",amount=num(E.amount.value),who=String(E.who.value||"").trim();
+   const bad=t=>{err.textContent=t;err.hidden=false};
+   if(sal&&!/^\d{4}-\d{2}$/.test(E.month.value))return bad("Укажите месяц.");if(!sal&&!E.date.value)return bad("Укажите дату.");if(!who)return bad(`Укажите: ${WHO[c]||"кому"}.`);if(amount<=0)return bad(c==="equipment"?"Укажите часы и ставку.":"Укажите сумму больше 0.");
+   const w=sal?workerList().find(x=>String(x.name||"").trim().toLowerCase()===who.toLowerCase()):null;
+   const data={category:c,who,amount,with_vat:!sal&&T.vatOn(tax)&&E.with_vat.checked};
+   if(sal){data.month=E.month.value;data.worker_id=w?.id||"";data.position=w?.position||""}else{data.date=E.date.value;data.note=String(E.note.value||"").trim()}
+   if(c==="equipment"){data.operator=String(E.operator.value||"").trim();data.qty=num(E.qty.value);data.rate=num(E.rate.value)}
+   await save(E.id.value,{record_type:"finance_expense",title:CATS[c],data});await reload();dlg.close();draw()};
+ }
  const workTypes=()=>workRows.map(r=>{const d=r.data||{},id=String(r.id),unit=d.accounting_type==="service"||norm(d.unit)==="услуга"?"услуга":String(d.unit||""),service=unit==="услуга",marked=!service&&(d.has_marks===true||["installation","fabrication"].includes(d.work_category)||(!d.work_category&&d.has_marks!==false&&arr(markRows).some(m=>String(m.data?.work_type_id||"")===id))),workPlan=num(d.planned_volume??d.plan_volume),marksPlan=markRows.filter(m=>String(m.data?.work_type_id||"")===id).reduce((s,m)=>s+markTotal(m),0),plan=service?1:Math.max(workPlan,marksPlan);return{id,name:d.work_type||r.title||"Без названия",code:d.project_code||"",unit,service,marked,workPlan,marksPlan,plan}});
  const rateFor=id=>rateRows().find(r=>String(r.work_type_id||"")===String(id));
  const vol=w=>{const r=rateFor(w.id),v=num(r?.volume);return v>0?v:w.plan};
@@ -1249,9 +1359,10 @@ window.irFinancePage=async function(objectId){
  }
  function draw(){
   const works=workTypes();
-  app.innerHTML=`<div class="finance-page"><div class="finance-head"><button class="back" id="financeBack">← Назад</button><div><h1>Финансы</h1><p>${esc(object.name||"")}</p></div></div>${financeRows.bad?`<div class="finance-form-error">Не расшифровано записей: ${financeRows.bad} — другой пароль финансов</div>`:""}${summary(works)}${workTable(works)}${docsTable()}${rateDialog()}${docDialog()}</div>`;
+  app.innerHTML=`<div class="finance-page"><div class="finance-head"><button class="back" id="financeBack">← Назад</button><div><h1>Финансы</h1><p>${esc(object.name||"")}</p></div></div>${financeRows.bad?`<div class="finance-form-error">Не расшифровано записей: ${financeRows.bad} — другой пароль финансов</div>`:""}${summary(works)}${moneySummary(calc())}${workTable(works)}${docsTable()}${expensesTable()}${taxCard(calc())}${rateDialog()}${docDialog()}${expDialog()}</div>`;
   document.getElementById("financeBack").onclick=()=>location.hash=`/objects/object/${oid}`;
   if(canEdit())bind(works);
+  bindExpenses();
  }
  function bind(works){
   const rateDialogEl=document.getElementById("financeRateDialog"),rateForm=document.getElementById("financeRateForm"),rateErr=document.getElementById("financeRateError");
@@ -4282,7 +4393,7 @@ async function objectShortNameRecord(id){const list=await objectSection(id,"obje
  if(photo){savedPhotos.cover=await saveObjectPhoto(objectId,"cover",photo,savedPhotos.cover,cropMeta.cover);photo="";cropMeta.cover=null}if(banner){savedPhotos.banner=await saveObjectPhoto(objectId,"banner",banner,savedPhotos.banner,cropMeta.banner);banner="";cropMeta.banner=null}if(customerLogo){savedLogos.customer_logo=await saveObjectLogo(objectId,"customer_logo",customerLogo,savedLogos.customer_logo);customerLogo=""}if(contractorLogo){savedLogos.general_contractor_logo=await saveObjectLogo(objectId,"general_contractor_logo",contractorLogo,savedLogos.general_contractor_logo);contractorLogo=""}d.close();if(payload.status==="Завершен"&&!archive)setTimeout(()=>window.irDrawingsPurge?.offer?.(objectId),300);if(id)go(`/objects/object/${id}`);else if(archive)go(`/objects/object/${objectId}`);else objectsPage()};el("deleteObject").onclick=async()=>{const id=form.elements.id.value,name=form.elements.name.value;if(!id)return;if(!confirm(`Удалить объект «${name}»?\n\nВсе данные этого объекта будут удалены.`))return;await discardPending();await data().objects.remove(id);d.close();go("/objects");objectsPage()}}
 async function objectPage(id){const o=await data().objects.get(id);if(!o)return go("/objects");const [sections,photos]=await Promise.all([data().sections.get(id),objectPhotoMap(id)]);let bannerUrl="";const bannerFile=photos.banner?.data?.file_path||"";if(bannerFile)try{bannerUrl=await irProject.images.read(bannerFile)}catch{}app.innerHTML=`${bannerUrl?'<div class="object-page-banner" id="objectPageBanner"></div>':""}<div class="object-page-head"><button class="back" id="back">← Объекты</button><div><h1>${esc(o.name)}</h1><p>Заказчик: ${esc(o.customer||"—")}${String(o.general_contractor||"").trim()?" · Генподрядчик: "+esc(o.general_contractor):""} · ${esc(o.address)}</p></div><button class="ghost-btn" id="editObject">✎ Редактировать объект</button></div><div class="sections">${sections.map(s=>`<div class="section-row"><button class="section-link" data-section="${esc(s.section_key)}" ${s.enabled?"":"disabled"}>${esc(s.title||sectionNames[s.section_key]||s.section_key)}</button><span class="section-state ${s.enabled?"on":"off"}">${s.enabled?"Включён":"Отключён"}</span></div>`).join("")}<div class="section-row"><button class="section-link" data-section="ai-recognition">ИИ-распознавание</button><span class="section-state on">Отдельный модуль</span></div></div>${formHtml()}${versionHtml()}`;if(bannerUrl){const b=el("objectPageBanner");b.style.backgroundImage=`linear-gradient(180deg,rgba(10,17,27,.03),rgba(10,17,27,.20)),url("${bannerUrl}")`}refreshVersion();el("back").onclick=()=>go("/objects");document.querySelectorAll("[data-section]").forEach(x=>x.onclick=()=>go(`/objects/object/${id}/${x.dataset.section}`));setupObjectForm();el("editObject").onclick=()=>openObjectForm(id)}
 async function sectionPage(id,key){const o=await data().objects.get(id);if(!o)return go("/objects");const sections=await data().sections.get(id),section=sections.find(x=>x.section_key===key);if(!section?.enabled)return go(`/objects/object/${id}`);if(key==="photos"&&typeof window.irPhotosPage==="function")return window.irPhotosPage(id);app.innerHTML=`<button class="back" id="back">← ${esc(o.name)}</button><h1>${esc(section.title||sectionNames[key]||key)}</h1>${versionHtml()}`;refreshVersion();el("back").onclick=()=>go(`/objects/object/${id}`)}
-async function render(){const route=location.hash.slice(1)||"/objects";if(route==="/objects")return objectsPage();let m=route.match(/^\/objects\/object\/(\d+)$/);if(m)return objectPage(m[1]);m=route.match(/^\/objects\/object\/(\d+)\/reports(?:\/(new|\d+)(?:\/(edit))?)?$/);if(m&&window.irReportsPage){const oid=m[1],part=m[2]||"",edit=m[3]==="edit";if(part==="new")return window.irReportsPage(oid,{mode:"new"});if(/^\d+$/.test(part))return window.irReportsPage(oid,{mode:edit?"edit":"view",reportId:part});return window.irReportsPage(oid)}m=route.match(/^\/objects\/object\/(\d+)\/extra-works(?:\/([A-Za-z0-9_-]+))?$/);if(m&&window.irAdditionalWorksPage)return window.irAdditionalWorksPage(m[1],{workId:m[2]||""});m=route.match(/^\/objects\/object\/(\d+)\/([^/]+)$/);if(m){const key=decodeURIComponent(m[2]);if(key==="reports"&&window.irReportsPage)return window.irReportsPage(m[1]);if(key==="marks"&&window.irMarksPage)return window.irMarksPage(m[1]);if(key==="fasteners")return window.irFastenersPage?.(m[1]);if(key==="executive-docs")return window.irExecDocsPage?.(m[1]);if(key==="letters")return window.irLettersPage?.(m[1]);if(key==="trash")return window.irTrash?.page(m[1]);if(key==="work-types"&&window.irWorkTypesPage)return window.irWorkTypesPage(m[1]);if(key==="acted-days"&&window.irActedDaysPageV3)return window.irActedDaysPageV3(m[1]);if(key==="penalties"&&window.irPenaltiesPageV2)return window.irPenaltiesPageV2(m[1]);if(key==="finance"&&window.irFinancePage)return window.irFinancePage(m[1]);if(key==="scheme"&&window.irSchemePage)return window.irSchemePage(m[1]);if(key==="ai-recognition"&&window.irAiRecognitionPage)return window.irAiRecognitionPage(m[1]);return sectionPage(m[1],key)}go("/objects")}
+async function render(){const route=location.hash.slice(1)||"/objects";if(route==="/objects")return objectsPage();if(route==="/workers"&&window.irWorkersPage)return window.irWorkersPage();let m=route.match(/^\/objects\/object\/(\d+)$/);if(m)return objectPage(m[1]);m=route.match(/^\/objects\/object\/(\d+)\/reports(?:\/(new|\d+)(?:\/(edit))?)?$/);if(m&&window.irReportsPage){const oid=m[1],part=m[2]||"",edit=m[3]==="edit";if(part==="new")return window.irReportsPage(oid,{mode:"new"});if(/^\d+$/.test(part))return window.irReportsPage(oid,{mode:edit?"edit":"view",reportId:part});return window.irReportsPage(oid)}m=route.match(/^\/objects\/object\/(\d+)\/extra-works(?:\/([A-Za-z0-9_-]+))?$/);if(m&&window.irAdditionalWorksPage)return window.irAdditionalWorksPage(m[1],{workId:m[2]||""});m=route.match(/^\/objects\/object\/(\d+)\/([^/]+)$/);if(m){const key=decodeURIComponent(m[2]);if(key==="reports"&&window.irReportsPage)return window.irReportsPage(m[1]);if(key==="marks"&&window.irMarksPage)return window.irMarksPage(m[1]);if(key==="fasteners")return window.irFastenersPage?.(m[1]);if(key==="executive-docs")return window.irExecDocsPage?.(m[1]);if(key==="letters")return window.irLettersPage?.(m[1]);if(key==="trash")return window.irTrash?.page(m[1]);if(key==="work-types"&&window.irWorkTypesPage)return window.irWorkTypesPage(m[1]);if(key==="acted-days"&&window.irActedDaysPageV3)return window.irActedDaysPageV3(m[1]);if(key==="penalties"&&window.irPenaltiesPageV2)return window.irPenaltiesPageV2(m[1]);if(key==="finance"&&window.irFinancePage)return window.irFinancePage(m[1]);if(key==="scheme"&&window.irSchemePage)return window.irSchemePage(m[1]);if(key==="ai-recognition"&&window.irAiRecognitionPage)return window.irAiRecognitionPage(m[1]);return sectionPage(m[1],key)}go("/objects")}
 try{if("scrollRestoration"in history)history.scrollRestoration="manual"}catch{}
 function scrollPageTop(){window.scrollTo(0,0);document.documentElement.scrollTop=0;document.body.scrollTop=0}
 async function routeChanged(){scrollPageTop();await render();requestAnimationFrame(()=>scrollPageTop())}
@@ -5691,7 +5802,8 @@ const m=location.hash.match(/^#\/objects\/object\/(\d+)\/?$/);if(m)setTimeout(()
    '<button type="button" class="program-link" data-link="claude" data-state="unknown" title="Claude: проверяем…" aria-label="Claude: проверяем…">'+claudeMark+'<i class="program-link-dot" aria-hidden="true"></i></button>'+
    '<button type="button" class="program-link" data-link="github" data-state="unknown" title="GitHub: проверяем…" aria-label="GitHub: проверяем…">'+gitMark+'<i class="program-link-dot" aria-hidden="true"></i></button>'+
    '<button type="button" class="program-link" data-link="sync" data-state="unknown" title="Синхронизация: проверяем…" aria-label="Синхронизация: проверяем…">'+syncMark+'<i class="program-link-dot" aria-hidden="true"></i></button>'+
-   '<button type="button" class="program-link" data-link="chat" data-state="on" title="Чат компании" aria-label="Чат компании">'+chatMark+'</button></span>'+
+   '<button type="button" class="program-link" data-link="chat" data-state="on" title="Чат компании" aria-label="Чат компании">'+chatMark+'</button>'+
+   '<button type="button" class="program-link" data-link="workers" data-state="on" title="Работники" aria-label="Работники">'+linkIcon('<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 14.2c3 .2 5.5 2.6 5.5 5.8"/>')+'</button></span>'+
    '<div id="programSettingsMenu" class="program-settings-menu" hidden role="group" aria-label="Настройки программы">'+
    '<div class="program-settings-menu-head"><div class="program-settings-menu-title">Настройки</div><small>IR Project</small></div>'+
    '<div class="program-settings-menu-items">'+
@@ -5877,6 +5989,7 @@ const m=location.hash.match(/^#\/objects\/object\/(\d+)\/?$/);if(m)setTimeout(()
   };
   links.onclick=e=>{
    // the shared chat of the company (src/team-chat-page.js, the engineer 12.11.2026)
+   if(e.target.closest?.('[data-link="workers"]')){location.hash="/workers";return}
    if(e.target.closest?.('[data-link="chat"]')){const c=window.irTeamChat;if(c?.open){let doc=document;try{doc=window.top.document||document}catch{}c.open(doc)}else alert("Чат компании заработает после перезапуска программы.");return}
    if(e.target.closest?.('[data-link="sync"]')){const a=window.irServerAccount;if(a?.syncDialog){const d=a.syncDialog(p.ownerDocument);d?.addEventListener?.("close",()=>void checkSync(),{once:true})}else void checkSync();return}
    void checkLinks()};
@@ -5984,7 +6097,7 @@ async function paintBrand(force=false){
  delete brand.dataset.companyLoading;
  brand.removeAttribute("aria-label");
 }
-async function open(){if(window.irAccess?.role?.()!=="admin"){alert("Настройки профиля компании доступны только администратору.");return}let d=document.getElementById("companyDialog");if(!d){d=document.createElement("dialog");d.id="companyDialog";d.className="company-dialog";document.body.appendChild(d)}const originalLogo=profile.logo||"";let pendingLogo=originalLogo,pendingOwned="",logoUrl="";if(pendingLogo)try{logoUrl=await irProject.images.read(pendingLogo)}catch{};const discard=async()=>{if(pendingOwned)try{await irProject.images.remove(pendingOwned)}catch{}pendingOwned=""};const draw=()=>{d.innerHTML=`<form id="companyForm"><div class="form-heading"><div><h2>Профиль компании</h2><p class="form-subtitle">Фирменные данные для IR Project и документов</p></div><button type="button" class="dialog-x" id="companyClose">×</button></div><div class="company-profile-body"><div class="company-logo-editor" id="companyLogoPreview">${logoUrl?`<img src="${logoUrl}" alt="Логотип">`:`<span>Логотип не выбран</span>`}</div><div class="company-fields"><label>Название компании<input id="companyName" value="${esc(profile.name)}" placeholder="Например, ТОО «Компания»" required></label><div><button type="button" class="ghost-btn" id="companyLogoButton">${logoUrl?"Заменить логотип":"Выбрать логотип"}</button><p class="company-hint"><strong>Рекомендуемый размер: 360×120 px.</strong><br>PNG, JPG или WEBP. В IR Project сохраняется только оптимизированная версия логотипа.</p></div></div></div><div class="actions"><button type="button" id="companyCancel">Отмена</button><button type="submit" class="primary">Сохранить</button></div></form>`;const close=async()=>{await discard();d.close()};d.querySelector("#companyClose").onclick=d.querySelector("#companyCancel").onclick=close;d.querySelector("#companyLogoButton").onclick=async()=>{const x=await irProject.company.selectLogo();if(!x)return;if(pendingOwned)try{await irProject.images.remove(pendingOwned)}catch{}pendingOwned=x;pendingLogo=x;logoUrl=await irProject.images.read(x);draw()};d.querySelector("#companyForm").onsubmit=async e=>{e.preventDefault();profile=await irProject.company.save({name:d.querySelector("#companyName").value,logo:pendingLogo});if(originalLogo&&originalLogo!==pendingLogo)try{await irProject.images.remove(originalLogo)}catch{}pendingOwned="";d.close();paintBrand(true);window.dispatchEvent(new Event("ir-company-profile-updated"));try{localStorage.setItem("ir-company-profile-updated",String(Date.now()))}catch{}}};draw();d.showModal()}
+async function open(){if(window.irAccess?.role?.()!=="admin"){alert("Настройки профиля компании доступны только администратору.");return}let d=document.getElementById("companyDialog");if(!d){d=document.createElement("dialog");d.id="companyDialog";d.className="company-dialog";document.body.appendChild(d)}const originalLogo=profile.logo||"";let pendingLogo=originalLogo,pendingOwned="",logoUrl="";const TX=window.irFinanceTax,tax=TX?await TX.load():null;if(pendingLogo)try{logoUrl=await irProject.images.read(pendingLogo)}catch{};const discard=async()=>{if(pendingOwned)try{await irProject.images.remove(pendingOwned)}catch{}pendingOwned=""};const draw=()=>{d.innerHTML=`<form id="companyForm"><div class="form-heading"><div><h2>Профиль компании</h2><p class="form-subtitle">Фирменные данные для IR Project и документов</p></div><button type="button" class="dialog-x" id="companyClose">×</button></div><div class="company-profile-body"><div class="company-logo-editor" id="companyLogoPreview">${logoUrl?`<img src="${logoUrl}" alt="Логотип">`:`<span>Логотип не выбран</span>`}</div><div class="company-fields"><label>Название компании<input id="companyName" value="${esc(profile.name)}" placeholder="Например, ТОО «Компания»" required></label><div><button type="button" class="ghost-btn" id="companyLogoButton">${logoUrl?"Заменить логотип":"Выбрать логотип"}</button><p class="company-hint"><strong>Рекомендуемый размер: 360×120 px.</strong><br>PNG, JPG или WEBP. В IR Project сохраняется только оптимизированная версия логотипа.</p></div></div></div>${tax?`<fieldset class="company-tax"><legend>Налоги</legend><label>Налоговый режим<select id="companyTaxRegime">${Object.entries(TX.REGIMES).map(([k,v])=>`<option value="${k}" ${tax.regime===k?"selected":""}>${esc(v)}</option>`).join("")}</select></label><label class="company-tax-check"><input type="checkbox" id="companyTaxPrices" ${tax.prices_with_vat?"checked":""}> Цены по договорам — с НДС</label><details><summary>Ставки (Налоговый кодекс РК 2026)</summary><div class="company-tax-grid">${TX.FIELDS.map(([k,l])=>`<label>${esc(l)}<input data-tax="${k}" inputmode="decimal" value="${tax[k]}"></label>`).join("")}</div><p class="company-hint">Сверьте с бухгалтером. Программа сама считает по ним налоги в «Финансах» каждого объекта.</p></details></fieldset>`:""}<div class="actions"><button type="button" id="companyCancel">Отмена</button><button type="submit" class="primary">Сохранить</button></div></form>`;const close=async()=>{await discard();d.close()};d.querySelector("#companyClose").onclick=d.querySelector("#companyCancel").onclick=close;d.querySelector("#companyLogoButton").onclick=async()=>{const x=await irProject.company.selectLogo();if(!x)return;if(pendingOwned)try{await irProject.images.remove(pendingOwned)}catch{}pendingOwned=x;pendingLogo=x;logoUrl=await irProject.images.read(x);draw()};d.querySelector("#companyForm").onsubmit=async e=>{e.preventDefault();profile=await irProject.company.save({name:d.querySelector("#companyName").value,logo:pendingLogo});if(tax){const t={...tax,regime:d.querySelector("#companyTaxRegime").value,prices_with_vat:d.querySelector("#companyTaxPrices").checked};d.querySelectorAll("[data-tax]").forEach(i=>{t[i.dataset.tax]=Number(String(i.value).replace(/\s/g,"").replace(",","."))||0});try{await window.irCompanyData.set("tax",TX.norm(t))}catch(x){alert("Налоги не сохранены: "+(x?.message||x))}}if(originalLogo&&originalLogo!==pendingLogo)try{await irProject.images.remove(originalLogo)}catch{}pendingOwned="";d.close();paintBrand(true);window.dispatchEvent(new Event("ir-company-profile-updated"));try{localStorage.setItem("ir-company-profile-updated",String(Date.now()))}catch{}}};draw();d.showModal()}
 window.irCompanyProfile={open};
 window.addEventListener("storage",async e=>{if(e.key!=="ir-company-profile-updated")return;try{profile=await irProject.company.get()||profile;profileLoaded=true;await paintBrand(true);window.dispatchEvent(new Event("ir-company-profile-updated"))}catch(error){console.warn("Company profile refresh:",error)}});
 const root=document.getElementById("app");if(root)new MutationObserver(()=>paintBrand()).observe(root,{childList:true,subtree:true});load();
@@ -6337,6 +6450,87 @@ window.irSelectUI=(()=>{
  window.addEventListener("hashchange",queue);
  window.addEventListener("ir-project-object-updated",queue);
  queue();
+})();
+
+;
+
+/* #55: src/workers-page.js */
+"use strict";
+// «Работники» (просьба инженера 02.12.2026): список работников компании с квалификационными удостоверениями
+// (сварщик, стропальщик, монтажник, крановщик…) со сроком действия и напоминанием об окончании. Хранится в общих данных
+// компании (window.irCompanyData, ключ "workers"; на сервер отдаёт администратор). Изменяет администратор, видят все.
+(()=>{
+ const KINDS=["Электросварщик (НАКС)","Стропальщик","Монтажник стальных конструкций","Машинист крана (крановщик)","Газорезчик","Работы на высоте","Электробезопасность","Пожарно-технический минимум","Охрана труда","Промышленная безопасность","Водитель погрузчика","Другое"];
+ const SOON=30;
+ const esc=v=>String(v??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+ const dmy=v=>{const s=String(v||"").slice(0,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return"—";const[y,m,d]=s.split("-");return d+"."+m+"."+y};
+ const today=()=>new Date().toISOString().slice(0,10);
+ const daysLeft=until=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(String(until||"")))return Infinity;return Math.round((Date.parse(until)-Date.parse(today()))/864e5)};
+ const stateOf=c=>{const d=daysLeft(c.until);return d<0?"bad":d<=SOON?"soon":"ok"};
+ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+ const canEdit=()=>window.irAccess?.role?.()==="admin";
+ async function load(){try{const v=await window.irCompanyData.get("workers",true);return Array.isArray(v?.list)?v.list:[]}catch{return[]}}
+ // удостоверения, у которых срок кончился или кончается в ближайшие 30 дней
+ function attention(list){const out=[];for(const w of list)for(const c of w.certs||[]){const s=stateOf(c);if(s!=="ok")out.push({w,c,s,d:daysLeft(c.until)})}return out.sort((a,b)=>a.d-b.d)}
+ let filter="all",query="";
+ async function page(){
+  const app=document.getElementById("app");let list=await load();
+  const draw=()=>{
+   const att=attention(list),bad=att.filter(x=>x.s==="bad").length,soon=att.length-bad;
+   const q=query.trim().toLowerCase();
+   const shown=list.filter(w=>(!q||[w.name,w.position,w.phone,...(w.certs||[]).map(c=>c.kind+" "+c.number)].join(" ").toLowerCase().includes(q))&&(filter==="all"||(w.certs||[]).some(c=>stateOf(c)===filter))).sort((a,b)=>String(a.name).localeCompare(String(b.name),"ru"));
+   const rows=shown.map(w=>`<div class="workers-row"><div><b>${esc(w.name)}</b><small>${esc([w.position,w.phone].filter(Boolean).join(" · ")||"—")}</small></div><div class="workers-certs">${(w.certs||[]).length?(w.certs||[]).slice().sort((a,b)=>daysLeft(a.until)-daysLeft(b.until)).map(c=>{const s=stateOf(c),d=daysLeft(c.until);return`<span class="workers-cert ${s}" title="${esc([c.number&&"№ "+c.number,c.issuer,c.issued&&"выдано "+dmy(c.issued)].filter(Boolean).join(", "))}"><b>${esc(c.kind||"Удостоверение")}</b> ${c.until?(s==="bad"?"просрочено с "+dmy(c.until):"до "+dmy(c.until)+(s==="soon"?` · осталось ${d} дн.`:"")):"бессрочно"}</span>`}).join(""):'<span class="workers-none">Удостоверений нет</span>'}</div>${canEdit()?`<div class="workers-actions"><button type="button" data-w-edit="${esc(w.id)}" title="Изменить">✎</button><button type="button" class="danger" data-w-del="${esc(w.id)}" title="Удалить">×</button></div>`:"<div></div>"}</div>`).join("");
+   app.innerHTML=`<div class="workers-page"><div class="workers-head"><button class="back" id="workersBack">← Назад</button><div><h1>Работники</h1><p>Квалификационные удостоверения и сроки действия</p></div>${canEdit()?'<button type="button" class="primary" id="workersAdd">＋ Добавить работника</button>':""}</div>
+   ${att.length?`<div class="workers-alert"><b>${bad?`Просрочено удостоверений: ${bad}`:""}${bad&&soon?" · ":""}${soon?`Истекает в ближайшие ${SOON} дней: ${soon}`:""}</b><span>${att.slice(0,6).map(x=>`${esc(x.w.name)} — ${esc(x.c.kind)} ${x.s==="bad"?"просрочено":"до "+dmy(x.c.until)}`).join("; ")}${att.length>6?"…":""}</span></div>`:""}
+   <div class="workers-bar"><input id="workersSearch" placeholder="Поиск: ФИО, должность, удостоверение" value="${esc(query)}"><div class="finance-chips">${[["all","Все · "+list.length],["soon","Истекают · "+soon],["bad","Просрочены · "+bad]].map(([k,t])=>`<button type="button" data-w-filter="${k}" class="${filter===k?"on":""}">${t}</button>`).join("")}</div></div>
+   <section class="workers-card"><div class="workers-row workers-row-head"><span>Работник</span><span>Удостоверения</span><span></span></div>${rows||`<div class="finance-empty">${list.length?"Никого не найдено":"Работники пока не добавлены"}</div>`}</section>${dialogHtml()}</div>`;
+   document.getElementById("workersBack").onclick=()=>history.length>1?history.back():location.hash="/objects";
+   const s=document.getElementById("workersSearch");s.oninput=()=>{query=s.value;const pos=s.selectionStart;draw();const n=document.getElementById("workersSearch");n.focus();n.setSelectionRange(pos,pos)};
+   document.querySelectorAll("[data-w-filter]").forEach(b=>b.onclick=()=>{filter=b.dataset.wFilter;draw()});
+   if(!canEdit())return;
+   document.getElementById("workersAdd").onclick=()=>edit(null);
+   document.querySelectorAll("[data-w-edit]").forEach(b=>b.onclick=()=>edit(list.find(w=>w.id===b.dataset.wEdit)));
+   document.querySelectorAll("[data-w-del]").forEach(b=>b.onclick=async()=>{const w=list.find(x=>x.id===b.dataset.wDel);if(!w||!confirm(`Удалить работника «${w.name}» вместе с его удостоверениями?`))return;list=list.filter(x=>x!==w);await store();draw()});
+  };
+  const store=async()=>{await window.irCompanyData.set("workers",{list,at:new Date().toISOString()});paintBadge()};
+  const dialogHtml=()=>canEdit()?`<dialog id="workerDialog" class="finance-dialog workers-dialog"><form id="workerForm" novalidate><div class="finance-form-head"><div><h2 id="workerTitle">Работник</h2><p>ФИО, должность и квалификационные удостоверения</p></div><button type="button" class="finance-x" id="workerX">×</button></div><datalist id="workerKinds">${KINDS.map(k=>`<option value="${esc(k)}">`).join("")}</datalist><div class="finance-rate-grid"><label>ФИО<input name="name" required placeholder="Фамилия Имя Отчество"></label><label>Должность<input name="position" placeholder="Монтажник, сварщик…"></label><label>ИИН<input name="iin" inputmode="numeric" maxlength="12" placeholder="12 цифр"></label><label>Телефон<input name="phone" placeholder="+7 …"></label></div><div class="finance-doc-items-head"><div><b>Удостоверения</b><span>Вид, номер, кем выдано, срок действия</span></div><button type="button" id="workerAddCert">＋ Добавить удостоверение</button></div><div id="workerCerts" class="workers-cert-list"></div><div class="finance-form-error" id="workerError" hidden></div><div class="actions"><button type="button" id="workerCancel">Отмена</button><button type="submit" class="primary">Сохранить</button></div></form></dialog>`:"";
+  const certRow=(c={})=>`<div class="workers-cert-row" data-id="${esc(c.id||uid())}"><label>Вид<input name="kind" list="workerKinds" value="${esc(c.kind||"")}" placeholder="Например: Стропальщик"></label><label>№<input name="number" value="${esc(c.number||"")}"></label><label>Кем выдано<input name="issuer" value="${esc(c.issuer||"")}"></label><label>Выдано<input type="date" name="issued" value="${esc(c.issued||"")}"></label><label>Действует до<input type="date" name="until" value="${esc(c.until||"")}"></label><button type="button" class="finance-item-remove" title="Удалить">×</button></div>`;
+  function edit(w){
+   const d=document.getElementById("workerDialog"),f=document.getElementById("workerForm"),box=document.getElementById("workerCerts"),err=document.getElementById("workerError");
+   f.reset();err.hidden=true;document.getElementById("workerTitle").textContent=w?"Изменить работника":"Новый работник";
+   for(const k of["name","position","iin","phone"])f.elements[k].value=w?.[k]||"";
+   box.innerHTML=(w?.certs||[]).map(certRow).join("");
+   const bindRows=()=>box.querySelectorAll(".finance-item-remove").forEach(b=>b.onclick=()=>b.closest(".workers-cert-row").remove());
+   bindRows();
+   document.getElementById("workerAddCert").onclick=()=>{box.insertAdjacentHTML("beforeend",certRow());bindRows();box.lastElementChild.querySelector("input").focus()};
+   document.getElementById("workerX").onclick=document.getElementById("workerCancel").onclick=()=>d.close();
+   f.onsubmit=async e=>{e.preventDefault();err.hidden=true;const name=String(f.elements.name.value||"").trim();if(!name){err.textContent="Укажите ФИО.";err.hidden=false;return}
+    const certs=[...box.querySelectorAll(".workers-cert-row")].map(r=>{const g=k=>String(r.querySelector(`[name="${k}"]`).value||"").trim();return{id:r.dataset.id,kind:g("kind"),number:g("number"),issuer:g("issuer"),issued:g("issued"),until:g("until")}}).filter(c=>c.kind||c.number||c.until);
+    const bad=certs.find(c=>!c.kind);if(bad){err.textContent="Укажите вид каждого удостоверения.";err.hidden=false;return}
+    const rec={id:w?.id||uid(),name,position:String(f.elements.position.value||"").trim(),iin:String(f.elements.iin.value||"").replace(/\D/g,""),phone:String(f.elements.phone.value||"").trim(),certs};
+    try{list=w?list.map(x=>x===w?rec:x):[...list,rec];await store();d.close();draw()}catch(x){err.textContent=String(x?.message||x);err.hidden=false}};
+   d.showModal()
+  }
+  draw()
+ }
+ // значок «Работники» в верхней полосе: число просроченных и истекающих удостоверений; раз в день — напоминание
+ async function paintBadge(){
+  const list=await load(),att=attention(list),docs=new Set([document]);try{docs.add(window.top.document)}catch{}
+  for(const doc of docs)doc.querySelectorAll('[data-link="workers"]').forEach(b=>{let i=b.querySelector(".program-link-count");if(!att.length){i?.remove();b.title="Работники";return}if(!i){i=doc.createElement("i");i.className="program-link-count";b.appendChild(i)}i.textContent=String(att.length);b.title=`Работники: удостоверений просрочено или истекает — ${att.length}`});
+  return att
+ }
+ async function remind(){
+  const att=await paintBadge();if(!att.length)return;
+  const key="ir-workers-remind",day=today();try{if(localStorage.getItem(key)===day)return;localStorage.setItem(key,day)}catch{return}
+  let doc=document;try{doc=window.top.document||document}catch{}
+  const d=doc.createElement("dialog");d.className="finance-dialog workers-remind";
+  d.innerHTML=`<div class="finance-form-head"><div><h2>Удостоверения работников</h2><p>Просрочены или истекают в ближайшие ${SOON} дней</p></div></div><div class="workers-remind-list">${att.slice(0,12).map(x=>`<div class="${x.s}"><b>${esc(x.w.name)}</b> — ${esc(x.c.kind)}: ${x.s==="bad"?"просрочено с "+dmy(x.c.until):"до "+dmy(x.c.until)+" (осталось "+x.d+" дн.)"}</div>`).join("")}${att.length>12?`<div>…и ещё ${att.length-12}</div>`:""}</div><div class="actions"><button type="button" data-a="later">Позже</button><button type="button" class="primary" data-a="open">Открыть «Работники»</button></div>`;
+  doc.body.appendChild(d);d.querySelector('[data-a="later"]').onclick=()=>{d.close();d.remove()};d.querySelector('[data-a="open"]').onclick=()=>{d.close();d.remove();location.hash="/workers"};d.showModal()
+ }
+ window.irWorkersPage=page;
+ window.irWorkers={load,attention,paintBadge};
+ window.addEventListener("ir-company-data-changed",()=>{paintBadge();if(location.hash==="#/workers")page()});
+ setTimeout(()=>{remind().catch(()=>{})},8000);
 })();
 
 ;
