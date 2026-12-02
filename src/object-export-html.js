@@ -1228,7 +1228,7 @@
   if(!selection)return false;
   const keys=selection.keys;
    bar=exportProgress();await bar.step(.03,"Логотипы и сведения о компаниях");
-   const api=irProject.data.forObject(id);
+   const api=irProject.data.forObject(id,"export");
    const companyHeader=await exportCompanyHeader(api,object,selection.underContractor);
    await bar.step(.08,"Разделы объекта");
    const batches=await Promise.all(keys.map(async key=>{

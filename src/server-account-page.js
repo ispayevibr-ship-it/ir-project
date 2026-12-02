@@ -431,7 +431,7 @@
  const markTotal=x=>{const d=x?.data||x||{},raw=d.total_value??d.total_volume;if(raw!==undefined&&raw!==null&&String(raw).trim()!=="")return snum(raw);return snum(d.qty??d.count)*snum(d.unit_volume??d.volume_one)};
  const reportVolume=w=>{const raw=w?.volume??w?.total_volume,q=snum(w?.qty??w?.count??w?.quantity),hasMark=Boolean(String(w?.mark_id||w?.mark||"").trim());if(raw!==undefined&&raw!==null&&String(raw).trim()!==""){const v=snum(raw);return v||(!hasMark?q:0)}const uv=snum(w?.unit_volume??w?.volume_one);return uv?q*uv:(!hasMark?q:0)};
  async function siteObjectData(o,sort){
-  const sec=k=>irProject.data.forObject(o.id).section(k).list().catch(()=>[]);
+  const sec=k=>irProject.data.forObject(o.id,"journal").section(k).list().catch(()=>[]);
   const [meta,photos,archive,workTypes,marks,reports]=await Promise.all(["object-meta","photos","archive","work-types","marks","reports"].map(sec));
   const pic=t=>{const d=photos.find(x=>x.record_type===t||x.data?.photo_type===t)?.data;return String(d?.file_path||d?.file||"")};
   const cover=pic("cover"),banner=pic("banner");

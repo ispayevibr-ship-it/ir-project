@@ -41,10 +41,17 @@
  // keeps that work type's lines (they are put back on save).
  const wtNorm=v=>String(v??"").trim().toLowerCase().replace(/ё/g,"е").replace(/\s+/g," ");
  const isHiddenWork=r=>r?.data?.hidden===true||r?.data?.hidden==="true";
- function hiddenOf(works){
-  const list=Array.isArray(works)?works:[],hid=list.filter(isHiddenWork);
+ // Where it is hidden (the engineer 02.12.2026: «как-то надо сделать выборку наверное, потому что в схеме тоже пропали»):
+ // `data.hidden_in` — the places ticked when hiding; with no list (hidden in 1.12.379) — everywhere except the scheme.
+ const PLACES=["overview","marks","reports","schedule","deliveries","finance","docs","scheme","export","journal"];
+ const hiddenIn=(r,place)=>{if(!isHiddenWork(r))return false;const at=r.data.hidden_in;return Array.isArray(at)?at.includes(place):place!=="scheme"};
+ // The place of a read — by the page of the tab that reads (its route), or given by the caller (export, journal/site).
+ const ROUTE_PLACE={marks:"marks",fasteners:"marks",reports:"reports","extra-works":"reports","acted-days":"reports",schedule:"schedule",deliveries:"deliveries",finance:"finance","executive-docs":"docs",scheme:"scheme","ai-recognition":"scheme"};
+ const placeOfHash=h=>{const m=String(h||"").match(/^#?\/objects\/object\/\d+\/([^/?]+)/);return m&&ROUTE_PLACE[m[1]]||"overview"};
+ function hiddenOf(works,place){
+  const list=Array.isArray(works)?works:[],isHid=r=>hiddenIn(r,place||"overview"),hid=list.filter(isHid);
   if(!hid.length)return null;
-  const ids=new Set(hid.map(r=>String(r.id))),seen=new Set(list.filter(r=>!isHiddenWork(r)).map(r=>wtNorm(r.data?.work_type||r.title)));
+  const ids=new Set(hid.map(r=>String(r.id))),seen=new Set(list.filter(r=>!isHid(r)).map(r=>wtNorm(r.data?.work_type||r.title)));
   const names=new Set(hid.map(r=>wtNorm(r.data?.work_type||r.title)).filter(n=>n&&!seen.has(n)));
   // (by the id of the work type; a line with no id — by the name, when no shown work type has that name)
   return{ids,has:(id,name)=>{const k=String(id??"").trim();if(k)return ids.has(k);const n=wtNorm(name);return!!n&&names.has(n)}}
@@ -57,7 +64,7 @@
   return changed?{...r,data}:r};
  // Sections that hold no records of a work type.
  const NO_WORK=new Set(["work-types","object-meta","photos","letters","penalties","ai-training","archive"]);
- const section=(oid,key)=>{
+ const section=(oid,key,placeOf=()=>"overview")=>{
   const api=raw.data.forObject(oid).section(key),pre=objectPart(oid)+"s:"+key+":";
   // The object list shows figures of every section of an object: a change in one section forgets those too.
   const parts=[pre,"objects:"];
@@ -67,9 +74,10 @@
   async function shown(){
    const rows=await rawList();
    if(!Array.isArray(rows)||key==="object-meta")return rows;
-   if(key==="work-types")return rows.filter(r=>!isHiddenWork(r));
+   const place=placeOf();
+   if(key==="work-types")return rows.filter(r=>!hiddenIn(r,place));
    if(NO_WORK.has(key))return rows;
-   const h=hiddenOf(await worksAll());if(!h)return rows;
+   const h=hiddenOf(await worksAll(),place);if(!h)return rows;
    if(key==="reports")return rows.map(r=>stripLines(h,r));
    if(key==="scheme"){
     const markWork=new Map((await marksAll()).map(m=>[String(m.id),m.data||{}]));
@@ -80,7 +88,7 @@
   async function fullUpdate(id,data){
    // a report written from a page that does not see the hidden lines: those lines are put back
    if(key!=="reports"||!data?.data)return data;
-   const h=hiddenOf(await worksAll().catch(()=>[]));if(!h)return data;
+   const h=hiddenOf(await worksAll().catch(()=>[]),placeOf());if(!h)return data;
    const before=await Promise.resolve(api.get(id)).catch(()=>null),bd=before?.data||{};
    const out={...data,data:{...data.data}};
    for(const k of ITEM_KEYS){const kept=Array.isArray(bd[k])?bd[k].filter(w=>lineHidden(h,w)):[];if(!kept.length)continue;const now=Array.isArray(out.data[k])?out.data[k].filter(w=>!lineHidden(h,w)):[];out.data[k]=[...now,...kept]}
@@ -89,7 +97,7 @@
   return{
    list:()=>shown(),
    listAll:()=>rawList(),
-   get:id=>key==="reports"?Promise.resolve(api.get(id)).then(async r=>{const h=r?hiddenOf(await worksAll()):null;return h?stripLines(h,r):r}):api.get(id),
+   get:id=>key==="reports"?Promise.resolve(api.get(id)).then(async r=>{const h=r?hiddenOf(await worksAll(),placeOf()):null;return h?stripLines(h,r):r}):api.get(id),
    create:data=>changing(parts,()=>api.create(data)),
    update:(id,data)=>changing(parts,async()=>api.update(id,await fullUpdate(id,data))),
    remove:id=>changing(parts,()=>api.remove(id))
@@ -127,14 +135,17 @@
  // Calls that change data in the main process itself (recognition, placement, import, restore): everything is forgotten.
  const forgetAfter=fn=>typeof fn==="function"?(...a)=>changing([""],()=>fn(...a)):fn;
  const wrapAll=(group,keepReads=[])=>{if(!group||typeof group!=="object")return group;const out={};for(const k of Object.keys(group))out[k]=keepReads.includes(k)?group[k]:forgetAfter(group[k]);return out};
- const data={...raw.data,objects,sections,forObject:oid=>({section:key=>section(oid,key),records:key=>section(oid,key)})};
+ const forObjectAt=placeOf=>(oid,place)=>{const at=place?()=>String(place):placeOf;return{section:key=>section(oid,key,at),records:key=>section(oid,key,at)}};
+ const data={...raw.data,objects,sections,forObject:forObjectAt(()=>"overview")};
  const fast={...raw,objects,sections,data,images:imageApi,
   aiMontage:wrapAll(raw.aiMontage,["latest","onProgress"]),
   aiDocuments:wrapAll(raw.aiDocuments,["list","sheets","preview","open"]),
   ai:raw.ai?{...raw.ai,invoke:(channel,payload)=>/^ai-(montage|documents):(?!(element-card|control|chat-|journal-list|training)\b)/.test(String(channel))?changing([""],()=>raw.ai.invoke(channel,payload)):raw.ai.invoke(channel,payload)}:raw.ai,
   marksExcel:wrapAll(raw.marksExcel),
   backup:raw.backup?{...raw.backup,restore:forgetAfter(raw.backup.restore)}:raw.backup,
-  hiddenWork:isHiddenWork,
+  hiddenWork:isHiddenWork,hiddenIn,hiddenPlaces:PLACES,placeOfHash,
+  // a tab's own bridge: what it reads is hidden by the page it shows
+  inFrame:win=>({...fast,data:{...data,forObject:forObjectAt(()=>{try{return placeOfHash(win.location.hash)}catch{return"overview"}})}}),
   dataCache:{forget:()=>forget(""),stats:()=>({...stats,kept:kept.size,images:images.size,imageBytes})}
  };
  window.irProjectFast=fast;
