@@ -262,6 +262,7 @@
 .cv2 .bot{position:absolute;left:0;right:0;bottom:0;height:30mm;background:rgba(15,19,23,.94);border-top:1.2mm solid #d29a00;display:flex;align-items:center;justify-content:space-around;padding:0 12mm}
 .cv2 .bot div{text-align:center;min-width:0}.cv2 .bot b{display:block;font:600 20pt/1 Oswald,Montserrat,sans-serif;color:#d29a00;white-space:nowrap}
 .cv2 .bot span{display:block;margin-top:1.6mm;font-size:6.8pt;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#b9bfc5}
+.cv2 .bot.n6{padding:0 8mm}.cv2 .bot.n6 b{font-size:17pt}.cv2 .bot.n6 span{font-size:6.2pt;letter-spacing:.12em}
 .cv2 .bot i{flex:none;width:.3mm;height:14mm;background:rgba(255,255,255,.15)}
 .ab2 .adv{margin-top:auto}
 .A3 .q{margin-top:5mm;font-size:8pt;line-height:1.5;color:#c9ced5}
@@ -540,7 +541,7 @@
  // «вставь карту нашу как-нибудь поверх картинки красиво», «города на карте пропиши и сделай снизу еще, логотип меньше»):
  // сверху светлая полоса с логотипом в его цветах и сайтом, фото объекта на весь лист (своё — «Фото обложки» в окне
  // «Журнал», иначе фото фирмы), слева заголовок (последнее слово золотом) и слоган, справа поверх фото карта Казахстана
- // с городами объектов фирмы, снизу тёмная полоса с итогами фирмы — годы, объекты, тонны, м², города
+ // с городами объектов фирмы, снизу тёмная полоса с итогами фирмы — годы, объекты, тонны, м² сэндвича и профнастила, тонны оборудования (инженер 02.12.2026 «вместо 6 городов профлист объем», «и еще оборудования добавь»)
  function coverMap(groups){const f=v=>v.toFixed(1),hit=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
   const dots=groups.map(g=>{const [x,y]=gxy(g.lat,g.lon),n=g.list.length,r=Math.min(30,16+n*2.5);return{g,x,y,r,box:{x:x-r-8,y:y-r-8,w:2*r+16,h:2*r+16}}}),placed=[];
   const lab=d=>{const nm=String(d.g.name||"").split(" и ")[0],w=nm.length*21*.62+6,h=26,R=d.r+10;
@@ -552,13 +553,13 @@
  function coverJ(co,logo,pics,firm){const ph=(pics||[]).filter(Boolean)[0]||"",t=String(co.title||"").trim().split(/\s+/),last=t.length>1?t.pop():"",fr=FRAME("cover");
   const L=Array.isArray(firm)?firm:[],groups=geoGroups(L),by=sumKinds(L),n=L.length;
   const st=[["с 2023","года на рынке"],...(n?[[String(n),objWord(n)]]:[]),...(by.get("mk")>0?[[fmtK(by.get("mk"),"т")+" т","металлоконструкций"]]:[]),...(by.get("sp")>0?[[fmtK(by.get("sp"),"м²")+" м²","сэндвич-панелей"]]:[]),
-   ...(groups.length?[[String(groups.length),plur(groups.length,"город","города","городов")]]:[])];
+   ...(by.get("pn")>0?[[fmtK(by.get("pn"),"м²")+" м²","профнастила"]]:[]),...(by.get("eq")>0?[[fmtK(by.get("eq"),"т")+" т","оборудования"]]:[])];
   const h1=String(co.title||"").length>48?" xs":String(co.title||"").length>38?" s":"";
   return`<section class="page cv2${groups.length?"":" nm"}">${ph?`<div class="bgp"${bg(ph)}></div>`:`<div class="bgp np">${fr?`<img src="${fr}" alt="">`:""}</div>`}<div class="sh"></div>
   <div class="bar">${logo?`<img src="${esc(logo)}" alt="">`:`<b>${esc(co.name)}</b>`}${co.site?`<div class="ct"><span>●</span>${esc(co.site)}</div>`:""}</div>
   <div class="in"><div class="ln"></div><h1 class="${h1.trim()}">${esc(t.join(" "))}${last?`<b>${esc(last)}</b>`:""}</h1><div class="sl">${esc(co.slogan[0])}<br>${esc(String(co.slogan[1]||"").replace(/\.$/,""))}</div></div>
   ${groups.length?`<div class="mp">${coverMap(groups)}<div class="cap"><b>География работ</b>Республика Казахстан</div></div>`:""}
-  <div class="bot">${st.map(([b,s])=>`<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join("<i></i>")}</div></section>`}
+  <div class="bot${st.length>5?" n6":""}">${st.map(([b,s])=>`<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join("<i></i>")}</div></section>`}
  function aboutPage(objects,co,logo){
   const ps=clientList(objects,co),many=ps.length>14,cut=ps.length>20?ps.slice(0,19):ps;
   const art=FRAME("cover")?`<div class="art2"><img src="${FRAME("cover")}" alt=""></div>`:`<div class="art2 sv">${COVER_ART()}</div>`;
