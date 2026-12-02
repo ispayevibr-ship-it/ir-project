@@ -1644,7 +1644,7 @@ document.getElementById("f").onsubmit=async ev=>{ev.preventDefault();const e=doc
  function bindReport(){
   const dlg=document.getElementById("financeRepDialog"),f=document.getElementById("financeRepForm"),err=document.getElementById("financeRepError");
   const close=()=>dlg.close();document.getElementById("financeRepX").onclick=close;document.getElementById("financeRepCancel").onclick=close;
-  let repSub="";const openRep=sub=>{repSub=sub||"";err.hidden=true;f.elements.pw.value=f.elements.pw2.value="";f.querySelector(".finance-rep-sec").hidden=!!repSub;document.getElementById("financeRepTitle").textContent=repSub?`Отчёт для «${repSub}»`:"Выгрузить отчёт";document.getElementById("financeRepLead").textContent=repSub?"Только расчёты с этим субподрядчиком: договор, оплаты, удержания за его счёт":"Что войдёт в отчёт, формат и пароль на файл";dlg.showModal()};
+  let repSub="";const openRep=sub=>{repSub=sub||"";err.hidden=true;f.elements.pw.value=f.elements.pw2.value="";f.querySelector(".finance-rep-sec").style.display=repSub?"none":"";document.getElementById("financeRepTitle").textContent=repSub?`Отчёт для «${repSub}»`:"Выгрузить отчёт";document.getElementById("financeRepLead").textContent=repSub?"Только расчёты с этим субподрядчиком: договор, оплаты, удержания за его счёт":"Что войдёт в отчёт, формат и пароль на файл";dlg.showModal()};
   document.getElementById("financeReport").onclick=()=>openRep("");document.querySelectorAll("[data-sub-rep]").forEach(b=>b.onclick=()=>openRep(b.dataset.subRep));
   f.onsubmit=async e=>{e.preventDefault();const show=t=>{err.textContent=t;err.hidden=false};
    const secs=[...f.querySelectorAll("[name=sec]:checked")].map(i=>i.value),fmt=f.querySelector("[name=fmt]:checked").value,pw=f.elements.pw.value;
