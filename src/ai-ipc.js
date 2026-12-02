@@ -92,7 +92,8 @@ function registerAll({ipcMain,getUserDataPath,safeStorage,netFetch,dialog:native
  const writes=require("./ai-db-batch").createBatch({getUserDataPath,database});
  const draftIds=require("./ai-db-batch").createIndex({getUserDataPath});
  const montage=createMontage({database,documents,drafts,renderer:raster,engine,knowledge,base,training,writes,draftIds,trash,
-  onProgress:payload=>{const win=getWindow();if(win&&!win.isDestroyed())win.webContents.send("ai-montage:progress",payload)}});
+  // (progress to every window: the recognition page may be in a window of its own, not the main one)
+  onProgress:payload=>{for(const w of require("electron").BrowserWindow.getAllWindows())try{if(!w.isDestroyed()&&!w.webContents.isDestroyed())w.webContents.send("ai-montage:progress",payload)}catch{}}});
  // The installed preload passes only ai-documents/engine/settings/montage channels: knowledge, GitHub and diagnostics
  // are also served as ai-settings:<group>-<name> (see aiChannel in the windows), so a hot update reaches them.
  const handle=(channel,fn)=>{ipcMain.handle(channel,fn);const m=/^ai-(knowledge|github|diag):([a-z-]+)$/.exec(channel);if(m)ipcMain.handle("ai-settings:"+m[1]+"-"+m[2],fn)};
