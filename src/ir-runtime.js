@@ -1124,7 +1124,8 @@ window.irFinanceCrypto=(()=>{
  const te=new TextEncoder(),td=new TextDecoder();
  const b64=buf=>{const u=new Uint8Array(buf);let s="";for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)};
  const unb64=s=>Uint8Array.from(atob(String(s||"")),c=>c.charCodeAt(0));
- const invoke=m=>window.irProject?.ai?.invoke?irProject.ai.invoke("ai-settings:finance-key",m):Promise.reject(Error("Нет связи с программой"));
+ // (канал главного процесса появляется после перезапуска программы — до него понятная просьба, а не «No handler»)
+ const invoke=m=>window.irProject?.ai?.invoke?irProject.ai.invoke("ai-settings:finance-key",m).catch(e=>{if(/no handler/i.test(String(e?.message||e)))throw Error("Закройте и снова откройте программу — после обновления");throw e}):Promise.reject(Error("Нет связи с программой"));
  let key=null;
  const importKey=raw=>crypto.subtle.importKey("raw",unb64(raw),{name:"AES-GCM"},false,["encrypt","decrypt"]);
  async function derive(password){
@@ -1178,8 +1179,6 @@ window.irFinancePage=async function(objectId){
  if(window.irAccess?.canView&&!window.irAccess.canView("finance")){location.hash=`/objects/object/${oid}`;return}
  const app=document.getElementById("app"),root=irProject.data.forObject(oid),api=root.section("finance"),wtApi=root.section("work-types"),marksApi=root.section("marks"),object=await irProject.data.objects.get(oid);
  if(!object){location.hash="/objects";return}
- const fc=window.irFinanceCrypto;
- if(!await fc.load())return lockScreen();
  const canEdit=()=>window.irAccess?window.irAccess.canEdit("finance"):false;
  const arr=v=>Array.isArray(v)?v:[];
  const esc=v=>String(v??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -1190,6 +1189,9 @@ window.irFinancePage=async function(objectId){
  const norm=v=>String(v??"").trim().toLowerCase().replace(/\s+/g," ");
  const markTotal=x=>{const d=x?.data||x||{},raw=d.total_value??d.total_volume;if(raw!==undefined&&raw!==null&&String(raw).trim()!=="")return num(raw);return num(d.qty??d.count)*num(d.unit_volume??d.volume_one)};
  const docTypeText=t=>t==="invoice"?"Накладная":"АВР";
+ // (проверка ключа — после объявлений выше: экран пароля пользуется esc и object; 1.12.373 падал на esc)
+ const fc=window.irFinanceCrypto;
+ if(!await fc.load())return lockScreen();
  let [rawRows,workRows,markRows]=await Promise.all([api.list().catch(()=>[]),wtApi.list().catch(()=>[]),marksApi.list().catch(()=>[])]);
  let financeRows=await fc.open(rawRows);
  const reload=async()=>{financeRows=await fc.open(await api.list().catch(()=>[]))};
@@ -1251,7 +1253,7 @@ window.irFinancePage=async function(objectId){
   form.onsubmit=async e=>{e.preventDefault();err.hidden=true;const fd=new FormData(form),id=String(fd.get("id")||""),type=String(fd.get("doc_type")||"avr"),number=String(fd.get("number")||"").trim(),date=String(fd.get("date")||"");if(!number||!date){err.textContent="Укажите номер и дату документа.";err.hidden=false;return}const items=[];for(const row of itemsBox.querySelectorAll(".finance-doc-item")){const wid=String(row.querySelector('[name="item_work_type"]').value||""),qty=num(row.querySelector('[name="item_qty"]').value),w=works.find(x=>x.id===wid),r=rateFor(wid);if(!wid&&!qty)continue;if(!w||!r||r.closing_type!==type||qty<=0){err.textContent="Проверьте вид работы и объём в позициях документа.";err.hidden=false;return}const available=Math.max(0,w.plan-closedQty(wid,id));if(qty>available+1e-9){err.textContent=`По работе «${w.name}» доступно к закрытию ${fmt(available)} ${w.unit}, указано ${fmt(qty)}.`;err.hidden=false;return}items.push({work_type_id:w.id,work_type:w.name,unit:w.unit,qty,price:num(r.price),amount:qty*num(r.price)})}if(!items.length){err.textContent="Добавьте хотя бы одну позицию.";err.hidden=false;return}const payload={record_type:"finance_document",title:`${docTypeText(type)} № ${number}`,data:{doc_type:type,number,date,items}};await save(id,payload);await reload();dialog.close();draw()};
  }
  function lockScreen(){
-  fc.anyCheck().then(check=>{
+  fc.anyCheck().catch(()=>null).then(check=>{
    const first=!check;
    app.innerHTML=`<div class="finance-page"><div class="finance-head"><button class="back" id="financeBack">← Назад</button><div><h1>Финансы</h1><p>${esc(object.name||"")}</p></div></div><section class="finance-card finance-lock"><form id="financeLock" novalidate><h2>${first?"Задайте пароль финансов":"Пароль финансов"}</h2><label>Пароль<input type="password" name="pw" autocomplete="off" required></label>${first?'<label>Повторите<input type="password" name="again" autocomplete="off" required></label>':""}<div class="finance-form-error" id="financeLockError" hidden></div><div class="actions"><button type="submit" class="primary">Открыть</button></div></form></section></div>`;
    document.getElementById("financeBack").onclick=()=>location.hash=`/objects/object/${oid}`;
