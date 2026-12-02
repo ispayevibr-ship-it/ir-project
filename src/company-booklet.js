@@ -242,8 +242,8 @@
 .cv2 .bgp{position:absolute;inset:0;background:#2a3038 center/cover no-repeat}
 .cv2 .bgp.np{background:#0f1317}.cv2 .bgp.np img{position:absolute;left:30%;width:70%;bottom:14%;filter:invert(1);mix-blend-mode:screen;opacity:.4}
 .cv2 .sh{position:absolute;inset:0;background:linear-gradient(180deg,rgba(12,15,18,.35) 0,rgba(12,15,18,0) 22%),linear-gradient(90deg,rgba(12,15,18,.68) 0,rgba(12,15,18,.42) 32%,rgba(12,15,18,.08) 55%,rgba(12,15,18,0) 100%),radial-gradient(ellipse 34% 40% at 76% 42%,rgba(12,15,18,.28),rgba(12,15,18,0))}
-.cv2 .bar{position:absolute;left:0;top:0;background:#fff;padding:5mm 9mm 5mm 14mm;border-radius:0 0 4mm 0;border-bottom:1.2mm solid #d29a00;box-shadow:0 1.5mm 5mm rgba(0,0,0,.3)}
-.cv2 .bar img{max-height:22mm;max-width:80mm;display:block;mix-blend-mode:multiply}.cv2 .bar>b{display:block;color:#1d2228;font-size:16pt;font-weight:900;padding:4mm 0}
+.cv2 .bar{position:absolute;left:12mm;top:10mm;background:#efede8;padding:4mm 7mm;border-radius:5mm;box-shadow:0 1.5mm 5mm rgba(0,0,0,.3)}
+.cv2 .bar img{max-height:24mm;max-width:62mm;object-fit:contain;display:block;mix-blend-mode:multiply}.cv2 .bar>b{display:block;color:#1d2228;font-size:16pt;font-weight:900;padding:4mm 0}
 .cv2 .ct{position:absolute;right:16mm;top:12mm;color:#ece8df;font-size:8.5pt;font-weight:700;letter-spacing:.16em;text-transform:uppercase;text-shadow:0 .4mm 2mm rgba(0,0,0,.7)}.cv2 .ct span{color:#d29a00;margin-right:2mm}
 .cv2 .in{position:absolute;left:16mm;top:70mm;width:130mm}
 .cv2 .ln{width:22mm;height:1.2mm;background:#d29a00;margin:0 0 7mm}
@@ -257,7 +257,7 @@
 .cv2 .mp .hl{fill:rgba(210,154,0,.22)}.cv2 .mp .dt{fill:#d29a00}
 .cv2 .mp .dn{fill:#15191e;font:900 18px Montserrat,sans-serif;text-anchor:middle;dominant-baseline:central}
 .cv2 .mp .cn{fill:#ece8df;font:700 21px Montserrat,sans-serif;dominant-baseline:central;paint-order:stroke;stroke:rgba(12,15,18,.85);stroke-width:5px;letter-spacing:.5px}
-.cv2 .mp .cap{text-shadow:0 .4mm 2mm rgba(0,0,0,.7);margin-top:3mm;text-align:center;font-size:8pt;font-weight:700;letter-spacing:.22em;text-transform:uppercase;color:#d5d2cb}
+.cv2 .mp .cap{position:absolute;left:9mm;top:28mm;text-shadow:0 .4mm 2mm rgba(0,0,0,.7);text-align:left;font-size:8pt;font-weight:700;letter-spacing:.22em;text-transform:uppercase;color:#d5d2cb}
 .cv2 .mp .cap b{display:block;color:#d29a00;font-size:7pt;letter-spacing:.3em;margin-bottom:1.2mm}
 .cv2 .bot{position:absolute;left:0;right:0;bottom:0;height:30mm;background:rgba(15,19,23,.94);border-top:1.2mm solid #d29a00;display:flex;align-items:center;justify-content:space-around;padding:0 12mm}
 .cv2 .bot div{text-align:center;min-width:0}.cv2 .bot b{display:block;font:600 20pt/1 Oswald,Montserrat,sans-serif;color:#d29a00;white-space:nowrap}
