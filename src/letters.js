@@ -82,6 +82,28 @@
  // Объект и договор письма: строки под номером.
  const aboutLines=L=>[L.object_name?"Объект: "+L.object_name:"",L.contract?"Договор: "+L.contract:""].filter(Boolean);
 
+ // QR-подпись (инженер 03.12.2026): код текста — SHA-256 этого текста письма; на письме и на странице проверки —
+ // первые 12 знаков группами «AB12-CD34-EF56». Меняется номер, дата, адресат, тема, текст или подписант — меняется код.
+ const canonText=d=>["Исх. "+String(d.number||"").trim(),String(d.date||""),"На "+String(d.reply_number||"").trim()+" "+String(d.reply_date||""),lines(d.to).join(" / "),
+  String(d.object_name||"").trim(),String(d.contract||"").trim(),String(d.title||"").trim(),plain(d.blocks||blocksFromHtml(d.html||"")).replace(/[ \t\u00a0]+/g," ").trim(),
+  lines(d.sign_position).join(" / "),String(d.sign_name||"").trim()].join("\n");
+ // SHA-256 без пакетов (crypto.subtle есть не на каждой странице окна).
+ function sha256(text){
+  const K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+  const bytes=typeof TextEncoder!=="undefined"?[...new TextEncoder().encode(String(text))]:[...Buffer.from(String(text),"utf8")],len=bytes.length;
+  bytes.push(0x80);while(bytes.length%64!==56)bytes.push(0);const bits=len*8;for(let i=7;i>=0;i--)bytes.push(i>=4?Math.floor(bits/2**(8*i))&255:(bits>>>(8*i))&255);
+  const H=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19],W=new Array(64),r=(x,n)=>(x>>>n)|(x<<(32-n));
+  for(let o=0;o<bytes.length;o+=64){
+   for(let i=0;i<16;i++)W[i]=(bytes[o+4*i]<<24)|(bytes[o+4*i+1]<<16)|(bytes[o+4*i+2]<<8)|bytes[o+4*i+3];
+   for(let i=16;i<64;i++){const a=W[i-15],b=W[i-2];W[i]=(W[i-16]+(r(a,7)^r(a,18)^(a>>>3))+W[i-7]+(r(b,17)^r(b,19)^(b>>>10)))|0}
+   let [a,b,c,d,e,f,g,h]=H;
+   for(let i=0;i<64;i++){const t1=(h+(r(e,6)^r(e,11)^r(e,25))+((e&f)^(~e&g))+K[i]+W[i])|0,t2=((r(a,2)^r(a,13)^r(a,22))+((a&b)^(a&c)^(b&c)))|0;h=g;g=f;f=e;e=(d+t1)|0;d=c;c=b;b=a;a=(t1+t2)|0}
+   H[0]=(H[0]+a)|0;H[1]=(H[1]+b)|0;H[2]=(H[2]+c)|0;H[3]=(H[3]+d)|0;H[4]=(H[4]+e)|0;H[5]=(H[5]+f)|0;H[6]=(H[6]+g)|0;H[7]=(H[7]+h)|0}
+  return H.map(x=>(x>>>0).toString(16).padStart(8,"0")).join("")
+ }
+ const textCode=h=>String(h||"").slice(0,12).toUpperCase().replace(/(.{4})(?=.)/g,"$1-");
+ const qrSvg=q=>q?.matrix?(root.irQr||(typeof require==="function"?require("./qr-code"):null))?.svg(q.matrix,{border:2}):"";
+
  // ---- HTML для PDF ----
  const esc=v=>String(v??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
  const ALIGN={left:"left",center:"center",right:"right",both:"justify"};
@@ -106,6 +128,7 @@
   const about=aboutLines(L);
   const sign=L.sign_position||L.sign_name?`<table class="sign"><tr><td>${lines(L.sign_position).map(esc).join("<br>")}</td><td class="r">${esc(L.sign_name||"")}</td></tr></table>`:"";
   const ex=lines(L.executor);
+  const qr=L.qr?.url?`<div class="qr"><div class="qi">${qrSvg(L.qr)}</div><div class="qt"><b>QR-подпись</b>Проверка письма: наведите камеру телефона на код или откройте ${esc(L.qr.url)}<br>Код текста: <b class="qc">${esc(textCode(L.qr.hash))}</b></div></div>`:"";
   return`<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>${esc(L.title||"Письмо")}</title><style>
 @page{size:A4;margin:15mm 15mm 18mm 25mm}
 body{margin:0;font:12pt/1.4 "Times New Roman",Times,serif;color:#000}
@@ -120,8 +143,9 @@ h1{font-size:12pt;text-align:center;margin:6px 0 12px}
 p{margin:0 0 4px;text-indent:12.5mm}table.lt{width:100%;border-collapse:collapse;margin:4px 0 8px;page-break-inside:auto}table.lt td{border:1px solid #000;padding:2px 5px;vertical-align:top;text-indent:0;font-size:11pt}table.lt tr{page-break-inside:avoid}li p,li{text-indent:0}ul,ol{margin:0 0 4px;padding-left:12.5mm}
 .sign{width:100%;margin-top:8px;border-collapse:collapse}.sign td{vertical-align:bottom;padding:0}.sign .r{text-align:right;white-space:nowrap}
 .ex{margin-top:30px;font-size:9pt;line-height:1.3}
+.qr{display:flex;gap:4mm;align-items:center;margin-top:8mm;page-break-inside:avoid}.qi{flex:none;width:24mm;height:24mm}.qi svg{display:block;width:100%;height:100%}.qt{font-size:8.5pt;line-height:1.35;color:#222}.qt>b{display:block;font-size:9pt}.qc{font-family:Consolas,monospace;letter-spacing:.04em}
 </style></head><body>${blank}<div class="top"><div class="to">${esc(lines(L.to).join("\n"))}</div><div class="num"><span class="no">${esc(numberText(L))}</span>${replyText(L)?"<br>"+esc(replyText(L)):""}${about.length?`<div class="ab">${about.map(esc).join("<br>")}</div>`:""}</div></div>
-${L.title?`<h1>${esc(L.title)}</h1>`:""}${blocksHtml(L.blocks||[])}${needClosing(L)?'<p class="closing">С уважением,</p>':""}${sign}${ex.length?`<div class="ex">${ex.map(esc).join("<br>")}</div>`:""}</body></html>`
+${L.title?`<h1>${esc(L.title)}</h1>`:""}${blocksHtml(L.blocks||[])}${needClosing(L)?'<p class="closing">С уважением,</p>':""}${sign}${qr}${ex.length?`<div class="ex">${ex.map(esc).join("<br>")}</div>`:""}</body></html>`
  }
 
  // ---- Word ----
@@ -132,11 +156,11 @@ ${L.title?`<h1>${esc(L.title)}</h1>`:""}${blocksHtml(L.blocks||[])}${needClosing
  const cell=(inner,w,o={})=>`<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${o.v?`<w:vAlign w:val="${o.v}"/>`:""}</w:tcPr>${inner||"<w:p/>"}</w:tc>`;
  const table=(cols,rows,o={})=>`<w:tbl><w:tblPr><w:tblW w:w="${cols.reduce((s,x)=>s+x,0)}" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblBorders>${["top","left","right","insideH","insideV"].map(k=>`<w:${k} w:val="nil"/>`).join("")}<w:bottom w:val="${o.line?"single":"nil"}" w:sz="12" w:space="0" w:color="000000"/></w:tblBorders><w:tblCellMar><w:left w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${cols.map(w=>`<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid>${rows.map(r=>`<w:tr>${r.map((c,i)=>cell(c,cols[i],o)).join("")}</w:tr>`).join("")}</w:tbl>`;
  const WIDTH=9638;// A4 без полей 25 + 15 мм, в twips
- function pictureXml(logo,media,hMm=22,wMm=45){
+ function pictureXml(logo,media,hMm=22,wMm=45,label="Логотип",base="logo"){
   const n=media.length+1,id="rIdImg"+n,ext=logo.type==="image/jpeg"?"jpeg":"png",h=Math.round(hMm/25.4*914400),w=Math.round(h/Math.max(.1,logo.ratio||1));
   const cx=Math.min(w,Math.round(wMm/25.4*914400)),cy=Math.round(cx*(logo.ratio||1));
-  media.push({id,name:`logo${n}.${ext}`,data:logo.data});
-  return`<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${n}" name="Логотип"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${n}" name="logo${n}.${ext}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`
+  media.push({id,name:`${base}${n}.${ext}`,data:logo.data});
+  return`<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${n}" name="${label}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${n}" name="${base}${n}.${ext}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`
  }
  const JC={left:"left",center:"center",right:"right",both:"both"};
  // Таблица письма в Word: сетка в одну линию, столбцы поровну по ширине текста.
@@ -175,6 +199,12 @@ ${L.title?`<h1>${esc(L.title)}</h1>`:""}${blocksHtml(L.blocks||[])}${needClosing
    body.push(para("",{after:300}));
    if(needClosing(L))body.push(para(run("С уважением,",{b:true}),{jc:"left",after:60}));
    body.push(table([5600,WIDTH-5600],[[lines(L.sign_position).map(l=>para(run(l,{b:true}),{jc:"left",after:0})).join("")||"<w:p/>",para(run(L.sign_name||"",{b:true}),{jc:"right",after:0})]],{v:"bottom"}))}
+  // QR-подпись: код слева, справа — как проверить и код текста.
+  if(L.qr?.url&&L.qr.png?.length){
+   body.push(para("",{after:240}));
+   const img=para(pictureXml({data:L.qr.png,type:"image/png",ratio:1},media,24,24,"QR-подпись","qr"),{jc:"left",after:0});
+   const txt=para(run("QR-подпись",{b:true,sz:18}),{jc:"left",after:20})+para(run("Проверка письма: наведите камеру телефона на код или откройте "+L.qr.url,{sz:17}),{jc:"left",after:20})+para(run("Код текста: ",{sz:17})+run(textCode(L.qr.hash),{sz:18,b:true,font:"Consolas"}),{jc:"left",after:0});
+   body.push(table([1500,WIDTH-1500],[[img,txt]],{v:"center"}))}
   const ex=lines(L.executor);if(ex.length){body.push(para("",{after:480}));for(const l of ex)body.push(para(run(l,{sz:18}),{jc:"left",after:0}))}
   return`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>${body.join("")}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="850" w:right="850" w:bottom="1020" w:left="1418" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>`
  }
@@ -206,7 +236,7 @@ ${L.title?`<h1>${esc(L.title)}</h1>`:""}${blocksHtml(L.blocks||[])}${needClosing
   return base+Math.max(max+1,start)
  }
 
- const api={blocksFromHtml,plain,textToBlocks,toHtml,blocksHtml,toDocx,documentXml,docxFiles,fileName,nextNumber,ruDate,numberText};
+ const api={canonText,textCode,sha256,blocksFromHtml,plain,textToBlocks,toHtml,blocksHtml,toDocx,documentXml,docxFiles,fileName,nextNumber,ruDate,numberText};
  root.irLetters=api;
  if(typeof module==="object"&&module.exports)module.exports=api;
 })(typeof window!=="undefined"?window:globalThis);

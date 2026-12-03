@@ -58,8 +58,12 @@
  }
  const allNumbers=async()=>(await allRecords()).letters.map(x=>x.n);
  const noKey=v=>String(v||"").toLowerCase().replace(/[\s№#\-‐-―−_]+/g,"");// «АТ-2», «ат 2», «№ АТ‑2» — один номер
- const letterOf=d=>({...d,blocks:L.blocksFromHtml(d.html||"")});
- const files=async(d,head)=>{const x=letterOf(d);return{name:L.fileName(d),html:L.toHtml(x,head),docx:L.toDocx(x,head)}};
+ const letterOf=(d,qr)=>({...d,blocks:L.blocksFromHtml(d.html||""),qr:qr||null});
+ const files=async(d,head,qr)=>{const x=letterOf(d,qr);return{name:L.fileName(d),html:L.toHtml(x,head),docx:L.toDocx(x,head)}};
+ // QR-подпись: SHA-256 текста письма и PNG кода для Word (в PDF код — SVG).
+ const sha256=async t=>L.sha256(t);
+ async function qrPng(m){const n=m.length,b=2,k=10,c=document.createElement("canvas");c.width=c.height=(n+2*b)*k;const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.fillStyle="#000";
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(m[y][x])g.fillRect((x+b)*k,(y+b)*k,k,k);const blob=await new Promise(ok=>c.toBlob(ok,"image/png"));return new Uint8Array(await blob.arrayBuffer())}
 
  window.irLettersPage=async oid=>{
   const app=document.getElementById("app"),api=irProject.data.forObject(oid).section("letters"),object=await irProject.data.objects.get(oid);
@@ -144,16 +148,17 @@
     <label class="ltr-lbl">Объект<textarea data-f="object_name" rows="2" ${ed}>${esc(d.object_name||"")}</textarea></label>${f("contract","Договор",{ph:"№ … от …",cls:"ltr-lbl"})}${ctrList()}
     ${f("email","Эл. почта получателя",{ph:"name@company.kz; можно несколько через ;",cls:"ltr-lbl"})}${f("cc","Копия",{ph:"необязательно",cls:"ltr-lbl"})}</div>
     <div class="ltr-card"><label class="ltr-lbl">Должность подписанта<textarea data-f="sign_position" rows="2" ${ed}>${esc(d.sign_position||"")}</textarea></label>${f("sign_name","ФИО подписанта",{cls:"ltr-lbl"})}
-    <label class="ltr-lbl">Исполнитель<textarea data-f="executor" rows="2" ${ed}>${esc(d.executor||"")}</textarea></label></div>
+    <label class="ltr-lbl">Исполнитель<textarea data-f="executor" rows="2" ${ed}>${esc(d.executor||"")}</textarea></label>
+    <label class="ltr-qr"><input type="checkbox" data-qr ${d.qr_on?"checked":""} ${ed}><span><b>QR-подпись</b>На письме QR-код со ссылкой на страницу проверки на сайте компании: номер, дата, подписант и код текста${d.qr?.url?`<small>Зарегистрировано: <span class="ltr-sel">${esc(d.qr.url)}</span>${d.qr.version>1?" · версия "+d.qr.version:""}</small>`:""}</span></label></div>
     ${sent.length?`<div class="ltr-card"><h3>Отправлено</h3>${sent.slice().reverse().map(s=>`<div class="ltr-sent"><b>${esc(when(s.at))}</b> ${esc(arr(s.to).join(", "))}${arr(s.cc).length?`<small>копия: ${esc(arr(s.cc).join(", "))}</small>`:""}<small>с ${esc(s.from||"")} · ${esc((s.format||"").toUpperCase())}</small></div>`).join("")}</div>`:""}
    </div><div class="ltr-main">
     <input class="ltr-title-input" data-f="title" placeholder="Заголовок письма (напр. «О поставке металлоконструкций»)" value="${esc(d.title||"")}" ${ed}>
     ${ed?"":`<div class="ltr-toolbar">${TOOLS.map(t=>t?`<button type="button" data-cmd="${t[0]}" title="${esc(t[1])}">${t[2]}</button>`:'<i></i>').join("")}<span class="ltr-tbar" hidden>${TBL.map(t=>`<button type="button" data-t="${t[0]}" title="${esc(t[1])}">${t[2]}</button>`).join("")}</span></div>`}
     <div class="ltr-paper"><div class="ltr-editor" id="ltrEditor" contenteditable="${ed?"false":"true"}" spellcheck="true" data-ph="Текст письма…">${editorHtml(d.html)}</div></div>
-    <div class="ltr-actions"><button id="ltrPreview">Предпросмотр</button><button id="ltrDocx">Выгрузить в Word</button><button id="ltrPdf">Выгрузить в PDF</button><button id="ltrCopy" title="Новое письмо с тем же адресатом и текстом, со следующим номером">Копировать письмо</button><button class="primary" id="ltrSend">Отправить на почту</button><span class="grow"></span>${canEdit()?'<button class="danger" id="ltrDel">Удалить письмо</button>':""}</div>
+    <div class="ltr-actions"><button id="ltrSave" ${ed}>Сохранить</button><button id="ltrPreview">Предпросмотр</button><button id="ltrDocx">Выгрузить в Word</button><button id="ltrPdf">Выгрузить в PDF</button><button id="ltrCopy" title="Новое письмо с тем же адресатом и текстом, со следующим номером">Копировать письмо</button><button class="primary" id="ltrSend">Отправить на почту</button><span class="grow"></span>${canEdit()?'<button class="danger" id="ltrDel">Удалить письмо</button>':""}</div>
    </div></div></div>`
   }
-  const collect=()=>{const d={...(cur.data||{})};app.querySelectorAll("[data-f]").forEach(i=>d[i.dataset.f]=i.value);const e=document.getElementById("ltrEditor");if(e)d.html=L.blocksHtml(L.blocksFromHtml(e.innerHTML));return d};
+  const collect=()=>{const d={...(cur.data||{})};app.querySelectorAll("[data-f]").forEach(i=>d[i.dataset.f]=i.value);const q=app.querySelector("[data-qr]");if(q)d.qr_on=q.checked;const e=document.getElementById("ltrEditor");if(e)d.html=L.blocksHtml(L.blocksFromHtml(e.innerHTML));return d};
   const markSaved=t=>{const s=app.querySelector("[data-saved]");if(s)s.textContent=t};
   async function save(){
    if(!cur||!canEdit())return;clearTimeout(saveTimer);saveTimer=null;const data=collect();
@@ -208,11 +213,28 @@
    app.querySelectorAll("[data-f]").forEach(i=>i.addEventListener("input",()=>{later();if(i.dataset.f==="title"){const h=app.querySelector(".marks-top h1");if(h)h.textContent=i.value||"Новое письмо"}}));
    const e=document.getElementById("ltrEditor");if(canEdit()){bindEditor(e);bindTo();bindNumber()}
    document.getElementById("ltrPreview").onclick=()=>preview();
+   // «Сохранить» (инженер 03.12.2026 «где кнопка сохранить?»): письмо и так пишется само, кнопка — записать сейчас и увидеть.
+   document.getElementById("ltrSave").onclick=async()=>{await save();if(!dirty)say("Письмо сохранено — оно в списке писем, его можно открыть и редактировать.","ok")};
+   app.querySelector("[data-qr]")?.addEventListener("change",later);
    document.getElementById("ltrDocx").onclick=()=>exportAs("docx");
    document.getElementById("ltrPdf").onclick=()=>exportAs("pdf");
    document.getElementById("ltrSend").onclick=()=>sendDialog();
    document.getElementById("ltrCopy").onclick=()=>copyLetter(cur);
    document.getElementById("ltrDel")?.addEventListener("click",async()=>{if(!confirm(`Удалить письмо «${cur.data?.title||cur.data?.number||""}»?`))return;clearTimeout(saveTimer);await api.remove(cur.id);dirty=false;await reload();paintList()});
+  }
+  // QR-подпись: письмо — в реестр сервера компании (ai-settings:server-letter-sign, src/letter-checks.js). Код текста
+  // тот же — без запроса; текст изменён — та же ссылка, новый код и версия.
+  async function qrFor(d){
+   if(!d.qr_on)return null;
+   const hash=await sha256(L.canonText(d));let q=d.qr;
+   if(!q?.url||q.hash!==hash){
+    let company="";try{company=(await irProject.company?.get?.())?.name||""}catch{}
+    const r=await call("ai-settings:server-letter-sign",{objectId:Number(oid),letterId:Number(cur.id),objectName:d.object_name||object?.name||"",company:company||String(mailInfo?.letterhead?.org||"").split(/\n/).filter(Boolean).pop()||"",
+     number:d.number,date:d.date,to:L.plain(L.textToBlocks(d.to)).replace(/\n+/g," / "),title:d.title,contract:d.contract,signer:[String(d.sign_position||"").replace(/\s*\n\s*/g," "),d.sign_name].filter(Boolean).join(" — "),hash});
+    q={code:r.code,url:r.url,hash:r.hash||hash,version:r.version||1};
+    const data={...collect(),qr:q};cur=await api.update(cur.id,{record_type:"letter",title:(data.title||"Исх. "+(data.number||"")).slice(0,200),data})||{...cur,data};
+    const i=rows.findIndex(x=>x.id===cur.id);if(i>=0)rows[i]=cur}
+   const matrix=window.irQr.matrix(q.url);return{...q,matrix,png:await qrPng(matrix)}
   }
   // Номер письма не повторяется: тот же номер у другого письма любого объекта — предупреждение и следующий свободный.
   const selfKey=r=>r.oid===String(oid)&&r.id===Number(cur.id);
@@ -255,7 +277,8 @@
   }
   // Предпросмотр: письмо на листе A4 так, как оно уйдёт в PDF; отсюда же — PDF, Word и отправка.
   async function preview(){
-   if(dirty)await save();const head=await companyHead(),html=L.toHtml(letterOf(collect()),head);
+   if(dirty)await save();const d0=collect();let qr=null;try{qr=await qrFor(d0)}catch(e){say("QR-подпись: "+errText(e),"err")}
+   const head=await companyHead(),html=L.toHtml(letterOf(d0,qr),head);
    const dlg=document.createElement("dialog");dlg.className="ltr-prev";
    dlg.innerHTML=`<div class="ltr-prev-bar"><b>Предпросмотр</b><span class="grow"></span><button data-x="pdf">PDF</button><button data-x="docx">Word</button><button class="primary" data-x="send">Отправить на почту</button><button data-x="close" title="Закрыть">✕</button></div><div class="ltr-prev-wrap"><iframe sandbox="allow-same-origin" title="Письмо"></iframe></div>`;
    document.body.appendChild(dlg);dlg.querySelector("iframe").srcdoc=html.replace("<body>",'<body style="padding:15mm 15mm 18mm 25mm;box-sizing:border-box;min-height:297mm;background:#fff">');const fr=dlg.querySelector("iframe");fr.onload=()=>{try{const h=fr.contentDocument.documentElement.scrollHeight;if(h>fr.clientHeight)fr.style.height=h+"px"}catch{}};dlg.showModal();dlg.addEventListener("close",()=>dlg.remove());
@@ -263,7 +286,7 @@
   }
   async function exportAs(format){
    if(busy)return;busy=true;try{if(dirty)await save();{const x=await dupOf(collect().number);if(x){say(dupText(x)+" Номер письма не может повторяться — исправьте его.","err");return}}say(format==="pdf"?"Готовим PDF…":"Готовим Word…");
-    const head=await companyHead(),x=await files(collect(),head);
+    const head=await companyHead(),d0=collect(),x=await files(d0,head,await qrFor(d0));
     const r=await call("ai-documents:letter-export",{format,name:x.name,html:format==="pdf"?x.html:"",docx:format==="docx"?x.docx:null});
     say(r?.path?"Сохранено: "+r.path:"","ok")}catch(e){say(errText(e),"err")}finally{busy=false}
   }
@@ -292,7 +315,7 @@
    dlg.querySelector("[data-add]").onclick=async()=>{try{extra=extra.concat(await call("ai-documents:letter-attach")||[]);paintFiles()}catch(e){st.className="ltr-note err";st.textContent=errText(e)}};
    dlg.querySelector("form").onsubmit=async ev=>{
     ev.preventDefault();if(go.disabled)return;const fd=new FormData(ev.target),format=fd.get("fmt");go.disabled=true;st.className="ltr-note";st.textContent="Отправляем…";
-    try{const head=await companyHead(),x=await files(collect(),head);
+    try{const head=await companyHead(),d0=collect(),x=await files(d0,head,await qrFor(d0));
      const r=await call("ai-settings:mail-send",{to:fd.get("to"),cc:fd.get("cc"),subject:fd.get("subject"),text:fd.get("text"),letter:{format,name:x.name,html:format==="pdf"?x.html:"",docx:format==="docx"?x.docx:null,extra}});
      const data={...collect(),sent:[...arr(cur.data?.sent),{at:r.at,to:r.to,cc:r.cc,from:r.from,format,subject:fd.get("subject")}]};
      if(!data.email)data.email=String(fd.get("to")||"");

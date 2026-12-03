@@ -314,6 +314,9 @@ const siteObjects=require("./site-objects").createSiteObjects({account,getUserDa
 accountCall("site-objects",()=>siteObjects.info());accountCall("site-publish",v=>siteObjects.publish(v));accountCall("site-status",()=>siteObjects.status());accountCall("site-remove",v=>siteObjects.remove(v));
 // Отчёт по объекту ссылкой (src/report-links.js): тот же HTML-отчёт — на сервер, ссылка https://a-ts.kz/r/…
 const reportLinks=require("./report-links").createReportLinks({account:()=>account});
+// QR-подпись исходящих писем (src/letter-checks.js): письмо — в реестр сервера, QR ведёт на страницу проверки r.a-ts.kz/p/…
+const letterChecks=require("./letter-checks").createLetterChecks({account:()=>account});
+accountCall("letter-sign",v=>letterChecks.sign(v));
 accountCall("report-link",v=>reportLinks.info(v));accountCall("report-share",v=>reportLinks.share(v));accountCall("report-unshare",v=>reportLinks.remove(v));
 accountCall("open-link",({url}={})=>{const u=String(url||"");if(!/^https:\/\/[a-z0-9.-]+\/r\/[A-Za-z0-9_-]{32}$/.test(u))throw Error("Это не ссылка на отчёт");return shell.openExternal(u)});
 accountCall("ping",async()=>{const t=Date.now();await account.api("/api/health",{auth:false});return{ok:true,ms:Date.now()-t}});

@@ -102,3 +102,7 @@ body.ir-object-route:not(.ir-object-overview) #app>.letters-page{box-sizing:bord
 .ltr-addrs{display:grid!important;gap:4px;max-height:280px;overflow:auto}.ltr-addrs p{margin:4px 0;color:#7a8b98}
 .ltr-addr{display:flex!important;gap:4px}.ltr-addr button{flex:1;display:grid;gap:2px;text-align:left;padding:6px 8px;border:1px solid #e1e9ef;border-radius:7px;background:#f8fbfd;font:12px/1.3 "Segoe UI",system-ui,sans-serif;color:#22394a;cursor:pointer}
 .ltr-addr button:hover{background:#e8f1fa}.ltr-addr small{color:#6b7f8e}.ltr-addr .x{flex:none;width:30px;place-items:center;color:#b4321f}
+/* QR-подпись (03.12.2026) */
+.ltr-qr{display:flex;gap:9px;align-items:flex-start;margin-top:4px;padding:10px;border:1px solid #d9e6f0;border-radius:9px;background:#f5f9fc;font-size:11px;color:#46606f;cursor:pointer}
+.ltr-qr input{flex:none;width:16px;height:16px;margin:1px 0 0}.ltr-qr b{display:block;font-size:12px;color:#1d3a50}.ltr-qr small{display:block;margin-top:4px;color:#2c6c3f}
+.ltr-sel{user-select:text;word-break:break-all}
