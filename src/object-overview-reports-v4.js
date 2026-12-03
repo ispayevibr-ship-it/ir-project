@@ -96,3 +96,94 @@
  async function renderOnce(){const oid=objectId();if(!oid)return true;const app=document.getElementById("app"),schedule=app?.querySelector(".object-overview-dashboard");if(!app||!schedule)return false;app.querySelector(".object-overview-reports")?.remove();const root=irProject.data.forObject(oid),[raw,rawMarks,rawWorkTypes,rawDeliveries]=await Promise.all([root.section("reports").list().catch(()=>[]),root.section("marks").list().catch(()=>[]),root.section("work-types").list().catch(()=>[]),root.section("deliveries").list().catch(()=>[])]);CODE2=new Map(arr(rawWorkTypes).map(r=>[String(r.id),String(r.data?.project_code_2||"").trim()]));if(objectId()!==String(oid))return true;const orderedAll=raw.map(reportData).sort((a,b)=>String(b.date||b.report_date||"").localeCompare(String(a.date||a.report_date||""))||Number(b.id)-Number(a.id)),noMap=new Map([...raw].sort((a,b)=>(Number(a.id)||0)-(Number(b.id)||0)).map((r,i)=>[String(r.id),i+1])),reports=orderedAll.slice(0,5),photos=await latestPhotos(orderedAll,noMap);if(objectId()!==String(oid))return true;const wrap=document.createElement("div");wrap.className="object-overview-reports";const head=`<div class="oor2-head"><div><h2>Последние ежедневные отчёты</h2></div><button type="button" data-all-reports>Все отчёты</button></div>`,reportsHtml=reports.length?`<section class="oor2-card ovd-reports">${head}<div class="ovd-feed">${feedHtml(reports,noMap,photos,oid)}</div></section>`:`<section class="oor2-card ovd-reports">${head}<div class="oor2-empty">Раздел Ежедневные отчёты пуст</div></section>`;wrap.innerHTML=`${overviewMarksBlock(rawMarks,rawWorkTypes,raw,rawDeliveries)}${reportsHtml}${photoStrip(photos)}`;schedule.insertAdjacentElement("afterend",wrap);wrap.querySelectorAll("[data-all-marks]").forEach(b=>b.addEventListener("click",()=>location.hash=`/objects/object/${oid}/marks`));wrap.querySelector("[data-all-reports]")?.addEventListener("click",()=>location.hash=`/objects/object/${oid}/reports`);wrap.querySelector("[data-photo-reports]")?.addEventListener("click",()=>location.hash=`/objects/object/${oid}/reports`);wrap.querySelectorAll("[data-photo-report]").forEach(b=>b.addEventListener("click",()=>location.hash=`/objects/object/${oid}/reports/${b.dataset.photoReport}`));const toggle=id=>{const report=findReport(wrap,id);if(!report)return;const details=report.querySelector(".oor2-details"),briefRow=report.querySelector(".oor2-brief"),button=report.querySelector(".oor2-toggle");if(!details||!briefRow||!button)return;const opening=details.hasAttribute("hidden");if(opening)details.removeAttribute("hidden");else details.setAttribute("hidden","");briefRow.classList.toggle("is-open",opening);button.setAttribute("aria-expanded",opening?"true":"false");const label=opening?"Свернуть":"Развернуть";button.setAttribute("aria-label",label);button.setAttribute("title",label);button.innerHTML=toggleHtml()};wrap.querySelectorAll("[data-toggle-report]").forEach(row=>row.addEventListener("click",e=>{if(e.target.closest("button"))return;toggle(row.dataset.toggleReport)}));wrap.querySelectorAll("[data-toggle-button]").forEach(b=>b.onclick=e=>{e.stopPropagation();toggle(b.dataset.toggleButton)});wrap.querySelectorAll("[data-ovd-toggle]").forEach(b=>b.onclick=e=>{e.stopPropagation();const a=b.closest(".ovd-rep"),on=!a.classList.contains("open");a.classList.toggle("open",on);b.textContent=on?"Свернуть":"Развернуть";b.setAttribute("aria-expanded",String(on));if(b.dataset.ovdToggle==="0")try{localStorage.setItem(FIRST_KEY,on?"1":"0")}catch{}});wrap.querySelectorAll("[data-open-report]").forEach(b=>b.onclick=e=>{e.stopPropagation();location.hash=`/objects/object/${oid}/reports/${b.dataset.openReport}`});return true}
  let runToken=0;function scheduleApply(){const token=++runToken;let attempt=0;const run=async()=>{if(token!==runToken)return;try{const done=await renderOnce();if(done||token!==runToken)return}catch(e){console.error("object overview reports",e)}if(++attempt<30)setTimeout(run,150)};setTimeout(run,0)}window.addEventListener("hashchange",scheduleApply);scheduleApply();
 })();
+
+// Обзор объекта — «Лента по дням» (инженер 03.12.2026, макет 2-lenta-po-dnyam: «ну ка этот покажи»): всё, что было
+// за день, в одной карточке дня — отчёт, накладные, фото, простои, штрафы; сверху отбор по виду; справа сводка:
+// выполнение, виды работ, металл, учёт. Старые блоки обзора скрыты (body.ovf-on), разделы открываются из меню.
+(()=>{
+ const arr=v=>Array.isArray(v)?v:[];
+ const num=v=>{const n=Number(String(v??0).replace(/\s/g,"").replace(",","."));return Number.isFinite(n)?n:0};
+ const grp=(v,d=1)=>{const n=num(v),r=Math.round(n*10**d)/10**d;return r.toLocaleString("ru-RU",{maximumFractionDigits:d}).replace(/ /g," ")};
+ const esc=v=>String(v??"").replace(/[&<>\"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+ const norm=v=>String(v??"").trim().toLowerCase().replace(/\s+/g," ");
+ const oidNow=()=>location.hash.match(/^#\/objects\/object\/(\d+)\/?$/)?.[1]||"";
+ const rec=r=>({id:String(r.id),...(r.data||{})});
+ const day=r=>String(r.date||r.report_date||"").slice(0,10);
+ const MONTHS=["янв","фев","мар","апр","мая","июн","июл","авг","сен","окт","ноя","дек"],WD=["вс","пн","вт","ср","чт","пт","сб"];
+ const label=w=>window.irWorkNames?.format?.(w,"mount")||String(w||"");
+ const svg=b=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${b}</svg>`;
+ const IC={doc:svg('<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/>'),truck:svg('<path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>'),cam:svg('<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7l1.5-3h5L16 7"/><circle cx="12" cy="13.5" r="3.5"/>'),warn:svg('<path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/>'),stop:svg('<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>')};
+ const PAL=["#1f6fd1","#7c4ddb","#0e9f8e","#d9822b","#c2410c","#4d7c0f","#be185d","#475569"];
+ const workers=r=>arr(r.workers).length?arr(r.workers):arr(r.people),resp=r=>arr(r.responsible).length?arr(r.responsible):arr(r.responsibles);
+ const people=r=>workers(r).reduce((s,x)=>s+num(x.count??x.qty),0)+resp(r).reduce((s,x)=>{const n=num(x.count??x.qty);return s+(n>0?n:(String(x.name||x.role||"").trim()?1:0))},0);
+ const equip=r=>arr(r.equipment).reduce((s,x)=>s+num(x.count??x.qty),0);
+ const service=w=>w.accounting_type==="service"||w.is_service===true||norm(w.unit)==="услуга";
+ const hasMark=w=>Boolean(String(w?.mark_id||w?.mark||"").trim()),qty=w=>num(w?.qty??w?.count??w?.quantity);
+ const value=w=>{const d=num(w?.volume??w?.total_volume);if(d)return d;const uv=num(w?.unit_volume??w?.volume1);if(uv)return qty(w)*uv;return hasMark(w)?0:qty(w)};
+ const temp=r=>{const t=r.temperature??r.temp??r.weather?.temperature;if(t===""||t==null)return"";const n=num(t);return(n>0?"+":n<0?"−":"")+grp(Math.abs(n))+"°"};
+ const weather=r=>typeof r.weather==="string"?r.weather:(r.weather?.text||r.weather?.condition||"");
+ const photoPath=p=>typeof p==="string"?p:String(p?.file_path||p?.file||p?.path||"").trim();
+ const actedNames={wind:"Ветер",power:"Отключение электроэнергии",readiness:"Нет стройготовности",low_temp:"Низкая температура",high_temp:"Высокая температура",precipitation:"Сильные осадки"};
+ const shortCode=c=>{const s=String(c||"");for(const re of [/(?:^|[-\s/.])(КМ\d+|АР\d*|КЖ\d*|ТХ\d*)(?=$|[\s/.,-])/iu,/(КМД)/iu]){const m=s.match(re);if(m)return m[1].toUpperCase()}return s.split("/")[0].trim().slice(0,14)};
+ const KEY="ir-ovf-filter",getF=()=>{try{return localStorage.getItem(KEY)||"all"}catch{return"all"}},setF=v=>{try{localStorage.setItem(KEY,v)}catch{}};
+ let shownDays=7;
+ function eventHtml(kind,col,title,sub,right,extra,href){return`<div class="ovf-ev" data-ovf-kind="${kind}"${href?` data-ovf-go="${esc(href)}"`:""}><span class="ovf-ei" style="--c:${col}">${IC[{rep:"doc",del:"truck",ph:"cam",pen:"warn",act:"stop"}[kind]]}</span><div class="ovf-eb"><b>${title}</b>${sub?`<div class="ovf-es">${sub}</div>`:""}${extra||""}</div>${right?`<b class="ovf-er">${right}</b>`:""}</div>`}
+ async function renderOnce(){
+  const oid=oidNow();if(!oid){document.body.classList.remove("ovf-on");return true}
+  const app=document.getElementById("app"),layout=app?.querySelector(".ir-object-overview-layout");if(!layout)return false;
+  const root=irProject.data.forObject(oid),L=n=>root.section(n).list().catch(()=>[]);
+  const [reps,dels,pens,acts,wts]=await Promise.all([L("reports"),L("deliveries"),L("penalties"),L("acted-days"),L("work-types")]);
+  if(oidNow()!==oid)return true;
+  const R=reps.map(rec),noMap=new Map([...reps].sort((a,b)=>(+a.id||0)-(+b.id||0)).map((r,i)=>[String(r.id),i+1]));
+  const colors=new Map(),colorOf=n=>{const k=norm(n);if(!colors.has(k))colors.set(k,PAL[colors.size%PAL.length]);return colors.get(k)};
+  const W=wts.map(rec).filter(w=>!service(w)&&num(w.volume)>0);W.forEach(w=>colorOf(w.work_type||w.title));
+  // события по дням
+  const days=new Map(),add=(d,ev)=>{if(!d)return;if(!days.has(d))days.set(d,[]);days.get(d).push(ev)};
+  for(const r of R){
+   const groups=new Map();for(const w of arr(r.items||r.works)){if(service(w))continue;const n=w.work_type||w.type||"Работа",u=w.unit||"ед.",k=n+"|"+u;groups.set(k,{n,u,v:(groups.get(k)?.v||0)+value(w)})}
+   const pills=[...groups.values()].filter(g=>g.v>0).map(g=>`<span class="ovf-pill" style="--c:${colorOf(g.n)}">${esc(label(g.n))} <b>${grp(g.v,3)} ${esc(g.u)}</b></span>`).join("");
+   const act=window.irReportActivityPreview?.(r),lines=act&&act.kind!=="empty"?arr(act.lines).slice(0,2):[];
+   const sub=[`${grp(people(r),0)} чел.`,`${grp(equip(r),0)} ед. техники`,[temp(r),norm(weather(r))].filter(Boolean).join(" ")].filter(Boolean).join(" · ");
+   const no=noMap.get(r.id)||1;
+   add(day(r),{o:0,kind:"rep",html:eventHtml("rep","#1f6fd1",`Отчёт №${esc(no)}`,esc(sub),"",(pills?`<div class="ovf-pills">${pills}</div>`:"")+lines.map(t=>`<div class="ovf-note">${esc(t)}</div>`).join("")+(!pills&&!lines.length?'<div class="ovf-note muted">Работы не проводились</div>':""),`/objects/object/${oid}/reports/${r.id}`)});
+   const ph=(arr(r.photos).length?arr(r.photos):arr(r.reportPhotos)).map(photoPath).filter(Boolean);
+   if(ph.length)add(day(r),{o:2,kind:"ph",photos:ph.slice(0,8),count:ph.length,rid:r.id,no});
+  }
+  for(const d of dels.map(rec)){const items=arr(d.items),units=new Map();for(const x of items){if(service(x))continue;const u=x.unit||"";units.set(u,(units.get(u)||0)+value(x))}
+   const codes=[...new Set(items.map(x=>shortCode(x.project_code)).filter(Boolean))].join(", "),tot=[...units].filter(([,v])=>v>0).map(([u,v])=>`${grp(v,3)} ${esc(u)}`).join(" · ");
+   add(day(d),{o:1,kind:"del",html:eventHtml("del","#0e9f8e",`Накладная №${esc(d.number||d.id)}${d.vehicle_number?` · ${esc(d.vehicle_number)}`:""}`,[codes,items.length?`${items.length} поз.`:""].filter(Boolean).map(esc).join(" · "),tot,"",`/objects/object/${oid}/deliveries`)})}
+  for(const p of pens.map(rec))add(day(p),{o:3,kind:"pen",html:eventHtml("pen","#d64545",`Штраф ${grp(p.amount,0)} тг`,esc(p.reason||""),"","",`/objects/object/${oid}/penalties`)});
+  for(const a of acts.map(rec)){const why=a.reason==="other"||!actedNames[a.reason]?(a.reason_other||a.reason||"Простой"):actedNames[a.reason];add(day(a),{o:3,kind:"act",html:eventHtml("act","#c26a0a","Актированный день",esc(why)+(a.time_from&&a.time_to?` · ${esc(a.time_from)}–${esc(a.time_to)}`:""),"","",`/objects/object/${oid}/acted-days`)})}
+  const order=[...days.keys()].sort().reverse();
+  // фото — картинки читаются только для показанных дней
+  const dayHtml=async d=>{const evs=days.get(d).sort((a,b)=>a.o-b.o),p=d.split("-"),dt=new Date(Date.UTC(+p[0],+p[1]-1,+p[2]));let body="";
+   for(const e of evs){if(e.kind!=="ph"){body+=e.html;continue}const urls=(await Promise.all(e.photos.map(x=>irProject.images.read(x).catch(()=>"")))).filter(Boolean);if(!urls.length)continue;
+    body+=eventHtml("ph","#8b5cf6",`Фото · ${e.count}`,"","",`<div class="ovf-shots">${urls.map(u=>`<button type="button" data-ovf-go="/objects/object/${oid}/reports/${esc(e.rid)}" style="background-image:url(&quot;${esc(u)}&quot;)" aria-label="Фото из отчёта №${esc(e.no)}"></button>`).join("")}</div>`)}
+   return`<div class="ovf-day"><div class="ovf-dd"><b>${esc(p[2])}</b><span>${MONTHS[+p[1]-1]||""}, ${WD[dt.getUTCDay()]}</span></div><div class="ovf-dc">${body}</div></div>`};
+  const visible=order.slice(0,shownDays),feed=(await Promise.all(visible.map(dayHtml))).join("");
+  if(oidNow()!==oid)return true;
+  // сводка справа
+  const doneBy=new Map();for(const r of R)for(const w of arr(r.items||r.works)){if(service(w))continue;const k=String(w.work_type_id||"")||norm(w.work_type);doneBy.set(k,(doneBy.get(k)||0)+value(w))}
+  const rows=W.map(w=>{const plan=num(w.volume),done=doneBy.get(String(w.id))||doneBy.get(norm(w.work_type||w.title))||0;return{n:w.work_type||w.title,u:w.unit||"",plan,done,pct:plan?Math.min(100,done/plan*100):0}});
+  const stripPct=num(layout.querySelector(".oos-progress")?.textContent?.match(/(\d+(?:[.,]\d+)?)\s*%/)?.[1]),pct=stripPct||(rows.length?rows.reduce((s,x)=>s+x.pct,0)/rows.length:0);
+  const metalWt=W.find(w=>/металлоконструк/i.test(w.work_type||w.title||"")),metalRow=metalWt&&rows.find(x=>x.n===(metalWt.work_type||metalWt.title));
+  const delivered=dels.map(rec).flatMap(d=>arr(d.items)).filter(x=>/металл/i.test(x.work_type||"")).reduce((s,x)=>s+value(x),0);
+  const metal=metalRow?`<div class="ovf-card"><div class="ovf-up">Металл</div><div class="ovf-m4"><div><span>Завезено</span><b>${grp(delivered)} ${esc(metalRow.u)}</b></div><div><span>Смонтировано</span><b>${grp(metalRow.done)} ${esc(metalRow.u)}</b></div><div><span>На площадке</span><b>${grp(Math.max(0,delivered-metalRow.done))} ${esc(metalRow.u)}</b></div><div><span>Всего</span><b>${grp(metalRow.plan)} ${esc(metalRow.u)}</b></div></div></div>`:"";
+  const penSum=pens.map(rec).reduce((s,x)=>s+num(x.amount),0),actDays=new Set(acts.map(rec).map(day).filter(Boolean)).size;
+  const last=R.slice().sort((a,b)=>day(b).localeCompare(day(a)))[0];
+  const side=`<aside class="ovf-side"><div class="ovf-card ovf-ring"><div class="ovf-rg" style="--p:${pct.toFixed(1)}"><div><b>${grp(pct,0)}%</b><span>выполнено</span></div></div>${last?`<div class="ovf-today"><span>Последний отчёт</span><b>${grp(people(last),0)} чел. · ${grp(equip(last),0)} ед. техники</b></div>`:""}</div>
+   <div class="ovf-card"><div class="ovf-up">По видам работ</div>${rows.map(x=>`<div class="ovf-wt"><div><b>${esc(label(x.n))}</b><span>${grp(x.done)} / ${grp(x.plan)} ${esc(x.u)}</span></div><i><em style="width:${Math.max(x.pct,.6).toFixed(1)}%;background:${colorOf(x.n)}"></em></i></div>`).join("")||'<div class="ovf-note muted">Видов работ с объёмом нет</div>'}</div>
+   ${metal}<div class="ovf-card"><div class="ovf-up">Учёт</div><div class="ovf-kv" data-ovf-go="/objects/object/${oid}/acted-days"><span>Актированные дни</span><b>${actDays}</b></div><div class="ovf-kv" data-ovf-go="/objects/object/${oid}/penalties"><span>Штрафы</span><b class="${penSum?"red":""}">${grp(penSum,0)} тг</b></div></div></aside>`;
+  const F=getF(),chips=[["all","Всё"],["rep","Отчёты"],["del","Накладные"],["ph","Фото"],["pen","Простои и штрафы"]].map(([k,t])=>`<button type="button" class="ovf-chip${F===k?" on":""}" data-ovf-f="${k}">${t}</button>`).join("");
+  const more=order.length>shownDays?`<button type="button" class="ovf-more" data-ovf-more>Показать ещё</button>`:"";
+  let box=layout.parentElement.querySelector(":scope>.ovf");if(!box){box=document.createElement("div");box.className="ovf";layout.insertAdjacentElement("beforebegin",box)}
+  box.dataset.f=F;box.innerHTML=`<div class="ovf-main"><div class="ovf-chips">${chips}</div>${feed||'<div class="ovf-card ovf-note muted">Записей пока нет: добавьте ежедневный отчёт</div>'}${more}</div>${side}`;
+  document.body.classList.add("ovf-on");
+  box.querySelectorAll("[data-ovf-f]").forEach(b=>b.onclick=()=>{setF(b.dataset.ovfF);box.dataset.f=b.dataset.ovfF;box.querySelectorAll("[data-ovf-f]").forEach(x=>x.classList.toggle("on",x===b))});
+  box.querySelector("[data-ovf-more]")?.addEventListener("click",()=>{shownDays+=7;renderOnce()});
+  box.querySelectorAll("[data-ovf-go]").forEach(b=>b.addEventListener("click",e=>{e.stopPropagation();location.hash=b.dataset.ovfGo}));
+  return true;
+ }
+ let token=0;function schedule(){const mine=++token;let tries=0;if(!oidNow())document.body.classList.remove("ovf-on");const run=async()=>{if(mine!==token)return;try{if(await renderOnce())return}catch(e){console.error("object overview feed",e)}if(++tries<40)setTimeout(run,150)};setTimeout(run,200)}
+ window.addEventListener("hashchange",()=>{shownDays=7;schedule()});window.addEventListener("ir-project-object-updated",schedule);schedule();
+})();
