@@ -137,3 +137,21 @@ body.ir-object-topnav .scheme-workspace>.scheme-details{top:56px}
 body.ir-object-topnav .scheme-workspace:has(>.scheme-three-stage)>.scheme-details{max-height:clamp(680px,calc(100dvh - 336px),1060px)}
 body.ir-object-topnav .scheme-three-stage .scheme-canvas{height:clamp(680px,calc(100dvh - 336px),1060px)}
 @media(max-width:900px){body.ir-object-topnav #app{margin-left:0!important;width:100%!important}body.ir-object-topnav .ir-object-sidebar-fixed{width:auto!important}}
+/* Левое меню группами (инженер 03.12.2026, вариант 1) */
+.ir-nav-group{font-size:8.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#6c8099;padding:9px 9px 2px}
+.ir-nav-group:first-child{padding-top:2px}
+.ir-object-nav button .nav-count{margin-left:auto;font-style:normal;font-size:8.5px;font-weight:700;background:rgba(255,255,255,.08);color:#c9d5e3;padding:1px 6px;border-radius:7px}
+.ir-object-nav button.active .nav-count{background:rgba(255,255,255,.2);color:#fff}
+.ir-object-nav button[data-key="overview"] .nav-icon,.ir-object-nav button[data-key="reports"] .nav-icon,.ir-object-nav button[data-key="extra-works"] .nav-icon{color:#7fb2ff}
+.ir-object-nav button[data-key="photos"] .nav-icon{color:#b69cff}
+.ir-object-nav button[data-key="schedule"] .nav-icon{color:#ffad5c}
+.ir-object-nav button[data-key="work-types"] .nav-icon,.ir-object-nav button[data-key="marks"] .nav-icon,.ir-object-nav button[data-key="fasteners"] .nav-icon,.ir-object-nav button[data-key="scheme"] .nav-icon{color:#9aa8ff}
+.ir-object-nav button[data-key="deliveries"] .nav-icon{color:#4fd1c1}
+.ir-object-nav button[data-key="acted-days"] .nav-icon,.ir-object-nav button[data-key="penalties"] .nav-icon{color:#ff8a8a}
+.ir-object-nav button[data-key="workers"] .nav-icon,.ir-object-nav button[data-key="finance"] .nav-icon{color:#5fd08e}
+.ir-object-nav button.active .nav-icon{color:#fff!important}
+.ir-object-nav button{min-height:30px}
+.ir-object-nav button.ir-nav-trash{margin-top:8px;border-top:1px solid rgba(255,255,255,.07);border-radius:0 0 5px 5px}
+body.ir-object-topnav .ir-nav-group{display:none}
+body.ir-object-topnav .ir-object-nav button .nav-count{display:none}
+body.ir-object-topnav .ir-object-nav button.ir-nav-trash{margin-top:0;border-top:0}
