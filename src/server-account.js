@@ -52,13 +52,15 @@ const ROLE_ACTIONS=[
  {key:"create",name:"Заводить новые объекты"},
  {key:"delete",name:"Удалять объекты"},
  {key:"export",name:"Выгружать отчёт и схему, делиться ссылкой"},
+ // 03.12.2026 «дай администратору возможность исправлять ведомость марок»: у администратора всегда, другим — галочкой
+ {key:"marks_fix",name:"Исправлять ведомость марок, уже используемую в отчётах (правка, удаление, пересчёт кг ↔ т)"},
 ];
 const ROLE_LEVELS=["edit","view","none"];
 const ROLES_KEY="roles_config",ROLES_RID=2,ROLES_MAX=20;
 function defaultRoles(){
  const all=v=>Object.fromEntries(SECTIONS.map(s=>[s.key,v]));
  return[
-  {id:"admin",name:"Администратор",fixed:true,sections:all("edit"),actions:{create:true,delete:true,export:true}},
+  {id:"admin",name:"Администратор",fixed:true,sections:all("edit"),actions:{create:true,delete:true,export:true,marks_fix:true}},
   // «Финансы» по умолчанию только у администратора (02.12.2026): остальным раздел даёт администратор в «Роли и права»
   {id:"pto",name:"Инженер ПТО",sections:{...all("edit"),finance:"none"},actions:{create:true,delete:true,export:true}},
   {id:"foreman",name:"Прораб",sections:{...all("edit"),finance:"none"},actions:{create:false,delete:true,export:true}},
