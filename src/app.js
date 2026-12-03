@@ -219,4 +219,9 @@ async function render(){const route=location.hash.slice(1)||"/objects";if(route=
 try{if("scrollRestoration"in history)history.scrollRestoration="manual"}catch{}
 function scrollPageTop(){window.scrollTo(0,0);document.documentElement.scrollTop=0;document.body.scrollTop=0}
 async function routeChanged(){scrollPageTop();await render();requestAnimationFrame(()=>scrollPageTop())}
-window.addEventListener("hashchange",routeChanged);routeChanged();
+window.addEventListener("hashchange",routeChanged);
+// The first page only after every script of the window has put its pages in (the engineer 03.12.2026: «внутри накладной
+// нажимаю обновить и кидает на все объекты»). The router picks the page at once, and at this point the later files — the
+// deliveries with their «?id=…» / «?mode=edit», «Работники», the schedule, the unified sections — had not come yet: a
+// page opened anew (reload, a duplicated tab, a new window) fell to the bare section page («deliveries») or to the object.
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>routeChanged(),{once:true});else setTimeout(routeChanged,0);
