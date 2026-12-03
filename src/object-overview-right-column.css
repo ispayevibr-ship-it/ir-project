@@ -342,7 +342,9 @@ body.ir-object-overview #app .ooa-card.ovd-ap:hover{background:#f8fafc!important
 body.ir-object-overview #app .object-overview-hero.ovd-hero,.ovd-hero .object-hero-content{overflow:visible!important}
 body.ir-object-overview #app .object-overview-hero.ovd-hero{z-index:20}
 .ovd-hero .object-overview-hero-bg,.ovd-hero .object-hero-shade{border-radius:12px}
-.ovd-hero .object-hero-menu{z-index:30;width:auto!important;min-width:200px;white-space:nowrap}
+.ovd-hero .object-hero-menu{z-index:30;width:max-content!important;min-width:200px;max-width:320px;left:auto!important;right:0!important;display:flex!important;flex-direction:column!important;gap:2px}
+.ovd-hero .object-hero-menu[hidden]{display:none!important}
+.ovd-hero .object-hero-menu button{display:block;width:100%;white-space:nowrap;font-size:11px!important}
 
 /* Вид А: у каждого блока свой цвет, значок и цветная полоса сверху (инженер 03.12.2026: «все сливается», выбран вид А) */
 html body.ir-object-overview #app .ovd-reports{--ovc:#1f6fd1;border-top:3px solid #1f6fd1!important}

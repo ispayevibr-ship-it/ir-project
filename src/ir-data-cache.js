@@ -49,7 +49,11 @@
  const ROUTE_PLACE={marks:"marks",fasteners:"marks",reports:"reports","extra-works":"reports","acted-days":"reports",schedule:"schedule",deliveries:"deliveries",finance:"finance","executive-docs":"docs",scheme:"scheme","ai-recognition":"scheme"};
  const placeOfHash=h=>{const m=String(h||"").match(/^#?\/objects\/object\/\d+\/([^/?]+)/);return m&&ROUTE_PLACE[m[1]]||"overview"};
  function hiddenOf(works,place){
-  const list=Array.isArray(works)?works:[],isHid=r=>hiddenIn(r,place||"overview"),hid=list.filter(isHid);
+  // «Монтаж металлоконструкций (из PDF)» — марки, которые «Расставить» взяло из листов КМ: скрыт там же, где скрыт
+  // хоть один вид работ КМ (инженер 03.12.2026: «так мы итак скрыли км везде» — а К2, П1, Т1, п1 остались на обзоре)
+  const KM=r=>{const c=String(r?.data?.project_code||"")+" "+String(r?.data?.project_code_2||"");return/КМ\d/i.test(c)&&!/КМД/i.test(c)},AUTO=r=>wtNorm(r?.data?.work_type||r?.title)==="монтаж металлоконструкций (из pdf)";
+  const all=Array.isArray(works)?works:[],kmHidden=all.some(r=>hiddenIn(r,place||"overview")&&KM(r));
+  const list=all,isHid=r=>hiddenIn(r,place||"overview")||kmHidden&&AUTO(r),hid=list.filter(isHid);
   if(!hid.length)return null;
   const ids=new Set(hid.map(r=>String(r.id))),seen=new Set(list.filter(r=>!isHid(r)).map(r=>wtNorm(r.data?.work_type||r.title)));
   const names=new Set(hid.map(r=>wtNorm(r.data?.work_type||r.title)).filter(n=>n&&!seen.has(n)));
@@ -75,7 +79,7 @@
    const rows=await rawList();
    if(!Array.isArray(rows)||key==="object-meta")return rows;
    const place=placeOf();
-   if(key==="work-types")return rows.filter(r=>!hiddenIn(r,place));
+   if(key==="work-types"){const h=hiddenOf(rows,place);return h?rows.filter(r=>!h.ids.has(String(r.id))):rows}
    if(NO_WORK.has(key))return rows;
    const h=hiddenOf(await worksAll(),place);if(!h)return rows;
    if(key==="reports")return rows.map(r=>stripLines(h,r));
