@@ -195,7 +195,8 @@ ${L.title?`<h1>${esc(L.title)}</h1>`:""}${blocksHtml(L.blocks||[])}${needClosing
    // Шапка: слева по-русски, по центру логотип, справа по-казахски; снизу черта; под ней реквизиты по центру.
    const sideW=3700,midW=WIDTH-2*sideW;
    const side=(list,jc)=>list.map(l=>l?para(run(l,{b:true,sz:21}),{jc,after:0}):para("",{jc,after:0})).join("")||"<w:p/>";
-   const mid=logo?para(pictureXml(logo,media,27,50),{jc:"center",after:0}):"<w:p/>";
+   // Логотип не шире средней колонки (было до 50 мм при колонке ~39 мм — налезал на казахский текст и обрезался в Word, инженер 03.12.2026 «в ворде криво шапка»).
+   const mid=logo?para(pictureXml(logo,media,27,midW/1440*25.4-2),{jc:"center",after:0}):"<w:p/>";
    body.push(table([sideW,midW,sideW],[[side(left,"left"),mid,side(right,"right")]],{line:true,v:"center"}));
    for(const l of details)body.push(para(run(l,{sz:20}),{jc:"center",after:0,before:l===details[0]?60:0}));
    body.push(para("",{after:240}))}
