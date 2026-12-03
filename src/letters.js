@@ -96,7 +96,7 @@
  const blockLines=v=>{const a=String(v||"").split(/\r?\n/).map(s=>s.trim());while(a.length&&!a[0])a.shift();while(a.length&&!a[a.length-1])a.pop();return a};
  // Реквизиты бланка в две колонки (с трёх строк): слева адрес и связь, справа банк и коды.
  // Объект и договор письма: строки под номером.
- const aboutLines=L=>[L.object_name?"Объект: "+L.object_name:"",L.contract?"Договор: "+L.contract:""].filter(Boolean);
+ const aboutLines=L=>[L.object_name?["Объект:",L.object_name]:null,L.contract?["Договор:",L.contract]:null].filter(Boolean);
 
  // QR-подпись (инженер 03.12.2026): код текста — SHA-256 этого текста письма; на письме и на странице проверки —
  // первые 12 знаков группами «AB12-CD34-EF56». Меняется номер, дата, адресат, тема, текст или подписант — меняется код.
@@ -161,8 +161,8 @@ p{margin:0 0 4px;text-indent:12.5mm}table.lt{width:100%;table-layout:fixed;borde
 .sign{width:100%;margin-top:8px;border-collapse:collapse}.sign td{vertical-align:bottom;padding:0}.sign .r{text-align:right;white-space:nowrap}
 .ex{margin-top:30px;font-size:9pt;line-height:1.3}
 .qr{display:flex;gap:4mm;align-items:center;margin-top:8mm;page-break-inside:avoid}.qi{flex:none;width:24mm;height:24mm}.qi svg{display:block;width:100%;height:100%}.qt{font-size:8.5pt;line-height:1.35;color:#222}.qt>b{display:block;font-size:9pt}.qc{font-family:Consolas,monospace;letter-spacing:.04em}
-</style></head><body>${blank}<div class="top"><div class="to">${toLines(L.to).map(x=>x?esc(x):"&nbsp;").join("\n")}</div><div class="num"><span class="no">${esc(numberText(L))}</span>${replyText(L)?"<br>"+esc(replyText(L)):""}${about.length?`<div class="ab">${about.map(esc).join("<br>")}</div>`:""}</div></div>
-${L.title?`<h1>${esc(L.title)}</h1>`:""}${blocksHtml(L.blocks||[])}${needClosing(L)?'<p class="closing">С уважением,</p>':""}${sign}${qr}${ex.length?`<div class="ex">${ex.map(esc).join("<br>")}</div>`:""}</body></html>`
+</style></head><body>${blank}<div class="top"><div class="to">${toLines(L.to).map(x=>x?esc(x):"&nbsp;").join("\n")}</div><div class="num"><span class="no">${esc(numberText(L))}</span>${replyText(L)?"<br>"+esc(replyText(L)):""}${about.length?`<div class="ab">${about.map(([k,v])=>"<b>"+esc(k)+"</b> "+esc(v)).join("<br>")}</div>`:""}</div></div>
+${L.title?`<h1>${esc(L.title)}</h1>`:""}${blocksHtml(L.blocks||[])}${needClosing(L)?'<p class="closing">С уважением,</p>':""}${sign}${qr}${ex.length?`<div class="ex">${ex.map((x,i)=>(i?"":"Исполнитель: ")+esc(x)).join("<br>")}</div>`:""}</body></html>`
  }
 
  // ---- Word ----
@@ -204,7 +204,7 @@ ${L.title?`<h1>${esc(L.title)}</h1>`:""}${blocksHtml(L.blocks||[])}${needClosing
   for(const l of toLines(L.to))body.push(para(l?run(l):"",{jc:"right",after:0}));
   body.push(para(run(numberText(L),{sz:22,b:true,u:true}),{jc:"left",after:0,before:toLines(L.to).length?280:0}));
   if(reply)body.push(para(run(reply,{sz:22}),{jc:"left",after:0}));
-  aboutLines(L).forEach((l,i)=>body.push(para(run(l,{sz:20}),{jc:"left",after:0,before:i?0:100})));
+  aboutLines(L).forEach(([k,v],i)=>body.push(para(run(k+" ",{sz:20,b:true})+run(v,{sz:20}),{jc:"left",after:0,before:i?0:100})));
   body.push(para("",{after:200}));
   if(L.title)body.push(para(run(L.title,{b:true}),{jc:"center",after:200}));
   for(const b of L.blocks||[]){
@@ -223,7 +223,7 @@ ${L.title?`<h1>${esc(L.title)}</h1>`:""}${blocksHtml(L.blocks||[])}${needClosing
    const img=para(pictureXml({data:L.qr.png,type:"image/png",ratio:1},media,24,24,"QR-подпись","qr"),{jc:"left",after:0});
    const txt=para(run("QR-подпись",{b:true,sz:18}),{jc:"left",after:20})+para(run("Проверка письма: наведите камеру телефона на код или откройте "+L.qr.url,{sz:17}),{jc:"left",after:20})+para(run("Код текста: ",{sz:17})+run(textCode(L.qr.hash),{sz:18,b:true,font:"Consolas"}),{jc:"left",after:0});
    body.push(table([1500,WIDTH-1500],[[img,txt]],{v:"center"}))}
-  const ex=lines(L.executor);if(ex.length){body.push(para("",{after:480}));for(const l of ex)body.push(para(run(l,{sz:18}),{jc:"left",after:0}))}
+  const ex=lines(L.executor);if(ex.length){body.push(para("",{after:480}));ex.forEach((l,i)=>body.push(para(run((i?"":"Исполнитель: ")+l,{sz:18}),{jc:"left",after:0})))}
   return`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>${body.join("")}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="850" w:right="850" w:bottom="1020" w:left="1418" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>`
  }
  const STYLES='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman" w:eastAsia="Times New Roman"/><w:sz w:val="24"/><w:szCs w:val="24"/><w:lang w:val="ru-RU"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="60" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>';
