@@ -1230,6 +1230,16 @@
    
     // («Финансы» — только у кого есть право по роли: без него раздела нет в выгрузке, 02.12.2026)
     .filter(key=>key!=="finance"||!window.irAccess?.canView||window.irAccess.canView("finance"));
+  // разделы без данных не выгружаются — ни в HTML/PDF, ни в меню отчёта, и не предлагаются в выборе (инженер 03.12.2026
+  // «блоки в которых нет данных не выгружаются в html и pdf, а также в меню»)
+  const probe=irProject.data.forObject(id,"export"),len=async k=>{try{return array(await probe.section(k).list()).length}catch{return 0}};
+  const filled=await Promise.all(availableKeys.map(async key=>{
+   if(key==="scheme")return(await len("marks"))>0;
+   if(key==="executive-docs")return(await len("executive-docs"))>0||(await len("work-types"))>0;
+   if(key==="fasteners"){try{const fd=await window.irFasteners?.load(id);return!!fd&&array(window.irFasteners.account(fd)?.rows).length>0}catch{return false}}
+   if(key==="photos"){if((await len("photos"))>0)return true;try{return array(await probe.section("reports").list()).some(r=>array(r?.data?.photos).length||array(r?.data?.reportPhotos).length)}catch{return false}}
+   return(await len(key))>0}));
+  availableKeys.splice(0,availableKeys.length,...availableKeys.filter((k,i)=>filled[i]));
   const selection=await chooseExportSections(availableKeys,nav,!String(object?.general_contractor||"").trim());
   if(!selection)return false;
   const keys=selection.keys;
