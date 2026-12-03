@@ -857,7 +857,7 @@
   return'<nav class="ir-export-topnav" aria-label="Навигация по HTML-отчёту"><div class="ir-export-topnav-inner">'+
    (includeOverview?'<a class="ir-export-toplink active" href="#overview"><span class="nav-icon" aria-hidden="true">'+icon("overview")+'</span><span>Обзор объекта</span></a>':"")+
    primary.map(key=>item(key)).join("")+
-   '<details class="ir-export-menu"><summary class="ir-export-menu-trigger"><span class="nav-icon" aria-hidden="true">'+gear+'</span><span>Другое</span><span class="ir-export-menu-caret"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></span></summary>'+
+   '<details class="ir-export-menu"><summary class="ir-export-menu-trigger"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></span><span>Другое</span><span class="ir-export-menu-caret"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></span></summary>'+
    '<div class="ir-export-menu-items" aria-label="Дополнительные разделы">'+(other.length?other.map(key=>item(key,true)).join(""):'<span class="ir-export-menu-empty">Других разделов нет</span>')+'</div></details></div></nav>'
  }
  function copyCanvas(live,copy){
