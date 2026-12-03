@@ -534,7 +534,9 @@
  const own=(rows,type)=>rows.filter(r=>r.record_type===type);
  // «Работники» в выгрузке (инженер 03.12.2026 «где раздел работники в выгрузке?»): работники общего списка компании,
  // добавленные в этот объект (src/workers-page.js: irCompanyData "workers", поле objects), с должностью и удостоверениями.
- async function objectWorkers(id){try{const v=await window.irCompanyData?.get("workers",true);return array(v?.list).filter(w=>array(w?.objects).map(String).includes(String(id))).sort((a,b)=>String(a.name||"").localeCompare(String(b.name||""),"ru"))}catch{return[]}}
+ async function objectWorkers(id){try{const v=await window.irCompanyData?.get("workers",true);return array(v?.list).filter(w=>array(w?.objects).map(String).includes(String(id))).sort((a,b)=>itrRank(a.position)-itrRank(b.position)||String(a.name||"").localeCompare(String(b.name||""),"ru"))}catch{return[]}}
+ // ИТР — первыми в списке (инженер 03.12.2026 «итр состав выше выводи, первым в списке»): по старшинству должности
+ function itrRank(pos){const p=String(pos||"").toLowerCase();return /директор|руководител|главн/.test(p)?0:/начальник/.test(p)?1:/производител|прораб/.test(p)?2:/мастер/.test(p)?3:/инженер|геодез|пто|техник|по охране|по от\b|по тб/.test(p)?4:9}
  function renderWorkers(list){
   if(!list.length)return'<div class="ir-export-empty-card">Работников нет</div>';
   const today=new Date().toISOString().slice(0,10),left=u=>/^\d{4}-\d{2}-\d{2}$/.test(String(u||""))?Math.round((Date.parse(u)-Date.parse(today))/864e5):Infinity;
