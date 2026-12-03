@@ -26,7 +26,7 @@
   ["insertTable","Вставить таблицу",icon('<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 10h18M3 15h18M9 4v16M15 4v16"/>')],null,
   ["removeFormat","Убрать оформление",icon('<path d="M6 4h12M12 4l-4 16M4 20l16-16"/>')],["undo","Отменить (Ctrl+Z)",icon('<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>')],["redo","Вернуть (Ctrl+Y)",icon('<path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>')]];
  // Таблица в письме (инженер 03.12.2026): строки и столбцы добавляются и удаляются у ячейки с курсором.
- const TBL=[["row+","Добавить строку ниже","＋ строка"],["col+","Добавить столбец справа","＋ столбец"],["row-","Удалить строку","− строка"],["col-","Удалить столбец","− столбец"],["del","Удалить таблицу","Удалить таблицу"]];
+ const TBL=[["row+","Добавить строку ниже","＋ строка"],["col+","Добавить столбец справа","＋ столбец"],["row-","Удалить строку","− строка"],["col-","Удалить столбец","− столбец"],["vtop","Текст в ячейке — сверху","⤒"],["vmid","Текст в ячейке — по середине высоты","↕"],["vbot","Текст в ячейке — снизу","⤓"],["eq","Все столбцы одной ширины","Столбцы поровну"],["del","Удалить таблицу","Удалить таблицу"]];
  // Под таблицей в конце письма — пустая строка, чтобы было куда писать дальше.
  const editorHtml=h=>{const b=L.blocksFromHtml(h||"");return L.blocksHtml(b)+(b.length&&b[b.length-1].table?"<p><br></p>":"")};
  const tableHtml=(r,c)=>`<table class="lt"><tbody>${Array.from({length:r},()=>`<tr>${Array.from({length:c},()=>"<td><br></td>").join("")}</tr>`).join("")}</tbody></table><p><br></p>`;
@@ -178,11 +178,38 @@
      if(k>=0&&k<cells.length)caretIn(cells[k]);else if(k>=cells.length){const t=c.closest("table"),row=t.insertRow(-1);for(let i=0;i<t.rows[0].cells.length;i++)blank(row);caretIn(row.cells[0]);later()}return}
     document.execCommand(ev.shiftKey?"outdent":"indent")});
    const tbar=app.querySelector(".ltr-tbar");
+   // Ширины столбцов (инженер 03.12.2026 «уменьшать столбцы в ширине»): <colgroup> в процентах, перетаскиванием границы.
+   const nCols=t=>Math.max(1,...[...t.rows].map(r=>r.cells.length));
+   const colsOf=t=>{const n=nCols(t),c=[...t.querySelectorAll(":scope>colgroup>col")].map(x=>parseFloat(x.style.width)||0);
+    if(c.length===n&&c.every(v=>v>0)){const sm=c.reduce((a,b)=>a+b,0);return c.map(v=>v*100/sm)}return Array(n).fill(100/n)};
+   const setCols=(t,w)=>{t.querySelector(":scope>colgroup")?.remove();if(!w)return;const g=document.createElement("colgroup");
+    for(const v of w){const x=document.createElement("col");x.style.width=(Math.round(v*100)/100)+"%";g.appendChild(x)}t.insertBefore(g,t.firstChild)};
+   const edgeAt=ev=>{const c=ev.target?.closest?.("td,th");if(!c||!e.contains(c))return null;const t=c.closest("table"),r=c.getBoundingClientRect();
+    let i=c.cellIndex;if(ev.clientX-r.left<=5)i--;else if(r.right-ev.clientX>5)return null;
+    return i>=0&&i<nCols(t)-1?{t,i}:null};
+   e.addEventListener("mousemove",ev=>{if(!drag)e.classList.toggle("ltr-colrs",!!edgeAt(ev))});
+   let drag=null;
+   e.addEventListener("mousedown",ev=>{const h=ev.button===0&&edgeAt(ev);if(!h)return;ev.preventDefault();
+    drag={...h,x:ev.clientX,w:colsOf(h.t),W:h.t.getBoundingClientRect().width||1};e.classList.add("ltr-colrs");
+    const move=m=>{const d=(m.clientX-drag.x)/drag.W*100,w=drag.w.slice(),a=w[drag.i],b=w[drag.i+1],mn=4;
+     const dd=Math.max(mn-a,Math.min(b-mn,d));w[drag.i]=a+dd;w[drag.i+1]=b-dd;setCols(drag.t,w)};
+    const up=()=>{document.removeEventListener("mousemove",move);document.removeEventListener("mouseup",up);drag=null;e.classList.remove("ltr-colrs");later()};
+    document.addEventListener("mousemove",move);document.addEventListener("mouseup",up)});
+   // Выравнивание в ячейках: кнопки «по левому/центру/правому/ширине» меняют ячейки под курсором или выделением.
+   const selCells=()=>{const s=getSelection();if(!s.rangeCount)return[];const r=s.getRangeAt(0),inT=n=>{if(n&&n.nodeType!==1)n=n.parentNode;return!!n?.closest?.("td,th")&&e.contains(n)};
+    if(!inT(s.anchorNode)&&!inT(s.focusNode))return[];const all=[...e.querySelectorAll("td,th")].filter(c=>r.intersectsNode(c));return all.length?all:(cellAt()?[cellAt()]:[])};
+   const CELL_AL={justifyLeft:"left",justifyCenter:"center",justifyRight:"right",justifyFull:"justify"};
+   const cellAlign=cmd=>{const cs=selCells();if(!cs.length)return false;
+    for(const c of cs){c.style.textAlign=CELL_AL[cmd]==="left"?"":CELL_AL[cmd];c.querySelectorAll("[style]").forEach(x=>x.style.removeProperty("text-align"));if(!c.getAttribute("style"))c.removeAttribute("style")}
+    return true};
    const tableOp=op=>{const c=cellAt();if(!c)return;const t=c.closest("table"),tr=c.parentNode,i=c.cellIndex;
+    const w0=t.querySelector(":scope>colgroup")?colsOf(t):null;
+    if(op==="vtop"||op==="vmid"||op==="vbot"){const v={vtop:"",vmid:"middle",vbot:"bottom"}[op];for(const x of selCells())x.style.verticalAlign=v;later();tools();return}
+    if(op==="eq"){setCols(t,null);later();tools();return}
     if(op==="row+"){const row=t.insertRow(tr.rowIndex+1);for(let k=0;k<tr.cells.length;k++)blank(row);caretIn(row.cells[Math.min(i,row.cells.length-1)])}
-    else if(op==="col+"){for(const row of t.rows){const x=row.insertCell(Math.min(i+1,row.cells.length));x.innerHTML="<br>"}caretIn(tr.cells[i+1])}
+    else if(op==="col+"){for(const row of t.rows){const x=row.insertCell(Math.min(i+1,row.cells.length));x.innerHTML="<br>"}if(w0){const w=w0.slice(),h=w[i]/2;w.splice(i,1,h,h);setCols(t,w)}caretIn(tr.cells[i+1])}
     else if(op==="row-"){if(t.rows.length<=1)t.remove();else{const nx=t.rows[tr.rowIndex+1]||t.rows[tr.rowIndex-1];tr.remove();caretIn(nx.cells[Math.min(i,nx.cells.length-1)])}}
-    else if(op==="col-"){if(tr.cells.length<=1)t.remove();else{for(const row of [...t.rows])row.cells[i]?.remove();caretIn(tr.cells[Math.min(i,tr.cells.length-1)])}}
+    else if(op==="col-"){if(tr.cells.length<=1)t.remove();else{for(const row of [...t.rows])row.cells[i]?.remove();if(w0){const w=w0.slice();w.splice(i,1);setCols(t,w)}caretIn(tr.cells[Math.min(i,tr.cells.length-1)])}}
     else if(op==="del"){if(!confirm("Удалить таблицу из письма?"))return;const p=document.createElement("p");p.innerHTML="<br>";t.replaceWith(p);caretIn(p)}
     later();tools()};
    app.querySelectorAll("[data-t]").forEach(b=>{b.onmousedown=ev=>ev.preventDefault();b.onclick=()=>tableOp(b.dataset.t)});
@@ -203,8 +230,11 @@
     pop.querySelector("[data-ok]").onclick=ok;pop.querySelector("[data-no]").onclick=shut;
     pop.addEventListener("keydown",ev=>{if(ev.key==="Enter"){ev.preventDefault();ok()}else if(ev.key==="Escape")shut()})}
    try{document.execCommand("defaultParagraphSeparator",false,"p")}catch{}
-   app.querySelectorAll("[data-cmd]").forEach(b=>{b.onmousedown=ev=>ev.preventDefault();b.onclick=()=>{if(b.dataset.cmd==="insertTable")return tablePop(b);e.focus();document.execCommand(b.dataset.cmd,false,null);later();tools()}});
-   function tools(){app.querySelectorAll("[data-cmd]").forEach(b=>{let on=false;try{on=b.dataset.cmd!=="insertTable"&&/^(bold|italic|underline|insert|justify)/.test(b.dataset.cmd)&&document.queryCommandState(b.dataset.cmd)}catch{}b.classList.toggle("on",on)});if(tbar)tbar.hidden=!cellAt()}
+   app.querySelectorAll("[data-cmd]").forEach(b=>{b.onmousedown=ev=>ev.preventDefault();b.onclick=()=>{if(b.dataset.cmd==="insertTable")return tablePop(b);e.focus();if(!(CELL_AL[b.dataset.cmd]&&cellAlign(b.dataset.cmd)))document.execCommand(b.dataset.cmd,false,null);later();tools()}});
+   function tools(){const c=cellAt(),al=c?(c.style.textAlign||"left"):"",va=c?(c.style.verticalAlign||"top"):"";
+    app.querySelectorAll("[data-cmd]").forEach(b=>{let on=false;if(c&&CELL_AL[b.dataset.cmd])on=CELL_AL[b.dataset.cmd]===al;else try{on=b.dataset.cmd!=="insertTable"&&/^(bold|italic|underline|insert|justify)/.test(b.dataset.cmd)&&document.queryCommandState(b.dataset.cmd)}catch{}b.classList.toggle("on",on)});
+    app.querySelectorAll("[data-t^=v]").forEach(b=>b.classList.toggle("on",!!c&&{vtop:"top",vmid:"middle",vbot:"bottom"}[b.dataset.t]===va));
+    if(tbar)tbar.hidden=!c}
    document.addEventListener("selectionchange",()=>{if(document.activeElement===e)tools()});
   }
   function paintEdit(){

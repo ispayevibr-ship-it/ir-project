@@ -16,9 +16,21 @@
   if(/font-weight\s*:\s*(bold|[6-9]00)/.test(s))o.b=true;else if(/font-weight\s*:\s*(normal|[1-4]00)/.test(s))o.b=false;
   if(/font-style\s*:\s*italic/.test(s))o.i=true;
   if(/text-decoration[^;]*underline/.test(s))o.u=true;
+  const va=/vertical-align\s*:\s*(top|middle|bottom)/.exec(s)?.[1]||attr(a,"valign").toLowerCase();
+  if(va==="top"||va==="middle"||va==="bottom")o.valign=va;
   return o};
+ // Ширины столбцов таблицы в процентах (инженер 03.12.2026 «уменьшать столбцы в ширине»): <col style="width:N%">.
+ const colPct=a=>{const w=/width\s*:\s*([\d.]+)\s*%/.exec(attr(a,"style").toLowerCase())?.[1]||/^([\d.]+)%$/.exec(attr(a,"width").trim())?.[1];const v=Number(w);return v>0&&v<=100?v:0};
+ // Ширины по числу столбцов: сумма 100, без ширины — поровну, не уже 3 %.
+ function colWidths(b){
+  const n=Math.max(1,...b.rows.map(r=>r.length)),c=(b.cols||[]).slice(0,n);
+  if(c.length<n||c.some(v=>!(v>0)))return Array(n).fill(100/n);
+  const sum=c.reduce((x,y)=>x+y,0),w=c.map(v=>Math.max(3,v*100/sum)),s2=w.reduce((x,y)=>x+y,0);
+  return w.map(v=>Math.round(v*100/s2*100)/100)}
  // HTML редактора → [{align, list:"ul"|"ol"|null, num, level, runs:[{text,b,i,u}|{br:true}]}].
  // Таблица (инженер 03.12.2026 «в исх письма таблицы надо добавить») — блок {table:true, rows:[[{align,runs}]]}.
+ const tblBlock=t=>{const rows=t.rows.filter(r=>r.length),b={table:true,rows,runs:[],list:null,align:""},n=Math.max(1,...rows.map(r=>r.length));
+  if(t.cols.length>=n&&t.cols.slice(0,n).every(v=>v>0))b.cols=colWidths({rows,cols:t.cols});return b};
  function blocksFromHtml(html){
   const blocks=[],stack=[],lists=[];let cur=null,tbl=null;
   const fmt=()=>{const f={b:false,i:false,u:false};for(const s of stack){if(s.b!=null)f.b=s.b;if(s.i)f.i=true;if(s.u)f.u=true}return f};
@@ -34,15 +46,17 @@
    const tag=m[1].toLowerCase(),end=m[0][1]==="/",a=m[2]||"";
    if(tag==="style"||tag==="script"){if(!end){const stop=new RegExp("</"+tag+"\\s*>","i");stop.lastIndex=re.lastIndex;const rest=String(html).slice(re.lastIndex),k=rest.search(stop);re.lastIndex+=k<0?rest.length:k}continue}
    if(tbl){
-    if(tag==="table"){if(end){if(--tbl.depth<=0){blocks.push({table:true,rows:tbl.rows.filter(r=>r.length),runs:[],list:null,align:""});tbl=null}}else tbl.depth++;continue}
+    if(tag==="table"){if(end){if(--tbl.depth<=0){blocks.push(tblBlock(tbl));tbl=null}}else tbl.depth++;continue}
     if(tbl.depth>1)continue;
+    if(tag==="col"){if(!end)tbl.cols.push(colPct(a));continue}
+    if(tag==="colgroup")continue;
     if(tag==="tr"){if(!end)tbl.rows.push([]);tbl.cell=null;continue}
-    if(tag==="td"||tag==="th"){if(end){tbl.cell=null;continue}if(!tbl.rows.length)tbl.rows.push([]);tbl.cell={align:styleOf(a).align||"",runs:[],th:tag==="th"};tbl.rows[tbl.rows.length-1].push(tbl.cell);continue}
+    if(tag==="td"||tag==="th"){if(end){tbl.cell=null;continue}if(!tbl.rows.length)tbl.rows.push([]);{const st=styleOf(a);tbl.cell={align:st.align||"",runs:[],th:tag==="th"};if(st.valign&&st.valign!=="top")tbl.cell.valign=st.valign}tbl.rows[tbl.rows.length-1].push(tbl.cell);continue}
     if(!tbl.cell)continue;
     if(tag==="br"){tbl.cell.runs.push({br:true});continue}
     if(!end&&BLOCK.has(tag)&&tbl.cell.runs.length)tbl.cell.runs.push({br:true});
    }
-   if(tag==="table"&&!end&&!tbl){close();tbl={rows:[],cell:null,depth:1};continue}
+   if(tag==="table"&&!end&&!tbl){close();tbl={rows:[],cols:[],cell:null,depth:1};continue}
    if(tag==="br"){if(!cur)open();cur.runs.push({br:true});continue}
    if(tag==="ul"||tag==="ol"){if(end){lists.pop();close()}else{close();lists.push({type:tag,n:0})}continue}
    if(end){
@@ -54,7 +68,7 @@
    stack.push(fx);
    if(BLOCK.has(tag)&&!tbl&&tag!=="table"&&tag!=="tr")open({li:tag==="li"});
   }
-  if(tbl)blocks.push({table:true,rows:tbl.rows.filter(r=>r.length),runs:[],list:null,align:""});
+  if(tbl)blocks.push(tblBlock(tbl));
   close();
   // Ячейка таблицы: те же правила, что у абзаца (без лишних переводов строки, соседние куски слиты).
   const cells=blocks.filter(b=>b.table).flatMap(b=>b.rows.flat());
@@ -112,7 +126,8 @@
   const runs=b=>b.runs.map(r=>{if(r.br)return"<br>";let t=esc(r.text);if(r.u)t="<u>"+t+"</u>";if(r.i)t="<i>"+t+"</i>";if(r.b)t="<b>"+t+"</b>";return t}).join("")||"&nbsp;";
   for(const b of blocks){
    if(b.table){if(list){out.push(`</${list}>`);list=null}
-    out.push(`<table class="lt">${b.rows.map(r=>`<tr>${r.map(c=>`<td style="text-align:${ALIGN[c.align]||"left"}">${runs(c)}</td>`).join("")}</tr>`).join("")}</table>`);continue}
+    const cg=b.cols?`<colgroup>${colWidths(b).map(w=>`<col style="width:${w}%">`).join("")}</colgroup>`:"";
+    out.push(`<table class="lt">${cg}${b.rows.map(r=>`<tr>${r.map(c=>`<td style="text-align:${ALIGN[c.align]||"left"}${c.valign?";vertical-align:"+c.valign:""}">${runs(c)}</td>`).join("")}</tr>`).join("")}</table>`);continue}
    if(b.list){if(list!==b.list){if(list)out.push(`</${list}>`);out.push(`<${b.list}>`);list=b.list}out.push(`<li style="text-align:${ALIGN[b.align]||"justify"}">${runs(b)}</li>`);continue}
    if(list){out.push(`</${list}>`);list=null}
    out.push(`<p style="text-align:${ALIGN[b.align]||"justify"}">${runs(b)}</p>`)}
@@ -140,7 +155,7 @@ body{margin:0;font:12pt/1.4 "Times New Roman",Times,serif;color:#000}
 .top{margin-bottom:16px}
 .num{font-size:11pt;margin-top:5mm}.num .no{font-weight:bold;text-decoration:underline}.closing{margin-top:22px;font-weight:bold;text-indent:0}.sign td{font-weight:bold}.num .ab{margin-top:2mm;font-size:10pt}.to{margin-left:auto;max-width:105mm;text-align:right;white-space:pre-line}
 h1{font-size:12pt;text-align:center;margin:6px 0 12px}
-p{margin:0 0 4px;text-indent:12.5mm}table.lt{width:100%;border-collapse:collapse;margin:4px 0 8px;page-break-inside:auto}table.lt td{border:1px solid #000;padding:2px 5px;vertical-align:top;text-indent:0;font-size:11pt}table.lt tr{page-break-inside:avoid}li p,li{text-indent:0}ul,ol{margin:0 0 4px;padding-left:12.5mm}
+p{margin:0 0 4px;text-indent:12.5mm}table.lt{width:100%;table-layout:fixed;border-collapse:collapse;margin:4px 0 8px;page-break-inside:auto}table.lt td{border:1px solid #000;padding:2px 5px;vertical-align:top;overflow-wrap:break-word;text-indent:0;font-size:11pt}table.lt tr{page-break-inside:avoid}li p,li{text-indent:0}ul,ol{margin:0 0 4px;padding-left:12.5mm}
 .sign{width:100%;margin-top:8px;border-collapse:collapse}.sign td{vertical-align:bottom;padding:0}.sign .r{text-align:right;white-space:nowrap}
 .ex{margin-top:30px;font-size:9pt;line-height:1.3}
 .qr{display:flex;gap:4mm;align-items:center;margin-top:8mm;page-break-inside:avoid}.qi{flex:none;width:24mm;height:24mm}.qi svg{display:block;width:100%;height:100%}.qt{font-size:8.5pt;line-height:1.35;color:#222}.qt>b{display:block;font-size:9pt}.qc{font-family:Consolas,monospace;letter-spacing:.04em}
@@ -163,12 +178,13 @@ ${L.title?`<h1>${esc(L.title)}</h1>`:""}${blocksHtml(L.blocks||[])}${needClosing
   return`<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${n}" name="${label}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${n}" name="${base}${n}.${ext}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`
  }
  const JC={left:"left",center:"center",right:"right",both:"both"};
- // Таблица письма в Word: сетка в одну линию, столбцы поровну по ширине текста.
+ // Таблица письма в Word: сетка в одну линию, столбцы по ширинам редактора (без них — поровну) на ширину текста.
+ const VALIGN={middle:"center",bottom:"bottom"};
  function gridTable(b){
-  const n=Math.max(1,...b.rows.map(r=>r.length)),w=Math.floor(WIDTH/n),line='w:val="single" w:sz="4" w:space="0" w:color="000000"';
+  const pc=colWidths(b),n=pc.length,ws=pc.map(p=>Math.floor(WIDTH*p/100)),line='w:val="single" w:sz="4" w:space="0" w:color="000000"';
   const tr=r=>{const cs=[...r];while(cs.length<n)cs.push({runs:[],align:""});
-   return`<w:tr><w:trPr><w:cantSplit/></w:trPr>${cs.map(c=>`<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/></w:tcPr>${para(c.runs.map(x=>x.br?brRun:run(x.text,{...x,sz:22})).join(""),{jc:JC[c.align]||"left",after:0})}</w:tc>`).join("")}</w:tr>`};
-  return`<w:tbl><w:tblPr><w:tblW w:w="${w*n}" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblBorders>${["top","left","bottom","right","insideH","insideV"].map(k=>`<w:${k} ${line}/>`).join("")}</w:tblBorders><w:tblCellMar><w:left w:w="85" w:type="dxa"/><w:right w:w="85" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${Array(n).fill(`<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid>${b.rows.map(tr).join("")}</w:tbl>`
+   return`<w:tr><w:trPr><w:cantSplit/></w:trPr>${cs.map((c,i)=>`<w:tc><w:tcPr><w:tcW w:w="${ws[i]}" w:type="dxa"/>${VALIGN[c.valign]?`<w:vAlign w:val="${VALIGN[c.valign]}"/>`:""}</w:tcPr>${para(c.runs.map(x=>x.br?brRun:run(x.text,{...x,sz:22})).join(""),{jc:JC[c.align]||"left",after:0})}</w:tc>`).join("")}</w:tr>`};
+  return`<w:tbl><w:tblPr><w:tblW w:w="${ws.reduce((x,y)=>x+y,0)}" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblBorders>${["top","left","bottom","right","insideH","insideV"].map(k=>`<w:${k} ${line}/>`).join("")}</w:tblBorders><w:tblCellMar><w:left w:w="85" w:type="dxa"/><w:right w:w="85" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${ws.map(w=>`<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid>${b.rows.map(tr).join("")}</w:tbl>`
  }
  function documentXml(L,head={},media=[]){
   const body=[];
@@ -236,7 +252,7 @@ ${L.title?`<h1>${esc(L.title)}</h1>`:""}${blocksHtml(L.blocks||[])}${needClosing
   return base+Math.max(max+1,start)
  }
 
- const api={canonText,textCode,sha256,blocksFromHtml,plain,textToBlocks,toHtml,blocksHtml,toDocx,documentXml,docxFiles,fileName,nextNumber,ruDate,numberText};
+ const api={canonText,textCode,sha256,blocksFromHtml,colWidths,plain,textToBlocks,toHtml,blocksHtml,toDocx,documentXml,docxFiles,fileName,nextNumber,ruDate,numberText};
  root.irLetters=api;
  if(typeof module==="object"&&module.exports)module.exports=api;
 })(typeof window!=="undefined"?window:globalThis);

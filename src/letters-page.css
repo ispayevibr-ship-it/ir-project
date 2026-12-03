@@ -86,7 +86,9 @@ body.ir-object-route:not(.ir-object-overview) #app>.letters-page{box-sizing:bord
 .ltr-prev iframe{display:block;width:210mm;height:297mm;margin:0 auto;border:0;background:#fff;box-shadow:0 4px 18px #1a35502e}
 @media(max-width:1000px){.ltr-obj{grid-template-columns:1fr}}
 /* Таблица в письме, вставка таблицы, сохранённые адресаты (03.12.2026) */
-.ltr-editor table{width:100%;border-collapse:collapse;margin:4px 0 8px}
+.ltr-editor table{width:100%;table-layout:fixed;border-collapse:collapse;margin:4px 0 8px}
+.ltr-editor td,.ltr-editor th{overflow-wrap:break-word}.ltr-editor.ltr-colrs,.ltr-editor.ltr-colrs td{cursor:col-resize}
+.ltr-toolbar .ltr-tbar button.on{background:#e3eef7;border-color:#9fbfd8}
 .ltr-editor td,.ltr-editor th{border:1px solid #000;padding:2px 5px;vertical-align:top;text-indent:0;font-size:11pt;min-width:24px}
 .ltr-toolbar{position:sticky}.ltr-toolbar .ltr-pop{top:38px}
 .ltr-tbar{display:flex;gap:3px;margin-left:6px;padding-left:8px;border-left:1px solid #d8e2e9}.ltr-tbar[hidden]{display:none}
