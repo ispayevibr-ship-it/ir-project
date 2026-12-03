@@ -283,7 +283,9 @@
  async function load(oid){
   const root=irProject.data.forObject(oid),get=k=>root.section(k).list().catch(()=>[]);
   const [manual,marks,works,reports,scheme,logs,verified]=await Promise.all([get("fasteners"),get("marks"),get("work-types"),get("reports"),get("scheme"),get("ai-project-log"),verifiedTables()]);
-  const manualRows=fromManual(manual),drawn=fromDrawings({logs,scheme,verified}),auto=drawn.filter(r=>!r.montage),montage=drawn.filter(r=>r.montage),base={marks:montageMarks(marks,works),reports};
+  // (the montage fasteners of the sheets go into the register and the reports, flagged «монтажный» — the engineer, 03.12.2026
+  // «монтажные входят в отчет (просто указать что монтажные)»)
+  const manualRows=fromManual(manual),drawn=fromDrawings({logs,scheme,verified}),auto=drawn,montage=[],base={marks:montageMarks(marks,works),reports};
   // The register against the drawings; a row of the register without its marks goes where the drawings put it.
   const check=manualRows.length&&auto.length?compare(manualRows,account({...base,rows:auto}).rows):null;
   if(check)for(const l of check.lines)if(!l.row.marks.length&&!l.row.chunks.length&&l.drawn){if(l.drawn.chunks?.length)l.row.chunks=l.drawn.chunks.map(x=>({...x}));else if(l.drawn.marks.length)l.row.marks=l.drawn.marks.map(x=>({...x}));if(l.row.chunks.length||l.row.marks.length)l.row.marks_from="чертёж"}

@@ -600,7 +600,7 @@
  }
  function renderFasteners(rows,acc=null){
   if(acc?.rows?.length){const n=v=>v==null?"—":Number(v).toLocaleString("ru-RU",{maximumFractionDigits:0}),k=v=>v==null?"—":Number(v).toLocaleString("ru-RU",{maximumFractionDigits:1});
-   return'<div class="ir-export-table-wrap"><table class="ir-export-table"><thead><tr><th>№</th><th>Метиз</th><th>Кол-во, шт.</th><th>Всего, кг</th><th>Смонтировано, шт.</th><th>Осталось, шт.</th></tr></thead><tbody>'+acc.rows.map((r,i)=>'<tr><td>'+(i+1)+'</td><td><b>'+esc(r.text||"—")+'</b></td><td>'+n(r.total)+'</td><td>'+k(r.total_kg)+'</td><td>'+n(r.used)+'</td><td>'+n(r.left)+'</td></tr>').join("")+
+   return'<div class="ir-export-table-wrap"><table class="ir-export-table"><thead><tr><th>№</th><th>Метиз</th><th>Кол-во, шт.</th><th>Всего, кг</th><th>Смонтировано, шт.</th><th>Осталось, шт.</th></tr></thead><tbody>'+acc.rows.map((r,i)=>'<tr><td>'+(i+1)+'</td><td><b>'+esc(r.text||"—")+'</b>'+(r.montage?' <small>монтажный</small>':'')+'</td><td>'+n(r.total)+'</td><td>'+k(r.total_kg)+'</td><td>'+n(r.used)+'</td><td>'+n(r.left)+'</td></tr>').join("")+
     '<tr><td></td><td><b>Итого</b>'+(acc.mode==="manual"?"<small>по ручной ведомости</small>":"<small>по ведомостям метизов КМД</small>")+'</td><td><b>'+n(acc.totals.total)+'</b></td><td><b>'+k(acc.totals.total_kg)+'</b></td><td><b>'+n(acc.totals.used)+'</b></td><td><b>'+n(acc.totals.left)+'</b></td></tr></tbody></table></div>'}
   const list=own(rows,"fastener").length?own(rows,"fastener"):rows.filter(r=>r.record_type!=="settings");
   if(!list.length)return'<div class="ir-export-empty-card">Метизы не внесены</div>';

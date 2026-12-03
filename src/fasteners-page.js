@@ -62,7 +62,7 @@
    // Sheets under the name, short: file names only («055-2026 КМД л.7-18 · 053-2026 КМД л.66-69»).
    const shortSheets=r=>{const by=new Map(),other=[];for(const x of r.sources||[]){const n=String(x).replace(/\.pdf/giu,"").replace(/,\s*л\.\s*[\d,\s-]+$/u,"").replace(/\s*\([^)]*\)\s*$/u,"").trim(),m=/^(.*?)\s*л\.\s*(.+)$/u.exec(n);if(!m){if(n&&!other.includes(n))other.push(n);continue}if(!by.has(m[1]))by.set(m[1],[]);if(!by.get(m[1]).includes(m[2]))by.get(m[1]).push(m[2])}
     const num=v=>parseFloat(v)||0;return[...[...by].map(([f,l])=>f+" л."+l.sort((a,b)=>num(a)-num(b)).join(", ")),...other].join(" · ")};
-   const nameCell=r=>`<b>${esc(r.text||"—")}</b>${r.unlinked?'<i class="fst-dot" title="Часть штук не привязана к маркам"></i>':""}${shortSheets(r)?`<small class="fst-sh">${esc(shortSheets(r))}</small>`:r.note?`<small class="fst-sh">${esc(r.note)}</small>`:""}`;
+   const nameCell=r=>`<b>${esc(r.text||"—")}</b>${r.montage?'<em class="fst-mont">монтажный</em>':""}${r.unlinked?'<i class="fst-dot" title="Часть штук не привязана к маркам"></i>':""}${shortSheets(r)?`<small class="fst-sh">${esc(shortSheets(r))}</small>`:r.note?`<small class="fst-sh">${esc(r.note)}</small>`:""}`;
    const rk=(r,i)=>String(r.id??r.key??i),act=r=>editRows?`<td class="act"><button data-edit="${esc(r.id)}" title="Изменить">✎</button><button data-del="${esc(r.id)}" title="Удалить">×</button></td>`:"";
    const dRow=(r,i,n)=>`<tr class="fst-detail"${open.has(rk(r,i))?"":" hidden"}><td></td><td colspan="${n}">${detail(r)}</td></tr>`;
    const head=`<thead><tr><th class="no">№</th><th>Метиз</th><th class="n">Кол-во, шт.</th><th class="n">Всего, кг</th><th class="n">Смонтировано, шт.</th><th class="n">Осталось, шт.</th>${editRows?"<th></th>":""}</tr></thead>`;
