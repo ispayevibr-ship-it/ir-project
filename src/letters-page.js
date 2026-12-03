@@ -196,8 +196,46 @@
     const up=()=>{document.removeEventListener("mousemove",move);document.removeEventListener("mouseup",up);drag=null;e.classList.remove("ltr-colrs");later()};
     document.addEventListener("mousemove",move);document.addEventListener("mouseup",up)});
    // Выравнивание в ячейках: кнопки «по левому/центру/правому/ширине» меняют ячейки под курсором или выделением.
-   const selCells=()=>{const s=getSelection();if(!s.rangeCount)return[];const r=s.getRangeAt(0),inT=n=>{if(n&&n.nodeType!==1)n=n.parentNode;return!!n?.closest?.("td,th")&&e.contains(n)};
-    if(!inT(s.anchorNode)&&!inT(s.focusNode))return[];const all=[...e.querySelectorAll("td,th")].filter(c=>r.intersectsNode(c));return all.length?all:(cellAt()?[cellAt()]:[])};
+   // Выделение ячеек прямоугольником, как в Word и Excel (инженер 03.12.2026 «при выделении одного столбца выделяется всё»):
+   // протянуть мышью от ячейки до ячейки — выделяются только ячейки между ними по строкам и столбцам; щелчок по верхней
+   // кромке ячейки первой строки — весь столбец; Shift+щелчок — до этой ячейки; Delete — очистить выделенные ячейки.
+   let selA=null;
+   const marked=()=>[...e.querySelectorAll("td.ltr-csel,th.ltr-csel")];
+   const unmark=()=>{for(const c of marked())c.classList.remove("ltr-csel");e.classList.remove("ltr-cselon")};
+   const cellOf=n=>{if(n&&n.nodeType!==1)n=n.parentNode;const c=n?.closest?.("td,th");return c&&e.contains(c)?c:null};
+   const rect=(a,b)=>{const t=a?.closest("table");if(!t||t!==b?.closest("table"))return[];
+    const r0=Math.min(a.parentNode.rowIndex,b.parentNode.rowIndex),r1=Math.max(a.parentNode.rowIndex,b.parentNode.rowIndex),
+     c0=Math.min(a.cellIndex,b.cellIndex),c1=Math.max(a.cellIndex,b.cellIndex),out=[];
+    for(let i=r0;i<=r1;i++)for(let j=c0;j<=c1;j++){const x=t.rows[i]?.cells[j];if(x)out.push(x)}return out};
+   const colTop=(ev,c)=>!!c&&c.parentNode.rowIndex===0&&ev.clientY-c.getBoundingClientRect().top<=4;
+   const colRect=(a,b)=>{const t=a.closest("table");return rect(a,t.rows[t.rows.length-1].cells[Math.min(b.cellIndex,t.rows[t.rows.length-1].cells.length-1)]||b)};
+   const mark=cs=>{unmark();if(cs.length<2)return;for(const c of cs)c.classList.add("ltr-csel");e.classList.add("ltr-cselon")};
+   let colPick=false;
+   e.addEventListener("mousemove",ev=>{if(!drag&&!(ev.buttons&1))e.classList.toggle("ltr-colpick",!edgeAt(ev)&&colTop(ev,ev.target?.closest?.("td,th")))});
+   e.addEventListener("mousedown",ev=>{if(ev.button!==0||edgeAt(ev))return;const c=cellOf(ev.target);
+    if(c&&colTop(ev,c)){ev.preventDefault();e.focus();if(!(ev.shiftKey&&selA&&colPick&&rect(selA,c).length))selA=c;colPick=true;
+     const cs=colRect(selA,c);unmark();for(const x of cs)x.classList.add("ltr-csel");e.classList.add("ltr-cselon");caretIn(c);tools();return}
+    if(ev.shiftKey&&c&&selA&&rect(selA,c).length){ev.preventDefault();colPick=false;mark(rect(selA,c));caretIn(c);tools();return}
+    unmark();colPick=false;selA=c});
+   e.addEventListener("mousemove",ev=>{if(!(ev.buttons&1)||!selA||drag)return;const c=cellOf(ev.target);if(!c)return;
+    if(colPick){const cs=colRect(selA,c);if(cs.length){unmark();for(const x of cs)x.classList.add("ltr-csel");e.classList.add("ltr-cselon")}return}
+    if(c===selA){if(marked().length)unmark();return}
+    const cs=rect(selA,c);if(cs.length)mark(cs)});
+   e.addEventListener("mouseup",()=>{if(marked().length){const s=getSelection(),c=cellOf(s.focusNode);caretIn(c&&c.classList.contains("ltr-csel")?c:marked()[0]);tools()}});
+   const FMT=new Set(["bold","italic","underline","removeFormat"]);
+   const cellFmt=cmd=>{const cs=marked();if(!cs.length)return false;const s=getSelection(),pick=c=>{const r=document.createRange();r.selectNodeContents(c);s.removeAllRanges();s.addRange(r)};
+    let want=null;if(cmd!=="removeFormat"){pick(cs[0]);try{want=!document.queryCommandState(cmd)}catch{want=true}}
+    for(const c of cs){pick(c);let st=null;if(want!==null)try{st=document.queryCommandState(cmd)}catch{}if(want===null||st!==want)document.execCommand(cmd,false,null)}
+    caretIn(cs[0]);return true};
+   e.addEventListener("keydown",ev=>{const cs=marked();if(!cs.length)return;
+    if(ev.key==="Delete"||ev.key==="Backspace"){ev.preventDefault();for(const c of cs)c.innerHTML="<br>";caretIn(cs[0]);later();return}
+    const k=(ev.ctrlKey||ev.metaKey)&&{b:"bold",i:"italic",u:"underline","и":"bold","ш":"italic","г":"underline"}[ev.key.toLowerCase()];
+    if(k){ev.preventDefault();cellFmt(k);later();tools();return}
+    if(ev.ctrlKey||ev.metaKey||ev.key==="Shift"||ev.key==="Control"||ev.key==="Alt"||ev.key==="Meta")return;
+    unmark()},true);
+   const selCells=()=>{const m=marked();if(m.length)return m;const s=getSelection();if(!s.rangeCount)return[];
+    const a=cellOf(s.anchorNode),b=cellOf(s.focusNode);if(a&&b&&a!==b){const cs=rect(a,b);if(cs.length)return cs}
+    return a?[a]:(b?[b]:[])};
    const CELL_AL={justifyLeft:"left",justifyCenter:"center",justifyRight:"right",justifyFull:"justify"};
    const cellAlign=cmd=>{const cs=selCells();if(!cs.length)return false;
     for(const c of cs){c.style.textAlign=CELL_AL[cmd]==="left"?"":CELL_AL[cmd];c.querySelectorAll("[style]").forEach(x=>x.style.removeProperty("text-align"));if(!c.getAttribute("style"))c.removeAttribute("style")}
@@ -230,7 +268,7 @@
     pop.querySelector("[data-ok]").onclick=ok;pop.querySelector("[data-no]").onclick=shut;
     pop.addEventListener("keydown",ev=>{if(ev.key==="Enter"){ev.preventDefault();ok()}else if(ev.key==="Escape")shut()})}
    try{document.execCommand("defaultParagraphSeparator",false,"p")}catch{}
-   app.querySelectorAll("[data-cmd]").forEach(b=>{b.onmousedown=ev=>ev.preventDefault();b.onclick=()=>{if(b.dataset.cmd==="insertTable")return tablePop(b);e.focus();if(!(CELL_AL[b.dataset.cmd]&&cellAlign(b.dataset.cmd)))document.execCommand(b.dataset.cmd,false,null);later();tools()}});
+   app.querySelectorAll("[data-cmd]").forEach(b=>{b.onmousedown=ev=>ev.preventDefault();b.onclick=()=>{if(b.dataset.cmd==="insertTable")return tablePop(b);e.focus();if(!(CELL_AL[b.dataset.cmd]&&cellAlign(b.dataset.cmd))&&!(FMT.has(b.dataset.cmd)&&cellFmt(b.dataset.cmd)))document.execCommand(b.dataset.cmd,false,null);later();tools()}});
    function tools(){const c=cellAt(),al=c?(c.style.textAlign||"left"):"",va=c?(c.style.verticalAlign||"top"):"";
     app.querySelectorAll("[data-cmd]").forEach(b=>{let on=false;if(c&&CELL_AL[b.dataset.cmd])on=CELL_AL[b.dataset.cmd]===al;else try{on=b.dataset.cmd!=="insertTable"&&/^(bold|italic|underline|insert|justify)/.test(b.dataset.cmd)&&document.queryCommandState(b.dataset.cmd)}catch{}b.classList.toggle("on",on)});
     app.querySelectorAll("[data-t^=v]").forEach(b=>b.classList.toggle("on",!!c&&{vtop:"top",vmid:"middle",vbot:"bottom"}[b.dataset.t]===va));
@@ -260,7 +298,7 @@
    if(!q?.url||q.hash!==hash){
     let company="";try{company=(await irProject.company?.get?.())?.name||""}catch{}
     const r=await call("ai-settings:server-letter-sign",{objectId:Number(oid),letterId:Number(cur.id),objectName:d.object_name||object?.name||"",company:company||String(mailInfo?.letterhead?.org||"").split(/\n/).filter(Boolean).pop()||"",
-     number:d.number,date:d.date,to:L.plain(L.textToBlocks(d.to)).replace(/\n+/g," / "),title:d.title,contract:d.contract,signer:[String(d.sign_position||"").replace(/\s*\n\s*/g," "),d.sign_name].filter(Boolean).join(" — "),hash});
+     number:d.number,date:d.date,to:String(d.to||"").split(/\r?\n/).map(x=>x.trim()).join("\n").trim(),title:d.title,contract:d.contract,signer:[String(d.sign_position||"").replace(/\s*\n\s*/g," "),d.sign_name].filter(Boolean).join(" — "),hash});
     q={code:r.code,url:r.url,hash:r.hash||hash,version:r.version||1};
     const data={...collect(),qr:q};cur=await api.update(cur.id,{record_type:"letter",title:(data.title||"Исх. "+(data.number||"")).slice(0,200),data})||{...cur,data};
     const i=rows.findIndex(x=>x.id===cur.id);if(i>=0)rows[i]=cur}

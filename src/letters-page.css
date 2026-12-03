@@ -108,3 +108,4 @@ body.ir-object-route:not(.ir-object-overview) #app>.letters-page{box-sizing:bord
 .ltr-qr{display:flex;gap:9px;align-items:flex-start;margin-top:4px;padding:10px;border:1px solid #d9e6f0;border-radius:9px;background:#f5f9fc;font-size:11px;color:#46606f;cursor:pointer}
 .ltr-qr input{flex:none;width:16px;height:16px;margin:1px 0 0}.ltr-qr b{display:block;font-size:12px;color:#1d3a50}.ltr-qr small{display:block;margin-top:4px;color:#2c6c3f}
 .ltr-sel{user-select:text;word-break:break-all}
+.ltr-editor td.ltr-csel,.ltr-editor th.ltr-csel{background:#cfe3f5}.ltr-editor.ltr-cselon ::selection{background:transparent}.ltr-editor.ltr-colpick,.ltr-editor.ltr-colpick td{cursor:s-resize}

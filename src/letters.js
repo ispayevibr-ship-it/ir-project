@@ -90,6 +90,8 @@
  const needClosing=L=>(L.sign_position||L.sign_name)&&!/уважением/i.test((L.blocks||[]).slice(-3).map(b=>b.runs.map(r=>r.text||"").join("")).join(" "));
  const replyText=L=>L.reply_number||L.reply_date?"На № "+(L.reply_number||"____")+(L.reply_date?" от "+ruDate(L.reply_date)+" г.":""):"";
  const lines=v=>String(v||"").split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+ // Адресат — строки как в поле «Кому», пустая строка тоже остаётся (инженер 03.12.2026 «отступ оставить … чтобы на след строке было»).
+ const toLines=v=>{const a=String(v||"").split(/\r?\n/).map(s=>s.trim());while(a.length&&!a[0])a.shift();while(a.length&&!a[a.length-1])a.pop();return a};
  // Строки шапки: пустая строка внутри — отступ (как в бланке компании).
  const blockLines=v=>{const a=String(v||"").split(/\r?\n/).map(s=>s.trim());while(a.length&&!a[0])a.shift();while(a.length&&!a[a.length-1])a.pop();return a};
  // Реквизиты бланка в две колонки (с трёх строк): слева адрес и связь, справа банк и коды.
@@ -159,7 +161,7 @@ p{margin:0 0 4px;text-indent:12.5mm}table.lt{width:100%;table-layout:fixed;borde
 .sign{width:100%;margin-top:8px;border-collapse:collapse}.sign td{vertical-align:bottom;padding:0}.sign .r{text-align:right;white-space:nowrap}
 .ex{margin-top:30px;font-size:9pt;line-height:1.3}
 .qr{display:flex;gap:4mm;align-items:center;margin-top:8mm;page-break-inside:avoid}.qi{flex:none;width:24mm;height:24mm}.qi svg{display:block;width:100%;height:100%}.qt{font-size:8.5pt;line-height:1.35;color:#222}.qt>b{display:block;font-size:9pt}.qc{font-family:Consolas,monospace;letter-spacing:.04em}
-</style></head><body>${blank}<div class="top"><div class="to">${esc(lines(L.to).join("\n"))}</div><div class="num"><span class="no">${esc(numberText(L))}</span>${replyText(L)?"<br>"+esc(replyText(L)):""}${about.length?`<div class="ab">${about.map(esc).join("<br>")}</div>`:""}</div></div>
+</style></head><body>${blank}<div class="top"><div class="to">${toLines(L.to).map(x=>x?esc(x):"&nbsp;").join("\n")}</div><div class="num"><span class="no">${esc(numberText(L))}</span>${replyText(L)?"<br>"+esc(replyText(L)):""}${about.length?`<div class="ab">${about.map(esc).join("<br>")}</div>`:""}</div></div>
 ${L.title?`<h1>${esc(L.title)}</h1>`:""}${blocksHtml(L.blocks||[])}${needClosing(L)?'<p class="closing">С уважением,</p>':""}${sign}${qr}${ex.length?`<div class="ex">${ex.map(esc).join("<br>")}</div>`:""}</body></html>`
  }
 
@@ -199,8 +201,8 @@ ${L.title?`<h1>${esc(L.title)}</h1>`:""}${blocksHtml(L.blocks||[])}${needClosing
    body.push(para("",{after:240}))}
   const reply=replyText(L);
   // Сверху справа — кому (инженер, 30.11.2026: как в письмах компании), под ним номер, «на №», объект и договор.
-  for(const l of lines(L.to))body.push(para(run(l),{jc:"right",after:0}));
-  body.push(para(run(numberText(L),{sz:22,b:true,u:true}),{jc:"left",after:0,before:lines(L.to).length?280:0}));
+  for(const l of toLines(L.to))body.push(para(l?run(l):"",{jc:"right",after:0}));
+  body.push(para(run(numberText(L),{sz:22,b:true,u:true}),{jc:"left",after:0,before:toLines(L.to).length?280:0}));
   if(reply)body.push(para(run(reply,{sz:22}),{jc:"left",after:0}));
   aboutLines(L).forEach((l,i)=>body.push(para(run(l,{sz:20}),{jc:"left",after:0,before:i?0:100})));
   body.push(para("",{after:200}));
