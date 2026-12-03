@@ -455,3 +455,9 @@ body.ovf-on #app .ir-object-overview-layout{display:none!important}
 .ovf[data-f=rep] .ovf-day:not(:has([data-ovf-kind=rep])),.ovf[data-f=del] .ovf-day:not(:has([data-ovf-kind=del])),.ovf[data-f=ph] .ovf-day:not(:has([data-ovf-kind=ph])),.ovf[data-f=pen] .ovf-day:not(:has([data-ovf-kind=pen],[data-ovf-kind=act])){display:none}
 .ovf .ovf-dc .ovf-ev[style*="none"]+.ovf-ev{border-top:0}
 @media(max-width:1100px){.ovf{grid-template-columns:1fr}.ovf-side{position:static}}
+/* кнопки шапки одного размера (инженер 03.12.2026 «кнопку норм сделай»): «Отчёт», карандаш и ⋮ — 34 px, видимые на фото */
+html body.ir-object-overview #app .ovd-hero .object-hero-actions{gap:8px!important;align-items:center!important}
+html body.ir-object-overview #app .ovd-hero .object-hero-action{height:34px!important;min-height:34px!important;max-height:34px!important;padding:0 14px!important;border-radius:9px!important;font-size:12px!important;font-weight:700!important;line-height:1!important;box-sizing:border-box!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:7px!important}
+html body.ir-object-overview #app .ovd-hero .object-hero-action.icon-only{width:34px!important;min-width:34px!important;padding:0!important;background:rgba(255,255,255,.14)!important;border:1px solid rgba(255,255,255,.32)!important;color:#fff!important}
+html body.ir-object-overview #app .ovd-hero .object-hero-action.icon-only:hover{background:rgba(255,255,255,.24)!important}
+html body.ir-object-overview #app .ovd-hero .object-hero-action svg{width:15px!important;height:15px!important;flex:0 0 15px!important}
