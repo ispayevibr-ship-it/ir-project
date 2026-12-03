@@ -58,3 +58,48 @@
 /* Кнопки значками и единый вид кнопок (03.12.2026) */
 .finance-acts{gap:5px}.finance-acts button{height:28px;min-height:28px;min-width:0;line-height:1;box-shadow:none!important;transform:none!important}.finance-acts button.fi{width:28px;padding:0;display:inline-flex;align-items:center;justify-content:center;color:#1769e0}.finance-acts button.fi svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.finance-acts button.fi.danger{color:#c0392b;border-color:#f1d0cc}.finance-acts button.fi.danger:hover{background:#fdf0ef;border-color:#eab3ad}.fsc .finance-acts button.primary,.finance-acts button.primary{height:28px;padding:0 11px;border:1px solid #1769e0;border-radius:7px;background:#1769e0;color:#fff;font-size:9px;font-weight:700;box-shadow:none}.fsc .finance-acts button.primary:hover{background:#125bc4}.fsc-ib button.fi{width:24px;height:24px;min-height:24px}.fsc-ib button.fi svg{width:13px;height:13px}
 .finance-page button.fi svg,.fsc-ib button.fi svg{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.fsc-ib button.fi{display:inline-flex;align-items:center;justify-content:center}
+/* 1.12.459 — варианты 1: виды работ группами, аванс плитками, расходы полосой, налоги плитками сверху */
+.finance-mbar{display:block;height:5px;margin-top:5px;border-radius:3px;background:#e8eef3;overflow:hidden}
+.finance-mbar>i{display:block;height:100%;border-radius:3px;background:#1d7a3e}
+.finance-grp{display:flex;justify-content:space-between;align-items:baseline;gap:6px 14px;flex-wrap:wrap;padding:9px 14px;border-top:1px solid #dfe7ed;background:#f4f7fa}
+.finance-grp b{color:#17364d;font-size:10.5px;font-weight:800}
+.finance-grp small{color:#6b7d8b;font-size:8.5px}
+.finance-work-head.fv1,.finance-work-row.fv1{grid-template-columns:minmax(120px,1.5fr) minmax(90px,1fr) minmax(100px,1.2fr) minmax(130px,1.6fr) minmax(90px,1.1fr) 100px!important}
+.finance-work-row.fv1{min-height:54px}
+.finance-work-row.fv1.tot,.finance-set-row.fv1.tot,.finance-tax-row.fv1.tot{min-height:44px;border-top:2px solid #cfdae2;background:#fafcfd}
+.finance-work-row.fv1.tot b,.finance-set-row.fv1.tot b,.finance-tax-row.fv1.tot b{font-weight:800}
+.finance-set-row b.red{color:#c0392b}
+.finance-pay-row b.green,.finance-tax-row b.green{color:#1d7a3e}
+.finance-summary.fv1{grid-template-columns:1.3fr 1fr 1fr}
+.finance-summary.fv1>div.bad{background:#fdf0ef;border-color:#f1bdb8}
+.finance-summary.fv1>div.bad b{color:#c0392b}
+.finance-summary.fv1 .finance-meter{height:8px;margin:6px 0 2px}
+.finance-set-head.fv1,.finance-set-row.fv1{grid-template-columns:minmax(130px,1.3fr) repeat(4,minmax(90px,1fr)) 100px}
+.finance-set-head.fv1{display:grid}
+.finance-pay-row.fv1{grid-template-columns:110px minmax(180px,1fr) 170px 100px}
+.finance-head-btns button.primary{background:#1769e0;border-color:#1769e0;color:#fff}
+.finance-head-btns button.primary:hover{background:#125bc4}
+.fv-bar{display:flex;gap:2px;height:14px;margin:12px 14px 0;border-radius:7px;background:#e8eef3;overflow:hidden}
+.fv-bar i{display:block;height:100%;min-width:2px}
+.fv-dot{display:inline-block;flex:none;width:8px;height:8px;margin-right:6px;border-radius:50%;vertical-align:0}
+.finance-chips.fv1 button{display:inline-flex;align-items:center}
+.finance-chips.fv1 .fv-dot{margin-right:5px}
+.finance-exp-head.fv1,.finance-exp-row.fv1{grid-template-columns:100px 170px minmax(200px,1.6fr) 150px 150px 100px}
+.fv-tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:8px;font-weight:700;white-space:nowrap}
+.fv-tag.ok{background:#e6f5ea;color:#1d7a3e}.fv-tag.no{background:#fdf0ef;color:#c0392b}.fv-tag.mid{background:#fff4e0;color:#9a6410}.fv-tag.sal{background:#efeafb;color:#5a3fa8}
+.finance-exp-row.fv1 small{margin-top:3px}
+.finance-tax-total.fv1{grid-template-columns:1.2fr 1fr 1fr 1fr;padding:12px 14px;border-top:0;background:transparent}
+.finance-tax-total.fv1.novat{grid-template-columns:1.2fr 1fr 1fr}
+.finance-tax-total.fv1>div{padding:11px 13px;border:1px solid #dfe7ed;border-radius:9px;background:#fff}
+.finance-tax-total.fv1>div.bad{background:#fdf0ef;border-color:#f1bdb8}
+.finance-tax-total.fv1>div.bad b{color:#c0392b;font-size:15px}
+.finance-tax-head.fv1,.finance-tax-row.fv1{grid-template-columns:140px minmax(0,1.4fr) minmax(0,1.4fr) minmax(0,1.3fr) minmax(0,1fr)}
+.finance-tax-head.fv1.novat,.finance-tax-list.novat .finance-tax-row.fv1{grid-template-columns:140px minmax(0,1.4fr) minmax(0,1.4fr) minmax(0,1fr)}
+.finance-tax-row.fv1 .finance-mbar{max-width:220px}
+@media(max-width:900px){
+.finance-work-row.fv1,.finance-set-row.fv1,.finance-pay-row.fv1,.finance-exp-row.fv1,.finance-tax-row.fv1,.finance-tax-list.novat .finance-tax-row.fv1{grid-template-columns:1fr 1fr!important;padding:10px 14px}
+.finance-work-head.fv1,.finance-set-head.fv1,.finance-exp-head.fv1,.finance-tax-head.fv1{display:none!important}
+.finance-summary.fv1{grid-template-columns:1fr}
+.finance-tax-total.fv1,.finance-tax-total.fv1.novat{grid-template-columns:1fr 1fr}
+}
+.finance-exp-row .fv-tag{display:inline-block!important;color:inherit}.finance-exp-row .fv-tag.ok{color:#1d7a3e}.finance-exp-row .fv-tag.no{color:#c0392b}.finance-exp-row .fv-tag.mid{color:#9a6410}.finance-exp-row .fv-tag.sal{color:#5a3fa8}
