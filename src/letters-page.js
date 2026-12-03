@@ -130,7 +130,7 @@
   // Копия письма: тот же адресат, почта, заголовок, текст и подпись; новый номер, сегодняшняя дата, не отправлено.
   async function copyLetter(src){
    if(busy||!canEdit())return;busy=true;
-   try{if(cur&&dirty)await save();const h=mailInfo?.letterhead||{},number=L.nextNumber(await allNumbers(),h.prefix||""),d=src.data||{};
+   try{if(cur&&dirty)await save();const h=mailInfo?.letterhead||{},d=src.data||{},nums=await allNumbers(),number=L.nextAfter(nums,d.number)||L.nextNumber(nums,h.prefix||"");
     const data={...d,number,date:today(),reply_number:"",reply_date:"",sent:[],copied_from:d.number||""};
     cur=await api.create({record_type:"letter",title:(d.title||"Исх. "+number).slice(0,200),data});dirty=false;await reload();
     note="Создана копия письма № "+(d.number||"б/н")+" — новый номер "+number+". Проверьте адресата и текст.";noteKind="ok";paintEdit()}

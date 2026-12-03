@@ -255,8 +255,15 @@ ${L.title?`<h1>${esc(L.title)}</h1>`:""}${blocksHtml(L.blocks||[])}${needClosing
   let max=0;for(const s of list){const x=splitNo(s);if(x.n!=null&&baseKey(x.base)===baseKey(base))max=Math.max(max,x.n)}
   return base+Math.max(max+1,start)
  }
+ // Номер копии письма: то же начало, что у исходного номера, наибольший номер этого ряда во всех объектах + 1.
+ // «АТ-1» и ["АТ-1","АТ-Б-1"] → «АТ-2»; «АТ-1» и ["АТ-1","АТ-2"] → «АТ-3». Без номера — null (берётся обычный следующий).
+ function nextAfter(numbers,num){
+  const src=splitNo(num);if(src.n==null)return null;
+  let max=src.n;for(const s of numbers||[]){const x=splitNo(s);if(x.n!=null&&baseKey(x.base)===baseKey(src.base))max=Math.max(max,x.n)}
+  return src.base+(max+1)
+ }
 
- const api={canonText,textCode,sha256,blocksFromHtml,colWidths,plain,textToBlocks,toHtml,blocksHtml,toDocx,documentXml,docxFiles,fileName,nextNumber,ruDate,numberText};
+ const api={canonText,textCode,sha256,blocksFromHtml,colWidths,plain,textToBlocks,toHtml,blocksHtml,toDocx,documentXml,docxFiles,fileName,nextNumber,nextAfter,ruDate,numberText};
  root.irLetters=api;
  if(typeof module==="object"&&module.exports)module.exports=api;
 })(typeof window!=="undefined"?window:globalThis);
