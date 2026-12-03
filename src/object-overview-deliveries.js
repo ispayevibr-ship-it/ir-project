@@ -96,8 +96,8 @@
  }
  function graph(s,mode){
   if(!s.points.length)return'<div class="supply-empty">Нет данных за выбранный период</div>';
-  const pts=s.points,n=pts.length,W=Math.max(660,n*(mode==="daily"?86:76)),H=328,L=55,R=20,T=20,B=50,IW=W-L-R,IH=H-T-B,top=Math.max(1,...pts.flatMap(p=>[p.delivered,p.mounted]))*1.15,y=x=>T+IH-(x/top)*IH,x=i=>L+IW*(i+.5)/n;
-  const grid=[0,.25,.5,.75,1].map(z=>`<line class="sup-grid" x1="${L}" x2="${W-R}" y1="${y(top*z)}" y2="${y(top*z)}"/><text class="sup-axis" x="${L-7}" y="${y(top*z)+4}" text-anchor="end">${esc(fmt(top*z))}</text>`).join("");
+  const pts=s.points,n=pts.length,W=Math.max(660,n*(mode==="daily"?86:76)),H=328,L=66,R=20,T=20,B=50,IW=W-L-R,IH=H-T-B,mx=Math.max(1e-9,...pts.flatMap(p=>[p.delivered,p.mounted])),raw=mx/4,mag=Math.pow(10,Math.floor(Math.log10(raw))),step=[1,2,2.5,5,10].map(k=>k*mag).find(v=>v>=raw),top=Math.ceil(mx/step-1e-9)*step+(mx/step%1===0?step:0),ticks=Math.round(top/step),y=x=>T+IH-(x/top)*IH,x=i=>L+IW*(i+.5)/n;
+  const grid=Array.from({length:ticks+1},(_,i)=>i*step).map(v=>`<line class="sup-grid" x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}"/><text class="sup-axis" x="${L-7}" y="${y(v)+4}" text-anchor="end">${esc(fmt(Math.round(v*1e6)/1e6))}${v&&s.unit?" "+esc(s.unit):""}</text>`).join("");
   const labels=pts.map((p,i)=>`<text class="sup-axis" text-anchor="middle" x="${x(i)}" y="${H-17}">${short(p.date)}</text>`).join("");
   let shapes="";
   if(mode==="daily"){shapes=pts.map((p,i)=>[["delivered","#3B82F6",-1],["mounted","#16A34A",1]].map(([key,color,side])=>{const bw=Math.min(28,IW/n*.3),h=p[key]/top*IH,xx=x(i)+(side===-1?-bw-2:2);return`<rect fill="${color}" x="${xx}" y="${y(p[key])}" width="${bw}" height="${h}"><title>${long(p.date)}\nПоставлено: ${fmt(p.delivered)} ${s.unit}\nСмонтировано: ${fmt(p.mounted)} ${s.unit}</title></rect>`}).join("")).join("")}
