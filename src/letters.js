@@ -241,7 +241,8 @@ ${L.title?`<h1>${esc(L.title)}</h1>`:""}${blocksHtml(L.blocks||[])}${needClosing
  const zipper=()=>root.irExecDocs?.zip||(typeof require==="function"?require("./executive-docs").zip:null);
  const toDocx=(L,head)=>zipper()(docxFiles(L,head));
  // Имя файла: «Исх. 15 от 02.11.2026 — О поставке металла».
- const fileName=L=>("Исх. "+(String(L.number||"").trim()||"б-н")+(L.date?" от "+ruDate(L.date):"")+(L.title?" — "+L.title:"")).replace(/[<>:"/\\|?*\x00-\x1F]/g,"_").replace(/\s+/g," ").trim().slice(0,110);
+ const firmOf=L=>{const ls=String(L.to||"").split(/\r?\n/).map(x=>x.trim().replace(/"([^"]*)"/g,"«$1»")).filter(Boolean);const i=ls.findIndex(x=>/(^|[\s"«])(ТОО|АО|АҚ|ЖШС|ИП|ЖК|ГКП|РГП|КГП|ГУ|ООО|ПАО|ЗАО|LLP|JSC|Ltd)([\s"«]|$)/.test(x)||/«/.test(x));if(i<0)return"";let f=ls[i];for(let j=i+1;j<ls.length&&(f.split("«").length>f.split("»").length);j++)f+=" "+ls[j];f=f.replace(/^.*?((ТОО|АО|АҚ|ЖШС|ИП|ЖК|ГКП|РГП|КГП|ГУ|ООО|ПАО|ЗАО|LLP|JSC|Ltd)\s*[«"].*)$/,"$1");const m=f.match(/^(.*?»)/);return(m&&m[1].includes("«")?m[1]:f).replace(/[,;.]+$/,"").trim()};
+ const fileName=L=>{const firm=firmOf(L);return("Исх. "+(String(L.number||"").trim()||"б-н")+(L.date?" от "+ruDate(L.date):"")+(firm?" — "+firm:"")+(L.title?" — "+L.title:"")).replace(/[<>:"/\\|?*\x00-\x1F]/g,"_").replace(/\s+/g," ").trim().slice(0,140)};
  // Следующий номер: наибольший номер писем (с тем же началом) + 1. «АТС-14» → «АТС-15».
  // Следующий номер. «Начало номера» из бланка — буквы («АТ-») или первый номер («АТ-1»): номер идёт за наибольшим
  // номером писем с тем же началом, но не меньше заданного. Без начала берётся начало последнего письма.
