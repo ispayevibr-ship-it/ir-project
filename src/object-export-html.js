@@ -1202,22 +1202,22 @@
     // всегда при выгрузке»)
     '<div class="ir-export-options-list">'+items.map(x=>'<label><input type="checkbox" data-export-key="'+esc(x.key)+'"'+(x.key==="finance"?"":" checked")+'><span>'+esc(workLabel(x.name))+(x.key==="finance"?' <small>(по умолчанию выключен)</small>':"")+'</span></label>').join("")+
     (noContractor?'</div>':'<div class="ir-export-options-flag"><label><input type="checkbox" data-under-contractor><span>Под флагом Генподрядчика</span></label><p>Не показывать название и логотип нашей компании в выгруженном отчёте. По умолчанию выключено.</p></div></div>')+
-    '<div class="ir-export-options-foot"><button type="button" data-export-cancel>Отмена</button><button type="button" data-export-link title="Отчёт на сервере компании: ссылку можно отправить заказчику — откроется в браузере и на телефоне, без программы">Поделиться ссылкой</button><button type="button" class="ir-export-save" data-export-confirm>Выгрузить HTML</button></div>';
+    '<div class="ir-export-options-foot"><button type="button" data-export-cancel>Отмена</button><button type="button" data-export-link title="Отчёт на сервере компании: ссылку можно отправить заказчику — откроется в браузере и на телефоне, без программы">Поделиться ссылкой</button><button type="button" class="ir-export-save" data-export-pdf title="Тот же отчёт одним PDF-файлом: всё раскрыто, содержание с переходом к разделам">Выгрузить PDF</button><button type="button" class="ir-export-save" data-export-confirm>Выгрузить HTML</button></div>';
    document.body.append(dlg);
    const checks=[...dlg.querySelectorAll("input[data-export-key]")],ok=dlg.querySelector("[data-export-confirm]");
-   const refresh=()=>{const n=checks.filter(x=>x.checked).length;ok.disabled=n===0;dlg.querySelector("[data-export-link]").disabled=n===0;dlg.querySelector("[data-export-count]").textContent="Выбрано: "+n+" из "+checks.length};
+   const refresh=()=>{const n=checks.filter(x=>x.checked).length;ok.disabled=n===0;dlg.querySelector("[data-export-link]").disabled=n===0;dlg.querySelector("[data-export-pdf]").disabled=n===0;dlg.querySelector("[data-export-count]").textContent="Выбрано: "+n+" из "+checks.length};
    let result=null;
    dlg.addEventListener("close",()=>{dlg.remove();resolve(result)},{once:true});
    dlg.querySelector("[data-export-all]").addEventListener("click",()=>{checks.forEach(x=>x.checked=true);refresh()});
    dlg.querySelector("[data-export-none]").addEventListener("click",()=>{checks.forEach(x=>x.checked=false);refresh()});
    dlg.querySelector("[data-export-cancel]").addEventListener("click",()=>dlg.close());
-   const pick=share=>{
+   const pick=(share,pdf)=>{
     if(!checks.some(x=>x.checked))return;
-    result={overview:checks.find(x=>x.dataset.exportKey==="overview")?.checked===true,keys:keys.filter(key=>checks.some(x=>x.dataset.exportKey===key&&x.checked)),underContractor:!noContractor&&dlg.querySelector("[data-under-contractor]").checked===true,share};
+    result={overview:checks.find(x=>x.dataset.exportKey==="overview")?.checked===true,keys:keys.filter(key=>checks.some(x=>x.dataset.exportKey===key&&x.checked)),underContractor:!noContractor&&dlg.querySelector("[data-under-contractor]").checked===true,share,pdf:pdf===true};
     dlg.close()
    };
    ok.addEventListener("click",()=>pick(false));
-   const linkBtn=dlg.querySelector("[data-export-link]");linkBtn.addEventListener("click",()=>pick(true));
+   const linkBtn=dlg.querySelector("[data-export-link]");linkBtn.addEventListener("click",()=>pick(true));dlg.querySelector("[data-export-pdf]").addEventListener("click",()=>pick(false,true));
    dlg.addEventListener("change",refresh);
    refresh();dlg.showModal()
   })
@@ -2149,6 +2149,12 @@
     const r=await irProject.ai.invoke("ai-settings:server-report-share",{objectId:id,objectName:object.name||object.short_name||"",label:object.short_name||object.name||"",title:reportName,html});
     bar.done();bar=null;showReportLink(id,r);return true
    }
+   if(selection.pdf){
+    await bar.step(.96,"PDF-файл");
+    const r=await irProject.ai.invoke("ai-documents:exec-export",{format:"pdf",name:fileName,html:pdfReportHtml(html)});
+    if(r&&typeof window.irProjectNotice==="function")window.irProjectNotice("PDF-отчёт объекта сохранён.","success");
+    return!!r
+   }
    await bar.step(.96,"Сохранение файла");
    const result=await irProject.reportExport.html(html,fileName+".html");
    if(result&&typeof window.irProjectNotice==="function")window.irProjectNotice("HTML-отчёт объекта сохранён. Файл доступен только для просмотра.","success");
@@ -2161,5 +2167,31 @@
   }finally{exportObject.busy=false;if(bar)bar.done()}
  }
  // (the daily report saved as HTML takes the same dark theme and the same slimming of styles: src/report-export-html.js)
+ // PDF той же выгрузки (инженер 03.12.2026 «выгрузить отчет в пдф еще сделать, такой как в html… покажи» — образец
+ // одобрен): всё раскрыто, первая страница — шапка, компании и «Содержание» со ссылками на разделы, каждый раздел с новой
+ // страницы со ссылкой «↑ К содержанию», номера страниц внизу; меню, кнопки и 3D-схема (в PDF её не вставить) убраны.
+ // Печатает скрытое окно без скриптов (src/executive-docs-ipc.js pdfOf) — страница должна быть готовой без них.
+ function pdfReportHtml(html){
+  const doc=new DOMParser().parseFromString(html,"text/html");
+  doc.querySelectorAll("script").forEach(e=>e.remove());
+  doc.documentElement.classList.remove("ir-dark");
+  doc.querySelectorAll("details").forEach(d=>{if(!d.classList.contains("ir-export-menu"))d.setAttribute("open","")});
+  doc.querySelectorAll(".ir-export-topnav,.ir-export-menu,.ir-export-theme,.ir-export-indicator-link,.ir-export-scheme3d-group").forEach(e=>e.remove());
+  const groups=[...doc.querySelectorAll('.ir-export-group[id^="section-"]')];
+  const items=groups.map(g=>{const h=g.querySelector("h2");return h?{id:g.id,t:h.textContent.trim()}:null}).filter(Boolean);
+  groups.forEach(g=>{const h=g.querySelector(".ir-export-section-head");if(h){const a=doc.createElement("a");a.href="#pdf-contents";a.className="pdf-back";a.textContent="↑ К содержанию";h.appendChild(a)}});
+  const toc=doc.createElement("section");toc.id="pdf-contents";toc.className="pdf-toc";
+  toc.innerHTML="<h2>Содержание</h2><ol>"+items.map(i=>'<li><a href="#'+esc(i.id)+'"><span>'+esc(i.t)+"</span><i></i></a></li>").join("")+'</ol><p class="pdf-note">Нажмите на раздел — PDF перейдёт к нему.'+(html.includes("ir-export-scheme3d-group")?" Монтажная схема в 3D — в HTML-выгрузке или по кнопке «🔗 Ссылка» в окне схемы.":"")+"</p>";
+  const after=doc.querySelector(".ir-export-companies")||doc.querySelector("#overview");if(after)after.after(toc);else{const first=groups[0];if(first)first.parentNode.insertBefore(toc,first);else doc.body.appendChild(toc)}
+  const st=doc.createElement("style");
+  st.textContent="@page{size:A4;margin:10mm 8mm 13mm;@bottom-center{content:counter(page) ' / ' counter(pages);font:9px Arial,sans-serif;color:#8a9aa8}}"+
+   "*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}html,body{background:#fff!important}"+
+   ".pdf-toc{margin:16px 20px;padding:18px 22px;border:1px solid #dfe7ee;border-radius:12px;background:#fff;break-after:page;break-inside:avoid}.ir-export-more>summary,.ir-export-daily-chevron,.ir-export-row-meta>svg{display:none!important}.pdf-toc h2{margin:0 0 10px;font-size:18px;color:#17364d}.pdf-toc ol{margin:0;padding-left:20px}.pdf-toc li{margin:6px 0;font-size:14px}"+
+   ".pdf-toc a{display:flex;gap:8px;color:#1f6fd1;text-decoration:none;font-weight:600}.pdf-toc a i{flex:1;border-bottom:1px dotted #b8c6d2;transform:translateY(-4px)}.pdf-note{margin:14px 0 0;font-size:12px;color:#7e909c}"+
+   ".pdf-back{margin-left:auto;font-size:11px;color:#1f6fd1;text-decoration:none;font-weight:600;white-space:nowrap}.ir-export-group{break-before:page}"+
+   "body.ir-object-overview #app .ir-export-section-head{display:flex!important;align-items:center!important;gap:10px!important}";
+  doc.head.appendChild(st);
+  return"<!doctype html>"+doc.documentElement.outerHTML
+ }
  window.irObjectHtmlExport={save:exportObject,theme:exportTheme,slimCss};
 })();
