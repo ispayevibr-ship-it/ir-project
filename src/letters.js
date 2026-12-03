@@ -95,6 +95,11 @@
  // Строки шапки: пустая строка внутри — отступ (как в бланке компании).
  const blockLines=v=>{const a=String(v||"").split(/\r?\n/).map(s=>s.trim());while(a.length&&!a[0])a.shift();while(a.length&&!a[a.length-1])a.pop();return a};
  // Реквизиты бланка в две колонки (с трёх строк): слева адрес и связь, справа банк и коды.
+ // Должность подписанта с фирмой-отправителем: «Директор ТОО «А-Темир Строй»» (инженер 03.12.2026 «в бланке»);
+ // фирма — компания в профиле программы, не дописывается, если в должности уже есть.
+ const firmKey=v=>String(v||"").toLowerCase().replace(/[«»"'\s]+/g," ").replace(/^\s*(тоо|ао|ип|ооо)\s+/,"").trim();
+ const signLines=(L,head)=>{const a=lines(L.sign_position),f=String(head?.sender||"").trim().replace(/"([^"]*)"/g,"«$1»");
+  if(!a.length||!f)return a;const k=firmKey(f);if(k&&a.some(l=>firmKey(l).includes(k)))return a;a[a.length-1]+=" "+f;return a};
  // Объект и договор письма: строки под номером.
  const aboutLines=L=>[L.object_name?["Объект:",L.object_name]:null,L.contract?["Договор:",L.contract]:null].filter(Boolean);
 
@@ -143,7 +148,7 @@
   const side=(list,cls)=>`<div class="${cls}">${list.map(l=>`<div>${l?esc(l):"&nbsp;"}</div>`).join("")}</div>`;
   const blank=left.length||right.length||details.length||logo?`<div class="blank"><div class="hd">${side(left,"sl")}<div class="lg">${logo}</div>${side(right,"sr")}</div>${details.length?`<div class="det">${details.map(esc).join("<br>")}</div>`:""}</div>`:"";
   const about=aboutLines(L);
-  const sign=L.sign_position||L.sign_name?`<table class="sign"><tr><td>${lines(L.sign_position).map(esc).join("<br>")}</td><td class="r">${esc(L.sign_name||"")}</td></tr></table>`:"";
+  const sign=L.sign_position||L.sign_name?`<table class="sign"><tr><td>${signLines(L,head).map(esc).join("<br>")}</td><td class="r">${esc(L.sign_name||"")}</td></tr></table>`:"";
   const ex=lines(L.executor);
   const qr=L.qr?.url?`<div class="qr"><div class="qi">${qrSvg(L.qr)}</div><div class="qt"><b>QR-подпись</b>Проверка письма: наведите камеру телефона на код или откройте ${esc(L.qr.url)}<br>Код текста: <b class="qc">${esc(textCode(L.qr.hash))}</b></div></div>`:"";
   return`<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>${esc(L.title||"Письмо")}</title><style>
@@ -217,7 +222,7 @@ ${L.title?`<h1>${esc(L.title)}</h1>`:""}${blocksHtml(L.blocks||[])}${needClosing
   if(L.sign_position||L.sign_name){
    body.push(para("",{after:300}));
    if(needClosing(L))body.push(para(run("С уважением,",{b:true}),{jc:"left",after:60}));
-   body.push(table([5600,WIDTH-5600],[[lines(L.sign_position).map(l=>para(run(l,{b:true}),{jc:"left",after:0})).join("")||"<w:p/>",para(run(L.sign_name||"",{b:true}),{jc:"right",after:0})]],{v:"bottom"}))}
+   body.push(table([5600,WIDTH-5600],[[signLines(L,head).map(l=>para(run(l,{b:true}),{jc:"left",after:0})).join("")||"<w:p/>",para(run(L.sign_name||"",{b:true}),{jc:"right",after:0})]],{v:"bottom"}))}
   // QR-подпись: код слева, справа — как проверить и код текста.
   if(L.qr?.url&&L.qr.png?.length){
    body.push(para("",{after:240}));
