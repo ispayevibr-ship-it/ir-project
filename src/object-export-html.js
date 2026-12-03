@@ -532,8 +532,9 @@
  // ---- Letters, executive documents and fasteners as their pages show them, not as raw records (the engineer,
  // 06.11.2026: «название на анг, блоки внутри, сами письма и тд оформи как положенно»).
  const own=(rows,type)=>rows.filter(r=>r.record_type===type);
- function sectionCount(key,rows){
+ function sectionCount(key,rows,support){
   if(key==="letters")return countText(own(rows,"letter").length,"письмо","письма","писем");
+  if(key==="fasteners"&&support?.fastenersAcc?.rows?.length)return countText(support.fastenersAcc.rows.length,"позиция","позиции","позиций");
   if(key==="fasteners")return countText((own(rows,"fastener").length?own(rows,"fastener"):rows.filter(r=>r.record_type!=="settings")).length,"позиция","позиции","позиций");
   if(key==="executive-docs")return countText(own(rows,"issued").length,"акт","акта","актов");
   return countText(rows.length,"запись","записи","записей")
@@ -750,7 +751,7 @@
    (support.supplyModel?'<div class="ir-export-preview">'+window.irSupplyChart.render(support.supplyModel,{})+'</div>':"")+
    '<div class="ir-export-delivery-register"><header class="ir-export-section-head"><h2>Накладные</h2></header>'+body+'</div></section></div>';
   return'<div class="ir-export-group" id="section-'+esc(key)+'">'+(preview?'<div class="ir-export-preview">'+preview+'</div>':"")+
-   '<section class="ir-export-section"><header class="ir-export-section-head"><div><h2>'+esc(labels[key]||key)+'</h2></div>'+(key==="photos"||key==="scheme"?"":'<span class="ir-export-count">'+esc(sectionCount(key,rows))+'</span>')+'</header>'+body+'</section></div>'
+   '<section class="ir-export-section"><header class="ir-export-section-head"><div><h2>'+esc(labels[key]||key)+'</h2></div>'+(key==="photos"||key==="scheme"?"":'<span class="ir-export-count">'+esc(sectionCount(key,rows,support))+'</span>')+'</header>'+body+'</section></div>'
  }
 
  function companyHeaderHtml(parties){

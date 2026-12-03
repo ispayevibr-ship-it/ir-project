@@ -52,3 +52,10 @@ body.ir-object-route:not(.ir-object-overview) #app>.fasteners-page{margin-top:0!
 .fst-check-sum{margin:0 0 10px;font-size:11px;color:#4b5d6b}
 .fst-short{color:#c0392b}.fst-extra{color:#c26a12}.fst-ok{color:#1a8a4a}
 .fst-table tr.fst-missing td{background:#fff6f5}
+.fst-table th.no,.fst-table td.no{width:34px;color:#8a99a5;text-align:left}
+.fst-table tr.fst-row{cursor:pointer}.fst-table tr.fst-row:hover td{background:#f6faff}
+.fst-table tr.fst-row.open td{background:#f2f7fd;border-bottom-color:transparent}
+.fst-table tr.fst-detail td{background:#f8fbfe;padding:4px 10px 10px;font-size:10px;color:#4b5d6b;line-height:1.55}
+.fst-table tr.fst-detail span{display:inline-block;min-width:92px;color:#8a99a5}
+.fst-dot{display:inline-block;width:6px;height:6px;margin-left:6px;border-radius:50%;background:#e08a2e;vertical-align:middle;font-style:normal}
+.fst-table thead th{font-size:10px;text-transform:none;letter-spacing:0}
