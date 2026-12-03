@@ -224,9 +224,9 @@ html body.ir-object-overview #app .ovd-hero .object-hero-action svg{width:15px!i
 html body.ir-object-overview #app .ovd-hero .object-overview-hero-bg,html body.ir-object-overview #app .ovd-hero .object-page-banner{display:none!important}
 html body.ir-object-overview #app .ovd-hero .object-hero-shade{background:#0f1f33!important}
 /* цифры «Поставки и монтаж» — обычным шрифтом программы, как остальные карточки (инженер 03.12.2026 «сделай нормальный шрифт, а то выделяется») */
-html body #app .ir-supply-chart .supply-metrics b{font-family:inherit!important;font-size:15px!important;font-weight:600!important;color:#17364d!important;letter-spacing:0!important}
-html body #app .ir-supply-chart .supply-metrics small{font-size:11px!important;font-weight:500!important;color:#82919c!important;text-transform:none!important}
-html body #app .ir-supply-chart .supply-metrics span{font-weight:500!important}
+html body #app .ir-supply-chart .supply-metrics b{font-family:inherit!important;font-size:18px!important;font-weight:700!important;color:#17364d!important;letter-spacing:0!important;font-variant-numeric:normal!important;line-height:1.25!important}
+html body #app .ir-supply-chart .supply-metrics small{font:inherit!important;font-size:inherit!important;font-weight:inherit!important;color:inherit!important;opacity:1!important;text-transform:none!important}
+html body #app .ir-supply-chart .supply-metrics span{font-size:11px!important;font-weight:400!important;color:#7e909c!important}
 html body #app .ir-supply-chart .supply-metrics .negative b{color:#d64545!important}
 /* последний отчёт обведён синей рамкой целиком (инженер 03.12.2026 «весь блок сделай обводку другим цветом») */
 html body #app .oor2-list>article.oor2-report:first-child{border:0!important;border-radius:0!important;background:#e1edfc!important;margin:0!important;box-shadow:none!important}
