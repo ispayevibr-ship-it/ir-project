@@ -7,8 +7,14 @@
  * Mass of one piece: the tables of the standards (knowledge/global/fasteners.json, ГОСТ Р 52645 and 52646 annexes Б),
  * else the geometry of the standard's sizes — head and shank of a bolt checked against ГОСТ 7798-70 appendix 1
  * (M12…M24, l 40…120: within 2 %), a nut against ГОСТ 5915-70 (within 1 %). A value found nowhere stays empty.
- * Used by the montage: the fasteners of a mark go with its mounted pieces; what the drawings give for the whole object
- * goes with the mounted share of the steel (by mass, else by pieces).
+ * Used by the montage: the fasteners of a mark go with its mounted pieces; the fasteners of a sheet's table go with the
+ * marks of that file, by the mounted share of their mass. Nothing is spread over the whole object by the share of the
+ * steel any more (the engineer, 03.12.2026: «За день» was 1 % of every row — invented; «откуда саморезы?»).
+ * Only КМ/КМД analyses give fasteners (АР — screws of the sandwich panels — is another work), a КМ whose marks have a
+ * КМД is left to the КМД (the engineer, 01.12.2026: КМД is primary). The tables of the sheets read in full by hand are
+ * in knowledge/fasteners-kmd.json and replace what the analysis read from those files.
+ * One row per fastener: the same bolt written otherwise on two sheets («Болт М20х80», «Болт М20х80 мм ГОСТ 7798-70*»)
+ * is one row named in one way: «Болт М20×80 кл. 5.8 ГОСТ 7798-70».
  */
 (()=>{
  const RHO=7.85e-6;// kg/mm³
@@ -52,15 +58,18 @@
   if(!item&&stdNo||/^24379/.test(stdNo))item=(STD_ITEM.find(([re])=>re.test(stdNo))||[])[1]||item;
   if(!item)return null;
   const body=c.replace(stdM?.[0]||"","");
-  const out={item,text:raw,standard:stdM?stdM[0].replace(/\s+/g," ").trim():"",std:stdNo,d:null,len:null,cls:null,exec:null,high:false};
+  const out={item,text:raw,standard:stdM?stdM[0].replace(/\s+/g," ").trim():"",std:stdNo,d:null,len:null,pitch:null,cls:null,exec:null,high:false};
   let m;
   if(item==="washer"){
    // «Шайба 20», «Шайба С.20.01», «Шайба А.12», «Шайба 2.12», «Шайба 2-16» (ГОСТ Р 52646), «Шайба 20 Н» (6402).
    if((m=/шайба\S*\s*(?:([АС])\.?\s*|(2)[.-]\s*)?М?\s*(\d{1,2})(?![\d,])/iu.exec(body))){out.exec=m[1]||(m[2]?"2":null);out.d=num(m[3])}
    else if((m=/М\s*(\d{1,2})/u.exec(body)))out.d=num(m[1])
-  }else if((m=/(?:(\d)\.(\d)\.?\s*)?М\s*(\d{1,3})(?:\s*х\s*\d(?:[.,]\d+)?(?=\s*-|\s*х))?(?:\s*-\s*\d[a-zа-я])?(?:\s*х\s*(\d{2,5}))?(?:\s*\.\s*(\d{1,3})(?!\d))?/iu.exec(body))){
-   out.d=num(m[3]);out.len=item==="nut"?null:num(m[4]);
-   const code=m[5];
+  }else if((m=/(?:(\d)\.(\d)\.?\s*)?М\s*(\d{1,3})(?:\s*х\s*(\d(?:[.,]\d+)?)(?=\s*-|\s*х))?(?:\s*-\s*\d[a-zа-я])?(?:\s*х\s*(\d{2,5}))?(?:\s*\.\s*(\d{1,3})(?!\d))?/iu.exec(body))){
+   out.d=num(m[3]);out.pitch=num(m[4]);out.len=num(m[5]);
+   // (a nut has no length: «Гайка М20 х 1,5-6Н» — the pitch, not a length)
+   if(item==="nut")out.len=null;else if(!out.len&&out.pitch&&item!=="bolt")out.pitch=null;
+   if(out.pitch&&out.pitch===PITCH[out.d])out.pitch=null;
+   const code=m[6];
    if(code&&item==="nut"&&/^(4|5|6|8|9|10|12)$/.test(code))out.cls=code;
    else if(code&&CLS[code])out.cls=CLS[code];
    else if(code&&Number(code)>=100)out.cls=String(Number(code)*10)+" МПа"
@@ -72,8 +81,36 @@
   out.high=HIGH.test(stdNo)||/высокопрочн/iu.test(raw)||["10.9","12.9","10","12"].includes(out.cls)||/^1[01]\d0 МПа/.test(out.cls||"");
   return out
  }
- const keyOf=f=>[f.item,f.std||"",f.d||"",f.len||"",f.item==="washer"?f.exec||"":f.cls||""].join("|");
  const table=(t,item,std)=>t[std]?std:t[LIKE[item]?.[std]]?LIKE[item][std]:null;
+ // The standard a fastener is made to, as one number: the table of its standard (ISO/DIN — the nearest ГОСТ), else the
+ // normal series of its item (high-strength — ГОСТ Р 52644…52646). A designation without a standard is the same bolt.
+ const STD_T={bolt:BOLT,nut:NUT,washer:WASHER},DEF={bolt:["7798","52644"],nut:["5915","52645"],washer:["11371","52646"]};
+ function stdOf(f){
+  if(!STD_T[f.item])return f.std||"";
+  if(f.item==="washer"&&f.std==="6402")return"6402";
+  return table(STD_T[f.item],f.item,f.std)||DEF[f.item][f.high?1:0]
+ }
+ const STD_NAME={"7798":"ГОСТ 7798-70","22353":"ГОСТ 22353-77","52644":"ГОСТ Р 52644-2006","5915":"ГОСТ 5915-70","22354":"ГОСТ 22354-77","52645":"ГОСТ Р 52645-2006","11371":"ГОСТ 11371-78","6958":"ГОСТ 6958-78","52646":"ГОСТ Р 52646-2006","6402":"ГОСТ 6402-70"};
+ const dec=v=>String(v).replace(".",",");
+ // One name for one fastener: «Болт М20×80 кл. 5.8 ГОСТ 7798-70», «Гайка М24 кл. 8 ГОСТ 5915-70», «Шайба 20 ГОСТ 11371-78».
+ function nameOf(f){
+  if(!f.d)return String(f.text||"").replace(/\s+/g," ").trim();
+  const std=stdOf(f),st=STD_NAME[std]||(f.standard?String(f.standard).replace(/\*+$/,"").replace(/\s+/g," ").trim():""),cls=f.cls?" кл. "+f.cls:"";
+  if(f.item==="washer")return"Шайба "+(f.exec&&f.exec!=="А"?f.exec+".":"")+dec(f.d)+(st?" "+st:"");
+  if(f.item==="nut")return"Гайка М"+f.d+(f.pitch?"×"+dec(f.pitch):"")+cls+(st?" "+st:"");
+  if(f.item==="bolt")return"Болт М"+f.d+(f.pitch?"×"+dec(f.pitch):"")+(f.len?"×"+f.len:"")+cls+(st?" "+st:"");
+  if(f.item==="anchor"||f.item==="stud")return(ITEM_NAME[f.item]||"")+" М"+f.d+(f.len?"×"+f.len:"")+(st?" "+st:"");
+  return(ITEM_NAME[f.item]||"")+" "+dec(f.d)+(f.len?"×"+f.len:"")+(st?" "+st:"")
+ }
+ const keyOf=f=>[f.item,stdOf(f),f.d||"",f.pitch||"",f.len||"",f.item==="washer"?f.exec&&f.exec!=="А"?f.exec:"":f.cls||""].join("|");
+ // A designation the montage cannot have: a bolt or a nut thinner than М6 or of no metric size («Гайка М2» — «М24» read
+ // short), a bolt without its length («Болт М20х»), a length shorter than the diameter.
+ function sane(f){
+  if(!f||!f.item)return false;
+  if(["bolt","nut","washer","anchor","stud"].includes(f.item)&&(!f.d||f.d<6||!PITCH[f.d]))return false;
+  if(["bolt","anchor","stud"].includes(f.item)&&(!f.len||f.len<f.d))return false;
+  return true
+ }
  // Mass of one piece, kg, with where it comes from; null when nothing gives it.
  function massOf(f){
   if(!f||!f.d)return{kg:null,src:"нет диаметра"};
@@ -148,26 +185,52 @@
   return all>0?done/all:0
  }
  function rowFrom(f,extra={}){
-  const mass=massOf(f);return{key:keyOf(f),text:f.text,item:f.item,standard:f.standard,d:f.d,len:f.len,cls:f.cls,exec:f.exec,high:f.high,qty:null,unit_kg:mass.kg,mass_src:mass.src,marks:[],sources:[],...extra}
+  const mass=massOf(f),std=stdOf(f);return{key:keyOf(f),text:nameOf(f),written:f.text,item:f.item,standard:STD_NAME[std]||f.standard,d:f.d,len:f.len,pitch:f.pitch||null,cls:f.cls,exec:f.exec,high:f.high,qty:null,unit_kg:mass.kg,mass_src:mass.src,marks:[],chunks:[],sources:[],...extra}
  }
- // The register from the drawings.
- function fromDrawings({logs=[],scheme=[]}={}){
-  const rows=new Map(),add=(f,count,source)=>{
-   if(!f)return null;const k=keyOf(f);let r=rows.get(k);if(!r){r=rowFrom(f);rows.set(k,r)}
-   if(count!=null)r.qty=(r.qty||0)+count;if(source&&!r.sources.includes(source))r.sources.push(source);return r};
-  // The latest analysis of each file (a file analysed again replaces its fasteners).
+ const fileKey=v=>norm(v).replace(/\s+/g,"");
+ const isKmd=k=>/^кмд$/i.test(String(k||"").trim()),isKm=k=>/^км$/i.test(String(k||"").trim());
+ // The register from the drawings: rows (permanent fasteners) and, flagged montage, the montage ones of the sheets.
+ // verified: knowledge/fasteners-kmd.json — the tables of the sheets read in full, by file name.
+ function fromDrawings({logs=[],scheme=[],verified=null}={}){
+  const rows=new Map(),checked=new Map(arr(verified?.records).map(r=>[fileKey(r.file),r]));
+  const add=(f,count,source,{marks=[],file="",montage=false}={})=>{
+   if(!sane(f))return null;const k=keyOf(f)+(montage?"|montage":"");let r=rows.get(k);if(!r){r=rowFrom(f,{montage});rows.set(k,r)}
+   if(count!=null){r.qty=(r.qty||0)+count;r.chunks.push({file,source,marks,count})}
+   if(source&&!r.sources.includes(source))r.sources.push(source);return r};
+  // The latest analysis of each file (a file analysed again replaces its fasteners); only КМ and КМД give fasteners.
   const latest=new Map();
-  for(const l of arr(logs)){const d=l.data||l;if(d.status&&d.status!=="ok"||!arr(d.fasteners).length)continue;const k=String(d.file||"");const old=latest.get(k);if(!old||String(d.at||"")>String(old.at||""))latest.set(k,d)}
-  for(const d of latest.values())for(const x of d.fasteners){
-   // (temporary bolts stay out; a line without a count is a note of the sheet — «болтов М20 класса точности В по…» — not a row of a table)
-   if(x.temporary||num(x.count)==null||/^[а-яё]/u.test(String(x.text||"").trim()))continue;const f=parse(x.text)||(x.item?{item:x.item,text:x.text,standard:x.standard||"",std:String(x.standard||"").replace(/\D+/g," ").trim().split(" ")[0]||"",d:x.d_mm,len:x.length_mm,cls:x.strength_class,exec:null,high:Boolean(x.high_strength)}:null);
-   add(f,num(x.count),(d.file||"чертёж")+(arr(x.sheets).length?", л. "+x.sheets.join(", "):""))}
-  // The fasteners of each mark's assembly sheet, once per mark.
+  for(const l of arr(logs)){const d=l.data||l;if(d.status&&d.status!=="ok")continue;if(d.kind&&!isKm(d.kind)&&!isKmd(d.kind))continue;
+   if(!arr(d.fasteners).length&&!checked.has(fileKey(d.file)))continue;
+   const k=String(d.file||"");const old=latest.get(k);if(!old||String(d.at||"")>String(old.at||""))latest.set(k,d)}
+  // (a КМ whose marks have their КМД: its fasteners are the КМД's)
+  const kmdMarks=new Set();for(const d of latest.values())if(isKmd(d.kind)||checked.has(fileKey(d.file)))for(const m of arr(d.marks))kmdMarks.add(markKey(m));
+  const usedFiles=new Set();
+  for(const d of latest.values()){
+   const file=String(d.file||"чертёж"),marks=arr(d.marks).map(String);
+   if(isKm(d.kind)&&marks.some(m=>kmdMarks.has(markKey(m))))continue;
+   const v=checked.get(fileKey(file));
+   if(v){usedFiles.add(fileKey(file));
+    for(const t of arr(v.tables))for(const x of arr(t.rows)){
+     const f={item:x.item,text:"",standard:"",std:x.item==="bolt"?"7798":x.item==="nut"?"5915":x.item==="washer"?"11371":"",d:num(x.d),len:num(x.len),pitch:null,cls:x.cls||null,exec:null,high:false};
+     add(f,num(x.count),file+", л. "+t.page,{marks,file,montage:t.table==="montage"})}
+    continue}
+   for(const x of d.fasteners){
+    // (a line without a count is a note of the sheet — «болтов М20 класса точности В по…» — not a row of a table)
+    if(num(x.count)==null||/^[а-яё]/u.test(String(x.text||"").trim()))continue;
+    const f=parse(x.text)||(x.item?{item:x.item,text:x.text,standard:x.standard||"",std:String(x.standard||"").replace(/\D+/g," ").trim().split(" ")[0]||"",d:x.d_mm,len:x.length_mm,pitch:null,cls:x.strength_class,exec:null,high:Boolean(x.high_strength)}:null);
+    add(f,num(x.count),file+(arr(x.sheets).length?", л. "+x.sheets.join(", "):""),{marks,file,montage:Boolean(x.temporary)})}}
+  // The fasteners of each mark's assembly sheet, once per mark (not for a file whose tables are checked: the same bolts).
   const seen=new Set();
   for(const s of arr(scheme)){const d=s.data||{};if(s.record_type&&s.record_type!=="scheme_column")continue;const mark=String(d.mark||s.title||"").trim(),list=arr(d.joint?.fasteners);if(!mark||!list.length||seen.has(markKey(mark)))continue;seen.add(markKey(mark));
-   for(const line of list){const {text,count}=splitCount(line),f=parse(text);if(!f)continue;const k=keyOf(f);let r=rows.get(k);if(!r){r=rowFrom(f);rows.set(k,r)}
+   const sheetFile=String(d.joint?.fasteners_sheet||"").replace(/,\s*лист.*$/u,"");if(sheetFile&&usedFiles.has(fileKey(sheetFile)))continue;
+   for(const line of list){const {text,count}=splitCount(line),f=parse(text);if(!sane(f))continue;const k=keyOf(f);let r=rows.get(k);if(!r){r=rowFrom(f);rows.set(k,r)}
     if(!r.marks.some(x=>markKey(x.mark)===markKey(mark)))r.marks.push({mark,per:count||1});const src=d.joint?.fasteners_sheet?"сборочный лист "+d.joint.fasteners_sheet:"монтажная схема";if(!r.sources.includes(src))r.sources.push(src)}}
-  return[...rows.values()]
+  // A row read without its class goes to the one row of the same fastener with a class (two classes — it stays apart).
+  const all=[...rows.values()],base=r=>r.key.split("|").slice(0,5).join("|")+(r.montage?"|m":"");
+  for(const r of all){if(r.cls||r.item==="washer")continue;const kin=all.filter(x=>x!==r&&x.cls&&base(x)===base(r)&&rows.has(x.key+(x.montage?"|montage":"")));
+   if(kin.length!==1)continue;const t=kin[0];if(r.qty!=null)t.qty=(t.qty||0)+r.qty;t.chunks.push(...r.chunks);for(const m of r.marks)if(!t.marks.some(x=>markKey(x.mark)===markKey(m.mark)))t.marks.push(m);for(const s2 of r.sources)if(!t.sources.includes(s2))t.sources.push(s2);rows.delete(r.key+(r.montage?"|montage":""))}
+  const order={bolt:1,anchor:2,stud:3,nut:4,washer:5};
+  return[...rows.values()].sort((x,y)=>(x.montage?1:0)-(y.montage?1:0)||(order[x.item]||9)-(order[y.item]||9)||(x.d||0)-(y.d||0)||(x.len||0)-(y.len||0)||String(x.cls||"").localeCompare(String(y.cls||"")))
  }
  // The register filled by hand.
  function fromManual(records){
@@ -175,7 +238,7 @@
    // (the class of its own column — «к.п.» of a loaded list — over the one read in the name)
    const cls=String(d.strength_class||"").trim();if(cls&&!f.cls){f.cls=cls;if(["10.9","12.9","10","12"].includes(cls))f.high=true}
    const g=massOf(f),own=num(d.unit_mass_kg);
-   return{...rowFrom(f),id:String(r.id),qty:num(d.qty),unit_kg:own??g.kg,mass_src:own!=null?"указана вручную":g.src,marks:parseMarks(d.marks),sources:[d.file?"загружена из "+d.file:"ведомость, заполненная вручную"],note:d.note||""}})
+   return{...rowFrom(f),text:String(d.text||"").trim()||nameOf(f),id:String(r.id),qty:num(d.qty),unit_kg:own??g.kg,mass_src:own!=null?"указана вручную":g.src,marks:parseMarks(d.marks),sources:[d.file?"загружена из "+d.file:"ведомость, заполненная вручную"],note:d.note||""}})
  }
  // The register against the drawings (rows of account(): their total counts the pieces of the marks): for each row what the drawings need of it, where it goes and the difference
  // (+ extra, − missing); rows of the drawings the register has not, all missing. Matched by the same item, standard,
@@ -192,32 +255,54 @@
   const missing=drawn.filter(x=>!used.has(x)&&(x.total??x.qty)>0).map(x=>({row:null,drawn:x,need:x.total??x.qty,diff:-(x.total??x.qty),where:(x.marks.length?marksText(x.marks):"на весь объект")+(x.sources.length?" · "+x.sources.join("; "):"")}));
   return{lines:out,missing,short:out.filter(l=>l.diff<0).length+missing.length,extra:out.filter(l=>l.diff>0).length}
  }
- // How many of a row the montage has used, given the mounted pieces of each mark and the mounted share.
- function usedOf(row,marksByKey,mounted,share){
+ // How many of a row the montage has used. A table of a sheet goes with the marks of its file: the mounted share of
+ // their mass (pieces where the marks have no mass). Per-mark rows (an assembly sheet: N on 1 piece) go with the
+ // mounted pieces of the mark. What is tied to no mark of the register is never counted as mounted (unlinked).
+ const pieceWeight=m=>{const q=num(m.qty??m.count)||0,t=markTotal(m);return q>0&&t>0?t/q:1};
+ function usedOf(row,marksByKey,mounted){
+  const chunks=arr(row.chunks);
+  if(chunks.length){
+   let all=0,used=0,linked=0;
+   for(const c of chunks){const n=num(c.count)||0;all+=n;const ms=[...new Map(arr(c.marks).map(k=>marksByKey.get(markKey(k))).filter(Boolean).map(m=>[String(m.id),m])).values()];
+    let w=0,done=0;for(const m of ms){const q=num(m.qty??m.count)||0;if(q<=0)continue;const pw=pieceWeight(m);w+=pw*q;done+=pw*Math.min(q,mounted.get(String(m.id))||0)}
+    if(w>0){linked+=n;used+=n*done/w}}
+   // (a register filled by hand with its count: the share of the drawings' tables)
+   const total=row.qty!=null?row.qty:all,k=all>0?total/all:0;
+   return{total,used:Math.min(total,Math.round(used*k)),unlinked:Math.max(0,Math.round(total-linked*k))}
+  }
   let linkedTotal=0,linkedUsed=0;
   for(const l of arr(row.marks)){const m=marksByKey.get(markKey(l.mark));if(!m)continue;const q=num(m.qty??m.count)||0;linkedTotal+=l.per*q;linkedUsed+=l.per*Math.min(q,mounted.get(String(m.id))||0)}
-  const total=row.qty!=null?row.qty:linkedTotal,rest=Math.max(0,total-linkedTotal);
-  return{total,used:Math.min(total,Math.round(linkedUsed+rest*share))}
+  const total=row.qty!=null?row.qty:linkedTotal;
+  return{total,used:Math.min(total,Math.round(linkedUsed)),unlinked:Math.max(0,total-linkedTotal)}
  }
+ // The tables of the sheets read in full (knowledge/fasteners-kmd.json), once per window.
+ let verifiedP=null;
+ // (from the closed repository through the main process; a program not restarted since the update — the file next to src/)
+ const fromFile=()=>typeof fetch==="function"?fetch("../knowledge/fasteners-kmd.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null):Promise.resolve(null);
+ const verifiedTables=()=>verifiedP||(verifiedP=Promise.resolve(window.irProject?.ai?.invoke?.("ai-documents:fasteners-kmd")).catch(()=>null).then(d=>d?.records?d:fromFile()));
  async function load(oid){
   const root=irProject.data.forObject(oid),get=k=>root.section(k).list().catch(()=>[]);
-  const [manual,marks,works,reports,scheme,logs]=await Promise.all([get("fasteners"),get("marks"),get("work-types"),get("reports"),get("scheme"),get("ai-project-log")]);
-  const manualRows=fromManual(manual),auto=fromDrawings({logs,scheme}),base={marks:montageMarks(marks,works),reports};
+  const [manual,marks,works,reports,scheme,logs,verified]=await Promise.all([get("fasteners"),get("marks"),get("work-types"),get("reports"),get("scheme"),get("ai-project-log"),verifiedTables()]);
+  const manualRows=fromManual(manual),drawn=fromDrawings({logs,scheme,verified}),auto=drawn.filter(r=>!r.montage),montage=drawn.filter(r=>r.montage),base={marks:montageMarks(marks,works),reports};
   // The register against the drawings; a row of the register without its marks goes where the drawings put it.
   const check=manualRows.length&&auto.length?compare(manualRows,account({...base,rows:auto}).rows):null;
-  if(check)for(const l of check.lines)if(!l.row.marks.length&&l.drawn?.marks.length){l.row.marks=l.drawn.marks.map(x=>({...x}));l.row.marks_from="чертёж"}
-  return{manual,manualRows,autoRows:auto,rows:manualRows.length?manualRows:auto,mode:manualRows.length?"manual":"auto",check,...base}
+  if(check)for(const l of check.lines)if(!l.row.marks.length&&!l.row.chunks.length&&l.drawn){if(l.drawn.chunks?.length)l.row.chunks=l.drawn.chunks.map(x=>({...x}));else if(l.drawn.marks.length)l.row.marks=l.drawn.marks.map(x=>({...x}));if(l.row.chunks.length||l.row.marks.length)l.row.marks_from="чертёж"}
+  return{manual,manualRows,autoRows:auto,montageRows:montage,rows:manualRows.length?manualRows:auto,mode:manualRows.length?"manual":"auto",check,...base}
  }
- // The register with its use: overall, or for one daily report (before it, on its day, through it).
+ // The register with its use: overall, or for one daily report (before it, on its day, through it). dayMarks: the marks
+ // mounted on the report's day that no fastener row goes with (their sheets have no fastener table).
  function account(data,report=null){
   const marks=data.marks,marksByKey=new Map();for(const m of marks){const k=markKey(m.mark||m.title);if(k&&!marksByKey.has(k))marksByKey.set(k,m)}
   const now=mountedBy(data.reports,marks,report?{until:report}:{}),prev=report?mountedBy(data.reports,marks,{before:report}):null;
-  const shareNow=mountedShare(marks,now),sharePrev=prev?mountedShare(marks,prev):0;
-  const rows=data.rows.map(r=>{const a=usedOf(r,marksByKey,now,shareNow),b=prev?usedOf(r,marksByKey,prev,sharePrev):{used:0},kg=r.unit_kg;
+  const rows=data.rows.map(r=>{const a=usedOf(r,marksByKey,now),b=prev?usedOf(r,marksByKey,prev):{used:0},kg=r.unit_kg;
    const day=Math.max(0,a.used-b.used),left=Math.max(0,a.total-a.used);
-   return{...r,total:a.total,used:a.used,before:b.used,day,left,total_kg:kg!=null?a.total*kg:null,used_kg:kg!=null?a.used*kg:null,before_kg:kg!=null?b.used*kg:null,day_kg:kg!=null?day*kg:null,left_kg:kg!=null?left*kg:null}});
+   return{...r,total:a.total,used:a.used,before:b.used,day,left,unlinked:a.unlinked,total_kg:kg!=null?a.total*kg:null,used_kg:kg!=null?a.used*kg:null,before_kg:kg!=null?b.used*kg:null,day_kg:kg!=null?day*kg:null,left_kg:kg!=null?left*kg:null}});
   const sum=k=>rows.reduce((s,r)=>s+(r[k]||0),0);
-  return{rows,share:shareNow,sharePrev,totals:{total:sum("total"),used:sum("used"),before:sum("before"),day:sum("day"),left:sum("left"),total_kg:sum("total_kg"),used_kg:sum("used_kg"),before_kg:sum("before_kg"),day_kg:sum("day_kg"),left_kg:sum("left_kg")},noMass:rows.filter(r=>r.unit_kg==null).length}
+  let dayMarks=[];
+  if(report){const tied=new Set();for(const r of data.rows){for(const c of arr(r.chunks))for(const k of arr(c.marks))tied.add(markKey(k));for(const l of arr(r.marks))tied.add(markKey(l.mark))}
+   const d=report.data||report,byId=new Map(marks.map(m=>[String(m.id),m]));
+   dayMarks=[...new Set(arr(d.items).concat(arr(d.works)).map(w=>byId.get(String(w?.mark_id??w?.markId??""))).filter(Boolean).filter(m=>!tied.has(markKey(m.mark||m.title))).map(m=>String(m.mark||m.title)))]}
+  return{rows,totals:{total:sum("total"),used:sum("used"),before:sum("before"),day:sum("day"),left:sum("left"),unlinked:sum("unlinked"),total_kg:sum("total_kg"),used_kg:sum("used_kg"),before_kg:sum("before_kg"),day_kg:sum("day_kg"),left_kg:sum("left_kg")},noMass:rows.filter(r=>r.unit_kg==null).length,dayMarks}
  }
- window.irFasteners={compare,parse,massOf,parseMarks,marksText,splitCount,fromDrawings,fromManual,load,account,mountedBy,mountedShare,ITEM_NAME,keyOf,markKey};
+ window.irFasteners={compare,parse,massOf,parseMarks,marksText,splitCount,fromDrawings,fromManual,load,account,mountedBy,mountedShare,ITEM_NAME,keyOf,markKey,nameOf,sane,usedOf};
 })();

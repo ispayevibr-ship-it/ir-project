@@ -112,6 +112,8 @@ function registerAll({ipcMain,getUserDataPath,safeStorage,netFetch,dialog:native
  // Спецификации металлопроката КМ для страницы «Ведомость металла» 3D (knowledge/specs-km.json — данные чертежей, приходят из
  // закрытого хранилища в userData/knowledge-data; инженер 15.11.2026 «из схемы и рядом из км ведомости», 1.12.166).
  handle("ai-documents:specs-km",()=>{try{const d=JSON.parse(require("node:fs").readFileSync(require("./ai-knowledge-dirs").file("specs-km.json"),"utf8"));return Array.isArray(d?.records)?d.records:[]}catch{return[]}});
+ // Ведомости метизов листов КМД, прочитанные целиком (knowledge/fasteners-kmd.json — данные чертежей, из закрытого хранилища)
+ handle("ai-documents:fasteners-kmd",()=>{try{return JSON.parse(require("node:fs").readFileSync(require("./ai-knowledge-dirs").file("fasteners-kmd.json"),"utf8"))}catch{return null}});
  handle("ai-documents:node-crop",(_e,{objectId,sheet,title})=>nodeCrops.crop(objectId,{sheet,title}));
  handle("ai-documents:purge-info",(_e,{objectId})=>({...documents.purgeInfo(objectId),admin:Boolean(account?.isAdmin?.())||!account?.info?.()?.signedIn}));
  handle("ai-documents:purge-object",(e,{objectId})=>{checkAdmin(e);return documents.purge(objectId)});

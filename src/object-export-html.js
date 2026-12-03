@@ -597,7 +597,10 @@
    '<div><small>Выгружено актов</small><b>'+issued.length+'</b><small>ждут подписания: '+(issued.length-signed.length)+'</small></div></div>'+
    '<div class="ir-export-exd-block"><h3>Выгруженные акты <small>'+esc(countText(issued.length,"акт","акта","актов"))+'</small></h3>'+acts+'</div></div>'
  }
- function renderFasteners(rows){
+ function renderFasteners(rows,acc=null){
+  if(acc?.rows?.length){const n=v=>v==null?"—":Number(v).toLocaleString("ru-RU",{maximumFractionDigits:0}),k=v=>v==null?"—":Number(v).toLocaleString("ru-RU",{maximumFractionDigits:1});
+   return'<div class="ir-export-table-wrap"><table class="ir-export-table"><thead><tr><th>№</th><th>Метиз</th><th>Кол-во, шт.</th><th>Всего, кг</th><th>Смонтировано, шт.</th><th>Осталось, шт.</th></tr></thead><tbody>'+acc.rows.map((r,i)=>'<tr><td>'+(i+1)+'</td><td><b>'+esc(r.text||"—")+'</b></td><td>'+n(r.total)+'</td><td>'+k(r.total_kg)+'</td><td>'+n(r.used)+'</td><td>'+n(r.left)+'</td></tr>').join("")+
+    '<tr><td></td><td><b>Итого</b>'+(acc.mode==="manual"?"<small>по ручной ведомости</small>":"<small>по ведомостям метизов КМД</small>")+'</td><td><b>'+n(acc.totals.total)+'</b></td><td><b>'+k(acc.totals.total_kg)+'</b></td><td><b>'+n(acc.totals.used)+'</b></td><td><b>'+n(acc.totals.left)+'</b></td></tr></tbody></table></div>'}
   const list=own(rows,"fastener").length?own(rows,"fastener"):rows.filter(r=>r.record_type!=="settings");
   if(!list.length)return'<div class="ir-export-empty-card">Метизы не внесены</div>';
   return'<div class="ir-export-table-wrap"><table class="ir-export-table"><thead><tr><th>№</th><th>Обозначение</th><th>Ø, мм</th><th>Длина, мм</th><th>Класс прочности</th><th>Кол-во, шт.</th><th>Марки</th></tr></thead><tbody>'+list.map((r,i)=>{const d=r.data||{};
@@ -739,7 +742,7 @@
   EXP_CODE2=new Map((support.workTypes||[]).map(r=>[String(r.id),String(r.data?.project_code_2||"").trim()]));const body=key==="reports"?renderDailyReports(rows,images,support.markNames):key==="work-types"?renderExportWorkTypes(rows,support.marks||[],support.reports||[]):key==="marks"?renderMarkSection(rows,support.workTypes||[],support.reports||[],images):
    key==="deliveries"?extras.deliveries(rows,support.workTypes||[]):key==="photos"?extras.recentPhotos(support.reports||[],images,rows):
    key==="scheme"?extras.schemeHtml(extras.schemeData(rows,support.schemeDetails||[])):["schedule","acted-days","penalties"].includes(key)?"":
-   key==="letters"?renderLetters(rows):key==="executive-docs"?renderExecDocs(rows,support.workTypes||[],support.reports||[]):key==="fasteners"?renderFasteners(rows):renderRows(rows,key,images);
+   key==="letters"?renderLetters(rows):key==="executive-docs"?renderExecDocs(rows,support.workTypes||[],support.reports||[]):key==="fasteners"?renderFasteners(rows,support.fastenersAcc):renderRows(rows,key,images);
   if(["schedule","acted-days","penalties"].includes(key))return'<div class="ir-export-group" id="section-'+esc(key)+'"><section class="ir-export-section ir-export-visual-section"><header class="ir-export-section-head"><h2>'+esc(labels[key]||key)+'</h2></header>'+(preview?'<div class="ir-export-preview">'+preview+'</div>':'<div class="ir-export-empty-card">Нет данных для анализа</div>')+(key==="schedule"?(support.trendHtml||""):"")+'</section></div>';
   if(key==="work-types")return'<div class="ir-export-group" id="section-work-types"><section class="ir-export-section ir-export-worktypes-section"><header class="ir-export-section-head"><h2>Виды работ</h2><span class="ir-export-count">'+esc(countText(rows.length,"вид","вида","видов"))+'</span></header>'+body+'</section></div>';
   if(key==="marks")return'<div class="ir-export-group" id="section-marks"><section class="ir-export-section ir-export-marks-section">'+body+'</section></div>';
@@ -1249,6 +1252,8 @@
     needsMarks?(rows.marks?Promise.resolve(rows.marks):api.section("marks").list().catch(()=>[])):Promise.resolve([])
    ]);
    const markNames=reportMarkNames(supporting[2]);
+   // «Ведомость метизов» as its page counts it (the register by hand, else the tables of the КМД sheets), 03.12.2026
+   let fastenersAcc=null;if(keys.includes("fasteners")&&window.irFasteners)try{const fd=await window.irFasteners.load(id);fastenersAcc={...window.irFasteners.account(fd),mode:fd.mode}}catch(e){console.warn("Object HTML: fasteners",e)}
    const schemeMarks=keys.includes("scheme")?(rows.marks||await api.section("marks").list().catch(()=>[])):[];
    const schemeDetails=keys.includes("scheme")?markDetailData(schemeMarks,supporting[0],supporting[1]):[];
    const photoInputs=keys.includes("photos")?{...rows,reports:supporting[1]}:rows;
@@ -1960,7 +1965,7 @@
     catch(error){console.warn("Object HTML: the exported scheme was not built",error);schemePage=""}
    }
    await bar.step(.88,"Сборка страниц отчёта");
-   const sectionsHtml=keys.map(key=>renderSection(key,rows[key]||[],photos,overviewSnapshot.preview[key]||"",{workTypes:supporting[0],reports:supporting[1],marks:supporting[2],markNames,schemeDetails,supplyModel,trendHtml,schemePage:Boolean(schemePage)})).join("");
+   const sectionsHtml=keys.map(key=>renderSection(key,rows[key]||[],photos,overviewSnapshot.preview[key]||"",{workTypes:supporting[0],reports:supporting[1],marks:supporting[2],markNames,schemeDetails,supplyModel,trendHtml,schemePage:Boolean(schemePage),fastenersAcc})).join("");
    let viewerScripts="",viewerCsp="";
    const nonce=btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
    const safeJson=value=>JSON.stringify(value).replace(/</g,"\\u003c").replace(/\u2028/g,"\\u2028").replace(/\u2029/g,"\\u2029");
