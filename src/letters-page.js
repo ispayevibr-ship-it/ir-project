@@ -35,7 +35,7 @@
  const loadMail=async()=>{try{mailInfo=await call("ai-settings:mail-info")}catch(e){mailInfo={error:errText(e),letterhead:{}}}return mailInfo};
  async function companyHead(){
   const head={...(mailInfo?.letterhead||{})};let company=null;try{company=await irProject.company?.get?.()}catch{}
-  if(!head.org&&company?.name)head.org=company.name;
+  if(!head.org&&company?.name)head.org=company.name;head.sender=company?.name||head.org||"";
   if(company?.logo)try{const url=await irProject.images.read(company.logo);if(url)head.logo=await pngOf(url)}catch(e){console.warn("letter logo",e)}
   return head
  }
@@ -59,7 +59,7 @@
  const allNumbers=async()=>(await allRecords()).letters.map(x=>x.n);
  const noKey=v=>String(v||"").toLowerCase().replace(/[\s№#\-‐-―−_]+/g,"");// «АТ-2», «ат 2», «№ АТ‑2» — один номер
  const letterOf=(d,qr)=>({...d,blocks:L.blocksFromHtml(d.html||""),qr:qr||null});
- const files=async(d,head,qr)=>{const x=letterOf(d,qr);return{name:L.fileName(d),html:L.toHtml(x,head),docx:L.toDocx(x,head)}};
+ const files=async(d,head,qr)=>{const x=letterOf(d,qr);return{name:L.fileName(d,head?.sender),html:L.toHtml(x,head),docx:L.toDocx(x,head)}};
  // QR-подпись: SHA-256 текста письма и PNG кода для Word (в PDF код — SVG).
  const sha256=async t=>L.sha256(t);
  async function qrPng(m){const n=m.length,b=2,k=10,c=document.createElement("canvas");c.width=c.height=(n+2*b)*k;const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.fillStyle="#000";
