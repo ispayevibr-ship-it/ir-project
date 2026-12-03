@@ -2176,6 +2176,8 @@
   const doc=new DOMParser().parseFromString(html,"text/html");
   doc.querySelectorAll("script").forEach(e=>e.remove());
   doc.documentElement.classList.remove("ir-dark");
+  // лист узкий — правила для узкого экрана (телефон) выключены, вёрстка как на компьютере, уменьшенная до листа
+  doc.querySelectorAll("style").forEach(st=>{st.textContent=st.textContent.replace(/@media\s*\(\s*max-width\s*:\s*[\d.]+px\s*\)/g,"@media (max-width:1px)")});
   doc.querySelectorAll("details").forEach(d=>{if(!d.classList.contains("ir-export-menu"))d.setAttribute("open","")});
   doc.querySelectorAll(".ir-export-topnav,.ir-export-menu,.ir-export-theme,.ir-export-indicator-link,.ir-export-scheme3d-group").forEach(e=>e.remove());
   const groups=[...doc.querySelectorAll('.ir-export-group[id^="section-"]')];
@@ -2185,11 +2187,15 @@
   toc.innerHTML="<h2>Содержание</h2><ol>"+items.map(i=>'<li><a href="#'+esc(i.id)+'"><span>'+esc(i.t)+"</span><i></i></a></li>").join("")+'</ol><p class="pdf-note">Нажмите на раздел — PDF перейдёт к нему.'+(html.includes("ir-export-scheme3d-group")?" Монтажная схема в 3D — в HTML-выгрузке или по кнопке «🔗 Ссылка» в окне схемы.":"")+"</p>";
   const after=doc.querySelector(".ir-export-companies")||doc.querySelector("#overview");if(after)after.after(toc);else{const first=groups[0];if(first)first.parentNode.insertBefore(toc,first);else doc.body.appendChild(toc)}
   const st=doc.createElement("style");
-  st.textContent="@page{size:A4;margin:10mm 8mm 13mm;@bottom-center{content:counter(page) ' / ' counter(pages);font:9px Arial,sans-serif;color:#8a9aa8}}"+
+  st.textContent="@page{size:A4;margin:5mm 4mm 9mm;@bottom-center{content:counter(page) ' / ' counter(pages);font:9px Arial,sans-serif;color:#8a9aa8}}"+
    "*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}html,body{background:#fff!important}"+
-   ".pdf-toc{margin:16px 20px;padding:18px 22px;border:1px solid #dfe7ee;border-radius:12px;background:#fff;break-after:page;break-inside:avoid}.ir-export-more>summary,.ir-export-daily-chevron,.ir-export-row-meta>svg{display:none!important}.pdf-toc h2{margin:0 0 10px;font-size:18px;color:#17364d}.pdf-toc ol{margin:0;padding-left:20px}.pdf-toc li{margin:6px 0;font-size:14px}"+
+   ".pdf-toc{margin:14px 16px;padding:16px 20px;border:1px solid #dfe7ee;border-radius:12px;background:#fff;break-inside:avoid}.ir-export-more>summary,.ir-export-daily-chevron,.ir-export-row-meta>svg{display:none!important}.pdf-toc h2{margin:0 0 10px;font-size:18px;color:#17364d}.pdf-toc ol{margin:0;padding-left:20px}.pdf-toc li{margin:6px 0;font-size:14px}"+
    ".pdf-toc a{display:flex;gap:8px;color:#1f6fd1;text-decoration:none;font-weight:600}.pdf-toc a i{flex:1;border-bottom:1px dotted #b8c6d2;transform:translateY(-4px)}.pdf-note{margin:14px 0 0;font-size:12px;color:#7e909c}"+
-   ".pdf-back{margin-left:auto;font-size:11px;color:#1f6fd1;text-decoration:none;font-weight:600;white-space:nowrap}.ir-export-group{break-before:page}"+
+   ".pdf-back{margin-left:auto;font-size:11px;color:#1f6fd1;text-decoration:none;font-weight:600;white-space:nowrap}"+
+   // на весь лист и без пустот (инженер 03.12.2026 «убери отступы по краям, на весь лист и вот эти перепады»): страница
+   // вёрстки как на широком экране, уменьшенная до листа; разделы идут подряд, карточки не рвутся между листами
+   "html{zoom:.7}body.ir-object-overview #app,#app{max-width:none!important;width:auto!important;margin:0!important;padding:0!important;box-shadow:none!important;border:0!important;border-radius:0!important}"+
+   ".ir-export-group,.ir-export-section,.ir-export-daily-list,.ir-export-records,.ir-export-more,.ir-export-more-items,.ir-export-preview{break-before:auto!important;break-after:auto!important;break-inside:auto!important}.ir-export-group{margin-top:14px!important}.ir-export-daily-card,.ir-export-record,.ir-export-daily-metric,.ir-export-indicator-card,.ir-export-company-card,tr,.pdf-toc,.ir-export-section-head{break-inside:avoid}.ir-export-section-head{break-after:avoid}"+
    "body.ir-object-overview #app .ir-export-section-head{display:flex!important;align-items:center!important;gap:10px!important}";
   doc.head.appendChild(st);
   return"<!doctype html>"+doc.documentElement.outerHTML
