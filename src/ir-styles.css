@@ -2292,6 +2292,154 @@ html body #app :is(.acted-head,.penalties-head,.deliveries-head,.reports-titleba
  .oor2-brief.oor2-brief-wrap{gap:6px}
 }
 
+/* Обзор объекта, новое оформление (инженер 03.12.2026 «дай варианты оформления всех блоков», выбор по образцам
+   /overview-design): шапка — тёмная полоса в одну строку (вариант 1). */
+body.ir-object-overview #app .object-overview-hero.ovd-hero{height:auto!important;min-height:0!important;max-height:none!important;margin:12px 12px 0!important;width:auto!important;border-radius:12px;background:#0f1f33;font-family:Inter,"Segoe UI",Arial,sans-serif}
+.ovd-hero .object-hero-shade{background:linear-gradient(90deg,rgba(15,31,51,.97) 0%,rgba(15,31,51,.93) 55%,rgba(15,31,51,.80) 100%)!important}
+.ovd-hero .object-hero-content{height:auto!important;min-height:0!important;max-height:none!important;padding:15px 18px!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:20px!important}
+.ovd-hero .object-hero-copy{flex:1;min-width:0;max-width:none!important}
+.ovd-hero-title{display:flex;align-items:center;gap:10px;min-width:0}
+.ovd-hero-title h1{font-size:18px!important;font-weight:800!important;letter-spacing:-.01em!important;line-height:1.2!important;-webkit-line-clamp:1!important;white-space:nowrap;text-overflow:ellipsis}
+.ovd-hero .object-hero-status{flex:none;min-height:0!important;height:20px;padding:0 9px!important;border-radius:10px!important;gap:5px!important;font-size:9.5px!important;font-weight:700}
+.ovd-hero .object-hero-status svg{width:11px!important;height:11px!important;flex:0 0 11px!important}
+.ovd-hero .object-hero-info{display:flex!important;flex-wrap:wrap;align-items:center!important;gap:6px 18px!important;margin-top:8px}
+.ovd-hero-fact,.ovd-hero .object-hero-info-item{display:inline-flex!important;align-items:center!important;gap:6px!important;min-height:0!important;min-width:0!important;max-width:none!important;padding:0!important;border:0!important;flex:none!important;color:#a9b7c8;font-size:10px;line-height:1.3}
+.ovd-hero-fact b,.ovd-hero .object-hero-info-item b{color:#fff!important;font-weight:600!important;font-size:10px!important}
+.ovd-hero .object-hero-info-item>svg{width:13px!important;height:13px!important;flex:0 0 13px!important;color:#7f93ab}
+.ovd-hero .object-hero-actions{flex:none;gap:6px!important}
+.ovd-hero .object-hero-action{height:30px!important;padding:0 12px!important;border-radius:8px!important;background:transparent!important;border:1px solid #33465e!important;box-shadow:none!important;backdrop-filter:none!important;font-size:10px!important}
+.ovd-hero .object-hero-action.primary{background:#1f6fd1!important;border-color:#1f6fd1!important}
+.ovd-hero .object-hero-action.icon-only{width:30px!important;padding:0!important}
+.ovd-hero .object-hero-action svg{width:14px!important;height:14px!important}
+.ovd-hero .object-hero-menu{top:36px}
+@media(max-width:900px){.ovd-hero .object-hero-content{flex-direction:column!important;align-items:stretch!important}.ovd-hero .object-hero-actions{position:static!important}.ovd-hero .object-hero-copy{padding-right:0!important}}
+/* Сводка объекта — одна полоса из четырёх показателей (вариант 2). */
+body.ir-object-overview #app .ir-object-overview-left:has(.ovd-strip)>.ir-object-overview-sidehead{display:none!important}
+body.ir-object-overview #app .ir-object-overview-left:has(.ovd-strip){padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
+body.ir-object-overview #app .object-overview-top-stats.ovd-strip{display:grid!important;grid-template-columns:1.4fr 1fr 1fr 1.3fr!important;gap:0!important;margin:0!important;padding:0!important;background:#fff;border:1px solid #e3e8ef;border-radius:12px;overflow:hidden}
+.ovd-strip>.oos-card.ovd-cell{min-height:0!important;margin:0!important;padding:14px 18px!important;border:0!important;border-right:1px solid #eef1f5!important;border-radius:0!important;box-shadow:none!important;background:#fff!important;color:#0f1f33!important;display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:12px!important}
+.ovd-strip>.oos-card.ovd-cell:last-child{border-right:0!important}
+.ovd-strip .oos-icon{flex:0 0 34px!important;width:34px!important;height:34px!important;border-radius:10px!important}
+.ovd-strip .oos-icon svg{width:18px!important;height:18px!important;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ovd-strip .oos-icon.progress{background:#e8f1fc;color:#1f6fd1}
+.ovd-strip .oos-icon.weather{background:#eef4fa;color:#4a6c8f}.ovd-strip .oos-icon.weather.sun{background:#fff4d6;color:#d18a00}.ovd-strip .oos-icon.weather.snow,.ovd-strip .oos-icon.weather.rain{background:#e6f2fd;color:#2f80d1}
+.ovd-strip .oos-copy{flex:1;min-width:0;gap:2px!important}
+.ovd-strip .oos-copy>span{color:#64748b!important;font-size:9.5px!important;font-weight:500!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ovd-strip .oos-copy>span em{font-style:normal}.ovd-strip .ovd-wind.warn{color:#c98500}.ovd-strip .ovd-wind.danger{color:#d64545;font-weight:700}
+.ovd-strip .oos-copy b.oos-value{color:#0f1f33!important;font-size:17px!important;font-weight:800!important;letter-spacing:-.02em;line-height:1.1!important}
+.ovd-strip .oos-copy b.oos-value em{font-style:normal;font-size:10px;color:#64748b;font-weight:600;margin-left:3px;letter-spacing:0}
+.ovd-strip .oos-copy>small{display:none!important}
+.ovd-pct{display:flex;align-items:center;gap:10px}.ovd-pct b{flex:none}
+.ovd-bar{flex:1;height:5px;border-radius:3px;background:#e8edf3;overflow:hidden;display:block}.ovd-bar em{display:block;height:100%;background:#1f6fd1;border-radius:3px}
+@media(max-width:1100px){body.ir-object-overview #app .object-overview-top-stats.ovd-strip{grid-template-columns:1fr 1fr!important}.ovd-strip>.oos-card.ovd-cell:nth-child(2){border-right:0!important}.ovd-strip>.oos-card.ovd-cell:nth-child(-n+2){border-bottom:1px solid #eef1f5!important}}
+/* Последние ежедневные отчёты — лента по датам (вариант «Б»). */
+.ovd-reports .oor2-head p,.ovd-photos .oor2-head p{display:none}
+.ovd-feed{padding:6px 18px 16px}
+.ovd-rep{display:grid;grid-template-columns:58px 18px minmax(0,1fr);gap:0 12px;cursor:pointer}
+.ovd-rep:hover .ovd-body{background:#f8fafc}
+.ovd-date{margin-top:3px;height:fit-content;border-radius:10px;background:#f1f4f8;color:#0f1f33;text-align:center;padding:7px 0 6px}
+.ovd-date b{display:block;font-size:18px;font-weight:800;line-height:1}.ovd-date span{display:block;margin-top:3px;font-size:8.5px;color:#64748b;text-transform:uppercase;letter-spacing:.04em}
+.ovd-rep.first .ovd-date{background:#0f1f33;color:#fff}.ovd-rep.first .ovd-date span{color:#b8c4d3}
+.ovd-rail{display:flex;flex-direction:column;align-items:center}.ovd-rail u{flex:none;width:11px;height:11px;border-radius:50%;background:#fff;border:2.5px solid #1f6fd1;margin-top:14px}.ovd-rail i{flex:1;width:2px;background:#e3e8ef;margin-top:2px}
+.ovd-rep.first .ovd-rail u{background:#1f6fd1}
+.ovd-body{min-width:0;padding:8px 10px 14px;border-radius:10px}
+.ovd-line{display:flex;align-items:center;gap:16px;flex-wrap:wrap;font-size:10px;color:#334155}
+.ovd-line>span{display:inline-flex;align-items:center;gap:5px}.ovd-line svg{width:14px;height:14px;flex:none}.ovd-line b{font-weight:700;color:inherit}
+.ovd-r{color:#334155}.ovd-r svg{color:#94a3b8}.ovd-r b{color:#0f1f33!important}
+.ovd-no{margin-left:auto;color:#94a3b8;font-size:9.5px}
+.ovd-pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+.ovd-pill{display:inline-flex;align-items:center;gap:7px;padding:4px 9px;border-radius:7px;font-size:9.5px;font-weight:600;color:var(--c);background:color-mix(in srgb,var(--c) 9%,#fff)}
+.ovd-pill b{font-weight:800}
+.ovd-note{margin-top:7px;padding:6px 10px;border-left:3px solid #e0a100;background:#fffaf0;border-radius:0 7px 7px 0;color:#5b4a1f;font-size:9.5px;line-height:1.4}
+.ovd-empty{display:inline-block;margin-top:7px;color:#94a3b8;font-size:9.5px}
+.ovd-shots{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap}.ovd-shots button{width:68px;height:48px;padding:0;border:0;border-radius:7px;background-size:cover;background-position:center;cursor:pointer}
+/* Последние фото — одна строка из 8. */
+.ovd-strip8{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:7px;padding:0 18px 16px}
+.ovd-strip8 .oor2-photo-item{position:relative;height:96px;padding:0;border:0;border-radius:9px;background-size:cover;background-position:center;cursor:pointer;overflow:hidden}
+.ovd-strip8 .oor2-photo-item span{position:absolute;left:6px;bottom:6px;padding:2px 6px;border-radius:5px;background:rgba(15,31,51,.72);color:#fff;font-size:8.5px;font-weight:600}
+@media(max-width:1100px){.ovd-strip8{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.ovd-strip8{padding-top:14px}.ovd-feed{padding-top:12px}
+.ovd-strip8 .oor2-photo-item>span{left:6px!important;bottom:6px!important;padding:2px 6px!important;border-radius:5px!important;right:auto!important;top:auto!important;width:auto!important;height:auto!important;display:inline-block!important;line-height:1.3!important;background:rgba(15,31,51,.72)!important}
+.ovd-strip8 .oor2-photo-item:after,.ovd-strip8 .oor2-photo-item:before{display:none!important}
+/* Последние накладные — карточки (вариант 2 доработки). */
+.ovd-deliv .ood-head p{display:none}
+.ovd-dlist{display:flex!important;flex-direction:column!important;gap:8px!important;padding:12px 18px 16px!important}
+.ood-delivery-row.ovd-dcard{display:grid!important;grid-template-columns:50px minmax(0,1fr) auto 16px!important;gap:14px!important;align-items:center!important;padding:10px 14px!important;margin:0!important;border:1px solid #e3e8ef!important;border-radius:11px!important;background:#fff!important;cursor:pointer;min-height:0!important}
+.ood-delivery-row.ovd-dcard:hover{border-color:#c9d8ea!important;background:#f9fbfe!important}
+.ood-delivery-row.ovd-dcard>div{border:0!important;padding:0!important;min-width:0}
+.ovd-dbox{border-radius:9px;background:#0f1f33;color:#fff;text-align:center;padding:6px 0 5px!important}
+.ovd-dbox b{display:block;font-size:16px;font-weight:800;line-height:1.05}.ovd-dbox span{display:block;font-size:8.5px;color:#b8c4d3;text-transform:uppercase;letter-spacing:.04em;margin-top:1px}
+.ovd-dl1{display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:10px;color:#334155}
+.ovd-dl1>span{display:inline-flex;align-items:center;gap:5px}.ovd-dl1 svg{width:13px;height:13px;color:#94a3b8}.ovd-dl1 b{font-weight:700;color:#0f1f33}
+.ovd-dl1 .ovd-dno{font-size:12px;font-weight:800;color:#0f1f33}
+.ovd-dl2{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.ovd-chip{display:inline-flex;align-items:center;gap:6px;padding:3px 8px;border-radius:7px;font-size:9px;color:var(--c,#475569);background:color-mix(in srgb,var(--c,#64748b) 9%,#fff);max-width:100%}
+.ovd-chip b{font-weight:700}.ovd-chip em{font-style:normal;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ovd-chip.more{color:#64748b;background:#f1f4f8}
+.ovd-dvol{text-align:right;white-space:nowrap}.ovd-dvol div{font-size:17px;font-weight:800;color:#0f1f33;letter-spacing:-.01em;line-height:1.2}.ovd-dvol em{font-style:normal;font-size:9.5px;color:#64748b;font-weight:600;margin-left:3px}
+.ovd-dgo svg{width:14px;height:14px;color:#94a3b8;display:block}
+/* Поставки и монтаж — четыре цифры в строку и столбики по дням (вариант 1). */
+body.ir-object-overview #app .ir-supply-chart .supply-title p{display:none}
+body.ir-object-overview #app .ir-supply-chart .supply-metrics.ovd-four{display:flex!important;gap:30px!important;padding:4px 14px 6px!important}
+body.ir-object-overview #app .ir-supply-chart .supply-metrics.ovd-four>div{padding:0!important;border:0!important;background:transparent!important}
+body.ir-object-overview #app .ir-supply-chart .supply-metrics.ovd-four span{display:flex;align-items:center;gap:6px;font-size:9.5px!important;font-weight:500!important;color:#64748b!important}
+body.ir-object-overview #app .ir-supply-chart .supply-metrics.ovd-four span i{width:7px;height:7px;border-radius:50%;background:#3B82F6;display:inline-block}
+body.ir-object-overview #app .ir-supply-chart .supply-metrics.ovd-four span i.mounted{background:#16A34A}body.ir-object-overview #app .ir-supply-chart .supply-metrics.ovd-four span i.site{background:#c9d3df}
+body.ir-object-overview #app .ir-supply-chart .supply-metrics.ovd-four b{font-size:19px!important;font-weight:800!important;color:#0f1f33!important;margin-top:2px!important}
+body.ir-object-overview #app .ir-supply-chart .supply-metrics.ovd-four b small{font-size:10px!important;color:#64748b!important;opacity:1!important}
+body.ir-object-overview #app .ir-supply-chart .supply-legend{justify-content:flex-start!important}
+.ovd-dbox b{color:#fff!important}.ovd-dbox span{color:#b8c4d3!important}
+.ovd-dl2 .ovd-chip{display:inline-flex!important;gap:6px!important;align-items:center!important}
+body.ir-object-overview #app .ir-supply-chart{position:relative}
+body.ir-object-overview #app .ir-supply-chart .supply-filters{position:absolute;top:10px;right:14px;display:flex!important;align-items:center!important;gap:8px!important;padding:0!important;width:auto!important}
+body.ir-object-overview #app .ir-supply-chart .supply-filters label{display:block!important;font-size:0!important;color:transparent!important}
+body.ir-object-overview #app .ir-supply-chart .supply-filters label select{height:30px!important;font-size:10px!important;width:auto!important;min-width:150px;max-width:260px}
+body.ir-object-overview #app .ir-supply-chart .supply-modes{grid-column:auto!important;padding:2px!important}
+body.ir-object-overview #app .ir-supply-chart .supply-modes button{padding:6px 9px!important;font-size:9.5px!important}
+body.ir-object-overview #app .ir-supply-chart .supply-metrics.ovd-four{padding-top:14px!important}
+@media(max-width:1000px){body.ir-object-overview #app .ir-supply-chart .supply-filters{position:static;padding:10px 14px 0!important;flex-wrap:wrap}}
+/* Ведомость марок — плитки по цвету (вариант 2). */
+.ovd-marks .oor2-head p{display:none}
+.ovd-mg{padding:12px 18px 2px}
+.ovd-mgh{display:flex;align-items:baseline;gap:8px;margin-bottom:8px;font-size:10px}.ovd-mgh b{font-weight:700;color:#334155}.ovd-mgh span{color:#94a3b8}
+.ovd-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px}
+.ovd-mt{display:flex;flex-direction:column;gap:2px;padding:7px 9px;border-radius:8px;border:1px solid #e3e8ef;background:#f6f8fa;color:#64748b;min-width:0}
+.ovd-mt b{font-size:11px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ovd-mt span{font-size:9px}
+.ovd-mt i{display:block;height:3px;border-radius:2px;background:rgba(0,0,0,.07);margin-top:3px;overflow:hidden}.ovd-mt i em{display:block;height:100%;background:currentColor}
+.ovd-mt.done{background:#e7f6ee;border-color:#bfe6cf;color:#14713d}
+.ovd-mt.partial{background:#fdf3e1;border-color:#f3d9a4;color:#8a5c00}
+.ovd-mt.more{align-items:center;justify-content:center;font:700 10px Inter,"Segoe UI",Arial,sans-serif;color:#1f6fd1;background:#fff;border-style:dashed;cursor:pointer}
+.ovd-mlegend{display:flex;gap:16px;padding:10px 18px 14px;font-size:9.5px;color:#64748b}.ovd-mlegend span{display:inline-flex;align-items:center;gap:5px}.ovd-mlegend b{color:#0f1f33}
+.ovd-mlegend i{width:8px;height:8px;border-radius:50%;display:inline-block;background:#94a3b8}.ovd-mlegend i.done{background:#1f9d55}.ovd-mlegend i.partial{background:#e0a100}
+/* Простои и штрафы — две строки (вариант 3). */
+body.ir-object-overview #app .object-overview-admin-analysis.ovd-ap-wrap{display:block!important;order:7!important;background:#fff;border:1px solid #e3e8ef;border-radius:12px;overflow:hidden;padding:0!important;gap:0!important}
+.ovd-ap-head{padding:14px 18px;border-bottom:1px solid #eef1f5}.ovd-ap-head h2{margin:0;font-size:14px;font-weight:700;color:#17364d}
+body.ir-object-overview #app .ooa-card.ovd-ap{display:flex!important;align-items:center!important;gap:12px!important;padding:12px 18px!important;margin:0!important;border:0!important;border-top:1px solid #eef1f5!important;border-radius:0!important;box-shadow:none!important;background:#fff!important;cursor:pointer;min-height:0!important}
+body.ir-object-overview #app .ovd-ap-head+.ooa-card.ovd-ap{border-top:0!important}
+body.ir-object-overview #app .ooa-card.ovd-ap:hover{background:#f8fafc!important}
+.ovd-ap-ic{flex:none;width:32px;height:32px;border-radius:9px;display:grid;place-items:center}.ovd-ap-ic svg{width:17px;height:17px}
+.ovd-ap-ic.acted{background:#e8f1fc;color:#1f6fd1}.ovd-ap-ic.pen{background:#fdeeee;color:#d64545}
+.ovd-ap-t{flex:1;min-width:0}.ovd-ap-t b{display:block;font-size:11.5px;font-weight:700;color:#0f1f33}.ovd-ap-t span{display:block;font-size:9.5px;color:#64748b;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ovd-ap-v{font-size:17px;font-weight:800;color:#0f1f33;white-space:nowrap}.ovd-ap-v em{font-style:normal;font-size:9.5px;color:#64748b;font-weight:600;margin-left:3px}
+.ovd-ap-go svg{display:block;width:14px;height:14px;color:#94a3b8}
+.ir-export-preview .ovd-ap-go{display:none!important}
+/* График работ — строка на вид работ (вариант «Г»). */
+.ovd-sched .object-overview-block-head p{display:none}
+.ovd-srow{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:24px;align-items:center;padding:14px 18px;border-top:1px solid #eef1f5}
+.ovd-sched-list>.ovd-srow:first-child{border-top:0}
+.ovd-st-head{display:flex;align-items:center;gap:10px;min-width:0}.ovd-st-head b{font-size:12px;font-weight:700;color:#0f1f33;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ovd-st-head>span:not(.ovd-st){font-size:9.5px;color:#94a3b8;white-space:nowrap}
+.ovd-st{margin-left:auto;flex:none;height:19px;padding:0 9px;border-radius:10px;display:inline-flex;align-items:center;font-size:9px;font-weight:700}
+.ovd-st.good{color:#1f9d55;background:#e7f6ee}.ovd-st.warn{color:#c98500;background:#fdf3e1}.ovd-st.bad{color:#d64545;background:#fdeeee}.ovd-st.neutral{color:#64748b;background:#f1f4f8}
+.ovd-pbar{position:relative;height:9px;border-radius:5px;background:#e8edf3;margin:24px 0 8px}.ovd-pbar>i{position:absolute;left:0;top:0;bottom:0;border-radius:5px}
+.ovd-pbar>u{position:absolute;top:-4px;width:2px;height:17px;margin-left:-1px;background:#0f1f33;text-decoration:none}
+.ovd-pbar>u span{position:absolute;bottom:19px;left:50%;transform:translateX(-50%);font-size:8.5px;font-weight:600;color:#0f1f33;white-space:nowrap}
+.ovd-pbar>u.lft span{left:-1px;transform:none}.ovd-pbar>u.rgt span{left:auto;right:-1px;transform:none}
+.ovd-k4{display:flex;flex-wrap:wrap;gap:4px 22px;font-size:9.5px;color:#64748b}.ovd-k4 b{color:#0f1f33;font-weight:700}.ovd-k4 b.late{color:#d64545}
+.ovd-spark{display:flex;align-items:flex-end;gap:4px;height:46px}.ovd-spark i{flex:1;border-radius:3px 3px 0 0;background:#9cc0ea;min-height:2px}.ovd-spark i.last{background:#1f6fd1}.ovd-spark i.zero{background:#e3e8ef}
+.ovd-spark-axis{display:flex;justify-content:space-between;font-size:8px;color:#94a3b8;margin-top:3px}
+@media(max-width:900px){.ovd-srow{grid-template-columns:1fr}}
+.ir-export-preview .ovd-ap-t b{display:none!important}
+
 
 /* #44: src/workers-page.css */
 .workers-page{width:100%;color:#263b4a}.workers-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;margin:0 0 14px}.workers-head h1{margin:0 0 3px;color:#18364b;font-size:20px}.workers-head p{margin:0;color:#87919f;font-size:10px}.workers-head .back{height:32px;padding:0 10px;border:1px solid #d8e1e7;border-radius:7px;background:#fff;color:#536a7a;font-size:9px;font-weight:600}.workers-head .primary{height:34px;padding:0 14px;border-radius:8px;font-size:10px;font-weight:700}.workers-alert{display:grid;gap:4px;margin-bottom:12px;padding:10px 14px;border:1px solid #f3d29a;border-radius:9px;background:#fff8ea;color:#8a5a0b;font-size:9.5px}.workers-alert b{color:#8a4b00}.workers-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}.workers-bar input{flex:1 1 260px;height:34px;padding:0 11px;border:1px solid #d5dee5;border-radius:8px;font-size:10px}.workers-bar .finance-chips{padding:0;border:0}.workers-card{overflow:hidden;border:1px solid #dfe7ed;border-radius:9px;background:#fff}.workers-row{display:grid;grid-template-columns:minmax(200px,280px) minmax(0,1fr) 80px;gap:12px;align-items:center;min-height:58px;padding:8px 14px;border-top:1px solid #e7edf1}.workers-row-head{min-height:38px;border-top:0;background:#f3f6f8;color:#718392;font-size:9px}.workers-row b{color:#263f50;font-size:10px}.workers-row small{display:block;margin-top:2px;color:#8a99a4;font-size:8px}.workers-certs{display:flex;flex-wrap:wrap;gap:5px}.workers-cert{display:inline-flex;align-items:center;gap:4px;min-height:24px;padding:2px 9px;border-radius:999px;background:#eaf6ee;color:#2b7a46;font-size:8.5px}.workers-cert b{color:inherit;font-size:8.5px}.workers-cert.soon{background:#fff3dc;color:#9a6200}.workers-cert.bad{background:#fdeaea;color:#b42318}.workers-none{color:#9aa6af;font-size:8.5px}.workers-actions{display:flex;justify-content:flex-end;gap:6px}.workers-actions button{width:30px;height:30px;border:1px solid #d8e1e7;border-radius:7px;background:#fff;color:#287db4}.workers-actions .danger{color:#d35f5f}.workers-dialog{width:min(900px,calc(100vw - 60px))}.workers-cert-list{display:grid;gap:7px}.workers-cert-row{display:grid;grid-template-columns:minmax(170px,1.4fr) 90px minmax(120px,1fr) 130px 130px 82px 30px;gap:8px;align-items:end;padding:9px;border:1px solid #e3eaef;border-radius:9px;background:#fafcfd}.workers-remind-list{display:grid;gap:6px;max-height:50vh;overflow:auto;font-size:13px}.workers-remind-list .bad{color:#b42318}.workers-remind-list .soon{color:#8a5a0b}@media(max-width:900px){.workers-row{grid-template-columns:1fr}.workers-row-head{display:none}.workers-cert-row{grid-template-columns:1fr 1fr}}
