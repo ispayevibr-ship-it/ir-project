@@ -166,10 +166,54 @@
     const i=rows.findIndex(x=>x.id===cur.id);if(i>=0)rows[i]=cur}catch(e){markSaved("Не сохранено: "+errText(e))}
   }
   const later=()=>{dirty=true;markSaved("Сохраняется…");clearTimeout(saveTimer);saveTimer=setTimeout(save,900)};
+  const later0=later;
   // Лишнее оформление из Word и сайтов не нужно: вставляется текст.
   function bindEditor(e){
-   e.addEventListener("input",later);
-   e.addEventListener("paste",ev=>{ev.preventDefault();const t=ev.clipboardData?.getData("text/plain")||"";document.execCommand("insertText",false,t)});
+   // Своя история «Отменить / Вернуть» (инженер 03.12.2026 «не работает кнопка возврат», «отмена т.е.»): встроенная история
+   // браузера рвётся, как только программа сама меняет текст (таблицы, ширины столбцов, выравнивание, ячейки) — снимок письма
+   // после каждой правки, набор текста — одним шагом через 0,6 с, курсор возвращается на своё место в тексте.
+   const caretPos=()=>{const s=getSelection();if(!s.rangeCount||!e.contains(s.anchorNode))return null;const r=document.createRange();r.selectNodeContents(e);try{r.setEnd(s.anchorNode,s.anchorOffset)}catch{return null}return r.toString().length};
+   const caretTo=k=>{const w=document.createTreeWalker(e,NodeFilter.SHOW_TEXT);let n,left=k??Infinity,last=null;
+    while((n=w.nextNode())){last=n;if(left<=n.length){const r=document.createRange();r.setStart(n,left);r.collapse(true);const s=getSelection();s.removeAllRanges();s.addRange(r);return}left-=n.length}
+    const r=document.createRange();if(last){r.setStart(last,last.length)}else{r.selectNodeContents(e);r.collapse(false)}r.collapse(true);const s=getSelection();s.removeAllRanges();s.addRange(r)};
+   const clean=()=>e.innerHTML.replace(/ ?ltr-csel/g,"").replace(/ class=""/g,"");
+   const hist={list:[{h:clean(),k:null}],pos:0,t:0};
+   const histPush=()=>{clearTimeout(hist.t);hist.t=0;const h=clean();if(h===hist.list[hist.pos].h){hist.list[hist.pos].k=caretPos();return}
+    hist.list.splice(hist.pos+1);hist.list.push({h,k:caretPos()});if(hist.list.length>200)hist.list.shift();hist.pos=hist.list.length-1};
+   const histGo=d=>{if(hist.t)histPush();const i=hist.pos+d;if(i<0||i>=hist.list.length)return;hist.pos=i;const x=hist.list[i];
+    e.innerHTML=x.h;e.focus();caretTo(x.k);e.classList.remove("ltr-cselon");later0();tools()};
+   const later=()=>{later0();histPush()};
+   e.addEventListener("input",ev=>{if(ev.inputType==="historyUndo"||ev.inputType==="historyRedo")return;later0();clearTimeout(hist.t);hist.t=setTimeout(histPush,600)});
+   e.addEventListener("beforeinput",ev=>{if(ev.inputType==="historyUndo"||ev.inputType==="historyRedo"){ev.preventDefault();histGo(ev.inputType==="historyUndo"?-1:1)}});
+   e.addEventListener("keydown",ev=>{if(!(ev.ctrlKey||ev.metaKey)||ev.altKey)return;
+    const z=ev.code==="KeyZ",y=ev.code==="KeyY";if(!z&&!y)return;ev.preventDefault();ev.stopPropagation();histGo(z&&!ev.shiftKey?-1:1)},true);
+   // Копировать / вставить (инженер 03.12.2026 «копировать - вставить не могу»): в окне вкладки вставка Chromium может прийти
+   // пустой — текст буфера берётся через программу; выделенные ячейки копируются и вырезаются как в Word и Excel (столбцы —
+   // табуляцией, строки — с новой строки), такой текст, вставленный в ячейку, раскладывается по ячейкам, строки добавляются.
+   const inv=(()=>{try{return(window.irProject||window.parent?.irProject)?.ai?.invoke}catch{return null}})();
+   const cellsText=cs=>{const rows=new Map();for(const c of cs){const r=c.parentNode;if(!rows.has(r))rows.set(r,[]);rows.get(r).push(c)}
+    return{text:[...rows.values()].map(r=>r.map(c=>c.innerText.replace(/\n+$/,"").replace(/[\t\n]+/g," ")).join("\t")).join("\r\n"),
+     html:"<table>"+[...rows.values()].map(r=>"<tr>"+r.map(c=>"<td>"+c.innerHTML+"</td>").join("")+"</tr>").join("")+"</table>"}};
+   let copyCells=null;
+   e.addEventListener("copy",ev=>{const cs=marked();if(!cs.length||!ev.clipboardData)return;const x=cellsText(cs);ev.preventDefault();ev.clipboardData.setData("text/plain",x.text);ev.clipboardData.setData("text/html",x.html)});
+   e.addEventListener("cut",ev=>{const cs=marked();if(!cs.length||!ev.clipboardData)return;const x=cellsText(cs);ev.preventDefault();ev.clipboardData.setData("text/plain",x.text);ev.clipboardData.setData("text/html",x.html);for(const c of cs)c.innerHTML="<br>";caretIn(cs[0]);later()});
+   e.addEventListener("keydown",ev=>{if(!(ev.ctrlKey||ev.metaKey)||ev.altKey||!(ev.code==="KeyC"||ev.code==="KeyX"))return;const cs=marked();if(!cs.length)return;
+    ev.preventDefault();ev.stopPropagation();const x=cellsText(cs);copyCells=x.text;
+    const done=()=>{if(ev.code==="KeyX"){for(const c of cs)c.innerHTML="<br>";caretIn(cs[0]);later()}};
+    if(typeof inv==="function")Promise.resolve(inv("ai-settings:clipboard-write",{text:x.text,html:x.html})).then(r=>{if(!r)document.execCommand("copy");done()},()=>{document.execCommand("copy");done()});
+    else{document.execCommand("copy");done()}},true);
+   const pasteText=t=>{t=String(t||"").replace(/\r\n?/g,"\n");if(!t)return;const c=marked()[0]||cellAt();const grid=t.replace(/\n$/,"").split("\n").map(r=>r.split("\t"));
+    if(c&&(grid.length>1||grid[0].length>1)){const tb=c.closest("table"),r0=c.parentNode.rowIndex,c0=c.cellIndex;unmark();
+     grid.forEach((row,i)=>{let tr=tb.rows[r0+i];if(!tr){tr=tb.insertRow(-1);for(let k=0;k<nCols(tb);k++)blank(tr)}
+      row.forEach((v,j)=>{const x=tr.cells[c0+j];if(!x)return;x.textContent=v.trim();if(!v.trim())x.innerHTML="<br>"})});
+     caretIn(tb.rows[r0+grid.length-1].cells[Math.min(c0+grid[grid.length-1].length-1,tb.rows[r0+grid.length-1].cells.length-1)]);later();return}
+    if(c&&marked().length){unmark();caretIn(c)}
+    if(!document.execCommand("insertText",false,t)){const r=getSelection().rangeCount&&getSelection().getRangeAt(0);if(r){r.deleteContents();r.insertNode(document.createTextNode(t));r.collapse(false)}}later()};
+   e.addEventListener("keydown",ev=>{const v=(ev.ctrlKey||ev.metaKey)&&!ev.altKey&&!ev.shiftKey&&ev.code==="KeyV"||ev.shiftKey&&ev.key==="Insert";
+    if(!v||typeof inv!=="function")return;ev.preventDefault();ev.stopPropagation();e.focus();
+    Promise.resolve(inv("ai-settings:clipboard-read")).then(t=>{if(t)pasteText(t);else if(copyCells)pasteText(copyCells)},()=>{})},true);
+   e.addEventListener("paste",ev=>{ev.preventDefault();const c=ev.clipboardData;let t=c?.getData("text/plain")||"";
+    if(!t){const h=c?.getData("text/html");if(h){const d=document.createElement("div");d.innerHTML=h;t=d.innerText||d.textContent||""}}pasteText(t)});
    const cellAt=()=>{const s=getSelection();let n=s.rangeCount?s.anchorNode:null;if(n&&n.nodeType!==1)n=n.parentNode;const c=n?.closest?.("td,th");return c&&e.contains(c)?c:null};
    const caretIn=c=>{const r=document.createRange();r.selectNodeContents(c);r.collapse(true);const s=getSelection();s.removeAllRanges();s.addRange(r)};
    const blank=row=>{const c=row.insertCell();c.innerHTML="<br>";return c};
@@ -268,7 +312,7 @@
     pop.querySelector("[data-ok]").onclick=ok;pop.querySelector("[data-no]").onclick=shut;
     pop.addEventListener("keydown",ev=>{if(ev.key==="Enter"){ev.preventDefault();ok()}else if(ev.key==="Escape")shut()})}
    try{document.execCommand("defaultParagraphSeparator",false,"p")}catch{}
-   app.querySelectorAll("[data-cmd]").forEach(b=>{b.onmousedown=ev=>ev.preventDefault();b.onclick=()=>{if(b.dataset.cmd==="insertTable")return tablePop(b);e.focus();if(!(CELL_AL[b.dataset.cmd]&&cellAlign(b.dataset.cmd))&&!(FMT.has(b.dataset.cmd)&&cellFmt(b.dataset.cmd)))document.execCommand(b.dataset.cmd,false,null);later();tools()}});
+   app.querySelectorAll("[data-cmd]").forEach(b=>{b.onmousedown=ev=>ev.preventDefault();b.onclick=()=>{if(b.dataset.cmd==="insertTable")return tablePop(b);e.focus();if(b.dataset.cmd==="undo"||b.dataset.cmd==="redo")return histGo(b.dataset.cmd==="undo"?-1:1);if(!(CELL_AL[b.dataset.cmd]&&cellAlign(b.dataset.cmd))&&!(FMT.has(b.dataset.cmd)&&cellFmt(b.dataset.cmd)))document.execCommand(b.dataset.cmd,false,null);later();tools()}});
    function tools(){const c=cellAt(),al=c?(c.style.textAlign||"left"):"",va=c?(c.style.verticalAlign||"top"):"";
     app.querySelectorAll("[data-cmd]").forEach(b=>{let on=false;if(c&&CELL_AL[b.dataset.cmd])on=CELL_AL[b.dataset.cmd]===al;else try{on=b.dataset.cmd!=="insertTable"&&/^(bold|italic|underline|insert|justify)/.test(b.dataset.cmd)&&document.queryCommandState(b.dataset.cmd)}catch{}b.classList.toggle("on",on)});
     app.querySelectorAll("[data-t^=v]").forEach(b=>b.classList.toggle("on",!!c&&{vtop:"top",vmid:"middle",vbot:"bottom"}[b.dataset.t]===va));
