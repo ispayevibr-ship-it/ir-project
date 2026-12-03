@@ -1271,10 +1271,14 @@
   const filled=await Promise.all(availableKeys.map(async key=>{
    if(key==="workers")return(await objectWorkers(id)).length>0;
    if(key==="scheme")return(await len("marks"))>0;
-   if(key==="executive-docs")return(await len("executive-docs"))>0||(await len("work-types"))>0;
+   // пусто = нет того, что раздел показывает: исполнительная — нет ни одного акта (инженер 03.12.2026 «еще нет
+   // исполнительной документации, почему показывается»), письма — нет писем; служебные записи настроек не считаются
+   const rowsOf=async k=>{try{return array(await probe.section(k).list()).filter(r=>r&&r.record_type!=="settings")}catch{return[]}};
+   if(key==="executive-docs")return own(await rowsOf("executive-docs"),"issued").length>0;
+   if(key==="letters")return own(await rowsOf("letters"),"letter").length>0;
    if(key==="fasteners"){try{const fd=await window.irFasteners?.load(id);return!!fd&&array(window.irFasteners.account(fd)?.rows).length>0}catch{return false}}
    if(key==="photos"){if((await len("photos"))>0)return true;try{return array(await probe.section("reports").list()).some(r=>array(r?.data?.photos).length||array(r?.data?.reportPhotos).length)}catch{return false}}
-   return(await len(key))>0}));
+   return(await rowsOf(key)).length>0}));
   availableKeys.splice(0,availableKeys.length,...availableKeys.filter((k,i)=>filled[i]));
   const selection=await chooseExportSections(availableKeys,nav,!String(object?.general_contractor||"").trim());
   if(!selection)return false;
