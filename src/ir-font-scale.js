@@ -32,7 +32,14 @@
   if((k==="0"||c==="Numpad0")&&!e.shiftKey){e.preventDefault();set(1);return true}
   return false
  }
- function close(){if(pop)pop.hidden=true;button?.setAttribute("aria-expanded","false")}
+ // Щелчок мимо окошка закрывает его, в том числе щелчок внутри вкладки (её страница — отдельный документ, до окна
+ // вкладок нажатие не доходит; инженер 03.12.2026 «окошко шрифта не закрывается при нажатие в другое место»).
+ let frameDocs=[];
+ const away=()=>close();
+ function unhookFrames(){for(const d of frameDocs)try{d.removeEventListener("pointerdown",away,true);d.removeEventListener("keydown",escKey,true)}catch{}frameDocs=[]}
+ function hookFrames(){unhookFrames();for(const f of document.querySelectorAll("iframe"))try{const d=f.contentDocument;if(d){d.addEventListener("pointerdown",away,true);d.addEventListener("keydown",escKey,true);frameDocs.push(d)}}catch{}}
+ function escKey(e){if(e.key==="Escape"&&pop&&!pop.hidden)close()}
+ function close(){if(pop)pop.hidden=true;button?.setAttribute("aria-expanded","false");unhookFrames()}
  function mount(){
   const tools=document.querySelector(".tabs-tools");if(!tools||button)return;
   button=document.createElement("button");button.type="button";button.id="tabsFontScale";
@@ -42,11 +49,12 @@
   pop.innerHTML='<button type="button" data-d="-1" aria-label="Уменьшить">−</button><button type="button" data-d="0" class="tabs-font-val" title="Вернуть 100 %"></button><button type="button" data-d="1" aria-label="Увеличить">+</button>';
   label=pop.querySelector(".tabs-font-val");
   pop.onclick=e=>{const b=e.target.closest("button[data-d]");if(!b)return;const d=Number(b.dataset.d);if(d)step(d);else set(1)};
-  button.onclick=e=>{e.stopPropagation();const open=pop.hidden;pop.hidden=!open;button.setAttribute("aria-expanded",String(open))};
+  button.onclick=e=>{e.stopPropagation();if(!pop.hidden){close();return}pop.hidden=false;button.setAttribute("aria-expanded","true");hookFrames()};
   const wrap=document.createElement("div");wrap.className="tabs-font-wrap";wrap.append(button,pop);
   const before=document.getElementById("tabsReload");tools.insertBefore(wrap,before&&before.parentNode===tools?before:tools.firstChild);
   document.addEventListener("pointerdown",e=>{if(pop&&!pop.hidden&&!wrap.contains(e.target))close()},true);
-  document.addEventListener("keydown",e=>{if(e.key==="Escape")close()});
+  document.addEventListener("keydown",escKey,true);
+  window.addEventListener("blur",()=>{if(pop&&!pop.hidden)setTimeout(()=>{if(!document.hasFocus())close()},0)});
   paint()
  }
  // другой пользователь вошёл / вышел (почта пишется окном входа во вкладке) — его масштаб
@@ -55,7 +63,7 @@
   if(e.key==="ir-account-id"&&userId()!==lastUser){lastUser=userId();set(read(),false);return}
   if(e.key===key())set(read(),false)
  });
- window.irFontScale={get:()=>scale,set,step,onKey,steps:STEPS.slice()};
+ window.irFontScale={get:()=>scale,set,step,onKey,close,steps:STEPS.slice()};
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",mount);else mount();
  send(scale)
 })();
