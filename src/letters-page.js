@@ -439,27 +439,14 @@
     catch(e){st.className="ltr-note err";st.textContent=errText(e);go.disabled=false}
    };
   }
-  // ---- WhatsApp: номер получателя (помнится у письма), текст; PDF — в буфер обмена, чат открывается с текстом ----
+  // ---- WhatsApp: PDF письма в буфер обмена, открывается WhatsApp — чат инженер выбирает сам (просьба 03.12.2026) ----
   async function waDialog(){
    if(busy)return;if(dirty)await save();{const x=await dupOf(collect().number);if(x){say(dupText(x)+" Номер письма не может повторяться — исправьте его.","err");return}}
-   const d=collect(),sign=[d.sign_position&&String(d.sign_position).split(/\n/).join(" "),d.sign_name].filter(Boolean).join(" ");
-   const text=`Добрый день!\n\nНаправляем письмо ${L.numberText(d).replace(/^Исх\. /,"исх. ")}${d.title?" «"+d.title+"»":""}.${sign?"\n\nС уважением,\n"+sign:""}`;
-   const dlg=document.createElement("dialog");dlg.className="ltr-send";
-   dlg.innerHTML=`<form method="dialog"><h2>Отправить в WhatsApp</h2><p class="ltr-from">Программа сохранит PDF письма и откроет чат WhatsApp. Файл уже будет в буфере обмена — нажмите в чате <b>Ctrl+V</b> и «Отправить».</p>
-    <label>Номер WhatsApp получателя<input name="phone" value="${esc(d.wa_phone||"")}" placeholder="+7 701 000 00 00 (пусто — выбрать чат в WhatsApp)"></label>
-    <label>Текст<textarea name="text" rows="6">${esc(text)}</textarea></label>
-    <div class="ltr-note" data-st></div>
-    <div class="ltr-actions"><span class="grow"></span><button type="button" data-cancel>Отмена</button><button type="submit" class="primary" data-go>Открыть WhatsApp</button></div></form>`;
-   document.body.appendChild(dlg);dlg.showModal();dlg.addEventListener("close",()=>dlg.remove());
-   const st=dlg.querySelector("[data-st]"),go=dlg.querySelector("[data-go]");dlg.querySelector("[data-cancel]").onclick=()=>dlg.close();
-   dlg.querySelector("form").onsubmit=async ev=>{
-    ev.preventDefault();if(go.disabled)return;const fd=new FormData(ev.target),phone=String(fd.get("phone")||"").trim();go.disabled=true;st.className="ltr-note";st.textContent="Готовим PDF…";
-    try{const head=await companyHead(),d0=collect(),x=await files(d0,head,await qrFor(d0));
-     const r=await call("ai-documents:letter-whatsapp",{phone,text:fd.get("text"),name:x.name,html:x.html});
-     if(phone!==String(d0.wa_phone||"")&&canEdit()){const data={...collect(),wa_phone:phone};cur=await api.update(cur.id,{record_type:"letter",title:(data.title||"Исх. "+(data.number||"")).slice(0,200),data})||{...cur,data};dirty=false}
-     dlg.close();note=r?.clip?"WhatsApp открыт, PDF в буфере обмена — нажмите в чате Ctrl+V и «Отправить». Файл: "+r.path:"WhatsApp открыт. Перетащите в чат файл из открытой папки: "+(r?.path||"");noteKind="ok";if(routeOk())paintEdit()}
-    catch(e){st.className="ltr-note err";st.textContent=/No handler|не найден|letter-whatsapp/i.test(errText(e))?"Перезапустите программу — отправка в WhatsApp заработает после перезапуска.":errText(e);go.disabled=false}
-   };
+   say("Готовим PDF…","");
+   try{const head=await companyHead(),d0=collect(),x=await files(d0,head,await qrFor(d0));
+    const r=await call("ai-documents:letter-whatsapp",{phone:"",text:"",name:x.name,html:x.html});
+    note=r?.clip?"WhatsApp открыт, PDF письма в буфере обмена — выберите чат, нажмите Ctrl+V и «Отправить».":"WhatsApp открыт. Перетащите в чат файл из открытой папки: "+(r?.path||"");noteKind="ok";if(routeOk())paintEdit()}
+   catch(e){say(/No handler|не найден|letter-whatsapp/i.test(errText(e))?"Перезапустите программу — отправка в WhatsApp заработает после перезапуска.":errText(e),"err")}
   }
   async function openMail(){if(window.irMailSettings?.open)await window.irMailSettings.open(document.body);await loadMail();if(!cur&&routeOk())paintList()}
   paintList()
