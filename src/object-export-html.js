@@ -737,7 +737,7 @@
   // when «Монтажная схема» is chosen: the same 3D, panel, card and nodes as the «HTML» button gives.
   if(key==="scheme"&&support.schemePage)return'<div class="ir-export-group ir-export-scheme3d-group" id="section-scheme"><section class="ir-export-section ir-export-scheme3d-section"><header class="ir-export-section-head"><h2>Монтажная схема</h2></header><div class="ir-export-scheme3d" id="ir-export-scheme3d"><div class="ir-export-scheme3d-wait">Монтажная схема открывается…</div></div></section></div>';
   EXP_CODE2=new Map((support.workTypes||[]).map(r=>[String(r.id),String(r.data?.project_code_2||"").trim()]));const body=key==="reports"?renderDailyReports(rows,images,support.markNames):key==="work-types"?renderExportWorkTypes(rows,support.marks||[],support.reports||[]):key==="marks"?renderMarkSection(rows,support.workTypes||[],support.reports||[],images):
-   key==="deliveries"?extras.deliveries(rows):key==="photos"?extras.recentPhotos(support.reports||[],images,rows):
+   key==="deliveries"?extras.deliveries(rows,support.workTypes||[]):key==="photos"?extras.recentPhotos(support.reports||[],images,rows):
    key==="scheme"?extras.schemeHtml(extras.schemeData(rows,support.schemeDetails||[])):["schedule","acted-days","penalties"].includes(key)?"":
    key==="letters"?renderLetters(rows):key==="executive-docs"?renderExecDocs(rows,support.workTypes||[],support.reports||[]):key==="fasteners"?renderFasteners(rows):renderRows(rows,key,images);
   if(["schedule","acted-days","penalties"].includes(key))return'<div class="ir-export-group" id="section-'+esc(key)+'"><section class="ir-export-section ir-export-visual-section"><header class="ir-export-section-head"><h2>'+esc(labels[key]||key)+'</h2></header>'+(preview?'<div class="ir-export-preview">'+preview+'</div>':'<div class="ir-export-empty-card">Нет данных для анализа</div>')+(key==="schedule"?(support.trendHtml||""):"")+'</section></div>';
@@ -1240,7 +1240,7 @@
    const rows=Object.fromEntries(batches);
    // финансы в базе зашифрованы (src/finance-page.js, irFinanceCrypto): в отчёт — расшифрованные, без ключа — ничего
    if(rows.finance)rows.finance=window.irFinanceCrypto?await window.irFinanceCrypto.open(rows.finance).catch(()=>[]):[];
-   const needsWork=["reports","marks","scheme","work-types","schedule","executive-docs"].some(k=>keys.includes(k));
+   const needsWork=["reports","marks","scheme","work-types","schedule","executive-docs","deliveries"].some(k=>keys.includes(k));
    const needsReports=["reports","photos","marks","work-types","schedule","scheme","executive-docs"].some(k=>keys.includes(k));
    const needsMarks=["reports","marks","work-types","scheme"].some(k=>keys.includes(k));
    const supporting=await Promise.all([

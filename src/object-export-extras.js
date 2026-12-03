@@ -9,14 +9,16 @@
  const date=v=>{const s=String(v||"").slice(0,10),p=s.split("-");return p.length===3?p[2]+"."+p[1]+"."+p[0]:(s||"—")};
  const items=d=>{for(const k of ["items","marks","positions","rows"])if(Array.isArray(d?.[k]))return d[k];return[]};
  const photoPath=p=>typeof p==="string"?p:String(p?.file_path||p?.file||p?.path||"");
- function deliveries(rows){
+ function deliveries(rows,workTypes){
+  // второй шифр вида работ рядом с первым (инженер 03.12.2026 «где второй шифр?»)
+  const c2=new Map(arr(workTypes).map(r=>[String(r.id),String(r.data?.project_code_2||"").trim()])),codeOf=p=>[p.project_code||p.code,p.project_code_2||c2.get(String(p.work_type_id||""))].map(v=>String(v||"").trim()).filter(Boolean).join(" / ");
   const ordered=[...arr(rows)].sort((a,b)=>String(b.data?.date||b.data?.delivery_date||"").localeCompare(String(a.data?.date||a.data?.delivery_date||""))||num(b.id)-num(a.id));
   if(!ordered.length)return'<div class="ir-export-empty-card">Накладных пока нет</div>';
   const cards=ordered.map(row=>{
    const d=row.data||{},list=items(d),works=new Map(),total=new Map();
    for(const p of list){
     if(p.accounting_type==="service"||p.is_service===true)continue;
-    const key=String(p.work_type||p.type||"Работа")+"|"+String(p.project_code||p.code||"");
+    const key=String(p.work_type||p.type||"Работа")+"|"+codeOf(p);
     works.set(key,(works.get(key)||0)+1);
     const unit=String(p.unit||"ед."),v=p.volume!=null?num(p.volume):p.total_volume!=null?num(p.total_volume):num(p.qty??p.count??p.quantity)*num(p.unit_volume);
     total.set(unit,(total.get(unit)||0)+v)
@@ -25,7 +27,7 @@
     for(const [unit,value] of Object.entries(d.totals_by_unit))total.set(unit,num(value));
    const totalText=[...total].filter(([,v])=>v>0).map(([u,v])=>fmt(v)+" "+u).join(" · ")||"—";
    const short=[...works].slice(0,3).map(([k,n])=>{const [name,code]=k.split("|");return'<span><b>'+esc(name)+'</b> · '+esc(code||"Без шифра")+' · '+n+' поз.</span>'}).join("");
-   const rowsHtml=list.map(p=>'<div class="ir-export-delivery-detail"><strong>'+esc(p.mark||p.name||workLabel(p.work_type,"delivery")||"Позиция")+'</strong><span>'+esc(p.project_code||p.code||"—")+'</span><b>'+esc(fmt(p.qty??p.count??p.quantity))+' шт.</b></div>').join("");
+   const rowsHtml=list.map(p=>'<div class="ir-export-delivery-detail"><strong>'+esc(p.mark||p.name||workLabel(p.work_type,"delivery")||"Позиция")+'</strong><span>'+esc(codeOf(p)||"—")+'</span><b>'+esc(fmt(p.qty??p.count??p.quantity))+' шт.</b></div>').join("");
    return'<article class="ood-delivery-row ir-export-invoice"><details><summary class="ir-export-invoice-summary">'+
     '<div><small>Накладная</small><b>№'+esc(d.number||d.delivery_number||row.id)+'</b><span>'+esc(date(d.date||d.delivery_date))+'</span></div>'+
     '<div><small>Транспорт</small><b>'+esc(d.vehicle_number||"—")+'</b><span>'+esc(d.driver_name||"Водитель не указан")+'</span></div>'+
