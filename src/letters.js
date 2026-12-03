@@ -128,9 +128,13 @@
  // ---- HTML для PDF ----
  const esc=v=>String(v??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
  const ALIGN={left:"left",center:"center",right:"right",both:"justify"};
+ // Почта и сайт в тексте письма — настоящие ссылки: «a-ts.kz» без https просмотрщик PDF открывал как файл рядом (инженер 03.12.2026).
+ const LINK_RE=/([\w.+-]+@[\w-]+(?:\.[\w-]+)+)|((?:https?:\/\/)?(?:www\.)?(?:[a-zа-яё0-9-]+\.)+(?:kz|ru|com|org|net|рф|қаз)(?:\/[^\s<>"]*)?)(?![\w@])/gi;
+ function linkText(v){const s=String(v??"");let out="",i=0;s.replace(LINK_RE,(m,mail,url,at)=>{out+=esc(s.slice(i,at));i=at+m.length;const t=m.replace(/[.,;:)]+$/,""),tail=m.slice(t.length);
+  const href=mail?"mailto:"+t:/^https?:/i.test(t)?t:"https://"+t;out+=`<a href="${esc(href)}">${esc(t)}</a>`+esc(tail);return m});return out+esc(s.slice(i))}
  function blocksHtml(blocks){
   const out=[];let list=null;
-  const runs=b=>b.runs.map(r=>{if(r.br)return"<br>";let t=esc(r.text);if(r.u)t="<u>"+t+"</u>";if(r.i)t="<i>"+t+"</i>";if(r.b)t="<b>"+t+"</b>";return t}).join("")||"&nbsp;";
+  const runs=b=>b.runs.map(r=>{if(r.br)return"<br>";let t=linkText(r.text);if(r.u)t="<u>"+t+"</u>";if(r.i)t="<i>"+t+"</i>";if(r.b)t="<b>"+t+"</b>";return t}).join("")||"&nbsp;";
   for(const b of blocks){
    if(b.table){if(list){out.push(`</${list}>`);list=null}
     const cg=b.cols?`<colgroup>${colWidths(b).map(w=>`<col style="width:${w}%">`).join("")}</colgroup>`:"";
@@ -146,7 +150,7 @@
   // Шапка бланка как у писем компании: слева по-русски, по центру логотип, справа по-казахски; черта; реквизиты.
   const left=blockLines(head.org),right=blockLines(head.orgKz),details=lines(head.details);
   const side=(list,cls)=>`<div class="${cls}">${list.map(l=>`<div>${l?esc(l):"&nbsp;"}</div>`).join("")}</div>`;
-  const blank=left.length||right.length||details.length||logo?`<div class="blank"><div class="hd">${side(left,"sl")}<div class="lg">${logo}</div>${side(right,"sr")}</div>${details.length?`<div class="det">${details.map(esc).join("<br>")}</div>`:""}</div>`:"";
+  const blank=left.length||right.length||details.length||logo?`<div class="blank"><div class="hd">${side(left,"sl")}<div class="lg">${logo}</div>${side(right,"sr")}</div>${details.length?`<div class="det">${details.map(linkText).join("<br>")}</div>`:""}</div>`:"";
   const about=aboutLines(L);
   const sign=L.sign_position||L.sign_name?`<table class="sign"><tr><td>${signLines(L,head).map(esc).join("<br>")}</td><td class="r">${esc(L.sign_name||"")}</td></tr></table>`:"";
   const ex=lines(L.executor);
@@ -162,7 +166,7 @@ body{margin:0;font:12pt/1.4 "Times New Roman",Times,serif;color:#000}
 .top{margin-bottom:16px}
 .num{font-size:11pt;margin-top:5mm}.num .no{font-weight:bold;text-decoration:underline}.closing{margin-top:22px;font-weight:bold;text-indent:0}.sign td{font-weight:bold}.num .ab{margin-top:2mm;font-size:10pt}.to{margin-left:auto;max-width:105mm;text-align:right;white-space:pre-line}
 h1{font-size:12pt;text-align:center;margin:6px 0 12px}
-p{margin:0 0 4px;text-indent:12.5mm}table.lt{width:100%;table-layout:fixed;border-collapse:collapse;margin:4px 0 8px;page-break-inside:auto}table.lt td{border:1px solid #000;padding:2px 5px;vertical-align:top;overflow-wrap:break-word;text-indent:0;font-size:11pt}table.lt tr{page-break-inside:avoid}li p,li{text-indent:0}ul,ol{margin:0 0 4px;padding-left:12.5mm}
+a{color:inherit;text-decoration:none}p{margin:0 0 4px;text-indent:12.5mm}table.lt{width:100%;table-layout:fixed;border-collapse:collapse;margin:4px 0 8px;page-break-inside:auto}table.lt td{border:1px solid #000;padding:2px 5px;vertical-align:top;overflow-wrap:break-word;text-indent:0;font-size:11pt}table.lt tr{page-break-inside:avoid}li p,li{text-indent:0}ul,ol{margin:0 0 4px;padding-left:12.5mm}
 .sign{width:100%;margin-top:8px;border-collapse:collapse}.sign td{vertical-align:bottom;padding:0}.sign .r{text-align:right;white-space:nowrap}
 .ex{margin-top:30px;font-size:9pt;line-height:1.3}
 .qr{display:flex;gap:4mm;align-items:center;margin-top:8mm;page-break-inside:avoid}.qi{flex:none;width:24mm;height:24mm}.qi svg{display:block;width:100%;height:100%}.qt{font-size:8.5pt;line-height:1.35;color:#222}.qt>b{display:block;font-size:9pt}.qc{font-family:Consolas,monospace;letter-spacing:.04em}
@@ -270,7 +274,7 @@ ${L.title?`<h1>${esc(L.title)}</h1>`:""}${blocksHtml(L.blocks||[])}${needClosing
   return src.base+(max+1)
  }
 
- const api={canonText,textCode,sha256,blocksFromHtml,colWidths,plain,textToBlocks,toHtml,blocksHtml,toDocx,documentXml,docxFiles,fileName,firmOf,nextNumber,nextAfter,ruDate,numberText};
+ const api={canonText,textCode,linkText,sha256,blocksFromHtml,colWidths,plain,textToBlocks,toHtml,blocksHtml,toDocx,documentXml,docxFiles,fileName,firmOf,nextNumber,nextAfter,ruDate,numberText};
  root.irLetters=api;
  if(typeof module==="object"&&module.exports)module.exports=api;
 })(typeof window!=="undefined"?window:globalThis);
