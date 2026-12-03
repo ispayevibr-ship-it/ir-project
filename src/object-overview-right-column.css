@@ -461,3 +461,6 @@ html body.ir-object-overview #app .ovd-hero .object-hero-action{height:34px!impo
 html body.ir-object-overview #app .ovd-hero .object-hero-action.icon-only{width:34px!important;min-width:34px!important;padding:0!important;background:rgba(255,255,255,.14)!important;border:1px solid rgba(255,255,255,.32)!important;color:#fff!important}
 html body.ir-object-overview #app .ovd-hero .object-hero-action.icon-only:hover{background:rgba(255,255,255,.24)!important}
 html body.ir-object-overview #app .ovd-hero .object-hero-action svg{width:15px!important;height:15px!important;flex:0 0 15px!important}
+/* шапка объекта без картинки (инженер 03.12.2026 «баннер убрать же просил»): фото объекта остаётся в настройках и карточках */
+html body.ir-object-overview #app .ovd-hero .object-overview-hero-bg,html body.ir-object-overview #app .ovd-hero .object-page-banner{display:none!important}
+html body.ir-object-overview #app .ovd-hero .object-hero-shade{background:#0f1f33!important}
