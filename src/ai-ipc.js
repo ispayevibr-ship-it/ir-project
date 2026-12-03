@@ -150,7 +150,7 @@ function registerAll({ipcMain,getUserDataPath,safeStorage,netFetch,dialog:native
   for(const n of Object.keys(map)){ev.removeAllListeners(n);ev.on(n,x=>all(map[n](x||{})))}
  }catch(error){console.warn("IR Project: update status to all windows",error&&error.message)}},0);
  handle("ai-settings:window-open",(e,{route,hidden}={})=>{
-  const r=String(route||"");if(r.length>350||!/^\/objects(?:\/object\/\d+(?:\/[a-z0-9_-]+)*)?$/i.test(r))return false;
+  const r=String(route||"");if(r.length>350||!/^\/(?:objects(?:\/object\/\d+(?:\/[a-z0-9_-]+)*)?|workers)(?:\?[a-z0-9_=&%.+-]{0,200})?$/i.test(r))return false;
   const {BrowserWindow,app}=require("electron"),path=require("path"),fs=require("fs"),dir=app.getAppPath();
   // (one window to a page: asked again — the open one comes forward, not a second scheme built beside it)
   const was=ownWindows.get(r);if(was&&!was.isDestroyed()){if(hidden===true)return true;try{if(was.isMinimized())was.restore();was.show();was.focus()}catch{}return true}

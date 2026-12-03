@@ -16,7 +16,11 @@
  const frames=new Map(),objectsCache=new Map(),MAX_TABS=12;
  let order=[],activeId="",serial=0,restoring=false;
  const sections={"reports":"Ежедневные отчёты","marks":"Ведомость марок","fasteners":"Ведомость метизов","executive-docs":"Исполнительная документация","letters":"Исходящие письма","trash":"Корзина","work-types":"Виды работ","schedule":"График работ","deliveries":"Поставки","scheme":"Монтажная схема","ai-recognition":"ИИ-распознавание","extra-works":"Доп. работы","acted-days":"Актированные дни","penalties":"Штрафы","finance":"Финансы","photos":"Фотографии объекта","workers":"Работники"};
- const routeValid=route=>typeof route==="string"&&route.length<350&&/^\/objects(?:\/object\/\d+(?:\/[a-z0-9_-]+)*)?$/i.test(route);
+ // (a page's own state after «?» — the delivery being edited, a page of a list: «?mode=edit&id=…», «?page=2» — and
+ // «/workers» are pages too; without them the address was taken as wrong and «Эту страницу в новом окне», «Дублировать
+ // вкладку» opened «Все объекты» — the engineer 03.12.2026 «открываю страницу в новом окне ведомость марок, а меня кидает на все объекты»)
+ const ROUTE_RE=/^\/(?:objects(?:\/object\/\d+(?:\/[a-z0-9_-]+)*)?|workers)(?:\?[a-z0-9_=&%.+-]{0,200})?$/i;
+ const routeValid=route=>typeof route==="string"&&route.length<350&&ROUTE_RE.test(route);
  const cleanRoute=route=>routeValid(route)?route:"/objects";
  // The montage scheme is not built at the start of the program (the engineer, 01.12.2026: «чтобы при открытие монтажная
  // схема сразу не загружалась»; 1.12.348 built it in a hidden window — the loading came forward anyway, «опять грузится»,
@@ -26,11 +30,14 @@
  const newId=()=>String(Date.now().toString(36))+"-"+(++serial).toString(36);
  const routeLabel=route=>{
   if(route==="/objects")return"Все объекты";
-  const match=route.match(/^\/objects\/object\/(\d+)(?:\/([^/]+))?(?:\/([^/]+))?(?:\/([^/]+))?$/);
+  if(/^\/workers(?:\?|$)/.test(route))return"Работники";
+  const match=String(route).split("?")[0].match(/^\/objects\/object\/(\d+)(?:\/([^/]+))?(?:\/([^/]+))?(?:\/([^/]+))?$/);
   if(!match)return"IR Project";
   const [,oid,section,entry,action]=match,object=objectsCache.get(oid)||"Объект "+oid;
   if(!section)return object;
-  const sectionName=sections[section]||section;
+  const sectionName=sections[section]||section,q=new URLSearchParams(String(route).split("?")[1]||"");
+  if(section==="deliveries"&&q.get("mode")==="new")return"Новая поставка · "+object;
+  if(section==="deliveries"&&q.get("id"))return(q.get("mode")==="edit"?"Редактирование поставки":"Поставка")+" · "+object;
   if(section==="reports"&&entry==="new")return"Новый отчёт · "+object;
   if(section==="reports"&&entry&&/^\d+$/.test(entry))return(action==="edit"?"Редактирование отчёта #":"Отчёт #")+entry+" · "+object;
   if(section==="extra-works"&&entry)return"Доп. работа "+entry+" · "+object;
@@ -61,7 +68,7 @@
  };
  function iconForRoute(route){
   const match=String(route||"").match(/^\/objects\/object\/\d+(?:\/([^/]+))?/);
-  const key=route==="/objects"?"objects":match?(match[1]||"object"):"objects";
+  const key=route==="/objects"?"objects":/^\/workers(?:\?|$)/.test(String(route||""))?"workers":match?(String(match[1]||"object").split("?")[0]):"objects";
   return '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(iconPaths[key]||iconPaths.object)+'</svg>'
  }
  // Открытие на прежнем месте (инженер 20.11.2026 «если программу открываю где-то через полчаса, то открывается на главной
