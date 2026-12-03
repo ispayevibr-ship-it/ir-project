@@ -2439,6 +2439,11 @@ body.ir-object-overview #app .ooa-card.ovd-ap:hover{background:#f8fafc!important
 .ovd-spark-axis{display:flex;justify-content:space-between;font-size:8px;color:#94a3b8;margin-top:3px}
 @media(max-width:900px){.ovd-srow{grid-template-columns:1fr}}
 .ir-export-preview .ovd-ap-t b{display:none!important}
+/* меню ⋮ шапки не обрезается (инженер 03.12.2026: «выгрузить окошко не видно») */
+body.ir-object-overview #app .object-overview-hero.ovd-hero,.ovd-hero .object-hero-content{overflow:visible!important}
+body.ir-object-overview #app .object-overview-hero.ovd-hero{z-index:20}
+.ovd-hero .object-overview-hero-bg,.ovd-hero .object-hero-shade{border-radius:12px}
+.ovd-hero .object-hero-menu{z-index:30;width:auto!important;min-width:200px;white-space:nowrap}
 
 
 /* #44: src/workers-page.css */
