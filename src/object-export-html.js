@@ -1227,7 +1227,7 @@
    const nav=document.querySelector(".ir-object-sidebar-fixed .ir-object-nav");
    const visibleKeys=nav?[...nav.querySelectorAll("button[data-key]")].filter(b=>!b.disabled&&b.dataset.key!=="overview").map(b=>b.dataset.key):[];
    // (the trash is never in the report — not offered, not shown: the engineer, 06.11.2026 «корзина не выводится никогда»)
-   const availableKeys=[...new Set(visibleKeys.length?visibleKeys:sections.filter(s=>s.enabled).map(s=>s.section_key))].filter(key=>key!=="trash"&&key!=="workers")// «Работники» — общий список компании, не данные объекта: в выгрузку не идёт (инженер 03.12.2026: пустой раздел «workers»)
+   const availableKeys=[...new Set(visibleKeys.length?visibleKeys:sections.filter(s=>s.enabled).map(s=>s.section_key))].filter(key=>key!=="trash"&&key!=="workers"&&key!=="finance")// «Работники» — общий список компании, не данные объекта: в выгрузку не идёт (инженер 03.12.2026: пустой раздел «workers»)
    
     // («Финансы» — только у кого есть право по роли: без него раздела нет в выгрузке, 02.12.2026)
     .filter(key=>key!=="finance"||!window.irAccess?.canView||window.irAccess.canView("finance"));
