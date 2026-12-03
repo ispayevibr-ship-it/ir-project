@@ -1197,7 +1197,7 @@
   return new Promise(resolve=>{
    const dlg=document.createElement("dialog");dlg.className="ir-export-options";
    const items=[{key:"overview",name:"Обзор объекта — сводка, ресурсы, погода"},...keys.map(key=>({key,name:names.get(key)||labels[key]||key}))];
-   dlg.innerHTML='<div class="ir-export-options-head"><h2>Выгрузка объекта в HTML</h2><p>Выберите разделы, которые будут включены в отчёт.</p></div>'+
+   dlg.innerHTML='<div class="ir-export-options-head"><h2>Выгрузка объекта</h2><p>Выберите разделы, которые будут включены в отчёт.</p></div>'+
     '<div class="ir-export-options-tools"><small data-export-count></small><div><button type="button" data-export-all>Выбрать все</button> <button type="button" data-export-none>Снять все</button></div></div>'+
     // («Финансы» unchecked at every opening — put in only by hand: the engineer, 06.11.2026 «раздел финансы выключен
     // всегда при выгрузке»)
@@ -2152,7 +2152,7 @@
    }
    if(selection.pdf){
     await bar.step(.96,"PDF-файл");
-    const r=await irProject.ai.invoke("ai-documents:exec-export",{format:"pdf",name:fileName,html:pdfReportHtml(html),margins:{top:0.2,bottom:0.38,left:0.16,right:0.16}});
+    const r=await irProject.ai.invoke("ai-documents:exec-export",{format:"pdf",name:fileName,html:pdfReportHtml(html),margins:{top:0,bottom:0.26,left:0,right:0}});
     if(r&&typeof window.irProjectNotice==="function")window.irProjectNotice("PDF-отчёт объекта сохранён.","success");
     return!!r
    }
@@ -2187,7 +2187,7 @@
   toc.innerHTML="<h2>Содержание</h2><ol>"+items.map(i=>'<li><a href="#'+esc(i.id)+'"><span>'+esc(i.t)+"</span><i></i></a></li>").join("")+'</ol><p class="pdf-note">Нажмите на раздел — PDF перейдёт к нему.'+(html.includes("ir-export-scheme3d-group")?" Монтажная схема в 3D — в HTML-выгрузке или по кнопке «🔗 Ссылка» в окне схемы.":"")+"</p>";
   const after=doc.querySelector(".ir-export-companies")||doc.querySelector("#overview");if(after)after.after(toc);else{const first=groups[0];if(first)first.parentNode.insertBefore(toc,first);else doc.body.appendChild(toc)}
   const st=doc.createElement("style");
-  st.textContent="@page{size:A4;margin:5mm 4mm 9.5mm;@bottom-center{content:counter(page) ' / ' counter(pages);font:9px Arial,sans-serif;color:#8a9aa8}}"+
+  st.textContent="@page{size:A4;margin:0 0 6.5mm;@bottom-center{content:counter(page) ' / ' counter(pages);font:9px Arial,sans-serif;color:#8a9aa8}}"+
    "*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}html,body{background:#fff!important}"+
    ".pdf-toc{margin:14px 16px;padding:16px 20px;border:1px solid #dfe7ee;border-radius:12px;background:#fff;break-inside:avoid}.ir-export-more>summary,.ir-export-daily-chevron,.ir-export-row-meta>svg{display:none!important}.pdf-toc h2{margin:0 0 10px;font-size:18px;color:#17364d}.pdf-toc ol{margin:0;padding-left:20px}.pdf-toc li{margin:6px 0;font-size:14px}"+
    ".pdf-toc a{display:flex;gap:8px;color:#1f6fd1;text-decoration:none;font-weight:600}.pdf-toc a i{flex:1;border-bottom:1px dotted #b8c6d2;transform:translateY(-4px)}.pdf-note{margin:14px 0 0;font-size:12px;color:#7e909c}"+
