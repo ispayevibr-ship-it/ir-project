@@ -2349,6 +2349,8 @@ html body #app .ir-supply-chart .supply-metrics b{font-family:inherit!important;
 html body #app .ir-supply-chart .supply-metrics small{font-size:11px!important;font-weight:500!important;color:#82919c!important;text-transform:none!important}
 html body #app .ir-supply-chart .supply-metrics span{font-weight:500!important}
 html body #app .ir-supply-chart .supply-metrics .negative b{color:#d64545!important}
+/* последний отчёт обведён синей рамкой целиком (инженер 03.12.2026 «весь блок сделай обводку другим цветом») */
+html body #app .oor2-list>article.oor2-report:first-child{border:2px solid #1f6fd1!important;border-radius:14px!important;background:#f5f9ff!important;padding:8px!important;margin:4px 0 8px!important;box-shadow:0 4px 14px rgba(31,111,209,.10)!important}
 
 
 /* #44: src/workers-page.css */
