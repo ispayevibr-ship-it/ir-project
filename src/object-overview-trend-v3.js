@@ -55,7 +55,7 @@
   if(current)current.replaceWith(node);else if(summary)summary.replaceWith(node);else host.querySelector(".schedule-control-list")?.before(node);
   node.querySelector("[data-trend-work]")?.addEventListener("change",e=>{selected.set(String(oid),e.target.value);renderInto(oid,host)});
  }
- async function apply(){const oid=objectId();if(!oid)return;const host=document.querySelector(".object-overview-schedule");if(!host||host.classList.contains("ovd-sched"))return;await renderInto(oid,host)}
+ async function apply(){const oid=objectId();if(!oid)return;const host=document.querySelector(".object-overview-schedule");if(!host)return;await renderInto(oid,host)}
  window.addEventListener("hashchange",()=>setTimeout(apply,80));
  setTimeout(apply,120);
 })();

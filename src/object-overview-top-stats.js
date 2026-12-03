@@ -63,16 +63,22 @@
    if(!w.ok)throw new Error("weather_failed");const j=await w.json(),wc=weatherCodes[j.current?.weather_code]||["Погода","☀"],out={cachedAt:Date.now(),place:loc.name||"",temp:Math.round(num(j.current?.temperature_2m)),text:wc[0],icon:wc[1],wind:num(j.current?.wind_speed_10m).toFixed(1),precip:num(j.current?.precipitation).toFixed(1)};weatherCache.set(addr,out);return out;
   }catch{return{error:true}}
  }
- // Новое оформление сводки (инженер 03.12.2026, образец «2-svodka» вариант 2): одна полоса из четырёх показателей.
- const wsvg=b=>`<svg viewBox="0 0 24 24" aria-hidden="true">${b}</svg>`;
- const weatherIcons={sun:wsvg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),cloud:wsvg('<path d="M6 18h11a4 4 0 0 0 .4-8A6 6 0 0 0 6.2 9.1 4.5 4.5 0 0 0 6 18z"/>'),rain:wsvg('<path d="M6 15h11a4 4 0 0 0 .4-8A6 6 0 0 0 6.2 6.1 4.5 4.5 0 0 0 6 15zM8 18l-1 3M13 18l-1 3M18 18l-1 3"/>'),snow:wsvg('<path d="M6 14h11a4 4 0 0 0 .4-8A6 6 0 0 0 6.2 5.1 4.5 4.5 0 0 0 6 14z"/><path d="M8 18h.01M12 20h.01M16 18h.01M10 22h.01M14 22h.01"/>'),storm:wsvg('<path d="M6 15h11a4 4 0 0 0 .4-8A6 6 0 0 0 6.2 6.1 4.5 4.5 0 0 0 6 15z"/><path d="m12 15-2 4h4l-2 4"/>'),fog:wsvg('<path d="M4 10h16M3 14h18M6 18h12M7 6h10"/>')};
- const checkIcon=wsvg('<path d="m5 12 4.5 4.5L19 7"/>');
  function weatherHtml(w,address){
-  if(!w)return`<section class="oos-card oos-weather ovd-cell"><div class="oos-icon weather">${weatherIcons.cloud}</div><div class="oos-copy oos-weather-loading"><span>Погода</span><b class="oos-value">…</b></div></section>`;
-  if(w.error)return`<section class="oos-card oos-weather ovd-cell"><div class="oos-icon weather">${weatherIcons.cloud}</div><div class="oos-copy"><span>Погода</span><b class="oos-value">—</b><small>${esc(address?"Нет данных по адресу":"Адрес не указан")}</small></div></section>`;
+  if(!w)return`<section class="oos-card oos-weather oos-weather-cloud"><div class="oos-weather-loading"><span>Погода сегодня</span><b>Загрузка…</b><small>${esc(address||"Адрес объекта не указан")}</small></div></section>`;
+  if(w.error)return`<section class="oos-card oos-weather oos-weather-cloud"><div class="oos-weather-loading"><span>Погода сегодня</span><b>Нет данных</b><small>Не удалось получить погоду по адресу объекта</small></div></section>`;
   const kind=/ясно/i.test(w.text)?"sun":/гроз/i.test(w.text)?"storm":/снег/i.test(w.text)?"snow":/дожд|ливень|морось/i.test(w.text)?"rain":/туман/i.test(w.text)?"fog":/облач|пасмур/i.test(w.text)?"cloud":"sun";
   const wind=Number(w.wind)||0,windTone=wind>=15?" danger":wind>=10?" warn":"";
-  return`<section class="oos-card oos-weather ovd-cell oos-weather-${kind}"><div class="oos-icon weather ${kind}">${weatherIcons[kind]}</div><div class="oos-copy"><span>${esc(w.text)} · <em class="ovd-wind${windTone}">ветер ${esc(String(w.wind).replace(".",","))} м/с</em></span><b class="oos-value">${w.temp>0?"+":""}${w.temp}°</b></div></section>`;
+  return`<section class="oos-card oos-weather oos-weather-${kind}">
+   <span class="oos-weather-orb orb-one"></span><span class="oos-weather-orb orb-two"></span>
+   <div class="oos-weather-main">
+    <div class="oos-weather-title"><span>Погода сегодня</span><small>${esc(w.place||"")}</small></div>
+    <div class="oos-weather-current"><div class="oos-weather-icon"><i>${w.icon}</i></div><div class="oos-weather-temp"><b>${w.temp>0?"+":""}${w.temp}°</b><span>${esc(w.text)}</span></div></div>
+   </div>
+   <div class="oos-weather-meta">
+    <span class="oos-weather-chip${windTone}"><small>Ветер</small><b>${esc(w.wind)} м/с</b></span>
+    <span class="oos-weather-chip"><small>Осадки</small><b>${esc(w.precip)} мм</b></span>
+   </div>
+  </section>`;
  }
  async function renderOnce(){
   const oid=objectId();if(!oid)return true;
@@ -81,7 +87,7 @@
   const root=irProject.data.forObject(oid),[workTypes,marks,reports,object]=await Promise.all([root.section("work-types").list().catch(()=>[]),root.section("marks").list().catch(()=>[]),root.section("reports").list().catch(()=>[]),irProject.data.objects.get(oid).catch(()=>null)]);
   if(objectId()!==String(oid))return true;
   const pct=completion(workTypes,marks,reports),avg=averages(reports),wrap=document.createElement("div");wrap.className="object-overview-top-stats";
-  const address=object?.address||"";wrap.classList.add("ovd-strip");wrap.innerHTML=`<section class="oos-card oos-progress ovd-cell"><div class="oos-icon progress">${checkIcon}</div><div class="oos-copy"><span>Выполнено</span><div class="ovd-pct"><b class="oos-value">${pct} %</b><i class="ovd-bar"><em style="width:${clamp(pct,0,100)}%"></em></i></div></div></section><section class="oos-card ovd-cell"><div class="oos-icon people">${peopleIcon}</div><div class="oos-copy"><span>Люди в среднем</span><b class="oos-value">${avg.people}<em>чел.</em></b><small>Работники: ${avg.workers} · Ответственные: ${avg.responsible}</small></div></section><section class="oos-card ovd-cell"><div class="oos-icon equipment">${equipmentIcon}</div><div class="oos-copy"><span>Техника в среднем</span><b class="oos-value">${avg.equipment}<em>ед.</em></b><small>По ${avg.days} ${avg.days===1?"отчёту":"отчётам"}</small></div></section>${weatherHtml(null,address)}`;
+  const address=object?.address||"";wrap.innerHTML=`<section class="oos-card oos-progress"><div class="oos-copy"><span>Общий показатель</span><b>Выполнение по всем работам</b><small>Средняя готовность по видам работ</small></div>${ring(pct)}</section><section class="oos-card"><div class="oos-icon people">${peopleIcon}</div><div class="oos-copy"><span>Среднее количество людей</span><b class="oos-value">${avg.people} чел.</b><small>Работники: ${avg.workers} · Ответственные: ${avg.responsible}</small></div></section><section class="oos-card"><div class="oos-icon equipment">${equipmentIcon}</div><div class="oos-copy"><span>Среднее количество техники</span><b class="oos-value">${avg.equipment} ед.</b><small>Среднее по ${avg.days} ${avg.days===1?"отчёту":"отчётам"}</small></div></section>${weatherHtml(null,address)}`;
   dashboard.insertAdjacentElement("beforebegin",wrap);
   const weather=await loadWeather(address);if(objectId()===String(oid)&&wrap.isConnected){const card=wrap.querySelector(".oos-weather");if(card)card.outerHTML=weatherHtml(weather,address)}
   return true;

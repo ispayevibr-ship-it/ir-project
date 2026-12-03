@@ -96,3 +96,17 @@
 .arch-facts dd{margin:0;color:#17364d;font-size:12.5px;font-weight:600;line-height:1.35;overflow-wrap:anywhere}
 .arch-edit-note{padding:10px 0 0}
 body.ir-archive-object.ir-object-topnav #app{padding-top:12px}
+/* «Плитки / Список» на главной (инженер 03.12.2026) */
+.objects-section .section-head{gap:12px}
+.objects-view{display:inline-flex;background:#eef1f5;border-radius:9px;padding:3px;margin-left:auto;margin-right:10px}
+.objects-view button{height:30px;padding:0 14px;border:0;border-radius:7px;background:transparent;color:#475569;font-weight:600;font-size:12px;cursor:pointer;box-shadow:none}
+.objects-view button.on{background:#fff;color:#0f1f33;box-shadow:0 1px 3px rgba(15,31,51,.15)}
+.objects-list{display:none;background:#fff;border:1px solid #e3e8ef;border-radius:12px;overflow:hidden}
+.objects-section.view-list .objects{display:none!important}.objects-section.view-list .objects-list{display:block}
+.objects-list-head,.object-row{display:grid;grid-template-columns:minmax(220px,2fr) minmax(180px,2fr) minmax(150px,1.4fr) 130px;gap:16px;align-items:center;padding:11px 18px}
+.objects-list-head{background:#fafbfc;border-bottom:1px solid #e9edf2;font-size:11.5px;font-weight:600;color:#64748b}
+.object-row{border-bottom:1px solid #eef1f5;cursor:pointer;font-size:13px;color:#334155}.object-row:last-child{border-bottom:0}.object-row:hover{background:#f6f9fd}
+.object-row b{color:#0f1f33}.object-row>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.object-row .status{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600}.object-row .status i{width:8px;height:8px;border-radius:50%;background:currentColor}
+.object-row .status.active{color:#1f9d55}.object-row .status.prep{color:#b7791f}.object-row .status.done{color:#64748b}
+.object-row[hidden]{display:none!important}
