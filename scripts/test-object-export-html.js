@@ -228,7 +228,7 @@ assert(source.includes(".ir-export-work-tabs{box-sizing:border-box!important;dis
 
 const extraSource=fs.readFileSync("src/object-export-extras.js","utf8");
 new vm.Script(extraSource,{filename:"object-export-extras.js"});
-assert(html.includes('object-export-extras.js?v=199500'),"standalone asset renderer loaded");
+assert(html.includes('object-export-extras.js?v=1204481'),"standalone asset renderer loaded");
 const extraCtx={window:{},console};
 vm.runInNewContext(extraSource,extraCtx);
 const extras=extraCtx.window.irObjectExportExtras;
@@ -265,6 +265,11 @@ const gallery=extras.recentPhotos([
 assert((gallery.match(/class="ir-export-gallery-tile"/g)||[]).length===2,"only available inlined photos exported");
 assert(gallery.includes('href="#ir-export-lightbox-0"'),"lightbox opens without JavaScript");
 assert(gallery.includes('data:image/png;base64,QQ=='),"embedded gallery images work offline");
+// фото, загруженные кнопкой «Загрузить фото» (раздел «photos», record_type «upload»), — в галерее по дате съёмки
+imgMap.set("u.jpg","data:image/jpeg;base64,VQ==");
+const gallery2=extras.recentPhotos([{id:1,data:{date:"2026-10-10",photos:["a.png"]}}],imgMap,[{id:7,record_type:"cover",data:{file_path:"b.png"}},{id:8,record_type:"upload",data:{file_path:"u.jpg",taken:"2026-10-12"}}]);
+assert.equal((gallery2.match(/class="ir-export-gallery-tile"/g)||[]).length,2,"uploaded photo exported, cover not");
+assert(gallery2.indexOf("VQ==")<gallery2.indexOf("QQ==")&&gallery2.includes("12.10.2026"),"uploaded photo goes first by its date");
 const grid=[{id:1,record_type:"scheme_grid",data:{axes_x:["1","2"],axes_y:["А","Б"],span_x_mm:10000,span_y_mm:5000}},
  {id:2,record_type:"scheme_column",data:{mark:"К1",axis_x:"1",axis_y:"А",z0_mm:0,z1_mm:8400,geometry_type:"column",status:"mounted"}},
  {id:3,record_type:"scheme_column",data:{mark:"Б1",axis_x:"1",axis_y:"А",absolute_x2_mm:10000,absolute_y2_mm:0,z0_mm:8400,z1_mm:8400,geometry_type:"beam"}}];

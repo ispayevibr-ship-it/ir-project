@@ -290,6 +290,10 @@ handle("ai-montage:journal-add",(_e,{objectId,elementId,comment,objectName,actio
  handle("ai-settings:image-open",(_e,{file}={})=>objectImages.preview(String(file||"")));
  handle("ai-settings:image-crop",(_e,v={})=>objectImages.crop(v));
  handle("ai-settings:image-forget",(_e,{file}={})=>objectImages.remove(String(file||"")));
+ // Фото объекта, загруженные отдельно от отчётов: выбор сразу нескольких файлов и запись (src/object-photos-store.js).
+ const objectPhotos=require("./object-photos-store").createObjectPhotos({getUserDataPath});
+ handle("ai-settings:photos-pick",e=>objectPhotos.pick(dialog,require("electron").BrowserWindow.fromWebContents(e.sender)||getWindow()));
+ handle("ai-settings:photos-save",(_e,v={})=>objectPhotos.save(v||{}));
  // Исходящие письма: вход в почту (Настройки → «Почта», src/mail-smtp.js), выгрузка письма в Word / PDF и отправка.
  // Каналы ai-settings:mail-* и ai-documents:letter-* — их пропускает установленный preload.
  const mail=require("./mail-smtp").createMail({getUserDataPath,safeStorage});

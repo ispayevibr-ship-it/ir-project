@@ -38,8 +38,11 @@
   const more=cards.length>3?'<details class="ir-export-invoice-more"><summary><span class="ir-export-invoice-more-open">Показать ещё (всего '+cards.length+' накладных)</span><span class="ir-export-invoice-more-close">Свернуть до 3 накладных</span></summary><div class="ir-export-invoice-more-rows">'+cards.slice(3).join("")+'</div></details>':"";
   return'<div class="ir-export-invoice-list">'+cards.slice(0,3).join("")+more+'</div>'
  }
- function recentPhotos(reports,images){
-  const ordered=[...arr(reports)].sort((a,b)=>String(b.data?.date||b.data?.report_date||"").localeCompare(String(a.data?.date||a.data?.report_date||""))||num(b.id)-num(a.id)),selected=[];
+ function recentPhotos(reports,images,photoRows){
+  // загруженные кнопкой «Загрузить фото» (раздел «photos», record_type «upload») — как отчёт на дату съёмки
+  const uploads=new Map();
+  for(const r of arr(photoRows))if(r&&r.record_type==="upload"&&r.data?.file_path){const day=String(r.data.taken||r.created_at||"").slice(0,10);if(!uploads.has(day))uploads.set(day,{id:0,data:{date:day,photos:[]}});uploads.get(day).data.photos.push(r.data.file_path)}
+  const ordered=[...arr(reports),...uploads.values()].sort((a,b)=>String(b.data?.date||b.data?.report_date||"").localeCompare(String(a.data?.date||a.data?.report_date||""))||num(b.id)-num(a.id)),selected=[];
   for(const row of ordered){
    const d=row.data||{},list=arr(d.photos).length?d.photos:arr(d.reportPhotos);
    for(const p of list){

@@ -457,6 +457,8 @@
    // the photos of the daily reports, the newest first
    const byDate=reports.map(r=>r.data||{}).sort((a,b)=>String(b.date||b.report_date||"").localeCompare(String(a.date||a.report_date||"")));
    for(const d of byDate)for(const p of sarr(d.photos))if(p)gallery.push(String(p))
+   // и загруженные отдельно на странице «Фотографии объекта» (record_type «upload», 03.12.2026), новые первыми
+   for(const r of photos.filter(x=>x.record_type==="upload"&&x.data?.file_path).sort((a,b)=>String(b.data?.taken||"").localeCompare(String(a.data?.taken||""))||Number(b.id)-Number(a.id)))gallery.push(String(r.data.file_path))
   }
   return{rid:Number(o.id),name:o.name||"",customer:o.customer||"",general_contractor:o.general_contractor||"",address:o.address||"",
    summary:String(meta.find(r=>r.record_type==="object_summary")?.data?.value||""),status:o.status||"",years,works,cover:cover||banner,photos:[...new Set(gallery.filter(f=>f&&f!==cover&&f!==banner))],skip:[cover,banner].filter(Boolean),hero:heroOf(meta),hero_texts:heroTextsOf(meta),cover_full:coverFull,banner,booklet:meta.find(r=>r.record_type===BOOKLET)?.data||null,sort}
