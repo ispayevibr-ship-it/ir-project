@@ -2,7 +2,7 @@
 /* Self-contained read-only HTML object archive. Source DB is never changed. */
 (()=>{
  const workLabel=(v,context="base")=>window.irWorkNames?.format?.(v,context)||String(v??"");
- const labels={overview:"Обзор объекта",reports:"Ежедневные отчёты","extra-works":"Дополнительные работы","work-types":"Виды работ",marks:"Ведомость марок",deliveries:"Поставки",schedule:"График работ",photos:"Фотографии объекта",scheme:"Монтажная схема","acted-days":"Актированные дни",penalties:"Штрафы",finance:"Финансы",fasteners:"Ведомость метизов","executive-docs":"Исполнительная документация",letters:"Исходящие письма",trash:"Корзина","ai-recognition":"ИИ-распознавание"};
+ const labels={overview:"Обзор объекта",reports:"Ежедневные отчёты","extra-works":"Дополнительные работы","work-types":"Виды работ",marks:"Ведомость марок",deliveries:"Поставки",schedule:"График работ",photos:"Фотографии объекта",scheme:"Монтажная схема","acted-days":"Актированные дни",penalties:"Штрафы",finance:"Финансы",fasteners:"Ведомость метизов","executive-docs":"Исполнительная документация",letters:"Исходящие письма",workers:"Работники",trash:"Корзина","ai-recognition":"ИИ-распознавание"};
  // Russian counting words: 1 запись, 2 записи, 5 записей.
  const plural=(n,one,few,many)=>{const a=Math.abs(Math.round(Number(n)||0)),t=a%100,u=a%10;return t>10&&t<20?many:u===1?one:u>=2&&u<=4?few:many};
  const countText=(n,one,few,many)=>n+" "+plural(n,one,few,many);
@@ -532,7 +532,22 @@
  // ---- Letters, executive documents and fasteners as their pages show them, not as raw records (the engineer,
  // 06.11.2026: «название на анг, блоки внутри, сами письма и тд оформи как положенно»).
  const own=(rows,type)=>rows.filter(r=>r.record_type===type);
+ // «Работники» в выгрузке (инженер 03.12.2026 «где раздел работники в выгрузке?»): работники общего списка компании,
+ // добавленные в этот объект (src/workers-page.js: irCompanyData "workers", поле objects), с должностью и удостоверениями.
+ async function objectWorkers(id){try{const v=await window.irCompanyData?.get("workers",true);return array(v?.list).filter(w=>array(w?.objects).map(String).includes(String(id))).sort((a,b)=>String(a.name||"").localeCompare(String(b.name||""),"ru"))}catch{return[]}}
+ function renderWorkers(list){
+  if(!list.length)return'<div class="ir-export-empty-card">Работников нет</div>';
+  const today=new Date().toISOString().slice(0,10),left=u=>/^\d{4}-\d{2}-\d{2}$/.test(String(u||""))?Math.round((Date.parse(u)-Date.parse(today))/864e5):Infinity;
+  const st=c=>{const d=left(c.until);return d<0?["bad","просрочено"]:d<=30?["soon","истекает"]:["ok","действует"]};
+  return'<div class="ir-export-records ir-export-workers">'+list.map((w,i)=>{
+   const certs=array(w.certs);
+   const worst=certs.some(c=>st(c)[0]==="bad")?'<small class="ir-export-wk-bad">Есть просроченные</small>':certs.some(c=>st(c)[0]==="soon")?'<small class="ir-export-wk-soon">Скоро истекает</small>':"";
+   return'<article class="ir-export-record"><details><summary><span class="ir-export-row-no">'+(i+1)+'</span><span class="ir-export-row-title">'+esc(w.name||"—")+(w.position?'<em class="ir-export-letter-subject">'+esc(w.position)+'</em>':"")+'</span><span class="ir-export-row-meta"><small>'+esc(countText(certs.length,"удостоверение","удостоверения","удостоверений"))+'</small>'+worst+'</span></summary>'+
+    '<div class="ir-export-details">'+(certs.length?'<table class="ir-export-wk-table"><thead><tr><th>Удостоверение</th><th>Номер</th><th>Выдано</th><th>Действует до</th><th></th></tr></thead><tbody>'+certs.map(c=>{const[k,t]=st(c);return'<tr><td>'+esc(c.kind||"—")+'</td><td>'+esc(c.number||"—")+'</td><td>'+esc(c.issued?exportDate(c.issued):"—")+'</td><td>'+esc(c.until?exportDate(c.until):"—")+'</td><td><span class="ir-export-wk-'+k+'">'+t+'</span></td></tr>'}).join("")+'</tbody></table>':'<span class="ir-export-empty">Удостоверения не внесены</span>')+'</div></details></article>'
+  }).join("")+'</div>'
+ }
  function sectionCount(key,rows,support){
+  if(key==="workers")return countText(rows.length,"человек","человека","человек");
   if(key==="letters")return countText(own(rows,"letter").length,"письмо","письма","писем");
   if(key==="fasteners"&&support?.fastenersAcc?.rows?.length)return countText(support.fastenersAcc.rows.length,"позиция","позиции","позиций");
   if(key==="fasteners")return countText((own(rows,"fastener").length?own(rows,"fastener"):rows.filter(r=>r.record_type!=="settings")).length,"позиция","позиции","позиций");
@@ -743,7 +758,7 @@
   EXP_CODE2=new Map((support.workTypes||[]).map(r=>[String(r.id),String(r.data?.project_code_2||"").trim()]));const body=key==="reports"?renderDailyReports(rows,images,support.markNames):key==="work-types"?renderExportWorkTypes(rows,support.marks||[],support.reports||[]):key==="marks"?renderMarkSection(rows,support.workTypes||[],support.reports||[],images):
    key==="deliveries"?extras.deliveries(rows,support.workTypes||[]):key==="photos"?extras.recentPhotos(support.reports||[],images,rows):
    key==="scheme"?extras.schemeHtml(extras.schemeData(rows,support.schemeDetails||[])):["schedule","acted-days","penalties"].includes(key)?"":
-   key==="letters"?renderLetters(rows):key==="executive-docs"?renderExecDocs(rows,support.workTypes||[],support.reports||[]):key==="fasteners"?renderFasteners(rows,support.fastenersAcc):renderRows(rows,key,images);
+   key==="letters"?renderLetters(rows):key==="workers"?renderWorkers(rows):key==="executive-docs"?renderExecDocs(rows,support.workTypes||[],support.reports||[]):key==="fasteners"?renderFasteners(rows,support.fastenersAcc):renderRows(rows,key,images);
   if(["schedule","acted-days","penalties"].includes(key))return'<div class="ir-export-group" id="section-'+esc(key)+'"><section class="ir-export-section ir-export-visual-section"><header class="ir-export-section-head"><h2>'+esc(labels[key]||key)+'</h2></header>'+(preview?'<div class="ir-export-preview">'+preview+'</div>':'<div class="ir-export-empty-card">Нет данных для анализа</div>')+(key==="schedule"?(support.trendHtml||""):"")+'</section></div>';
   if(key==="work-types")return'<div class="ir-export-group" id="section-work-types"><section class="ir-export-section ir-export-worktypes-section"><header class="ir-export-section-head"><h2>Виды работ</h2><span class="ir-export-count">'+esc(countText(rows.length,"вид","вида","видов"))+'</span></header>'+body+'</section></div>';
   if(key==="marks")return'<div class="ir-export-group" id="section-marks"><section class="ir-export-section ir-export-marks-section">'+body+'</section></div>';
@@ -1227,7 +1242,7 @@
    const nav=document.querySelector(".ir-object-sidebar-fixed .ir-object-nav");
    const visibleKeys=nav?[...nav.querySelectorAll("button[data-key]")].filter(b=>!b.disabled&&b.dataset.key!=="overview").map(b=>b.dataset.key):[];
    // (the trash is never in the report — not offered, not shown: the engineer, 06.11.2026 «корзина не выводится никогда»)
-   const availableKeys=[...new Set(visibleKeys.length?visibleKeys:sections.filter(s=>s.enabled).map(s=>s.section_key))].filter(key=>key!=="trash"&&key!=="workers"&&key!=="finance")// «Работники» — общий список компании, не данные объекта: в выгрузку не идёт (инженер 03.12.2026: пустой раздел «workers»)
+   const availableKeys=[...new Set(visibleKeys.length?visibleKeys:sections.filter(s=>s.enabled).map(s=>s.section_key))].filter(key=>key!=="trash"&&key!=="finance")// «Работники» — общий список компании, не данные объекта: в выгрузку не идёт (инженер 03.12.2026: пустой раздел «workers»)
    
     // («Финансы» — только у кого есть право по роли: без него раздела нет в выгрузке, 02.12.2026)
     .filter(key=>key!=="finance"||!window.irAccess?.canView||window.irAccess.canView("finance"));
@@ -1235,6 +1250,7 @@
   // «блоки в которых нет данных не выгружаются в html и pdf, а также в меню»)
   const probe=irProject.data.forObject(id,"export"),len=async k=>{try{return array(await probe.section(k).list()).length}catch{return 0}};
   const filled=await Promise.all(availableKeys.map(async key=>{
+   if(key==="workers")return(await objectWorkers(id)).length>0;
    if(key==="scheme")return(await len("marks"))>0;
    if(key==="executive-docs")return(await len("executive-docs"))>0||(await len("work-types"))>0;
    if(key==="fasteners"){try{const fd=await window.irFasteners?.load(id);return!!fd&&array(window.irFasteners.account(fd)?.rows).length>0}catch{return false}}
@@ -1253,6 +1269,7 @@
     catch(error){console.warn("Object HTML: failed to load section",key,error);return[key,[]]}
    }));
    const rows=Object.fromEntries(batches);
+   if(keys.includes("workers"))rows.workers=await objectWorkers(id);
    // финансы в базе зашифрованы (src/finance-page.js, irFinanceCrypto): в отчёт — расшифрованные, без ключа — ничего
    if(rows.finance)rows.finance=window.irFinanceCrypto?await window.irFinanceCrypto.open(rows.finance).catch(()=>[]):[];
    const needsWork=["reports","marks","scheme","work-types","schedule","executive-docs","deliveries"].some(k=>keys.includes(k));
@@ -1929,6 +1946,8 @@
     "html body.ir-object-overview #app .ir-export-theme{position:static;flex:none;align-self:center;display:grid!important;visibility:visible!important;place-items:center;width:38px;height:38px;margin:0 6px 0 8px;padding:0;border:1px solid #d3dfe8;border-radius:10px;background:#fff;color:#24435c;cursor:pointer;box-shadow:none}",
     ".ir-export-theme svg{width:20px;height:20px}.ir-export-theme:focus-visible{outline:2px solid #2b7cc0;outline-offset:2px}",
     "html.ir-dark,html.ir-dark body{background:#111417!important}",
+    // шапка выгрузки «Две половины» (инженер 03.12.2026: слева синий блок с названием, справа адрес и период; в тёмном режиме — тёмный вариант)
+    "html body.ir-object-overview #app #overview{display:grid!important;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)!important;padding:0!important;background:#fff!important;background-image:none!important;border:1px solid #dbe5ee!important;overflow:hidden!important;min-height:0!important}html body.ir-object-overview #app #overview::before,html body.ir-object-overview #app #overview::after{display:none!important}html body.ir-object-overview #app #overview .ir-export-banner-copy{display:contents!important}html body.ir-object-overview #app #overview h1{margin:0!important;padding:34px 30px!important;background:#123a63!important;color:#fff!important;display:flex!important;align-items:center!important;font-size:27px!important;line-height:1.25!important}html body.ir-object-overview #app #overview .ir-export-hero-facts{flex-direction:column!important;justify-content:center!important;gap:14px!important;padding:22px 26px!important;margin:0!important;background:#f4f8fc!important}html body.ir-object-overview #app #overview .ir-export-hero-fact,html body.ir-object-overview #app #overview .ir-export-hero-fact:first-child{border:0!important;padding:0!important;max-width:none!important}html body.ir-object-overview #app #overview .ir-export-hero-fact-icon{color:#1f6fd1!important}html body.ir-object-overview #app #overview .ir-export-hero-fact-copy span{color:#7e909c!important}html body.ir-object-overview #app #overview .ir-export-hero-fact-copy b{color:#17364d!important}html body.ir-object-overview #app #overview *{text-shadow:none!important}html body.ir-object-overview #app #overview{height:auto!important;min-height:150px!important;max-height:none!important}html.ir-dark body.ir-object-overview #app #overview{background:#161b21!important;border-color:#26313b!important}html.ir-dark body.ir-object-overview #app #overview h1{background:#0d2a47!important;color:#f1f5f9!important}html.ir-dark body.ir-object-overview #app #overview .ir-export-hero-facts{background:#161b21!important}html.ir-dark body.ir-object-overview #app #overview .ir-export-hero-fact-icon{color:#6fb1ff!important}html.ir-dark body.ir-object-overview #app #overview .ir-export-hero-fact-copy span{color:#8fa3b5!important}html.ir-dark body.ir-object-overview #app #overview .ir-export-hero-fact-copy b{color:#e3e9ef!important}@media(max-width:650px){html body.ir-object-overview #app #overview{grid-template-columns:minmax(0,1fr)!important}html body.ir-object-overview #app #overview h1{padding:20px 16px!important;font-size:21px!important}html body.ir-object-overview #app #overview .ir-export-hero-facts{padding:16px!important}}@media print{html body.ir-object-overview #app #overview h1{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}}",
     "html.ir-dark{color-scheme:dark}html.ir-dark #app img{opacity:.92}",
     "html.ir-dark body.ir-object-overview #app .ir-export-theme{background:#22282f;border-color:#3a434d;color:#e7edf3}",
     "@media(max-width:650px){html body.ir-object-overview #app .ir-export-theme{width:34px;height:34px}}",
@@ -1947,6 +1966,7 @@
     ".ir-export-table td:first-child{color:#8aa0b4;width:34px}.ir-export-ok{color:#13895a;font-weight:700}.ir-export-warn{color:#c0612b;font-weight:700}",
     ".ir-export-exd{display:grid;gap:16px}.ir-export-exd-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.ir-export-exd-stats>div{border:1px solid #e3ebf1;border-radius:10px;background:#fbfdff;padding:10px 14px}",
     ".ir-export-exd-stats small{display:block;color:#7a8fa3;font-size:12px}.ir-export-exd-stats b{font-size:20px;color:#1f3d55}.ir-export-exd-block h3{margin:0 0 8px;font-size:15px;color:#1f3d55}.ir-export-exd-block h3 small{color:#7a8fa3;font-weight:600;font-size:12px;margin-left:6px}",
+    ".ir-export-wk-table{width:100%;border-collapse:collapse;font-size:12.5px}.ir-export-wk-table th{text-align:left;font-size:11px;font-weight:600;color:#7e909c;padding:6px 8px;border-bottom:1px solid #e3eaf0}.ir-export-wk-table td{padding:7px 8px;border-bottom:1px solid #eef2f6;color:#17364d}.ir-export-wk-ok{color:#13895a;font-weight:600}.ir-export-wk-soon,small.ir-export-wk-soon{color:#c27a0e!important;font-weight:600}.ir-export-wk-bad,small.ir-export-wk-bad{color:#d64545!important;font-weight:600}"+
     ".ir-export-letter-subject{display:block;font-style:normal;font-weight:500;color:#5b7389;font-size:12.5px;margin-top:2px}.ir-export-letter-sent{color:#13895a!important}.ir-export-letter-draft{color:#c0612b!important}",
     ".ir-export-letter-text{margin:10px 0;padding:16px 18px;border:1px solid #e3ebf1;border-radius:10px;background:#fff;font:14px/1.6 'Times New Roman',Georgia,serif;color:#1d2b38;overflow-wrap:anywhere}.ir-export-letter-text p{margin:0 0 8px}.ir-export-letter-text table{border-collapse:collapse}.ir-export-letter-text td,.ir-export-letter-text th{border:1px solid #c9d5df;padding:4px 8px}",
     // (a phone: the wide table of the acts scrolls inside its frame — as a grid item it widened the whole page, and the page
