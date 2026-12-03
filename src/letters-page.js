@@ -23,7 +23,13 @@
   ["insertOrderedList","Нумерованный список",icon('<path d="M10 6h10M10 12h10M10 18h10M4 4v4M3 18h3l-3 2h3"/>')],null,
   ["justifyLeft","По левому краю",icon('<path d="M4 6h16M4 10h10M4 14h16M4 18h10"/>')],["justifyCenter","По центру",icon('<path d="M4 6h16M7 10h10M4 14h16M7 18h10"/>')],
   ["justifyRight","По правому краю",icon('<path d="M4 6h16M10 10h10M4 14h16M10 18h10"/>')],["justifyFull","По ширине",icon('<path d="M4 6h16M4 10h16M4 14h16M4 18h16"/>')],null,
+  ["insertTable","Вставить таблицу",icon('<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 10h18M3 15h18M9 4v16M15 4v16"/>')],null,
   ["removeFormat","Убрать оформление",icon('<path d="M6 4h12M12 4l-4 16M4 20l16-16"/>')],["undo","Отменить (Ctrl+Z)",icon('<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>')],["redo","Вернуть (Ctrl+Y)",icon('<path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>')]];
+ // Таблица в письме (инженер 03.12.2026): строки и столбцы добавляются и удаляются у ячейки с курсором.
+ const TBL=[["row+","Добавить строку ниже","＋ строка"],["col+","Добавить столбец справа","＋ столбец"],["row-","Удалить строку","− строка"],["col-","Удалить столбец","− столбец"],["del","Удалить таблицу","Удалить таблицу"]];
+ // Под таблицей в конце письма — пустая строка, чтобы было куда писать дальше.
+ const editorHtml=h=>{const b=L.blocksFromHtml(h||"");return L.blocksHtml(b)+(b.length&&b[b.length-1].table?"<p><br></p>":"")};
+ const tableHtml=(r,c)=>`<table class="lt"><tbody>${Array.from({length:r},()=>`<tr>${Array.from({length:c},()=>"<td><br></td>").join("")}</tr>`).join("")}</tbody></table><p><br></p>`;
  // Бланк и почта программы (главный процесс); до перезапуска программы каналов ещё нет.
  let mailInfo=null;
  const loadMail=async()=>{try{mailInfo=await call("ai-settings:mail-info")}catch(e){mailInfo={error:errText(e),letterhead:{}}}return mailInfo};
@@ -40,12 +46,18 @@
   c.getContext("2d").drawImage(img,0,0,c.width,c.height);const blob=await new Promise(ok=>c.toBlob(ok,"image/png"));
   return{url,type:"image/png",data:new Uint8Array(await blob.arrayBuffer()),ratio:c.height/c.width}
  }
- // Номера писем всех объектов: следующий исходящий номер — общий для компании.
- async function allNumbers(){
-  const out=[];try{const objs=await irProject.data.objects.list();
-   for(const o of arr(objs)){const rows=await irProject.data.forObject(o.id).section("letters").list().catch(()=>[]);for(const r of rows)if(r.record_type!=="settings"&&r.data?.number)out.push({id:Number(r.id)||0,n:r.data.number})}}catch{}
-  return out.sort((a,b)=>b.id-a.id).map(x=>x.n)
+ // Письма и сохранённые адресаты всех объектов: исходящий номер — общий для компании и не повторяется
+ // (инженер 03.12.2026 «нумерация не должна повторяться, нельзя создавать с одним и тем же номером»).
+ async function allRecords(){
+  const out={letters:[],addressees:[]};try{const objs=await irProject.data.objects.list();
+   for(const o of arr(objs)){const rows=await irProject.data.forObject(o.id).section("letters").list().catch(()=>[]);
+    for(const r of rows){const t=r.record_type||"letter";
+     if(t==="letter"&&r.data?.number)out.letters.push({oid:String(o.id),id:Number(r.id)||0,n:String(r.data.number),object:o.name||""});
+     else if(t==="addressee"&&r.data?.to)out.addressees.push({oid:String(o.id),id:r.id,to:String(r.data.to),email:String(r.data.email||"")})}}}catch{}
+  out.letters.sort((a,b)=>b.id-a.id);return out
  }
+ const allNumbers=async()=>(await allRecords()).letters.map(x=>x.n);
+ const noKey=v=>String(v||"").toLowerCase().replace(/[\s№#\-‐-―−_]+/g,"");// «АТ-2», «ат 2», «№ АТ‑2» — один номер
  const letterOf=d=>({...d,blocks:L.blocksFromHtml(d.html||"")});
  const files=async(d,head)=>{const x=letterOf(d);return{name:L.fileName(d),html:L.toHtml(x,head),docx:L.toDocx(x,head)}};
 
@@ -127,8 +139,8 @@
    return`<div class="letters-page"><div class="marks-top"><button class="back" id="ltrToList">← К списку писем</button><div><h1>${esc(d.title||"Новое письмо")}</h1><p>${esc(d.object_name||object?.name||"")} · Исх. № ${esc(d.number||"б/н")}</p></div><span class="ltr-saved" data-saved>${dirty?"Не сохранено":"Сохранено"}</span></div>
    <div class="ltr-note ${noteKind}" data-note>${esc(note)}</div>
    <div class="ltr-edit"><div class="ltr-side">
-    <div class="ltr-card"><label class="ltr-lbl">Кому (адресат)<textarea data-f="to" rows="4" placeholder="Директору ТОО «…»&#10;Иванову И.И." ${ed}>${esc(d.to||"")}</textarea></label>
-    <div class="ltr-grid two">${f("number","Исх. №")}${f("date","Дата",{type:"date"})}${f("reply_number","На ваш №",{ph:"если ответ"})}${f("reply_date","от",{type:"date"})}</div>
+    <div class="ltr-card"><div class="ltr-to-head"><span>Кому (адресат)</span>${ed?"":'<button type="button" class="ltr-mini" id="ltrToPick" title="Выбрать из сохранённых адресатов">Сохранённые ▾</button><button type="button" class="ltr-mini" id="ltrToSave" title="Сохранить адресата и его почту, чтобы выбирать в следующих письмах">Сохранить</button>'}</div><label class="ltr-lbl"><textarea data-f="to" rows="4" aria-label="Кому (адресат)" placeholder="Директору ТОО «…»&#10;Иванову И.И." ${ed}>${esc(d.to||"")}</textarea></label>
+    <div class="ltr-grid two">${f("number","Исх. №",{cls:"ltr-no"})}${f("date","Дата",{type:"date"})}${f("reply_number","На ваш №",{ph:"если ответ"})}${f("reply_date","от",{type:"date"})}</div>
     <label class="ltr-lbl">Объект<textarea data-f="object_name" rows="2" ${ed}>${esc(d.object_name||"")}</textarea></label>${f("contract","Договор",{ph:"№ … от …",cls:"ltr-lbl"})}${ctrList()}
     ${f("email","Эл. почта получателя",{ph:"name@company.kz; можно несколько через ;",cls:"ltr-lbl"})}${f("cc","Копия",{ph:"необязательно",cls:"ltr-lbl"})}</div>
     <div class="ltr-card"><label class="ltr-lbl">Должность подписанта<textarea data-f="sign_position" rows="2" ${ed}>${esc(d.sign_position||"")}</textarea></label>${f("sign_name","ФИО подписанта",{cls:"ltr-lbl"})}
@@ -136,8 +148,8 @@
     ${sent.length?`<div class="ltr-card"><h3>Отправлено</h3>${sent.slice().reverse().map(s=>`<div class="ltr-sent"><b>${esc(when(s.at))}</b> ${esc(arr(s.to).join(", "))}${arr(s.cc).length?`<small>копия: ${esc(arr(s.cc).join(", "))}</small>`:""}<small>с ${esc(s.from||"")} · ${esc((s.format||"").toUpperCase())}</small></div>`).join("")}</div>`:""}
    </div><div class="ltr-main">
     <input class="ltr-title-input" data-f="title" placeholder="Заголовок письма (напр. «О поставке металлоконструкций»)" value="${esc(d.title||"")}" ${ed}>
-    ${ed?"":`<div class="ltr-toolbar">${TOOLS.map(t=>t?`<button type="button" data-cmd="${t[0]}" title="${esc(t[1])}">${t[2]}</button>`:'<i></i>').join("")}</div>`}
-    <div class="ltr-paper"><div class="ltr-editor" id="ltrEditor" contenteditable="${ed?"false":"true"}" spellcheck="true" data-ph="Текст письма…">${L.blocksHtml(L.blocksFromHtml(d.html||""))}</div></div>
+    ${ed?"":`<div class="ltr-toolbar">${TOOLS.map(t=>t?`<button type="button" data-cmd="${t[0]}" title="${esc(t[1])}">${t[2]}</button>`:'<i></i>').join("")}<span class="ltr-tbar" hidden>${TBL.map(t=>`<button type="button" data-t="${t[0]}" title="${esc(t[1])}">${t[2]}</button>`).join("")}</span></div>`}
+    <div class="ltr-paper"><div class="ltr-editor" id="ltrEditor" contenteditable="${ed?"false":"true"}" spellcheck="true" data-ph="Текст письма…">${editorHtml(d.html)}</div></div>
     <div class="ltr-actions"><button id="ltrPreview">Предпросмотр</button><button id="ltrDocx">Выгрузить в Word</button><button id="ltrPdf">Выгрузить в PDF</button><button id="ltrCopy" title="Новое письмо с тем же адресатом и текстом, со следующим номером">Копировать письмо</button><button class="primary" id="ltrSend">Отправить на почту</button><span class="grow"></span>${canEdit()?'<button class="danger" id="ltrDel">Удалить письмо</button>':""}</div>
    </div></div></div>`
   }
@@ -153,23 +165,93 @@
   function bindEditor(e){
    e.addEventListener("input",later);
    e.addEventListener("paste",ev=>{ev.preventDefault();const t=ev.clipboardData?.getData("text/plain")||"";document.execCommand("insertText",false,t)});
-   e.addEventListener("keydown",ev=>{if(ev.key==="Tab"){ev.preventDefault();document.execCommand(ev.shiftKey?"outdent":"indent")}});
+   const cellAt=()=>{const s=getSelection();let n=s.rangeCount?s.anchorNode:null;if(n&&n.nodeType!==1)n=n.parentNode;const c=n?.closest?.("td,th");return c&&e.contains(c)?c:null};
+   const caretIn=c=>{const r=document.createRange();r.selectNodeContents(c);r.collapse(true);const s=getSelection();s.removeAllRanges();s.addRange(r)};
+   const blank=row=>{const c=row.insertCell();c.innerHTML="<br>";return c};
+   e.addEventListener("keydown",ev=>{if(ev.key!=="Tab")return;ev.preventDefault();const c=cellAt();
+    if(c){const cells=[...c.closest("table").querySelectorAll("td,th")],k=cells.indexOf(c)+(ev.shiftKey?-1:1);
+     if(k>=0&&k<cells.length)caretIn(cells[k]);else if(k>=cells.length){const t=c.closest("table"),row=t.insertRow(-1);for(let i=0;i<t.rows[0].cells.length;i++)blank(row);caretIn(row.cells[0]);later()}return}
+    document.execCommand(ev.shiftKey?"outdent":"indent")});
+   const tbar=app.querySelector(".ltr-tbar");
+   const tableOp=op=>{const c=cellAt();if(!c)return;const t=c.closest("table"),tr=c.parentNode,i=c.cellIndex;
+    if(op==="row+"){const row=t.insertRow(tr.rowIndex+1);for(let k=0;k<tr.cells.length;k++)blank(row);caretIn(row.cells[Math.min(i,row.cells.length-1)])}
+    else if(op==="col+"){for(const row of t.rows){const x=row.insertCell(Math.min(i+1,row.cells.length));x.innerHTML="<br>"}caretIn(tr.cells[i+1])}
+    else if(op==="row-"){if(t.rows.length<=1)t.remove();else{const nx=t.rows[tr.rowIndex+1]||t.rows[tr.rowIndex-1];tr.remove();caretIn(nx.cells[Math.min(i,nx.cells.length-1)])}}
+    else if(op==="col-"){if(tr.cells.length<=1)t.remove();else{for(const row of [...t.rows])row.cells[i]?.remove();caretIn(tr.cells[Math.min(i,tr.cells.length-1)])}}
+    else if(op==="del"){if(!confirm("Удалить таблицу из письма?"))return;const p=document.createElement("p");p.innerHTML="<br>";t.replaceWith(p);caretIn(p)}
+    later();tools()};
+   app.querySelectorAll("[data-t]").forEach(b=>{b.onmousedown=ev=>ev.preventDefault();b.onclick=()=>tableOp(b.dataset.t)});
+   // Вставка таблицы: число строк и столбцов в маленьком окне у кнопки (prompt в программе не работает).
+   function tablePop(btn){
+    app.querySelector(".ltr-pop")?.remove();const s=getSelection(),saved=s.rangeCount&&e.contains(s.anchorNode)?s.getRangeAt(0).cloneRange():null;
+    const pop=document.createElement("div");pop.className="ltr-pop";
+    pop.innerHTML='<b>Таблица</b><label>Строк<input type="number" min="1" max="60" value="3" data-r></label><label>Столбцов<input type="number" min="1" max="12" value="3" data-c></label><div><button type="button" class="primary" data-ok>Вставить</button><button type="button" data-no>Отмена</button></div>';
+    btn.parentNode.appendChild(pop);pop.style.left=btn.offsetLeft+"px";pop.querySelector("[data-r]").select();
+    const shut=()=>{pop.remove();document.removeEventListener("mousedown",away,true)},away=ev=>{if(!pop.contains(ev.target)&&ev.target!==btn)shut()};
+    document.addEventListener("mousedown",away,true);
+    const ok=()=>{const r=Math.max(1,Math.min(60,parseInt(pop.querySelector("[data-r]").value)||3)),c=Math.max(1,Math.min(12,parseInt(pop.querySelector("[data-c]").value)||3));shut();
+     e.focus();const sel=getSelection();sel.removeAllRanges();if(saved)sel.addRange(saved);else{const g=document.createRange();g.selectNodeContents(e);g.collapse(false);sel.addRange(g)}
+     if(cellAt()){const t=cellAt().closest("table"),g=document.createRange();g.setStartAfter(t);g.collapse(true);sel.removeAllRanges();sel.addRange(g)}
+     document.execCommand("insertHTML",false,tableHtml(r,c));const fresh=[...e.querySelectorAll("table")].find(t=>!t.dataset.seen);e.querySelectorAll("table").forEach(t=>delete t.dataset.seen);if(fresh?.rows[0]?.cells[0])caretIn(fresh.rows[0].cells[0]);
+     later();tools()};
+    e.querySelectorAll("table").forEach(t=>t.dataset.seen="1");
+    pop.querySelector("[data-ok]").onclick=ok;pop.querySelector("[data-no]").onclick=shut;
+    pop.addEventListener("keydown",ev=>{if(ev.key==="Enter"){ev.preventDefault();ok()}else if(ev.key==="Escape")shut()})}
    try{document.execCommand("defaultParagraphSeparator",false,"p")}catch{}
-   app.querySelectorAll("[data-cmd]").forEach(b=>{b.onmousedown=ev=>ev.preventDefault();b.onclick=()=>{e.focus();document.execCommand(b.dataset.cmd,false,null);later();tools()}});
-   const tools=()=>app.querySelectorAll("[data-cmd]").forEach(b=>{let on=false;try{on=/^(bold|italic|underline|insert|justify)/.test(b.dataset.cmd)&&document.queryCommandState(b.dataset.cmd)}catch{}b.classList.toggle("on",on)});
+   app.querySelectorAll("[data-cmd]").forEach(b=>{b.onmousedown=ev=>ev.preventDefault();b.onclick=()=>{if(b.dataset.cmd==="insertTable")return tablePop(b);e.focus();document.execCommand(b.dataset.cmd,false,null);later();tools()}});
+   function tools(){app.querySelectorAll("[data-cmd]").forEach(b=>{let on=false;try{on=b.dataset.cmd!=="insertTable"&&/^(bold|italic|underline|insert|justify)/.test(b.dataset.cmd)&&document.queryCommandState(b.dataset.cmd)}catch{}b.classList.toggle("on",on)});if(tbar)tbar.hidden=!cellAt()}
    document.addEventListener("selectionchange",()=>{if(document.activeElement===e)tools()});
   }
   function paintEdit(){
    app.innerHTML=editHtml();
    document.getElementById("ltrToList").onclick=async()=>{if(dirty)await save();note="";await reload();paintList()};
    app.querySelectorAll("[data-f]").forEach(i=>i.addEventListener("input",()=>{later();if(i.dataset.f==="title"){const h=app.querySelector(".marks-top h1");if(h)h.textContent=i.value||"Новое письмо"}}));
-   const e=document.getElementById("ltrEditor");if(canEdit())bindEditor(e);
+   const e=document.getElementById("ltrEditor");if(canEdit()){bindEditor(e);bindTo();bindNumber()}
    document.getElementById("ltrPreview").onclick=()=>preview();
    document.getElementById("ltrDocx").onclick=()=>exportAs("docx");
    document.getElementById("ltrPdf").onclick=()=>exportAs("pdf");
    document.getElementById("ltrSend").onclick=()=>sendDialog();
    document.getElementById("ltrCopy").onclick=()=>copyLetter(cur);
    document.getElementById("ltrDel")?.addEventListener("click",async()=>{if(!confirm(`Удалить письмо «${cur.data?.title||cur.data?.number||""}»?`))return;clearTimeout(saveTimer);await api.remove(cur.id);dirty=false;await reload();paintList()});
+  }
+  // Номер письма не повторяется: тот же номер у другого письма любого объекта — предупреждение и следующий свободный.
+  const selfKey=r=>r.oid===String(oid)&&r.id===Number(cur.id);
+  async function dupOf(number){if(!String(number||"").trim())return null;const k=noKey(number);return(await allRecords()).letters.find(x=>!selfKey(x)&&noKey(x.n)===k)||null}
+  const freeNumber=async()=>L.nextNumber((await allRecords()).letters.filter(x=>!selfKey(x)).map(x=>x.n),mailInfo?.letterhead?.prefix||"");
+  const dupText=x=>`№ ${x.n} уже есть у другого письма${x.object&&x.oid!==String(oid)?" (объект «"+x.object+"»)":""}.`;
+  function bindNumber(){
+   const i=app.querySelector('[data-f="number"]');if(!i)return;
+   i.addEventListener("change",async()=>{const v=i.value.trim(),x=await dupOf(v);if(!x)return;
+    const n=await freeNumber();i.value=n;later();const h=app.querySelector(".marks-top p");if(h)h.textContent=(cur.data?.object_name||object?.name||"")+" · Исх. № "+n;
+    say(dupText(x)+" Номер письма не может повторяться — поставлен следующий свободный: "+n+".","err")});
+   // Письмо со старым повтором (до проверки или с другого компьютера) — сказать сразу.
+   dupOf(cur.data?.number).then(x=>{if(x&&routeOk()&&cur)say(dupText(x)+" Номер письма не может повторяться — исправьте номер (при выходе из поля повтор заменяется следующим свободным).","err")});
+  }
+  // Сохранённые адресаты (инженер 03.12.2026 «адресата дай возможность сохранять»): общие для всех объектов.
+  function bindTo(){
+   const to=app.querySelector('[data-f="to"]'),mail=app.querySelector('[data-f="email"]');
+   document.getElementById("ltrToSave")?.addEventListener("click",async()=>{
+    const v=to.value.trim();if(!v){say("Сначала впишите адресата.","err");return}
+    try{const list=(await allRecords()).addressees,same=list.find(a=>a.to.trim().toLowerCase()===v.toLowerCase()),data={to:v,email:mail?.value.trim()||""};
+     if(same)await irProject.data.forObject(same.oid).section("letters").update(same.id,{record_type:"addressee",title:v.split(/\n/)[0].slice(0,200),data});
+     else await api.create({record_type:"addressee",title:v.split(/\n/)[0].slice(0,200),data});
+     say(same?"Адресат обновлён в сохранённых.":"Адресат сохранён — выбирайте его кнопкой «Сохранённые ▾» в любом письме.","ok")}catch(e){say(errText(e),"err")}});
+   const pick=document.getElementById("ltrToPick");
+   pick?.addEventListener("click",async()=>{
+    if(app.querySelector(".ltr-pop.to")){app.querySelector(".ltr-pop.to").remove();return}
+    const list=(await allRecords()).addressees.sort((a,b)=>a.to.localeCompare(b.to,"ru")),pop=document.createElement("div");pop.className="ltr-pop to";
+    const paint=q=>{const k=q.trim().toLowerCase(),shown=list.filter(a=>!k||(a.to+" "+a.email).toLowerCase().includes(k));
+     pop.querySelector("[data-list]").innerHTML=shown.length?shown.map(a=>`<div class="ltr-addr"><button type="button" data-use="${list.indexOf(a)}"><span>${esc(a.to).replace(/\n/g,"<br>")}</span>${a.email?`<small>${esc(a.email)}</small>`:""}</button><button type="button" class="x" data-drop="${list.indexOf(a)}" title="Убрать из сохранённых">✕</button></div>`).join(""):`<p>${list.length?"Ничего не найдено.":"Сохранённых адресатов пока нет: впишите адресата и нажмите «Сохранить адресата»."}</p>`};
+    pop.innerHTML='<input data-q placeholder="Поиск адресата"><div class="ltr-addrs" data-list></div>';
+    pick.parentNode.appendChild(pop);paint("");pop.querySelector("[data-q]").focus();
+    const shut=()=>{pop.remove();document.removeEventListener("mousedown",away,true)},away=ev=>{if(!pop.contains(ev.target)&&ev.target!==pick)shut()};
+    document.addEventListener("mousedown",away,true);
+    pop.querySelector("[data-q]").oninput=ev=>paint(ev.target.value);
+    pop.addEventListener("click",async ev=>{const u=ev.target.closest("[data-use]"),d=ev.target.closest("[data-drop]");
+     if(u){const a=list[u.dataset.use];to.value=a.to;if(mail&&a.email)mail.value=a.email;shut();later()}
+     else if(d){const a=list[d.dataset.drop];if(!confirm("Убрать адресата из сохранённых?\n\n"+a.to))return;
+      try{await irProject.data.forObject(a.oid).section("letters").remove(a.id);list.splice(list.indexOf(a),1);paint(pop.querySelector("[data-q]").value)}catch(e){say(errText(e),"err")}}});
+   });
   }
   // Предпросмотр: письмо на листе A4 так, как оно уйдёт в PDF; отсюда же — PDF, Word и отправка.
   async function preview(){
@@ -180,14 +262,14 @@
    dlg.querySelectorAll("[data-x]").forEach(b=>b.onclick=()=>{const x=b.dataset.x;dlg.close();if(x==="pdf"||x==="docx")exportAs(x);else if(x==="send")sendDialog()});
   }
   async function exportAs(format){
-   if(busy)return;busy=true;try{if(dirty)await save();say(format==="pdf"?"Готовим PDF…":"Готовим Word…");
+   if(busy)return;busy=true;try{if(dirty)await save();{const x=await dupOf(collect().number);if(x){say(dupText(x)+" Номер письма не может повторяться — исправьте его.","err");return}}say(format==="pdf"?"Готовим PDF…":"Готовим Word…");
     const head=await companyHead(),x=await files(collect(),head);
     const r=await call("ai-documents:letter-export",{format,name:x.name,html:format==="pdf"?x.html:"",docx:format==="docx"?x.docx:null});
     say(r?.path?"Сохранено: "+r.path:"","ok")}catch(e){say(errText(e),"err")}finally{busy=false}
   }
   // ---- отправка ----
   async function sendDialog(){
-   if(dirty)await save();await loadMail();
+   if(dirty)await save();{const x=await dupOf(collect().number);if(x){say(dupText(x)+" Номер письма не может повторяться — исправьте его.","err");return}}await loadMail();
    if(!mailInfo?.ready){if(mailInfo?.error){say(mailInfo.error,"err");return}
     if(confirm("Почта не подключена. Открыть Настройки → «Почта», чтобы войти в почтовый ящик?"))await openMail();await loadMail();if(!mailInfo?.ready)return}
    const d=collect(),subject=(d.title?d.title+" — ":"")+L.numberText(d).replace(/^Исх\. /,"исх. ");

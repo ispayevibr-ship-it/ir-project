@@ -18,39 +18,57 @@
   if(/text-decoration[^;]*underline/.test(s))o.u=true;
   return o};
  // HTML редактора → [{align, list:"ul"|"ol"|null, num, level, runs:[{text,b,i,u}|{br:true}]}].
+ // Таблица (инженер 03.12.2026 «в исх письма таблицы надо добавить») — блок {table:true, rows:[[{align,runs}]]}.
  function blocksFromHtml(html){
-  const blocks=[],stack=[],lists=[];let cur=null;
+  const blocks=[],stack=[],lists=[];let cur=null,tbl=null;
   const fmt=()=>{const f={b:false,i:false,u:false};for(const s of stack){if(s.b!=null)f.b=s.b;if(s.i)f.i=true;if(s.u)f.u=true}return f};
   const alignNow=()=>{for(let k=stack.length-1;k>=0;k--)if(stack[k].align)return stack[k].align;return""};
   const close=()=>{if(cur){blocks.push(cur);cur=null}};
   const open=(extra={})=>{close();const l=lists[lists.length-1];cur={align:alignNow(),list:null,runs:[],...extra};if(extra.li&&l){cur.list=l.type;cur.num=++l.n;cur.level=lists.length-1}delete cur.li};
   const re=/<!--[\s\S]*?-->|<\/?([a-zA-Z][a-zA-Z0-9]*)([^>]*)>|([^<]+)/g;let m;
   while((m=re.exec(String(html||"")))){
-   if(m[3]!=null){const t=decode(m[3]).replace(/[\r\n\t]+/g," ");if(!t)continue;if(!cur){if(!t.trim())continue;open()}cur.runs.push({text:t,...fmt()});continue}
+   if(m[3]!=null){const t=decode(m[3]).replace(/[\r\n\t]+/g," ");if(!t)continue;
+    if(tbl){if(tbl.cell){const f=fmt();if(tbl.cell.th)f.b=true;tbl.cell.runs.push({text:t,...f})}continue}
+    if(!cur){if(!t.trim())continue;open()}cur.runs.push({text:t,...fmt()});continue}
    if(!m[1])continue;
    const tag=m[1].toLowerCase(),end=m[0][1]==="/",a=m[2]||"";
    if(tag==="style"||tag==="script"){if(!end){const stop=new RegExp("</"+tag+"\\s*>","i");stop.lastIndex=re.lastIndex;const rest=String(html).slice(re.lastIndex),k=rest.search(stop);re.lastIndex+=k<0?rest.length:k}continue}
+   if(tbl){
+    if(tag==="table"){if(end){if(--tbl.depth<=0){blocks.push({table:true,rows:tbl.rows.filter(r=>r.length),runs:[],list:null,align:""});tbl=null}}else tbl.depth++;continue}
+    if(tbl.depth>1)continue;
+    if(tag==="tr"){if(!end)tbl.rows.push([]);tbl.cell=null;continue}
+    if(tag==="td"||tag==="th"){if(end){tbl.cell=null;continue}if(!tbl.rows.length)tbl.rows.push([]);tbl.cell={align:styleOf(a).align||"",runs:[],th:tag==="th"};tbl.rows[tbl.rows.length-1].push(tbl.cell);continue}
+    if(!tbl.cell)continue;
+    if(tag==="br"){tbl.cell.runs.push({br:true});continue}
+    if(!end&&BLOCK.has(tag)&&tbl.cell.runs.length)tbl.cell.runs.push({br:true});
+   }
+   if(tag==="table"&&!end&&!tbl){close();tbl={rows:[],cell:null,depth:1};continue}
    if(tag==="br"){if(!cur)open();cur.runs.push({br:true});continue}
    if(tag==="ul"||tag==="ol"){if(end){lists.pop();close()}else{close();lists.push({type:tag,n:0})}continue}
    if(end){
     for(let k=stack.length-1;k>=0;k--)if(stack[k].tag===tag){stack.splice(k);break}
-    if(BLOCK.has(tag))close();continue}
+    if(BLOCK.has(tag)&&!tbl)close();continue}
    if(/\/\s*$/.test(a))continue;
    const st=styleOf(a),fx={tag,...st};
    if(tag==="b"||tag==="strong"||/^h\d$/.test(tag))fx.b=true;if(tag==="i"||tag==="em")fx.i=true;if(tag==="u"||tag==="ins")fx.u=true;
    stack.push(fx);
-   if(BLOCK.has(tag)&&tag!=="table"&&tag!=="tr")open({li:tag==="li"});
+   if(BLOCK.has(tag)&&!tbl&&tag!=="table"&&tag!=="tr")open({li:tag==="li"});
   }
+  if(tbl)blocks.push({table:true,rows:tbl.rows.filter(r=>r.length),runs:[],list:null,align:""});
   close();
+  // Ячейка таблицы: те же правила, что у абзаца (без лишних переводов строки, соседние куски слиты).
+  const cells=blocks.filter(b=>b.table).flatMap(b=>b.rows.flat());
+  for(const c of cells){delete c.th;while(c.runs.length&&c.runs[0].br)c.runs.shift()}
   // Пустые строки редактора (<div><br></div>) — пустые абзацы; перевод строки в конце абзаца лишний.
-  for(const b of blocks){while(b.runs.length&&b.runs[b.runs.length-1].br&&b.runs.some(r=>!r.br))b.runs.pop();if(b.runs.every(r=>r.br||!r.text.trim()))b.runs=[]}
+  for(const b of [...blocks.filter(b=>!b.table),...cells]){while(b.runs.length&&b.runs[b.runs.length-1].br&&b.runs.some(r=>!r.br))b.runs.pop();if(b.runs.every(r=>r.br||!r.text.trim()))b.runs=[]}
   // Слить соседние куски одного вида.
-  for(const b of blocks){const out=[];for(const r of b.runs){const p=out[out.length-1];if(p&&!p.br&&!r.br&&p.b===r.b&&p.i===r.i&&p.u===r.u)p.text+=r.text;else out.push({...r})}b.runs=out}
+  for(const b of [...blocks.filter(b=>!b.table),...cells]){const out=[];for(const r of b.runs){const p=out[out.length-1];if(p&&!p.br&&!r.br&&p.b===r.b&&p.i===r.i&&p.u===r.u)p.text+=r.text;else out.push({...r})}b.runs=out}
   // Пустые строки в начале и в конце не нужны.
-  while(blocks.length&&!blocks[0].runs.length&&!blocks[0].list)blocks.shift();while(blocks.length&&!blocks[blocks.length-1].runs.length&&!blocks[blocks.length-1].list)blocks.pop();
+  while(blocks.length&&!blocks[0].runs.length&&!blocks[0].list&&!blocks[0].table)blocks.shift();while(blocks.length&&!blocks[blocks.length-1].runs.length&&!blocks[blocks.length-1].list&&!blocks[blocks.length-1].table)blocks.pop();
   return blocks
  }
- const plain=blocks=>blocks.map(b=>(b.list?(b.list==="ol"?b.num+". ":"• "):"")+b.runs.map(r=>r.br?"\n":r.text).join("")).join("\n");
+ const cellText=c=>c.runs.map(r=>r.br?" ":r.text).join("").trim();
+ const plain=blocks=>blocks.map(b=>b.table?b.rows.map(r=>r.map(cellText).join(" | ")).join("\n"):(b.list?(b.list==="ol"?b.num+". ":"• "):"")+b.runs.map(r=>r.br?"\n":r.text).join("")).join("\n");
  const textToBlocks=text=>String(text||"").split(/\r?\n/).map(l=>({align:"",list:null,runs:l.trim()?[{text:l,b:false,i:false,u:false}]:[]}));
  const ruDate=d=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(d||""));return m?`${m[3]}.${m[2]}.${m[1]}`:String(d||"")};
  const numberText=L=>{const n=String(L.number||"").trim();return"№ "+(n||"____")+" от "+(L.date?ruDate(L.date)+" г.":"«___» ________ 20__ г.")};
@@ -71,6 +89,8 @@
   const out=[];let list=null;
   const runs=b=>b.runs.map(r=>{if(r.br)return"<br>";let t=esc(r.text);if(r.u)t="<u>"+t+"</u>";if(r.i)t="<i>"+t+"</i>";if(r.b)t="<b>"+t+"</b>";return t}).join("")||"&nbsp;";
   for(const b of blocks){
+   if(b.table){if(list){out.push(`</${list}>`);list=null}
+    out.push(`<table class="lt">${b.rows.map(r=>`<tr>${r.map(c=>`<td style="text-align:${ALIGN[c.align]||"left"}">${runs(c)}</td>`).join("")}</tr>`).join("")}</table>`);continue}
    if(b.list){if(list!==b.list){if(list)out.push(`</${list}>`);out.push(`<${b.list}>`);list=b.list}out.push(`<li style="text-align:${ALIGN[b.align]||"justify"}">${runs(b)}</li>`);continue}
    if(list){out.push(`</${list}>`);list=null}
    out.push(`<p style="text-align:${ALIGN[b.align]||"justify"}">${runs(b)}</p>`)}
@@ -97,7 +117,7 @@ body{margin:0;font:12pt/1.4 "Times New Roman",Times,serif;color:#000}
 .top{margin-bottom:16px}
 .num{font-size:11pt;margin-top:5mm}.num .no{font-weight:bold;text-decoration:underline}.closing{margin-top:22px;font-weight:bold;text-indent:0}.sign td{font-weight:bold}.num .ab{margin-top:2mm;font-size:10pt}.to{margin-left:auto;max-width:105mm;text-align:right;white-space:pre-line}
 h1{font-size:12pt;text-align:center;margin:6px 0 12px}
-p{margin:0 0 4px;text-indent:12.5mm}li p,li{text-indent:0}ul,ol{margin:0 0 4px;padding-left:12.5mm}
+p{margin:0 0 4px;text-indent:12.5mm}table.lt{width:100%;border-collapse:collapse;margin:4px 0 8px;page-break-inside:auto}table.lt td{border:1px solid #000;padding:2px 5px;vertical-align:top;text-indent:0;font-size:11pt}table.lt tr{page-break-inside:avoid}li p,li{text-indent:0}ul,ol{margin:0 0 4px;padding-left:12.5mm}
 .sign{width:100%;margin-top:8px;border-collapse:collapse}.sign td{vertical-align:bottom;padding:0}.sign .r{text-align:right;white-space:nowrap}
 .ex{margin-top:30px;font-size:9pt;line-height:1.3}
 </style></head><body>${blank}<div class="top"><div class="to">${esc(lines(L.to).join("\n"))}</div><div class="num"><span class="no">${esc(numberText(L))}</span>${replyText(L)?"<br>"+esc(replyText(L)):""}${about.length?`<div class="ab">${about.map(esc).join("<br>")}</div>`:""}</div></div>
@@ -119,6 +139,13 @@ ${L.title?`<h1>${esc(L.title)}</h1>`:""}${blocksHtml(L.blocks||[])}${needClosing
   return`<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${n}" name="Логотип"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${n}" name="logo${n}.${ext}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`
  }
  const JC={left:"left",center:"center",right:"right",both:"both"};
+ // Таблица письма в Word: сетка в одну линию, столбцы поровну по ширине текста.
+ function gridTable(b){
+  const n=Math.max(1,...b.rows.map(r=>r.length)),w=Math.floor(WIDTH/n),line='w:val="single" w:sz="4" w:space="0" w:color="000000"';
+  const tr=r=>{const cs=[...r];while(cs.length<n)cs.push({runs:[],align:""});
+   return`<w:tr><w:trPr><w:cantSplit/></w:trPr>${cs.map(c=>`<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/></w:tcPr>${para(c.runs.map(x=>x.br?brRun:run(x.text,{...x,sz:22})).join(""),{jc:JC[c.align]||"left",after:0})}</w:tc>`).join("")}</w:tr>`};
+  return`<w:tbl><w:tblPr><w:tblW w:w="${w*n}" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblBorders>${["top","left","bottom","right","insideH","insideV"].map(k=>`<w:${k} ${line}/>`).join("")}</w:tblBorders><w:tblCellMar><w:left w:w="85" w:type="dxa"/><w:right w:w="85" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${Array(n).fill(`<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid>${b.rows.map(tr).join("")}</w:tbl>`
+ }
  function documentXml(L,head={},media=[]){
   const body=[];
   const left=blockLines(head.org),right=blockLines(head.orgKz),details=lines(head.details),logo=head.logo?.data?.length?head.logo:null;
@@ -139,6 +166,7 @@ ${L.title?`<h1>${esc(L.title)}</h1>`:""}${blocksHtml(L.blocks||[])}${needClosing
   body.push(para("",{after:200}));
   if(L.title)body.push(para(run(L.title,{b:true}),{jc:"center",after:200}));
   for(const b of L.blocks||[]){
+   if(b.table){body.push(gridTable(b));body.push(para("",{after:60}));continue}
    const inner=b.runs.map(r=>r.br?brRun:run(r.text,r)).join("");
    if(b.list){const mark=b.list==="ol"?b.num+".":"•",left=709+360*(b.level||0);
     body.push(para(run(mark+"\t")+inner,{jc:JC[b.align]||"both",ind:`w:left="${left}" w:hanging="360"`}))}
