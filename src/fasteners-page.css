@@ -11,12 +11,6 @@ body.ir-object-route:not(.ir-object-overview) #app>.fasteners-page{margin-top:0!
 .fst-tabs{display:flex;gap:6px;margin-bottom:12px}
 .fst-tabs button{font-size:10px;padding:7px 12px;border-radius:7px;border:1px solid #d5e0e7;background:#fff;color:#4d5d6a;cursor:pointer}
 .fst-tabs button.on{border-color:#1769e0;background:#eef5ff;color:#1769e0;font-weight:700}
-.fst-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-bottom:12px}
-.fst-card{padding:12px 14px;border:1px solid #dce5eb;border-radius:10px;background:#fff}
-.fst-card small{display:block;font-size:9px;color:#8191a0;text-transform:uppercase;letter-spacing:.03em}
-.fst-card b{display:block;margin-top:5px;font-size:18px;color:#22394a}
-.fst-card span{display:block;margin-top:2px;font-size:10px;color:#6c7d8a}
-.fst-card.done b{color:#1a8a4a}.fst-card.left b{color:#c26a12}
 .fst-warn{margin:0 0 12px;padding:9px 12px;border-radius:8px;background:#fff7e8;border:1px solid #f1d39b;color:#80520c;font-size:10px}
 .fst-table-wrap{overflow:auto;background:#fff;border:1px solid #dce5eb;border-radius:10px}
 .fst-table{width:100%;border-collapse:collapse;font-size:11px}
@@ -45,11 +39,6 @@ body.ir-object-route:not(.ir-object-overview) #app>.fasteners-page{margin-top:0!
 .marks-tools .fst-secondary{background:#eef5ff;color:#1769e0;border:1px solid #c4d8f3}
 .marks-tools .danger{background:#fff;color:#b4321f;border:1px solid #f0c9c2}
 .marks-tools .fst-link{background:none;border:0;color:#1769e0;text-decoration:underline;cursor:pointer;padding:0 4px}
-.fst-check{margin-top:14px;padding:14px;border:1px solid #dce5eb;border-radius:10px;background:#fff}
-.fst-check-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:8px}
-.fst-check-head b{display:block;font-size:13px;color:#22394a}.fst-check-head span{display:block;margin-top:2px;font-size:10px;color:#8191a0}
-.fst-check .fst-tabs{margin:0}
-.fst-check-sum{margin:0 0 10px;font-size:11px;color:#4b5d6b}
 .fst-short{color:#c0392b}.fst-extra{color:#c26a12}.fst-ok{color:#1a8a4a}
 .fst-table tr.fst-missing td{background:#fff6f5}
 .fst-table th.no,.fst-table td.no{width:34px;color:#8a99a5;text-align:left}
@@ -59,3 +48,5 @@ body.ir-object-route:not(.ir-object-overview) #app>.fasteners-page{margin-top:0!
 .fst-table tr.fst-detail span{display:inline-block;min-width:92px;color:#8a99a5}
 .fst-dot{display:inline-block;width:6px;height:6px;margin-left:6px;border-radius:50%;background:#e08a2e;vertical-align:middle;font-style:normal}
 .fst-table thead th{font-size:10px;text-transform:none;letter-spacing:0}
+.fst-table small.fst-sh{display:block;margin-top:3px;font-size:10px;color:#8a99a5;font-weight:400}
+
