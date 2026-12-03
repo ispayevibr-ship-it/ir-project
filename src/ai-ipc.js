@@ -376,6 +376,19 @@ accountCall("open-site",({path}={})=>{const p=path==="/_/"?"/_/":"/";return shel
   require("node:fs").writeFileSync(r.filePath,await letterFile({format,html,docx}));
   try{shell.showItemInFolder(r.filePath)}catch{}
   return{path:r.filePath}});
+ // Письмо в WhatsApp (бесплатно, без своих серверов WhatsApp): PDF сохраняется в «Документы\IR Project\Письма»,
+ // кладётся в буфер обмена как файл (Windows), открывается чат WhatsApp с номером и текстом — вставить Ctrl+V и отправить.
+ handle("ai-documents:letter-whatsapp",async(_e,{phone="",text="",name="Письмо",html=""}={})=>{
+  const fs=require("node:fs"),path=require("node:path"),{app}=require("electron");
+  let ph=String(phone||"").replace(/\D/g,"");if(/^8\d{10}$/.test(ph))ph="7"+ph.slice(1);
+  const dir=path.join(app.getPath("documents"),"IR Project","Письма");fs.mkdirSync(dir,{recursive:true});
+  const safe=String(name||"Письмо").replace(/[<>:"/\\|?*\x00-\x1F]/g,"_").trim().slice(0,120)||"Письмо",file=path.join(dir,safe+".pdf");
+  fs.writeFileSync(file,await letterFile({format:"pdf",html}));
+  let clip=false;if(process.platform==="win32")clip=await new Promise(ok=>require("node:child_process").execFile("powershell.exe",["-NoProfile","-NonInteractive","-Command","Set-Clipboard -LiteralPath $env:IR_WA_FILE"],{env:{...process.env,IR_WA_FILE:file},windowsHide:true,timeout:15000},err=>ok(!err)));
+  const q=(ph?"phone="+ph+"&":"")+"text="+encodeURIComponent(String(text||""));let app_=true;
+  try{await shell.openExternal("whatsapp://send?"+q)}catch{app_=false;await shell.openExternal("https://wa.me/"+ph+"?text="+encodeURIComponent(String(text||"")))}
+  if(!clip)try{shell.showItemInFolder(file)}catch{}
+  return{path:file,clip,app:app_}});
  // Вложение к письму: файлы с компьютера (до 20 МБ всего).
  handle("ai-documents:letter-attach",async e=>{
   const r=await dialog.showOpenDialog(require("electron").BrowserWindow.fromWebContents(e.sender)||getWindow(),{title:"Приложить к письму",properties:["openFile","multiSelections"]});

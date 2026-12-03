@@ -155,7 +155,7 @@
     <input class="ltr-title-input" data-f="title" placeholder="Заголовок письма (напр. «О поставке металлоконструкций»)" value="${esc(d.title||"")}" ${ed}>
     ${ed?"":`<div class="ltr-toolbar">${TOOLS.map(t=>t?`<button type="button" data-cmd="${t[0]}" title="${esc(t[1])}">${t[2]}</button>`:'<i></i>').join("")}<span class="ltr-tbar" hidden>${TBL.map(t=>`<button type="button" data-t="${t[0]}" title="${esc(t[1])}">${t[2]}</button>`).join("")}</span></div>`}
     <div class="ltr-paper"><div class="ltr-editor" id="ltrEditor" contenteditable="${ed?"false":"true"}" spellcheck="true" data-ph="Текст письма…">${editorHtml(d.html)}</div></div>
-    <div class="ltr-actions"><button id="ltrSave" ${ed}>Сохранить</button><button id="ltrPreview">Предпросмотр</button><button id="ltrDocx">Выгрузить в Word</button><button id="ltrPdf">Выгрузить в PDF</button><button id="ltrCopy" title="Новое письмо с тем же адресатом и текстом, со следующим номером">Копировать письмо</button><button class="primary" id="ltrSend">Отправить на почту</button><span class="grow"></span>${canEdit()?'<button class="danger" id="ltrDel">Удалить письмо</button>':""}</div>
+    <div class="ltr-actions"><button id="ltrSave" ${ed}>Сохранить</button><button id="ltrPreview">Предпросмотр</button><button id="ltrDocx">Выгрузить в Word</button><button id="ltrPdf">Выгрузить в PDF</button><button id="ltrCopy" title="Новое письмо с тем же адресатом и текстом, со следующим номером">Копировать письмо</button><button id="ltrWa" title="PDF письма в чат WhatsApp">Отправить в WhatsApp</button><button class="primary" id="ltrSend">Отправить на почту</button><span class="grow"></span>${canEdit()?'<button class="danger" id="ltrDel">Удалить письмо</button>':""}</div>
    </div></div></div>`
   }
   const collect=()=>{const d={...(cur.data||{})};app.querySelectorAll("[data-f]").forEach(i=>d[i.dataset.f]=i.value);const q=app.querySelector("[data-qr]");if(q)d.qr_on=q.checked;const e=document.getElementById("ltrEditor");if(e)d.html=L.blocksHtml(L.blocksFromHtml(e.innerHTML));return d};
@@ -287,6 +287,7 @@
    document.getElementById("ltrDocx").onclick=()=>exportAs("docx");
    document.getElementById("ltrPdf").onclick=()=>exportAs("pdf");
    document.getElementById("ltrSend").onclick=()=>sendDialog();
+   document.getElementById("ltrWa").onclick=()=>waDialog();
    document.getElementById("ltrCopy").onclick=()=>copyLetter(cur);
    document.getElementById("ltrDel")?.addEventListener("click",async()=>{if(!confirm(`Удалить письмо «${cur.data?.title||cur.data?.number||""}»?`))return;clearTimeout(saveTimer);await api.remove(cur.id);dirty=false;await reload();paintList()});
   }
@@ -390,6 +391,28 @@
      cur=await api.update(cur.id,{record_type:"letter",title:(data.title||"Исх. "+(data.number||"")).slice(0,200),data})||{...cur,data};dirty=false;
      dlg.close();note="Письмо отправлено: "+r.to.join(", ");noteKind="ok";if(routeOk())paintEdit()}
     catch(e){st.className="ltr-note err";st.textContent=errText(e);go.disabled=false}
+   };
+  }
+  // ---- WhatsApp: номер получателя (помнится у письма), текст; PDF — в буфер обмена, чат открывается с текстом ----
+  async function waDialog(){
+   if(busy)return;if(dirty)await save();{const x=await dupOf(collect().number);if(x){say(dupText(x)+" Номер письма не может повторяться — исправьте его.","err");return}}
+   const d=collect(),sign=[d.sign_position&&String(d.sign_position).split(/\n/).join(" "),d.sign_name].filter(Boolean).join(" ");
+   const text=`Добрый день!\n\nНаправляем письмо ${L.numberText(d).replace(/^Исх\. /,"исх. ")}${d.title?" «"+d.title+"»":""}.${sign?"\n\nС уважением,\n"+sign:""}`;
+   const dlg=document.createElement("dialog");dlg.className="ltr-send";
+   dlg.innerHTML=`<form method="dialog"><h2>Отправить в WhatsApp</h2><p class="ltr-from">Программа сохранит PDF письма и откроет чат WhatsApp. Файл уже будет в буфере обмена — нажмите в чате <b>Ctrl+V</b> и «Отправить».</p>
+    <label>Номер WhatsApp получателя<input name="phone" value="${esc(d.wa_phone||"")}" placeholder="+7 701 000 00 00 (пусто — выбрать чат в WhatsApp)"></label>
+    <label>Текст<textarea name="text" rows="6">${esc(text)}</textarea></label>
+    <div class="ltr-note" data-st></div>
+    <div class="ltr-actions"><span class="grow"></span><button type="button" data-cancel>Отмена</button><button type="submit" class="primary" data-go>Открыть WhatsApp</button></div></form>`;
+   document.body.appendChild(dlg);dlg.showModal();dlg.addEventListener("close",()=>dlg.remove());
+   const st=dlg.querySelector("[data-st]"),go=dlg.querySelector("[data-go]");dlg.querySelector("[data-cancel]").onclick=()=>dlg.close();
+   dlg.querySelector("form").onsubmit=async ev=>{
+    ev.preventDefault();if(go.disabled)return;const fd=new FormData(ev.target),phone=String(fd.get("phone")||"").trim();go.disabled=true;st.className="ltr-note";st.textContent="Готовим PDF…";
+    try{const head=await companyHead(),d0=collect(),x=await files(d0,head,await qrFor(d0));
+     const r=await call("ai-documents:letter-whatsapp",{phone,text:fd.get("text"),name:x.name,html:x.html});
+     if(phone!==String(d0.wa_phone||"")&&canEdit()){const data={...collect(),wa_phone:phone};cur=await api.update(cur.id,{record_type:"letter",title:(data.title||"Исх. "+(data.number||"")).slice(0,200),data})||{...cur,data};dirty=false}
+     dlg.close();note=r?.clip?"WhatsApp открыт, PDF в буфере обмена — нажмите в чате Ctrl+V и «Отправить». Файл: "+r.path:"WhatsApp открыт. Перетащите в чат файл из открытой папки: "+(r?.path||"");noteKind="ok";if(routeOk())paintEdit()}
+    catch(e){st.className="ltr-note err";st.textContent=/No handler|не найден|letter-whatsapp/i.test(errText(e))?"Перезапустите программу — отправка в WhatsApp заработает после перезапуска.":errText(e);go.disabled=false}
    };
   }
   async function openMail(){if(window.irMailSettings?.open)await window.irMailSettings.open(document.body);await loadMail();if(!cur&&routeOk())paintList()}
