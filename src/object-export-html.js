@@ -201,7 +201,7 @@
   const first=htmlList.slice(0,5).join("");
   if(htmlList.length<=5)return first;
   const other=htmlList.slice(5).join("");
-  const suffix=kind==="reports"?"отчётов":kind==="positions"?"позиций":("групп · "+exportFormat(totalUnits)+" шт.");
+  const suffix=kind==="reports"?"отчётов":kind==="positions"?"позиций":kind==="workers"?countText(totalCount,"человек","человека","человек").replace(/^\S+\s/,""):kind==="letters"?countText(totalCount,"письмо","письма","писем").replace(/^\S+\s/,""):("групп · "+exportFormat(totalUnits)+" шт.");
   return first+'<details class="ir-export-more ir-export-more-'+esc(kind)+'"><summary><span class="ir-export-more-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span><span class="ir-export-more-show">Показать ещё (всего '+totalCount+' '+suffix+')</span><span class="ir-export-more-hide">Свернуть (показать первые 5)</span></summary><div class="ir-export-more-items">'+other+'</div></details>'
  }
 
@@ -558,12 +558,13 @@
   if(!list.length)return'<div class="ir-export-empty-card">Работников нет</div>';
   const today=new Date().toISOString().slice(0,10),left=u=>/^\d{4}-\d{2}-\d{2}$/.test(String(u||""))?Math.round((Date.parse(u)-Date.parse(today))/864e5):Infinity;
   const st=c=>{const d=left(c.until);return d<0?["bad","просрочено"]:d<=30?["soon","истекает"]:["ok","действует"]};
-  return'<div class="ir-export-records ir-export-workers">'+list.map((w,i)=>{
+  // по 5, остальные — «Показать ещё» (инженер 03.12.2026: работники и письма как отчёты)
+  return'<div class="ir-export-records ir-export-workers">'+exportMoreCards(list.map((w,i)=>{
    const certs=array(w.certs);
    const worst=certs.some(c=>st(c)[0]==="bad")?'<small class="ir-export-wk-bad">Есть просроченные</small>':certs.some(c=>st(c)[0]==="soon")?'<small class="ir-export-wk-soon">Скоро истекает</small>':"";
    return'<article class="ir-export-record"><details><summary><span class="ir-export-row-no">'+(i+1)+'</span><span class="ir-export-row-title">'+esc(w.name||"—")+(w.position?'<em class="ir-export-letter-subject">'+esc(w.position)+'</em>':"")+'</span><span class="ir-export-row-meta"><small>'+esc(countText(certs.length,"удостоверение","удостоверения","удостоверений"))+'</small>'+worst+'</span></summary>'+
     '<div class="ir-export-details">'+(certs.length?'<table class="ir-export-wk-table"><thead><tr><th>Удостоверение</th><th>Номер</th><th>Выдано</th><th>Действует до</th><th></th></tr></thead><tbody>'+certs.map(c=>{const[k,t]=st(c);return'<tr><td>'+esc(c.kind||"—")+'</td><td>'+esc(c.number||"—")+'</td><td>'+esc(c.issued?exportDate(c.issued):"—")+'</td><td>'+esc(c.until?exportDate(c.until):"—")+'</td><td><span class="ir-export-wk-'+k+'">'+t+'</span></td></tr>'}).join("")+'</tbody></table>':'<span class="ir-export-empty">Удостоверения не внесены</span>')+'</div></details></article>'
-  }).join("")+'</div>'
+  }),"workers")+'</div>'
  }
  function sectionCount(key,rows,support){
   if(key==="workers")return countText(rows.length,"человек","человека","человек");
@@ -590,7 +591,7 @@
  function renderLetters(rows){
   const list=own(rows,"letter").sort((a,b)=>String(b.data?.date||"").localeCompare(String(a.data?.date||""))||String(b.data?.number||"").localeCompare(String(a.data?.number||""),"ru",{numeric:true}));
   if(!list.length)return'<div class="ir-export-empty-card">Писем нет</div>';
-  return'<div class="ir-export-records ir-export-letters">'+list.map((r,i)=>{
+  return'<div class="ir-export-records ir-export-letters">'+exportMoreCards(list.map((r,i)=>{
    const d=r.data||{},sent=array(d.sent),last=sent[sent.length-1];
    const head="Исх. № "+(d.number||"—")+(d.date?" от "+exportDate(d.date):"");
    const status=last?'<small class="ir-export-letter-sent">Отправлено '+esc(exportDate(String(last.at||"").slice(0,10)))+'</small>':'<small class="ir-export-letter-draft">Не отправлено</small>';
@@ -603,7 +604,7 @@
     '<div class="ir-export-letter-text">'+(body||'<span class="ir-export-empty">Текст письма не заполнен</span>')+'</div>'+
     ((d.sign_position||d.sign_name)?'<div class="ir-export-letter-sign"><span>'+esc(d.sign_position||"")+'</span><i></i><b>'+esc(d.sign_name||"")+'</b></div>':"")+'</div>'+
     '</div></details></article>'
-  }).join("")+'</div>'
+  }),"letters")+'</div>'
  }
  // Исполнительная документация in the report — only the acts and the tonnage they close (the engineer, 06.11.2026:
  // «убираем сертификаты в выгруженном, только акты оставляем, и тоннаж показываем сколько закрытые»): the tonnes of the
