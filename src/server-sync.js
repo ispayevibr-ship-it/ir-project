@@ -518,10 +518,15 @@ function createServerSync({dbFile,account,getUserDataPath,DatabaseSync=require("
    const r=await account.api(`/api/collections/meta/records?perPage=1&filter=${encodeURIComponent(`key="${mkey}"`)}`);
    const it=r?.items?.[0]||null,srv=it&&it.row&&typeof it.row==="object"&&!it.deleted?it.row:null;
    const last=getState("data_sum_"+key),here=cd.get(key),hereSum=dataSum(here);
-   if(admin&&here&&hereSum!==last&&(last||!srv)){
+   // работников отдаёт и тот, чья роль «изменяет» раздел «Работники» (инженер 03.12.2026 «я сам буду права распределять»;
+   // сервер принимает — pb_migrations/1764900000_ir_company_workers.js); налоги — только администратор
+   const may=admin||(key==="workers"&&account.info().user?.perms?.sections?.workers==="edit");
+   if(may&&here&&hereSum!==last&&(last||!srv)){
     const row={value:here};
-    if(it)await account.api(`/api/collections/meta/records/${it.id}`,{method:"PATCH",body:{row,deleted:false}});
-    else await account.api("/api/collections/meta/records",{method:"POST",body:{rid,key:mkey,row,device:Number(getState("range"))||0}});
+    try{
+     if(it)await account.api(`/api/collections/meta/records/${it.id}`,{method:"PATCH",body:{row,deleted:false}});
+     else await account.api("/api/collections/meta/records",{method:"POST",body:{rid,key:mkey,row,device:Number(getState("range"))||0}});
+    }catch(e){if(admin)throw e;status.companyDataError="Сервер пока не принимает работников не от администратора: "+String(e?.message||e);continue}
     setState("data_sum_"+key,hereSum);continue
    }
    if(srv){const v=srv.value??null,s=dataSum(v);if(s!==last){if(s!==hereSum){cd.set(key,v);changed=true}setState("data_sum_"+key,s)}}

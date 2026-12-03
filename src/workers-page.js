@@ -14,7 +14,8 @@
  const daysLeft=until=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(String(until||"")))return Infinity;return Math.round((Date.parse(until)-Date.parse(today()))/864e5)};
  const stateOf=c=>{const d=daysLeft(c.until);return d<0?"bad":d<=SOON?"soon":"ok"};
  const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
- const canEdit=()=>window.irAccess?.role?.()==="admin";
+ // право по роли (Панель администратора → «Роли и права» → «Работники»; инженер 03.12.2026 «я сам буду права распределять»)
+ const canEdit=()=>Boolean(window.irAccess?.canEdit?.("workers"));
  // свои виды удостоверений (инженер 02.12.2026 «если другое, то вписать и сохраняется то что добавил») — в списке kinds
  let savedKinds=[],savedPos=[],savedIss=[],savedTerms={};
  const POS=["Монтажник","Электрогазосварщик","Стропальщик","Машинист крана","Прораб","Мастер","Инженер ПТО","Водитель"];

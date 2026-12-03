@@ -36,7 +36,7 @@ const SECTIONS=[
  {key:"extra-works",name:"Дополнительные работы",keys:[],parent:"reports"},
  {key:"fasteners",name:"Ведомость метизов",keys:[],parent:"marks"},
  {key:"contracts",name:"Договоры",keys:[],parent:"work-types"},
- {key:"workers",name:"Работники",keys:[],parent:"reports",levels:["view","none"]},
+ {key:"workers",name:"Работники",keys:[],parent:"reports"},
 ];
 const EMAIL=/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
 
