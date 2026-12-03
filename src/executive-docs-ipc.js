@@ -25,17 +25,18 @@ function createExecutiveDocs({getUserDataPath,dialog,shell,getWindow}){
  }
  async function open({path:file}={}){if(!inside(file)||!fs.existsSync(file))return false;const e=await shell.openPath(path.resolve(file));if(e)throw Error(e);return true}
  function remove({path:file}={}){if(!inside(file))return false;try{fs.rmSync(path.resolve(file),{force:true});return true}catch{return false}}
- async function pdfOf(html){
+ async function pdfOf(html,opts={}){
   const {BrowserWindow}=require("electron"),tmp=path.join(root(),`print-${Date.now()}-${crypto.randomBytes(3).toString("hex")}.html`);
   fs.writeFileSync(tmp,String(html||""),"utf8");
   const w=new BrowserWindow({show:false,webPreferences:{javascript:false,sandbox:true}});
-  try{await w.loadFile(tmp);return await w.webContents.printToPDF({pageSize:"A4",printBackground:true,preferCSSPageSize:true})}
+  try{await w.loadFile(tmp);return await w.webContents.printToPDF({pageSize:"A4",printBackground:true,preferCSSPageSize:true,...(opts.margins?{margins:opts.margins}:{})})}
   finally{w.destroy();fs.rmSync(tmp,{force:true})}
  }
- async function exportDocs({format="docx",name="Исполнительная документация",html="",docx=null,attachments=[],objectId=null}={}){
+ // margins — поля листа в дюймах (выгрузка объекта в PDF: узкие поля, инженер 03.12.2026 «на весь лист»)
+ async function exportDocs({format="docx",name="Исполнительная документация",html="",docx=null,attachments=[],objectId=null,margins=null}={}){
   const pdf=format==="pdf",r=await dialog.showSaveDialog(getWindow(),{defaultPath:safe(name)+(pdf?".pdf":".docx"),filters:[pdf?{name:"PDF",extensions:["pdf"]}:{name:"Документ Word",extensions:["docx"]}]});
   if(r.canceled||!r.filePath)return null;
-  const bytes=pdf?await pdfOf(html):Buffer.from(docx||[]);fs.writeFileSync(r.filePath,bytes);
+  const bytes=pdf?await pdfOf(html,{margins:margins&&typeof margins==="object"?{top:+margins.top||0,bottom:+margins.bottom||0,left:+margins.left||0,right:+margins.right||0}:null}):Buffer.from(docx||[]);fs.writeFileSync(r.filePath,bytes);
   // A copy for the list of exported acts («Выгруженные акты»): it opens even when the saved file is moved.
   let archived="";if(objectId!=null){try{const dir=path.join(root(),String(Number(objectId)||0),"issued");fs.mkdirSync(dir,{recursive:true});archived=path.join(dir,`${Date.now()}-${safe(path.basename(r.filePath,path.extname(r.filePath)))}${pdf?".pdf":".docx"}`);fs.writeFileSync(archived,bytes)}catch{archived=""}}
   // The documents of quality and surveys: next to the file, «<имя> — приложения/<группа>/<что это> — <файл>».
