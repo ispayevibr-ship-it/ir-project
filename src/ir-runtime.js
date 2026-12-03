@@ -5346,13 +5346,13 @@ const m=location.hash.match(/^#\/objects\/object\/(\d+)\/?$/);if(m)setTimeout(()
  }
  function initOffline(){const e=document.getElementById("ir-supply-chart-data");if(!e)return;try{const model=JSON.parse(e.textContent);for(const c of document.querySelectorAll("[data-supply-chart]"))bind(c,model)}catch{}}
  const css=`
- .ir-supply-chart{box-sizing:border-box;max-width:100%;min-width:0;width:100%;overflow:hidden;background:white;font-family:'Segoe UI',Arial,sans-serif}.ir-supply-chart *{box-sizing:border-box}
+ .ir-supply-chart{box-sizing:border-box;max-width:100%;min-width:0;width:100%;overflow:hidden;background:white;font-family:Inter,'Segoe UI',Arial,sans-serif}.ir-supply-chart *{box-sizing:border-box}
  .ir-supply-chart .supply-title{padding:17px 18px 5px}.ir-supply-chart .supply-title h2{color:#17364d;font:700 14px/1.2 Inter,'Segoe UI',Arial,sans-serif;margin:0 0 3px}.ir-supply-chart .supply-title p{color:#81909c;font:400 9px/1.2 Inter,'Segoe UI',Arial,sans-serif;margin:0}
  .ir-supply-chart .supply-filters{display:grid;grid-template-columns:minmax(0,2fr) minmax(125px,1fr) auto;align-items:end;gap:10px;padding:14px 18px}
  .ir-supply-chart .supply-filters label{display:grid;gap:5px;min-width:0;color:#56778b;font-size:11px;font-weight:700}
- .ir-supply-chart input,.ir-supply-chart select{box-sizing:border-box;width:100%;min-width:0;height:36px;padding:0 10px;background:#f9fbfe;border:1px solid #d5e3ed;border-radius:8px;color:#35546c;font:600 12px 'Segoe UI',Arial,sans-serif}
+ .ir-supply-chart input,.ir-supply-chart select{box-sizing:border-box;width:100%;min-width:0;height:36px;padding:0 10px;background:#f9fbfe;border:1px solid #d5e3ed;border-radius:8px;color:#35546c;font:600 12px Inter,'Segoe UI',Arial,sans-serif}
 .ir-supply-chart .supply-modes{display:flex;gap:3px;padding:3px;background:#f0f5fa;border:1px solid #dae6ef;border-radius:8px}
- .ir-supply-chart .supply-modes button{padding:9px 11px;border:0;border-radius:7px;background:transparent;color:#59788b;cursor:pointer;white-space:nowrap;font:700 11px 'Segoe UI',Arial,sans-serif}
+ .ir-supply-chart .supply-modes button{padding:9px 11px;border:0;border-radius:7px;background:transparent;color:#59788b;cursor:pointer;white-space:nowrap;font:700 11px Inter,'Segoe UI',Arial,sans-serif}
  .ir-supply-chart .supply-modes button.active{background:#246da7;color:white}
  .ir-supply-chart .supply-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:0 18px 13px}
  .ir-supply-chart .supply-metrics>div{padding:12px;border:1px solid #e0e9f0;border-radius:10px;background:#f8fbfe;min-width:0}
@@ -5361,27 +5361,27 @@ const m=location.hash.match(/^#\/objects\/object\/(\d+)\/?$/);if(m)setTimeout(()
  .ir-supply-chart .supply-legend{display:flex;justify-content:flex-end;gap:17px;padding:1px 18px 9px;color:#698397;font-size:11px}.ir-supply-chart .supply-legend span{display:flex;align-items:center;gap:5px}
  .ir-supply-chart .supply-legend i{width:16px;height:5px;border-radius:6px;background:#3B82F6}.ir-supply-chart .supply-legend i.mounted{background:#16A34A}
  .ir-supply-chart .supply-scroll{max-width:100%;overflow-x:auto;overflow-y:hidden;margin:0 16px 16px;border:1px solid #e0e8ee;border-radius:9px}
- .ir-supply-chart .supply-scroll svg{display:block;height:328px;max-width:none}.ir-supply-chart .sup-axis{fill:#8096a6;font-size:10px;font-family:Arial,sans-serif}.ir-supply-chart .sup-grid{stroke:#e7eef4;stroke-width:1}
+ .ir-supply-chart .supply-scroll svg{display:block;height:328px;max-width:none}.ir-supply-chart .sup-axis{fill:#8096a6;font-size:10px;font-family:Inter,'Segoe UI',Arial,sans-serif}.ir-supply-chart .sup-grid{stroke:#e7eef4;stroke-width:1}
  .ir-supply-chart .supply-empty{height:328px;display:flex;align-items:center;justify-content:center;text-align:center;margin:0 16px 16px;border:1px dashed #d6e1e9;border-radius:9px;color:#8fa4b2;font-size:12px}
  @media(max-width:850px){.ir-supply-chart .supply-filters{grid-template-columns:minmax(0,1fr) minmax(120px,1fr)}.ir-supply-chart .supply-modes{grid-column:1/-1;width:max-content}}
  @media(max-width:550px){.ir-supply-chart .supply-title{padding:15px 11px 5px}.ir-supply-chart .supply-filters{grid-template-columns:minmax(0,1fr);padding:11px}.ir-supply-chart .supply-modes{grid-column:auto;width:100%}.ir-supply-chart .supply-modes button{flex:1}.ir-supply-chart .supply-metrics{gap:5px;padding:0 8px 11px}.ir-supply-chart .supply-metrics>div{padding:8px 5px;text-align:center}.ir-supply-chart .supply-metrics b{font-size:14px}.ir-supply-chart .supply-scroll{margin:0 8px 12px}.ir-supply-chart .supply-empty{margin:0 8px 12px}}
  
  /* IR Project shared compact chart layout: same spacing and typography in the app and exported HTML. */
- .ir-supply-chart{width:100%;max-width:100%;min-width:0;margin:0;box-shadow:none;font-family:'Segoe UI',Arial,sans-serif;font-size:12px;line-height:1.35}
+ .ir-supply-chart{width:100%;max-width:100%;min-width:0;margin:0;box-shadow:none;font-family:Inter,'Segoe UI',Arial,sans-serif;font-size:12px;line-height:1.35}
  .ir-supply-chart .supply-title{padding:12px 14px;min-height:56px;border-bottom:1px solid #e7edf1;display:flex;flex-direction:column;justify-content:center}
  .ir-supply-chart .supply-title h2{font:700 14px/1.2 Inter,'Segoe UI',Arial,sans-serif;color:#17364d;margin:0 0 3px}
  .ir-supply-chart .supply-title p{font:400 9px/1.2 Inter,'Segoe UI',Arial,sans-serif;color:#81909c;margin:0}
  .ir-supply-chart .supply-filters{grid-template-columns:minmax(0,2fr) minmax(0,1fr);align-items:end;gap:10px;padding:12px 14px 10px}
- .ir-supply-chart .supply-filters label{font:700 11px/1.3 'Segoe UI',Arial,sans-serif}
- .ir-supply-chart .supply-filters select{width:100%;max-width:100%;font:600 12px/1.35 'Segoe UI',Arial,sans-serif}
+ .ir-supply-chart .supply-filters label{font:700 11px/1.3 Inter,'Segoe UI',Arial,sans-serif}
+ .ir-supply-chart .supply-filters select{width:100%;max-width:100%;font:600 12px/1.35 Inter,'Segoe UI',Arial,sans-serif}
  .ir-supply-chart .supply-modes{grid-column:1/-1;justify-self:end;min-width:0;max-width:100%}
- .ir-supply-chart .supply-modes button{font:700 11px/1.35 'Segoe UI',Arial,sans-serif}
+ .ir-supply-chart .supply-modes button{font:700 11px/1.35 Inter,'Segoe UI',Arial,sans-serif}
  .ir-supply-chart .supply-metrics{gap:9px;padding:0 14px 10px}
  .ir-supply-chart .supply-metrics>div{padding:10px 11px}
- .ir-supply-chart .supply-metrics span{font-size:11px}
- .ir-supply-chart .supply-metrics b{font:800 18px/1.2 'Segoe UI',Arial,sans-serif;margin-top:5px}
- .ir-supply-chart .supply-metrics small{font-size:11px;font-weight:600}
- .ir-supply-chart .supply-legend{gap:15px;padding:3px 14px 9px;font:500 11px/1.35 'Segoe UI',Arial,sans-serif}
+ .ir-supply-chart .supply-metrics span{font-size:11px;font-weight:650;color:#82919c}
+ .ir-supply-chart .supply-metrics b{font:700 18px/1.2 Inter,'Segoe UI',Arial,sans-serif;margin-top:5px;font-variant-numeric:tabular-nums}
+ .ir-supply-chart .supply-metrics small{font-size:12px;font-weight:600;color:inherit;opacity:.75}
+ .ir-supply-chart .supply-legend{gap:15px;padding:3px 14px 9px;font:500 11px/1.35 Inter,'Segoe UI',Arial,sans-serif}
  .ir-supply-chart .supply-scroll{box-sizing:border-box;width:calc(100% - 28px);max-width:calc(100% - 28px);margin:0 14px 12px;overflow-x:auto;overflow-y:hidden}
  .ir-supply-chart .supply-scroll svg{width:100%;max-width:none;height:328px}
  .ir-supply-chart .supply-empty{margin:0 14px 12px}
@@ -5390,8 +5390,8 @@ const m=location.hash.match(/^#\/objects\/object\/(\d+)\/?$/);if(m)setTimeout(()
  body.ir-object-overview #app #section-deliveries .ir-export-deliveries-unified>.ir-export-preview{box-sizing:border-box!important;display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;margin:0!important;padding:0!important}
  body.ir-object-overview #app #section-deliveries .ir-export-preview>.ir-supply-chart{box-sizing:border-box!important;width:100%!important;max-width:100%!important;min-width:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important}
  body.ir-object-overview #app #section-deliveries .ir-supply-chart .supply-title{padding:0 0 5px!important;min-height:0!important;border-bottom:0!important}
- body.ir-object-overview #app #section-deliveries .ir-supply-chart .supply-title h2{font:800 16px/1.35 'Segoe UI',Arial,sans-serif!important;color:#214b66!important;margin:0!important}
- body.ir-object-overview #app #section-deliveries .ir-supply-chart .supply-title p{font:400 11px/1.4 'Segoe UI',Arial,sans-serif!important;color:#8195a4!important;margin:3px 0 0!important}
+ body.ir-object-overview #app #section-deliveries .ir-supply-chart .supply-title h2{font:800 16px/1.35 Inter,'Segoe UI',Arial,sans-serif!important;color:#214b66!important;margin:0!important}
+ body.ir-object-overview #app #section-deliveries .ir-supply-chart .supply-title p{font:400 11px/1.4 Inter,'Segoe UI',Arial,sans-serif!important;color:#8195a4!important;margin:3px 0 0!important}
  body.ir-object-overview #app #section-deliveries .ir-supply-chart .supply-filters{padding:10px 0!important}
  body.ir-object-overview #app #section-deliveries .ir-supply-chart .supply-metrics{padding:0 0 10px!important}
  body.ir-object-overview #app #section-deliveries .ir-supply-chart .supply-legend{padding:2px 0 8px!important}
