@@ -132,7 +132,7 @@ window.irAiRecognitionPage=async function(objectId){
  // One, picked or all files; the source files on disk stay.
  async function removeDocs(list){
   if(!list.length)return;
-  if(!confirm((list.length===1?"Удалить «"+list[0].name+"»":"Удалить файлов: "+list.length)+" из IR Project AI? Исходные файлы на диске не затрагиваются."))return;
+  if(!await irConfirm((list.length===1?"Удалить «"+list[0].name+"»":"Удалить файлов: "+list.length)+" из IR Project AI? Исходные файлы на диске не затрагиваются."))return;
   busy="remove";render();
   for(const doc of list){try{await bridge.remove(id,doc.id);sheetCache.delete(String(doc.id));picked.delete(String(doc.id))}catch(e){error=String(e.message||e)}}
   busy="";await load()
@@ -310,7 +310,7 @@ window.irAiRecognitionPage=async function(objectId){
  // Clearing goes through the generic AI channel (installer 1.8.1 and later).
  const clearButton=()=>irProject.ai?.invoke?'<button class="link" data-ms-clear '+(busy||!canEdit||locked?'disabled':'')+'>Очистить монтажную схему</button>':"";
  async function clearScheme(){
-  if(!confirm("Удалить все элементы монтажной схемы? Сетка осей останется. Копия сохранится — её можно вернуть на странице монтажной схемы."))return;
+  if(!await irConfirm("Удалить все элементы монтажной схемы? Сетка осей останется. Копия сохранится — её можно вернуть на странице монтажной схемы."))return;
   await run("clear",async()=>{const r=await irProject.ai.invoke("ai-montage:clear-scheme",{objectId:id});alert("Удалено элементов: "+r.removed)})
  }
  // The journal of edits: everything the engineer edits and places on the scheme page goes there by itself (with a
@@ -601,7 +601,7 @@ window.irAiRecognitionPage=async function(objectId){
   app.querySelectorAll("[data-ms-journal]").forEach(d=>d.addEventListener("toggle",()=>{if(d.open)openJournal.add(d.dataset.msJournal);else openJournal.delete(d.dataset.msJournal)}));
   on("[data-ms-ai]",async()=>{await processAI(false);if(aiDone())await autoPlace()});
   on("[data-ms-ai-note]",e=>{aiNote=e.target.value},"input");
-  on("[data-ms-ai-restart]",()=>{if(confirm("Обработать все листы заново? Уже полученные ответы Claude будут отброшены."))processAI(true)});
+  on("[data-ms-ai-restart]",async()=>{if(await irConfirm("Обработать все листы заново? Уже полученные ответы Claude будут отброшены."))processAI(true)});
   on("[data-ms-skip]",async()=>{await run("skip",async()=>{view=await montage.skipAI(id,view.draftId);syncHeights()});await autoPlace()});
   on("[data-ms-settings]",()=>{
    const open=window.irAiModelSettings?.open;
@@ -612,8 +612,8 @@ window.irAiRecognitionPage=async function(objectId){
   on("[data-ms-z0]",e=>{const k=e.target.dataset.msZ0;heights[k]={...heights[k],z0_mm:e.target.value};preview()});
   on("[data-ms-z1]",e=>{const k=e.target.dataset.msZ1;heights[k]={...heights[k],z1_mm:e.target.value};preview()});
   on("[data-ms-placeit]",()=>run("place",async()=>{view=await montage.place(id,view.draftId,heights);await loadWorks();window.irWorkTypesSync?.announce(id)}));
-  on("[data-ms-undo]",()=>{
-   if(!confirm("Удалить расставленные элементы из монтажной схемы?"))return;
+  on("[data-ms-undo]",async()=>{
+   if(!await irConfirm("Удалить расставленные элементы из монтажной схемы?"))return;
    run("undo",async()=>{const r=await montage.undo(id,view.draftId);view=r.view;syncHeights();await loadWorks();window.irWorkTypesSync?.announce(id)})
   });
   on("[data-ms-clear]",clearScheme);

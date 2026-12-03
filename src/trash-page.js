@@ -29,7 +29,7 @@
  }
  async function restore(b,after){
   const name=b.kind==="object"?`объект «${b.objectName}» со всеми данными`:(b.count>1?`${b.count} записей`:"запись")+(b.items[0]?` «${b.items[0].name}»`:"");
-  if(!confirm(`Восстановить ${name}?`))return false;
+  if(!await irConfirm(`Восстановить ${name}?`))return false;
   try{const r=await call("ai-montage:trash-restore",{id:b.id});try{api()?.dataCache?.forget?.()}catch{}await after?.(r);return r}
   catch(e){alert("Не удалось восстановить: "+errText(e));return false}
  }

@@ -90,7 +90,7 @@
    up.disabled=false;label.textContent="Загрузить фото";
   };
   document.querySelectorAll("[data-del-photo]").forEach(b=>b.onclick=async e=>{
-   e.stopPropagation();if(!confirm("Удалить это фото?"))return;
+   e.stopPropagation();if(!await irConfirm("Удалить это фото?"))return;
    const row=uploads.find(x=>String(x.id)===b.dataset.delPhoto);
    await api.section("photos").remove(b.dataset.delPhoto);
    if(row?.data?.file_path)await irProject.images.remove(row.data.file_path).catch(()=>{});

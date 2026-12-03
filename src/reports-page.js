@@ -44,7 +44,7 @@
    document.querySelectorAll("[data-report-id]").forEach(row=>{row.onclick=e=>{if(e.target.closest(".report-actions"))return;location.hash=`/objects/object/${oid}/reports/${row.dataset.reportId}`}});
    document.querySelectorAll("[data-report-edit]").forEach(b=>b.onclick=e=>{e.stopPropagation();location.hash=`/objects/object/${oid}/reports/${b.dataset.reportEdit}/edit`});
    document.querySelectorAll("[data-report-copy]").forEach(b=>b.onclick=e=>{e.stopPropagation();const r=all.find(x=>String(x.id)===String(b.dataset.reportCopy));if(!r)return;sessionStorage.setItem(`ir-report-copy-${window.name?.startsWith("ir-tab-")?window.name+"-":""}${oid}`,JSON.stringify(r));location.hash=`/objects/object/${oid}/reports/new`});
-   document.querySelectorAll("[data-report-delete]").forEach(b=>b.onclick=async e=>{e.stopPropagation();const id=b.dataset.reportDelete;if(!confirm(`Удалить ежедневный отчёт #${id}?`))return;await api.remove(id);reportRows=await api.list().catch(()=>[]);await syncMarks();list()});
+   document.querySelectorAll("[data-report-delete]").forEach(b=>b.onclick=async e=>{e.stopPropagation();const id=b.dataset.reportDelete;if(!await irConfirm(`Удалить ежедневный отчёт #${id}?`))return;await api.remove(id);reportRows=await api.list().catch(()=>[]);await syncMarks();list()});
   }
   function card(r){
    const groups=groupedWorks(r),w=weatherText(r),wind=String(r.wind||"").trim(),people=peopleCount(r),equipment=equipmentCount(r);

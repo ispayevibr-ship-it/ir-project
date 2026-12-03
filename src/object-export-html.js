@@ -1202,7 +1202,7 @@
   dlg.querySelector("[data-link-open]").onclick=()=>irProject.ai.invoke("ai-settings:server-open-link",{url:link.url}).catch(e=>{note.className="";note.textContent=linkError(e)});
   dlg.querySelector("[data-link-close]").onclick=()=>dlg.close();
   dlg.querySelector("[data-link-remove]").onclick=async ev=>{
-   if(!confirm("Удалить ссылку? Она сразу перестанет открываться у всех, кому вы её отправили."))return;
+   if(!await irConfirm("Удалить ссылку? Она сразу перестанет открываться у всех, кому вы её отправили."))return;
    ev.currentTarget.disabled=true;
    try{await irProject.ai.invoke("ai-settings:server-report-unshare",{objectId,kind:sch?"scheme":undefined});note.className="";note.textContent="Ссылка удалена: "+(sch?"схема":"отчёт")+" по ней больше не открывается.";input.value="";dlg.querySelector("[data-link-copy]").disabled=true;dlg.querySelector("[data-link-open]").disabled=true}
    catch(e){note.className="";note.textContent="Не удалено: "+linkError(e);ev.currentTarget.disabled=false}

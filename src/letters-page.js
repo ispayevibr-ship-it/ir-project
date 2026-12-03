@@ -113,7 +113,7 @@
    document.getElementById("ltrNew")?.addEventListener("click",create);
    app.querySelectorAll("[data-open]").forEach(b=>{const go=()=>{cur=rows.find(r=>String(r.id)===b.dataset.open);if(cur)paintEdit()};b.onclick=ev=>{if(!ev.target.closest("[data-copy],[data-del]"))go()};b.onkeydown=ev=>{if(ev.key==="Enter"&&ev.target===b)go()}});
    app.querySelectorAll("[data-del]").forEach(b=>b.onclick=async ev=>{ev.stopPropagation();const r=rows.find(x=>String(x.id)===b.dataset.del);if(!r)return;const d=r.data||{};
-    if(!confirm(`Удалить письмо № ${d.number||"б/н"}${d.title?" «"+d.title+"»":""}?\nУдалённое письмо не вернуть.`))return;
+    if(!await irConfirm(`Удалить письмо № ${d.number||"б/н"}${d.title?" «"+d.title+"»":""}?\nУдалённое письмо не вернуть.`))return;
     try{await api.remove(r.id);await reload();paintList()}catch(e){alert(errText(e))}});
    app.querySelectorAll("[data-copy]").forEach(b=>b.onclick=ev=>{ev.stopPropagation();const r=rows.find(x=>String(x.id)===b.dataset.copy);if(r)copyLetter(r)});
    app.querySelectorAll("[data-mailset]").forEach(b=>b.onclick=()=>openMail());
@@ -240,7 +240,7 @@
    const cellAlign=cmd=>{const cs=selCells();if(!cs.length)return false;
     for(const c of cs){c.style.textAlign=CELL_AL[cmd]==="left"?"":CELL_AL[cmd];c.querySelectorAll("[style]").forEach(x=>x.style.removeProperty("text-align"));if(!c.getAttribute("style"))c.removeAttribute("style")}
     return true};
-   const tableOp=op=>{const c=cellAt();if(!c)return;const t=c.closest("table"),tr=c.parentNode,i=c.cellIndex;
+   const tableOp=async op=>{const c=cellAt();if(!c)return;const t=c.closest("table"),tr=c.parentNode,i=c.cellIndex;
     const w0=t.querySelector(":scope>colgroup")?colsOf(t):null;
     if(op==="vtop"||op==="vmid"||op==="vbot"){const v={vtop:"",vmid:"middle",vbot:"bottom"}[op];for(const x of selCells())x.style.verticalAlign=v;later();tools();return}
     if(op==="eq"){setCols(t,null);later();tools();return}
@@ -248,7 +248,7 @@
     else if(op==="col+"){for(const row of t.rows){const x=row.insertCell(Math.min(i+1,row.cells.length));x.innerHTML="<br>"}if(w0){const w=w0.slice(),h=w[i]/2;w.splice(i,1,h,h);setCols(t,w)}caretIn(tr.cells[i+1])}
     else if(op==="row-"){if(t.rows.length<=1)t.remove();else{const nx=t.rows[tr.rowIndex+1]||t.rows[tr.rowIndex-1];tr.remove();caretIn(nx.cells[Math.min(i,nx.cells.length-1)])}}
     else if(op==="col-"){if(tr.cells.length<=1)t.remove();else{for(const row of [...t.rows])row.cells[i]?.remove();if(w0){const w=w0.slice();w.splice(i,1);setCols(t,w)}caretIn(tr.cells[Math.min(i,tr.cells.length-1)])}}
-    else if(op==="del"){if(!confirm("Удалить таблицу из письма?"))return;const p=document.createElement("p");p.innerHTML="<br>";t.replaceWith(p);caretIn(p)}
+    else if(op==="del"){if(!await irConfirm("Удалить таблицу из письма?"))return;const p=document.createElement("p");p.innerHTML="<br>";t.replaceWith(p);caretIn(p)}
     later();tools()};
    app.querySelectorAll("[data-t]").forEach(b=>{b.onmousedown=ev=>ev.preventDefault();b.onclick=()=>tableOp(b.dataset.t)});
    // Вставка таблицы: число строк и столбцов в маленьком окне у кнопки (prompt в программе не работает).
@@ -289,7 +289,7 @@
    document.getElementById("ltrSend").onclick=()=>sendDialog();
    document.getElementById("ltrWa").onclick=()=>waDialog();
    document.getElementById("ltrCopy").onclick=()=>copyLetter(cur);
-   document.getElementById("ltrDel")?.addEventListener("click",async()=>{if(!confirm(`Удалить письмо «${cur.data?.title||cur.data?.number||""}»?`))return;clearTimeout(saveTimer);await api.remove(cur.id);dirty=false;await reload();paintList()});
+   document.getElementById("ltrDel")?.addEventListener("click",async()=>{if(!await irConfirm(`Удалить письмо «${cur.data?.title||cur.data?.number||""}»?`))return;clearTimeout(saveTimer);await api.remove(cur.id);dirty=false;await reload();paintList()});
   }
   // QR-подпись: письмо — в реестр сервера компании (ai-settings:server-letter-sign, src/letter-checks.js). Код текста
   // тот же — без запроса; текст изменён — та же ссылка, новый код и версия.
@@ -340,7 +340,7 @@
     pop.querySelector("[data-q]").oninput=ev=>paint(ev.target.value);
     pop.addEventListener("click",async ev=>{const u=ev.target.closest("[data-use]"),d=ev.target.closest("[data-drop]");
      if(u){const a=list[u.dataset.use];to.value=a.to;if(mail&&a.email)mail.value=a.email;shut();later()}
-     else if(d){const a=list[d.dataset.drop];if(!confirm("Убрать адресата из сохранённых?\n\n"+a.to))return;
+     else if(d){const a=list[d.dataset.drop];if(!await irConfirm("Убрать адресата из сохранённых?\n\n"+a.to))return;
       try{await irProject.data.forObject(a.oid).section("letters").remove(a.id);list.splice(list.indexOf(a),1);paint(pop.querySelector("[data-q]").value)}catch(e){say(errText(e),"err")}}});
    });
   }
@@ -363,7 +363,7 @@
   async function sendDialog(){
    if(dirty)await save();{const x=await dupOf(collect().number);if(x){say(dupText(x)+" Номер письма не может повторяться — исправьте его.","err");return}}await loadMail();
    if(!mailInfo?.ready){if(mailInfo?.error){say(mailInfo.error,"err");return}
-    if(confirm("Почта не подключена. Открыть Настройки → «Почта», чтобы войти в почтовый ящик?"))await openMail();await loadMail();if(!mailInfo?.ready)return}
+    if(await irConfirm("Почта не подключена. Открыть Настройки → «Почта», чтобы войти в почтовый ящик?"))await openMail();await loadMail();if(!mailInfo?.ready)return}
    const d=collect(),subject=(d.title?d.title+" — ":"")+L.numberText(d).replace(/^Исх\. /,"исх. ");
    const sign=[d.sign_position&&String(d.sign_position).split(/\n/).join(" "),d.sign_name].filter(Boolean).join(" ");
    const text=`Добрый день!\n\nНаправляем письмо ${L.numberText(d).replace(/^Исх\. /,"исх. ")}${d.title?" «"+d.title+"»":""}. Письмо во вложении.\n\nС уважением,\n${sign||mailInfo.fromName||""}${object?.name?"\nОбъект: "+object.name:""}`;
@@ -434,7 +434,7 @@
 .ir-mail-help{padding:10px 12px;border-radius:9px;background:#eaf3fb;border:1px solid #d3e4f2;color:#2f5876;font-size:11.5px}
 .ir-mail-st{min-height:18px;font-size:12px}.ir-mail-st.ok{color:#1f7a4c}.ir-mail-st.err{color:#b4321f}
 .ir-mail-foot{display:flex;gap:8px;align-items:center;padding:14px 24px;border-top:1px solid #dbe5ee;background:#fff}.ir-mail-foot .grow{flex:1}
-.ir-mail-btn{height:36px;padding:0 14px;border:1px solid #c9d8e4;border-radius:8px;background:#fff;color:#1d4f75;font-weight:650;cursor:pointer}.ir-mail-btn.main{background:#176dc1;border-color:#176dc1;color:#fff}.ir-mail-btn:disabled{opacity:.5;cursor:default}
+.ir-mail-btn{height:34px;padding:0 14px;border:1px solid #c9d8e4;border-radius:8px;background:#fff;color:#1d4f75;font-size:11px;font-weight:600;cursor:pointer}.ir-mail-btn.main{background:#176dc1;border-color:#176dc1;color:#fff}.ir-mail-btn:disabled{opacity:.5;cursor:default}
 .ir-mail-btn.danger{color:#b4321f;border-color:#efc9c3}`;
  async function openSettings(menu){
   const doc=menu?.ownerDocument||document;
@@ -460,7 +460,7 @@
   return new Promise(resolve=>{
    dlg.addEventListener("close",()=>{dlg.remove();resolve()},{once:true});
    dlg.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>dlg.close());
-   dlg.querySelector("[data-out]")?.addEventListener("click",async()=>{if(!confirm("Выйти из почты? Адрес и пароль будут удалены с этого компьютера."))return;try{await call("ai-settings:mail-clear");dlg.close()}catch(e){st.className="ir-mail-st err";st.textContent=errText(e)}});
+   dlg.querySelector("[data-out]")?.addEventListener("click",async()=>{if(!await irConfirm("Выйти из почты? Адрес и пароль будут удалены с этого компьютера."))return;try{await call("ai-settings:mail-clear");dlg.close()}catch(e){st.className="ir-mail-st err";st.textContent=errText(e)}});
    form.onsubmit=async ev=>{ev.preventDefault();go.disabled=true;st.className="ir-mail-st";st.textContent="Сохраняем и входим в почту…";
     try{const v={user:form.user.value.trim(),fromName:form.fromName.value,host:form.host.value.trim(),port:form.port.value,security:form.security.value,copySelf:form.copySelf.checked};
      if(form.password.value)v.password=form.password.value;

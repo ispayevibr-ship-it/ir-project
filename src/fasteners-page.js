@@ -23,7 +23,7 @@
   async function load(data){
    let res;try{res=await irProject.ai.invoke("ai-settings:fasteners-excel")}catch(e){alert(excelError(e));return}
    if(!res?.rows?.length)return;
-   if(data.manual.length&&!confirm(`Заменить ручную ведомость (${data.manual.length} строк) загруженной из «${res.name}» (${res.rows.length} строк)?`))return;
+   if(data.manual.length&&!await irConfirm(`Заменить ручную ведомость (${data.manual.length} строк) загруженной из «${res.name}» (${res.rows.length} строк)?`))return;
    for(const r of data.manual)await api.remove(r.id);
    for(const r of res.rows)await api.create({record_type:"fastener",title:r.text,data:{...r,file:res.name}});
    view="active";paint()
@@ -59,16 +59,16 @@
    app.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>{view=b.dataset.view;paint()});
    document.getElementById("fstAdd")?.addEventListener("click",()=>{editing={};paint()});
    document.getElementById("fstCopy")?.addEventListener("click",async()=>{
-    if(!confirm(`Перенести ${data.autoRows.length} позиций с чертежей в ручную ведомость? Дальше будет действовать ручная.`))return;
+    if(!await irConfirm(`Перенести ${data.autoRows.length} позиций с чертежей в ручную ведомость? Дальше будет действовать ручная.`))return;
     for(const r of data.autoRows)await api.create({record_type:"fastener",title:r.text,data:rowData(r)});paint()});
    document.getElementById("fstLoad")?.addEventListener("click",()=>load(data));
    document.getElementById("fstExample")?.addEventListener("click",async()=>{try{const f=await irProject.ai.invoke("ai-settings:fasteners-example");if(f)alert("Пример сохранён: "+f)}catch(e){alert(excelError(e))}});
    app.querySelectorAll("[data-check]").forEach(b=>b.onclick=()=>{checkFilter=b.dataset.check;paint()});
    document.getElementById("fstClear")?.addEventListener("click",async()=>{
-    if(!confirm("Удалить все строки ручной ведомости? Ведомость снова будет браться с чертежей."))return;
+    if(!await irConfirm("Удалить все строки ручной ведомости? Ведомость снова будет браться с чертежей."))return;
     for(const r of data.manual)await api.remove(r.id);paint()});
    app.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>{const r=data.manual.find(x=>String(x.id)===b.dataset.edit);editing={id:String(r.id),...(r.data||{})};paint()});
-   app.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{const r=data.manual.find(x=>String(x.id)===b.dataset.del);if(!r||!confirm(`Удалить «${r.data?.text||r.title}»?`))return;await api.remove(r.id);paint()});
+   app.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{const r=data.manual.find(x=>String(x.id)===b.dataset.del);if(!r||!await irConfirm(`Удалить «${r.data?.text||r.title}»?`))return;await api.remove(r.id);paint()});
    bindForm();
   };
   const rowData=r=>({text:r.text,item:r.item,standard:r.standard,d_mm:r.d,length_mm:r.len,strength_class:r.cls,qty:r.qty!=null?r.qty:null,unit_mass_kg:null,marks:F.marksText(r.marks),note:r.sources?.length?"с чертежа: "+r.sources.join("; "):""});

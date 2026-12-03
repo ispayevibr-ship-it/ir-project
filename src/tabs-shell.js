@@ -409,9 +409,9 @@
   const oid=path.match(/^\/objects\/object\/(\d+)/)?.[1];if(oid)resolveName(id,oid);
   return id
  }
- function closeTab(id){
+ async function closeTab(id){
   const tab=frames.get(id);if(!tab)return false;
-  if(tab.dirty&&!confirm("Во вкладке есть несохранённые изменения. Закрыть её?"))return false;
+  if(tab.dirty&&!await irConfirm("Во вкладке есть несохранённые изменения. Закрыть её?"))return false;
   const index=order.indexOf(id),wasActive=activeId===id;
   clearTabWait(tab);tab.profilePanel?.remove();tab.frame.remove();frames.delete(id);order=order.filter(x=>x!==id);
   if(!order.length){activeId="";createTab("/objects");return true}
@@ -419,9 +419,9 @@
   else{renderTabBar();save()}
   return true
  }
- function reloadCurrent(){
+ async function reloadCurrent(){
   const tab=frames.get(activeId);if(!tab)return false;
-  if(tab.dirty&&!confirm("При обновлении вкладки несохранённые изменения пропадут. Продолжить?"))return false;
+  if(tab.dirty&&!await irConfirm("При обновлении вкладки несохранённые изменения пропадут. Продолжить?"))return false;
   try{
    const actual=tab.frame.contentWindow?.location.hash.slice(1);
    if(routeValid(actual))tab.route=actual
@@ -518,12 +518,12 @@
   if(oldUi){
    setUpdate("Код вкладки устарел","IR Project "+version+" установлен, но открытая вкладка "+oldUi+". Обновите вкладку, чтобы увидеть действующие кнопки и изменения.");
    updateButtons([["Позже",false,closeUpdate],
-    ["Перезагрузить вкладку",true,()=>{if(reloadCurrent())closeUpdate()}],
+    ["Перезагрузить вкладку",true,async()=>{if(await reloadCurrent())closeUpdate()}],
     ["Перезапустить программу",false,installUpdate]]);
    return
   }
   setUpdate("Обновление не требуется","Установлена последняя версия IR Project "+version+". Если открытая вкладка выглядит по-старому, нажмите «Перезагрузить вкладку».");
-  updateButtons([["Закрыть",false,closeUpdate],["Перезагрузить вкладку",true,()=>{if(reloadCurrent())closeUpdate()}]])
+  updateButtons([["Закрыть",false,closeUpdate],["Перезагрузить вкладку",true,async()=>{if(await reloadCurrent())closeUpdate()}]])
  }
  function updateAvailable(version,current){
   updateLatestVersion=version||updateLatestVersion;
@@ -811,9 +811,9 @@
  if(showButton)showButton.onclick=()=>{const t=frames.get(activeId);if(!t)return;clearTabWait(t);t.ready=true;t.loadError=false;showLoading()};
  window.addEventListener("storage",e=>{if(e.key==="ir-active-role"||e.key==="ir-access")syncProfile()});
  document.getElementById("tabsDuplicate").onclick=()=>{const selected=frames.get(activeId);if(selected)createTab(selected.route)};
- document.getElementById("tabsDetach").onclick=()=>{
+ document.getElementById("tabsDetach").onclick=async()=>{
   const selected=frames.get(activeId);if(!selected)return;
-  if(selected.dirty&&!confirm("В новой оконной копии откроется сохранённая версия страницы. Несохранённые данные останутся в текущей вкладке. Продолжить?"))return;
+  if(selected.dirty&&!await irConfirm("В новой оконной копии откроется сохранённая версия страницы. Несохранённые данные останутся в текущей вкладке. Продолжить?"))return;
   if(openWindow(selected.route))notify("Страница открыта в отдельном окне. Исходная вкладка сохранена.")
  };
  const initialHash=location.hash.slice(1);

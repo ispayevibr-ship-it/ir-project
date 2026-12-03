@@ -35,7 +35,7 @@
 .ir-acc-st.err{color:#b4321f}
 .ir-acc-foot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:14px 24px;border-top:1px solid #dbe5ee;background:#fff}
 .ir-acc-foot .grow{flex:1}
-.ir-acc-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:36px;padding:0 14px;border:1px solid #c9d8e4;border-radius:8px;background:#fff;color:#1d4f75;font:inherit;font-weight:650;line-height:1;white-space:nowrap;cursor:pointer;transition:background .15s,border-color .15s,color .15s,box-shadow .15s}
+.ir-acc-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:34px;padding:0 14px;border:1px solid #c9d8e4;border-radius:8px;background:#fff;color:#1d4f75;font:inherit;font-size:11px;font-weight:600;line-height:1;white-space:nowrap;cursor:pointer;transition:background .15s,border-color .15s,color .15s,box-shadow .15s}
 .ir-acc-btn svg{flex:none;width:16px;height:16px}
 .ir-acc-btn:not(:disabled):hover{background:#e8f1fa;border-color:#8fb8dc;color:#123f63}
 .ir-acc-btn:not(:disabled):active{background:#d7e7f6}
@@ -43,7 +43,7 @@
 .ir-acc-btn.main{background:#176dc1;border-color:#176dc1;color:#fff}
 .ir-acc-btn.main:not(:disabled):hover{background:#0f5aa3;border-color:#0f5aa3;color:#fff;box-shadow:0 4px 12px rgba(23,109,193,.3)}
 .ir-acc-btn.main:not(:disabled):active{background:#0b4a87}
-.ir-acc-btn.small{height:30px;padding:0 10px;font-size:12px}
+.ir-acc-btn.small{height:30px;padding:0 10px;font-size:11px}
 .ir-acc-btn.link{border:0;background:none;color:#5b7a92;font-weight:500;text-decoration:underline;padding:0 4px}
 .ir-acc-btn:disabled{opacity:.5;cursor:default}
 .ir-acc-btn.danger{color:#b4321f;border-color:#efc9c3}
@@ -323,11 +323,11 @@
      row.querySelector("[data-pw]")?.addEventListener("click",()=>changePassword(d));
      row.querySelector("[data-rename]")?.addEventListener("click",()=>rename(d.ownerDocument).then(load));
      row.querySelector("[data-edit]")?.addEventListener("click",()=>editor(d,{person:p,objects}).then(r=>{if(!r)return;load().then(()=>{if(r.note){st.className="ir-acc-st ok";st.textContent=r.note}})}));
-     row.querySelector("[data-reset]")?.addEventListener("click",async()=>{if(!confirm("Выдать "+(p.name||p.email)+" новый пароль? Старый перестанет работать, новый уйдёт письмом на "+p.email+"."))return;
+     row.querySelector("[data-reset]")?.addEventListener("click",async()=>{if(!await irConfirm("Выдать "+(p.name||p.email)+" новый пароль? Старый перестанет работать, новый уйдёт письмом на "+p.email+"."))return;
       st.className="ir-acc-st";st.textContent="Выдаём новый пароль…";
       try{const r=await call("ai-settings:server-reset",{id:p.id});st.className="ir-acc-st ok";st.textContent="";if(r.mailed)st.textContent="Новый пароль отправлен на "+p.email+".";else shown(d,p.email,r.password,r.mailError)}
       catch(e){st.className="ir-acc-st err";st.textContent=errText(e)}});
-     row.querySelector("[data-del]")?.addEventListener("click",async()=>{if(!confirm("Убрать "+(p.name||p.email)+"? Человек больше не сможет войти в программу."))return;
+     row.querySelector("[data-del]")?.addEventListener("click",async()=>{if(!await irConfirm("Убрать "+(p.name||p.email)+"? Человек больше не сможет войти в программу."))return;
       try{await call("ai-settings:server-remove",{id:p.id});load()}catch(e){st.className="ir-acc-st err";st.textContent=errText(e)}})})}
    catch(e){st.className="ir-acc-st err";st.textContent=errText(e)}
   };
@@ -376,7 +376,7 @@
     edit.querySelectorAll(".ir-seg").forEach(seg=>seg.querySelectorAll("button").forEach(b=>b.onclick=()=>{r.sections[seg.dataset.sec]=b.dataset.v;seg.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b))}));
     edit.querySelectorAll("[data-act]").forEach(c=>c.onchange=()=>{r.actions[c.dataset.act]=c.checked});
     edit.querySelectorAll("[data-all]").forEach(b=>b.onclick=()=>{for(const s of data.sections)r.sections[s.key]=b.dataset.all;paintEdit()});
-    edit.querySelector("[data-del]")?.addEventListener("click",()=>{if(!confirm("Удалить роль «"+r.name+"»?"))return;roles.splice(roles.indexOf(r),1);cur=roles.find(x=>x.id!=="admin").id;paint()})};
+    edit.querySelector("[data-del]")?.addEventListener("click",async()=>{if(!await irConfirm("Удалить роль «"+r.name+"»?"))return;roles.splice(roles.indexOf(r),1);cur=roles.find(x=>x.id!=="admin").id;paint()})};
    const paint=()=>{paintList();paintEdit()};
    paint();
    d.querySelector("[data-go]").onclick=async()=>{
@@ -415,7 +415,7 @@
    ta.value=ta.value.slice(0,a)+v+ta.value.slice(z);ta.focus();ta.selectionStart=ta.selectionEnd=a+v.length;keep();preview()});
   const ok=t=>{st.className="ir-acc-st ok";st.textContent=t},bad=e=>{st.className="ir-acc-st err";st.textContent=errText(e)};
   f.onsubmit=async ev=>{ev.preventDefault();try{data=await call("ai-settings:server-letter-set",{kind,subject:f.subject.value,text:f.text.value});delete draft[kind];show();ok("Сохранено. Следующие письма «"+NAMES[kind]+"» уйдут с этим текстом.")}catch(e){bad(e)}};
-  d.querySelector("[data-def]").onclick=async()=>{if(!confirm("Вернуть стандартный текст письма «"+NAMES[kind]+"»?"))return;
+  d.querySelector("[data-def]").onclick=async()=>{if(!await irConfirm("Вернуть стандартный текст письма «"+NAMES[kind]+"»?"))return;
    try{data=await call("ai-settings:server-letter-set",{kind,reset:true});delete draft[kind];show();ok("Вернули стандартный текст.")}catch(e){bad(e)}};
   d.querySelector("[data-test]").onclick=async()=>{st.className="ir-acc-st";st.textContent="Отправляем…";
    try{const r=await call("ai-settings:server-letter-test",{kind,subject:f.subject.value,text:f.text.value});ok("Проверочное письмо отправлено на "+r.to+" (с примером вместо настоящих данных).")}catch(e){bad(e)}};
@@ -912,7 +912,7 @@
     `<div class="ir-so-empty">${objects.length?"Ничего не найдено":"В программе пока нет объектов"}</div>`;
    list.querySelectorAll("[data-del]").forEach(b=>b.onclick=async e=>{e.preventDefault();e.stopPropagation();
     const l=b.closest(".ir-so-obj"),id=Number(l.dataset.id),o=objects.find(x=>Number(x.id)===id);
-    if(siteSending)return;if(!confirm("Удалить с сайта «"+(o?.name||"объект")+"»? В программе объект остаётся."))return;
+    if(siteSending)return;if(!await irConfirm("Удалить с сайта «"+(o?.name||"объект")+"»? В программе объект остаётся."))return;
     b.disabled=true;b.textContent="Удаляем…";
     try{await call("ai-settings:server-site-remove",{rids:[id]});onSite.delete(id);chosen.delete(id);draw();
      toast(doc,{title:"Объект удалён с сайта",text:"«"+(o?.name||"")+"» больше не показывается на a-ts.kz, итоги сайта пересчитаны.",site:true})}
@@ -939,7 +939,7 @@
   if(siteSending){go.disabled=true;setProg(0,"Идёт отправка на сайт…","Окно можно закрыть — по окончании будет уведомление.")}
   go.onclick=async()=>{
    const ids=objects.filter(o=>chosen.has(Number(o.id))).map(o=>o.id);
-   if(!ids.length&&!confirm("Убрать с сайта все объекты?"))return;
+   if(!ids.length&&!await irConfirm("Убрать с сайта все объекты?"))return;
    go.disabled=true;siteSending=true;st.textContent="";let timer=0;
    try{
     const data=[];
@@ -1007,7 +1007,7 @@
    f.onsubmit=async ev=>{ev.preventDefault();
     const g=grants(),bad=g.find(x=>!x.whole&&!x.sections.length);
     if(bad){st.className="ir-acc-st err";st.textContent="Отметьте хотя бы один раздел у «"+(objects.find(o=>o.id===bad.objectId)?.name||"объекта")+"» или выберите «Весь объект».";return}
-    if(f.role.value!=="admin"&&!g.length&&!confirm("Не отмечен ни один объект — человек войдёт, но ничего не увидит. Продолжить?"))return;
+    if(f.role.value!=="admin"&&!g.length&&!await irConfirm("Не отмечен ни один объект — человек войдёт, но ничего не увидит. Продолжить?"))return;
     go.disabled=true;st.className="ir-acc-st";st.textContent=person?"Сохраняем…":"Создаём вход и отправляем письмо…";
     try{
      if(person){await call("ai-settings:server-update",{id:person.id,name:f.name.value,role:f.role.value,grants:g});changed={note:"Сохранено: "+(f.name.value||person.email)+"."};d.close();return}
@@ -1063,7 +1063,7 @@
   const t=setInterval(load,2000);d.addEventListener("close",()=>clearInterval(t),{once:true});
   on.onclick=async()=>{on.disabled=true;try{show(await call(s?.enabled?"ai-settings:server-sync-disable":"ai-settings:server-sync-enable"))}catch(e){fail(e)}finally{on.disabled=false}};
   now.onclick=async()=>{now.disabled=true;st.className="ir-acc-st";st.textContent="Обмен…";try{show(await call("ai-settings:server-sync-now"))}catch(e){fail(e)}finally{now.disabled=!s?.enabled}};
-  if(up)up.onclick=async()=>{if(!confirm("Отправить всю базу этого компьютера на сервер? Она станет общей для всех, кому вы дали доступ. Копия базы сохранится рядом."))return;
+  if(up)up.onclick=async()=>{if(!await irConfirm("Отправить всю базу этого компьютера на сервер? Она станет общей для всех, кому вы дали доступ. Копия базы сохранится рядом."))return;
    up.disabled=true;try{show(await call("ai-settings:server-sync-upload"))}catch(e){fail(e)}finally{up.disabled=false}};
   void load();
  }
@@ -1193,7 +1193,7 @@
   m.querySelector("[data-pw]").onclick=()=>{close();changePassword(doc)};
   m.querySelector("[data-sync]").onclick=()=>{close();syncDialog(doc)};
   m.querySelector("[data-name]").onclick=()=>{close();rename(doc)};
-  m.querySelector("[data-out]").onclick=async()=>{close();if(!confirm("Выйти из программы на этом компьютере?"))return;
+  m.querySelector("[data-out]").onclick=async()=>{close();if(!await irConfirm("Выйти из программы на этом компьютере?"))return;
    try{apply(await call("ai-settings:server-logout"))}catch{}if(window.irAccess?.logout)irAccess.logout();apply();location.reload()};
  }
 

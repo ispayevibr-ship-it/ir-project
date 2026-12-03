@@ -7,7 +7,7 @@ const updateBtn=document.getElementById("titlebarUpdate");if(updateBtn)updateBtn
  try{
   const r=await irProject.updater.check(),remote=r&&r.updateInfo&&r.updateInfo.version,current=await irProject.updater.version();
   if(!remote||remote===current){alert("У вас установлена последняя версия IR Project "+current+".");return}
-  if(!confirm("Доступна версия "+remote+". Обновить IR Project?"))return;
+  if(!await irConfirm("Доступна версия "+remote+". Обновить IR Project?"))return;
   await irProject.updater.download();await irProject.updater.install();
  }catch(e){alert("Не удалось проверить обновление: "+(e&&e.message?e.message:e))}
  finally{updateBtn.disabled=false}

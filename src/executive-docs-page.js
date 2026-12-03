@@ -192,7 +192,7 @@
     document.getElementById("exdTextBack").onclick=()=>{textEdit=null;paint()};
     document.getElementById("exdTextSave").onclick=async()=>{const d=draftText();if(!String(d.title||"").trim()){alert("Наименование акта не может быть пустым.");return}
      try{await saveSettings({texts:{...(D.settings.texts||{}),[textEdit.key]:{...d,saved_at:new Date().toISOString()}}});note=`Текст «${esc(X.ACT[textEdit.key].name)}» сохранён — он будет во всех следующих выгрузках.`;textEdit=null;paint()}catch(e){alert("Текст не сохранён: "+(e.message||e))}};
-    document.getElementById("exdTextReset").onclick=async()=>{if(!confirm("Вернуть стандартный текст этого акта? Ваш текст будет удалён."))return;
+    document.getElementById("exdTextReset").onclick=async()=>{if(!await irConfirm("Вернуть стандартный текст этого акта? Ваш текст будет удалён."))return;
      const texts={...(D.settings.texts||{})};delete texts[textEdit.key];try{await saveSettings({texts});const T=X.textOf(X.ACT[textEdit.key],D.settings);textEdit={key:textEdit.key,title:T.title,subtitle:T.subtitle,intro:T.intro,paras:T.paras.join("\n")};paint()}catch(e){alert("Не сохранено: "+(e.message||e))}}}
    const keep=async()=>{const c=choice();D.settings.last={...last(),...c};paint();try{await saveSettings({last:D.settings.last})}catch(e){console.warn(e)}};
    ["exdFrom","exdTo","exdWork","exdSplit"].forEach(id=>document.getElementById(id)?.addEventListener("change",keep));
@@ -209,7 +209,7 @@
    const need=k=>D.needs.find(x=>x.key===k);
    app.querySelectorAll("[data-adddoc]").forEach(b=>b.onclick=()=>{editing={key:b.dataset.adddoc,kind:DOC_KINDS[0],date:"",number:"",supplier:"",qty:"",file:null};paint()});
    app.querySelectorAll("[data-hide]").forEach(b=>b.onclick=async()=>{const x=need(b.dataset.hide);await certRecord(x,{hidden:!x.hidden});reload()});
-   app.querySelectorAll("[data-delitem]").forEach(b=>b.onclick=async()=>{const x=need(b.dataset.delitem);if(!x?.record||!confirm(`Удалить пункт «${x.title}»?`))return;for(const d of x.docs)if(d.file?.path)await call("ai-documents:exec-cert-remove",{path:d.file.path}).catch(()=>{});await api.remove(x.record.id);reload()});
+   app.querySelectorAll("[data-delitem]").forEach(b=>b.onclick=async()=>{const x=need(b.dataset.delitem);if(!x?.record||!await irConfirm(`Удалить пункт «${x.title}»?`))return;for(const d of x.docs)if(d.file?.path)await call("ai-documents:exec-cert-remove",{path:d.file.path}).catch(()=>{});await api.remove(x.record.id);reload()});
    app.querySelectorAll("[data-addcustom]").forEach(b=>b.onclick=()=>{adding=adding===b.dataset.addcustom?null:b.dataset.addcustom;paint();document.getElementById("exdNewTitle")?.focus()});
    const nt=document.getElementById("exdNewTitle");
    if(nt){const g=X.GROUPS.find(x=>x.key===adding);
@@ -219,7 +219,7 @@
     document.getElementById("exdNewSave").onclick=add;document.getElementById("exdNewCancel").onclick=()=>{adding=null;paint()};
     nt.addEventListener("keydown",e=>{if(e.key==="Enter")add();else if(e.key==="Escape"){adding=null;paint()}})}
    app.querySelectorAll("[data-open]").forEach(b=>{if(!b.dataset.i)return;b.onclick=()=>{const d=need(b.dataset.open)?.docs[Number(b.dataset.i)];if(d?.file?.path)call("ai-documents:exec-cert-open",{path:d.file.path}).catch(e=>alert("Файл не открылся: "+e.message))}});
-   app.querySelectorAll("[data-deldoc]").forEach(b=>b.onclick=async()=>{const x=need(b.dataset.deldoc),d=x?.docs[Number(b.dataset.i)];if(!d||!confirm(`Удалить «${X.certText(d)}»?`))return;
+   app.querySelectorAll("[data-deldoc]").forEach(b=>b.onclick=async()=>{const x=need(b.dataset.deldoc),d=x?.docs[Number(b.dataset.i)];if(!d||!await irConfirm(`Удалить «${X.certText(d)}»?`))return;
     if(d.file?.path)await call("ai-documents:exec-cert-remove",{path:d.file.path}).catch(()=>{});await certRecord(x,{docs:x.docs.filter((_,i)=>i!==Number(b.dataset.i))});reload()});
    const form=app.querySelector(".exd-docform:not(.exd-survey-form):not(.exd-sign-form)");
    if(form){form.querySelectorAll("[data-d]").forEach(i=>i.addEventListener("input",()=>{editing[i.dataset.d]=i.value}));
@@ -234,7 +234,7 @@
    const sRec=id=>D.surveys.find(r=>String(r.id)===String(id));
    document.getElementById("exdSurveyAdd")?.addEventListener("click",()=>{surveyEdit={title:"Исполнительная геодезическая схема",date:last().to||today(),work_type_id:last().workTypeId||"",files:[],added:[]};paint()});
    app.querySelectorAll("[data-sedit]").forEach(b=>b.onclick=()=>{const r=sRec(b.dataset.sedit);surveyEdit={id:r.id,...(r.data||{}),files:arr(r.data?.files),added:[]};paint()});
-   app.querySelectorAll("[data-sdel]").forEach(b=>b.onclick=async()=>{const r=sRec(b.dataset.sdel);if(!r||!confirm(`Удалить «${X.surveyText(X.surveyOf(r))}» вместе с файлами?`))return;
+   app.querySelectorAll("[data-sdel]").forEach(b=>b.onclick=async()=>{const r=sRec(b.dataset.sdel);if(!r||!await irConfirm(`Удалить «${X.surveyText(X.surveyOf(r))}» вместе с файлами?`))return;
     for(const f of arr(r.data?.files))if(f?.path)await call("ai-documents:exec-cert-remove",{path:f.path}).catch(()=>{});await api.remove(r.id);reload()});
    app.querySelectorAll("[data-sopen]").forEach(b=>b.onclick=()=>{const f=arr(sRec(b.dataset.sopen)?.data?.files)[Number(b.dataset.i)];if(f?.path)call("ai-documents:exec-cert-open",{path:f.path}).catch(e=>alert("Файл не открылся: "+e.message))});
    const sf=document.getElementById("exdSurveySave")?.closest(".exd-docform");
@@ -254,9 +254,9 @@
    app.querySelectorAll("[data-iscan]").forEach(b=>b.onclick=()=>open(arr(iRec(b.dataset.iscan)?.data?.signed?.scans)[Number(b.dataset.i)]));
    app.querySelectorAll("[data-isign]").forEach(b=>b.onclick=()=>{if(signing)dropSigning();signing={id:b.dataset.isign,date:today(),scans:[]};paint()});
    const putIssued=async(r,data)=>{await api.update(r.id,{record_type:"issued",title:r.title||data.name||"Акт",data});await reload()};
-   app.querySelectorAll("[data-iunsign]").forEach(b=>b.onclick=async()=>{const r=iRec(b.dataset.iunsign);if(!r||!confirm("Снять отметку «Подписан всеми подписантами»? Скан будет удалён."))return;
+   app.querySelectorAll("[data-iunsign]").forEach(b=>b.onclick=async()=>{const r=iRec(b.dataset.iunsign);if(!r||!await irConfirm("Снять отметку «Подписан всеми подписантами»? Скан будет удалён."))return;
     for(const f of arr(r.data?.signed?.scans))await call("ai-documents:exec-cert-remove",{path:f.path}).catch(()=>{});const {signed,...rest}=r.data||{};void signed;await putIssued(r,rest)});
-   app.querySelectorAll("[data-idel]").forEach(b=>b.onclick=async()=>{const r=iRec(b.dataset.idel),x=r&&isOf(r);if(!r||!confirm(`Удалить из списка «${x.name||"акт"}${x.number?" № "+x.number:""}» вместе с копией файла${x.signed?" и сканом":""}?`))return;
+   app.querySelectorAll("[data-idel]").forEach(b=>b.onclick=async()=>{const r=iRec(b.dataset.idel),x=r&&isOf(r);if(!r||!await irConfirm(`Удалить из списка «${x.name||"акт"}${x.number?" № "+x.number:""}» вместе с копией файла${x.signed?" и сканом":""}?`))return;
     for(const f of[r.data?.file,...arr(r.data?.signed?.scans)])if(f?.path)await call("ai-documents:exec-cert-remove",{path:f.path}).catch(()=>{});await api.remove(r.id);reload()});
    if(document.getElementById("exdSignSave")){
     app.querySelector("[data-sg=date]").addEventListener("input",e=>{signing.date=e.target.value});

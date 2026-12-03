@@ -160,7 +160,7 @@ ${edit||summary?`<section class="arch-card arch-summary"><div class="arch-card-h
   q("[data-arch-form]")?.addEventListener("click",async()=>{if(typeof window.openObjectForm==="function"){await window.openObjectForm(id);fd?.addEventListener("close",()=>setTimeout(()=>{if(location.hash.replace(/^#/,"")===`/objects/object/${id}`)page(id,true)},50),{once:true})}});
   // Удаление — как у объекта в списке: в «Удалённые объекты», восстановить можно 7 дней.
   q("[data-arch-delete]")?.addEventListener("click",async()=>{
-   if(!confirm(`Удалить объект «${o.name}»?\n\nОн попадёт в «Удалённые объекты» на странице объектов — восстановить можно в течение 7 дней.`))return;
+   if(!await irConfirm(`Удалить объект «${o.name}»?\n\nОн попадёт в «Удалённые объекты» на странице объектов — восстановить можно в течение 7 дней.`))return;
    await irProject.data.objects.remove(id);editing.delete(String(id));known.delete(String(id));location.hash="/objects"});
   const rte=q("[data-summary]");
   if(rte){
@@ -186,9 +186,9 @@ ${edit||summary?`<section class="arch-card arch-summary"><div class="arch-card-h
     {const box=q(".arch-totals"),s=totals(works.map(x=>({...(x.data||{}),name:x.data?.name||x.title||""})));const html=s.map(sumTile).join("");if(box)box.innerHTML=html;else if(html)q(".arch-hero").insertAdjacentHTML("afterend",`<div class="arch-totals">${html}</div>`)}
    }));
   });
-  qa("[data-del-work]").forEach(b=>b.onclick=async()=>{const w=works.find(x=>String(x.id)===b.dataset.delWork);const name=w?.data?.name||"";if(name&&!confirm(`Удалить вид работ «${name}»?`))return;await api(id,SECTION).remove(b.dataset.delWork);again()});
+  qa("[data-del-work]").forEach(b=>b.onclick=async()=>{const w=works.find(x=>String(x.id)===b.dataset.delWork);const name=w?.data?.name||"";if(name&&!await irConfirm(`Удалить вид работ «${name}»?`))return;await api(id,SECTION).remove(b.dataset.delWork);again()});
   q("[data-add-photo]")?.addEventListener("click",async()=>{const file=await(irProject.reportPhotos?.selectImage?.()||Promise.resolve(""));if(!file)return;await api(id,SECTION).create({record_type:"photo",title:"Фото объекта",data:{file_path:file}});again()});
-  qa("[data-del-photo]").forEach(b=>b.onclick=async()=>{if(!confirm("Удалить это фото?"))return;const p=photos.find(x=>String(x.id)===b.dataset.delPhoto);await api(id,SECTION).remove(b.dataset.delPhoto);if(p?.data?.file_path)await irProject.images.remove(p.data.file_path).catch(()=>{});again()});
+  qa("[data-del-photo]").forEach(b=>b.onclick=async()=>{if(!await irConfirm("Удалить это фото?"))return;const p=photos.find(x=>String(x.id)===b.dataset.delPhoto);await api(id,SECTION).remove(b.dataset.delPhoto);if(p?.data?.file_path)await irProject.images.remove(p.data.file_path).catch(()=>{});again()});
   const lb=document.getElementById("archLightbox"),img=document.getElementById("archLightboxImg"),meta=document.getElementById("archLightboxMeta");
   qa(".arch-gallery .object-photo-tile").forEach(t=>t.onclick=()=>{img.src=t.dataset.photoSrc||"";meta.textContent=`${o.name} · Фото ${t.dataset.photoNumber||""}`;lb.hidden=false});
   const close=()=>{lb.hidden=true;img.src=""};document.getElementById("archLightboxClose").onclick=close;lb.onclick=e=>{if(e.target===lb)close()};

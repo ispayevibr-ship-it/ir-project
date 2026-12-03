@@ -44,7 +44,7 @@
 .ir-ais-check{display:flex;gap:9px;align-items:center;margin:2px 0 12px;color:#25455f;cursor:pointer}
 .ir-ais-stats{display:flex;gap:22px;flex-wrap:wrap;margin:0 0 12px;color:#5c7489;font-size:12px}.ir-ais-stats b{display:block;color:#173f5f;font-size:14px}
 .ir-ais-actions{display:flex;flex-wrap:wrap;gap:8px}
-.ir-ais-btn{font:inherit;font-size:12.5px;font-weight:600;padding:8px 14px;border-radius:9px;border:1px solid #c8d8e6;background:#fff;color:#1d5f92;cursor:pointer}
+.ir-ais-btn{font:inherit;font-size:11px;font-weight:600;min-height:34px;padding:0 14px;border-radius:8px;border:1px solid #c8d8e6;background:#fff;color:#1d5f92;cursor:pointer}
 .ir-ais-btn:hover:not(:disabled){background:#f1f7fc}
 .ir-ais-btn.main{background:#1f6fb8;border-color:#1f6fb8;color:#fff}.ir-ais-btn.main:hover:not(:disabled){background:#185d9c}
 .ir-ais-btn.danger{color:#b13a3a;border-color:#efc9c9}

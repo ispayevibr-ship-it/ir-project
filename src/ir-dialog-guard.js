@@ -22,7 +22,18 @@
   ".ir-notice--success .ir-notice-content strong{color:#087844!important}",
   ".ir-notice--success .ir-notice-close{border-color:#b7e3c8!important;color:#15844d!important}",
   ".ir-notice--success .ir-notice-close:hover{background:#dff5e7!important}",
-  "dialog[open]>.ir-notice-stack{top:12px!important;right:12px!important}"
+  "dialog[open]>.ir-notice-stack{top:12px!important;right:12px!important}",
+  "dialog.ir-confirm{width:440px!important;max-width:calc(100vw - 32px)!important;box-sizing:border-box!important;border:0!important;border-radius:14px!important;padding:22px 22px 18px!important;background:#fff!important;color:#18202b!important;box-shadow:0 24px 80px #0004!important;font:13px/1.55 Inter,'Segoe UI',Arial,sans-serif!important}",
+  "dialog.ir-confirm::backdrop{background:#0d141e85;backdrop-filter:blur(2px)}",
+  "dialog.ir-confirm p{margin:0 0 18px!important;white-space:pre-wrap!important;overflow-wrap:anywhere!important;font-size:13px!important;color:#25303d!important}",
+  ".ir-confirm-actions{display:flex!important;justify-content:flex-end!important;gap:8px!important}",
+  ".ir-confirm-actions button{min-height:34px!important;padding:0 14px!important;border-radius:8px!important;border:1px solid #dce1e8!important;background:#fff!important;color:#3c4654!important;font:600 11px/1 Inter,'Segoe UI',Arial,sans-serif!important;cursor:pointer!important;box-shadow:none!important}",
+  ".ir-confirm-actions button:hover{background:#f5f7fa!important;border-color:#cbd2dc!important}",
+  ".ir-confirm-actions button.primary{background:#1769e0!important;border-color:#1769e0!important;color:#fff!important}",
+  ".ir-confirm-actions button.primary:hover{background:#1259c3!important}",
+  ".ir-confirm-actions button.danger{background:#fff7f6!important;border-color:#f0c7c3!important;color:#b42318!important}",
+  ".ir-confirm-actions button.danger:hover{background:#ffebe9!important}",
+  ".ir-confirm-actions button:focus-visible{outline:2px solid #77a8ec!important;outline-offset:2px!important}"
  ].join("\n");
  document.head.append(css);
  const rootForNotice=()=>{
@@ -83,6 +94,33 @@
    if(field?.isConnected&&typeof field.focus==="function")try{field.focus({preventScroll:true})}catch{}
   },()=>{})
  }
+ // 1.12.478: a question «Удалить …?» is the program's own window (buttons of the program), not the system one (the
+ // engineer, 03.12.2026 «кнопки во всей программе сделай»). irConfirm(text) → Promise<boolean>; pages await it.
+ const VERB=/^(Удалить|Убрать|Восстановить|Вернуть|Выйти|Заменить|Перенести|Обновить|Закрыть|Отправить|Снять|Выдать|Обработать|Открыть)(?![а-яё])/i;
+ function irConfirm(message,opts){
+  return new Promise(resolve=>{
+   const text=String(message??"").trim(),o=opts||{};
+   const verb=o.ok||(text.match(VERB)?.[1])||(/Продолжить\?\s*$/.test(text)?"Продолжить":"Да");
+   const danger=o.danger??/^(Удалить|Убрать|Выйти|Заменить|Снять)/i.test(verb);
+   const d=document.createElement("dialog");d.className="ir-confirm";d.setAttribute("data-keep-open","");
+   const p=document.createElement("p");p.textContent=text;
+   const bar=document.createElement("div");bar.className="ir-confirm-actions";
+   const no=document.createElement("button");no.type="button";no.className="secondary";no.textContent=o.cancel||"Отмена";no.dataset.no="";
+   const ok=document.createElement("button");ok.type="button";ok.className=danger?"danger":"primary";ok.textContent=verb;ok.dataset.ok="";
+   bar.append(no,ok);d.append(p,bar);
+   const field=document.activeElement;let done=false;
+   const finish=v=>{if(done)return;done=true;try{d.close()}catch{}d.remove();
+    if(field?.isConnected&&typeof field.focus==="function")try{field.focus({preventScroll:true})}catch{}resolve(v)};
+   ok.onclick=()=>finish(true);no.onclick=()=>finish(false);
+   d.addEventListener("cancel",e=>{e.preventDefault();finish(false)});
+   d.addEventListener("pointerdown",e=>{if(e.target!==d)return;const r=d.getBoundingClientRect();
+    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)finish(false)});
+   (document.body||document.documentElement).append(d);
+   try{d.showModal()}catch{d.setAttribute("open","")}
+   ok.focus({preventScroll:true});
+  })
+ }
+ window.irConfirm=irConfirm;
  const nativeConfirm=window.confirm;
  if(typeof nativeConfirm==="function")window.confirm=function(message){
   const field=document.activeElement,answer=nativeConfirm.call(window,message);
@@ -103,9 +141,10 @@
    const out=event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom;
    if(out){
     event.preventDefault();
-    if(typed.has(d)&&!window.confirm("Закрыть окно? Введённое не сохранится."))return;
-    const cancel=new Event("cancel",{cancelable:true});d.dispatchEvent(cancel);
-    if(!cancel.defaultPrevented&&d.open)d.close();
+    const shut=()=>{const cancel=new Event("cancel",{cancelable:true});d.dispatchEvent(cancel);
+     if(!cancel.defaultPrevented&&d.open)d.close()};
+    if(typed.has(d)){irConfirm("Закрыть окно? Введённое не сохранится.").then(yes=>{if(yes)shut()});return}
+    shut();
     return
    }
   }

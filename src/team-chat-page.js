@@ -233,7 +233,7 @@
    if(f){try{if(e.ctrlKey){const r=await call("ai-settings:server-chat-save",{id:f.dataset.fid,name:f.dataset.name});if(r?.saved)say("Сохранено: "+r.path)}
     else{say("Открываю файл…");await call("ai-settings:server-chat-open-file",{id:f.dataset.fid,name:f.dataset.name});say(base)}}catch(err){say(errText(err),true)}return}
    const del=e.target.closest("[data-del]");
-   if(del){if(!confirm("Удалить сообщение у всех?"))return;try{const r=await call("ai-settings:server-chat-remove",{id:del.dataset.del});if(r?.signedIn){v=r;drawn="";drawPeople();drawList()}}catch(err){say(errText(err),true)}}
+   if(del){if(!await irConfirm("Удалить сообщение у всех?"))return;try{const r=await call("ai-settings:server-chat-remove",{id:del.dataset.del});if(r?.signedIn){v=r;drawn="";drawPeople();drawList()}}catch(err){say(errText(err),true)}}
   };
   const close=()=>{if(d.open)d.close()};
   $("[data-close]").onclick=close;

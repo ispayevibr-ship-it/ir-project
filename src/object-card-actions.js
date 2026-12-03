@@ -20,7 +20,7 @@
         if(!api)return;
         const object=await api.get(id);
         if(!object)return;
-        if(!confirm(`Удалить объект «${object.name}»?\n\nВсе данные этого объекта будут удалены.`))return;
+        if(!await irConfirm(`Удалить объект «${object.name}»?\n\nВсе данные этого объекта будут удалены.`))return;
         await api.remove(id);
         card.remove();
         location.reload();
