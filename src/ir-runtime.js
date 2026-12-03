@@ -1957,7 +1957,13 @@ window.irSchemePage=async function(objectId,opts){
   irSchemeLoading.setBar(bar,share,what)
  };
  try{
- const app=document.getElementById("app"),root=irProject.data.forObject(oid),realApi=root.section("scheme"),object=await irProject.data.objects.get(oid);
+ // (the page of the scheme first, its loading on it — not over the page left: the engineer 03.12.2026 «еще даже не
+ // прешло на страницу а уже грузится»; the card goes into this field and stays there when the page is drawn)
+ if(!headless){const a0=document.getElementById("app");if(a0&&!a0.querySelector("#schemeCanvas")){a0.innerHTML='<section class="scheme-page scheme-page-wait"><div id="schemeCanvas" style="position:relative;min-height:calc(100vh - 170px)"></div></section>';loading.progress(.02,"Открываем объект")}}
+ // (the scheme reads the object as the page «Монтажная схема», wherever it is gathered from: a work type hidden in the
+ // overview or the export but not in the scheme stays in it — the report of the object gathered from the overview lost
+ // КМ1–КМ3 hidden there, the engineer 03.12.2026 «монтажная схема в выгруженном отчете сегодня»)
+ const app=document.getElementById("app"),root=irProject.data.forObject(oid,"scheme"),realApi=root.section("scheme"),object=await irProject.data.objects.get(oid);
  if(location.hash!==requestedRoute){loading.cancel();return}
  if(!object){loading.cancel();if(!headless)location.hash="/objects";return}
  loading.progress(.04,"Читаем элементы схемы из базы");
@@ -3217,7 +3223,9 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
   let specs=[];try{const all=await irProject.ai?.invoke?.("ai-documents:specs-km"),nc=v=>String(v||"").replace(/\s+/g,"").replace(/[.\-–_]/g,"").toUpperCase(),labs=[...workCounts.values()].map(w=>nc(w.label));
    // (all of them: the 3D finds the one of each work type — by the code in its name, the files or the volume of its sheets)
    specs=Array.isArray(all)?all:[];void labs}catch(_error){specs=[]}
-  return{objectId:oid,nodeCrops,specs,porchMade,trimFixes:trimFixes(),removedTrims:removedTrimsNow(),object:{name:String(object.name||object.title||""),short:String(object.short_name||""),address:String(object.address||"")},title:activeGroup()?.label||"Все",
+  // (the sections switched off on the scheme of the program — off in the exported scheme and the report too, 03.12.2026)
+  let secOff=[];try{const v=JSON.parse(localStorage.getItem("irSecOff:"+oid)||"[]");secOff=Array.isArray(v)?v.map(String):[]}catch(_e){secOff=[]}
+  return{objectId:oid,nodeCrops,specs,porchMade,trimFixes:trimFixes(),removedTrims:removedTrimsNow(),secOff,object:{name:String(object.name||object.title||""),short:String(object.short_name||""),address:String(object.address||"")},title:activeGroup()?.label||"Все",
     axesX:[...axesX],axesY:[...axesY],spanX,spanY,gridDirX,gridDirY,gridX:Object.fromEntries(axisXPos),gridY:Object.fromEntries(axisYPos),background:currentBackground(),
     elements:list,groups:[...counts.values()].sort((a,b)=>b.count-a.count),summary:statusCounts(),
     work:frameMode?(workCounts.size>1?"Все виды работ":""):currentWork?currentWork.name+(currentWork.code?" · "+currentWork.code:""):"",works:frameMode&&workCounts.size>1?[...workCounts.values()].sort((a,b)=>b.count-a.count):[]}

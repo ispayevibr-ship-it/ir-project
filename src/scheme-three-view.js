@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=126;
+ var MODEL_BUILD=127;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -105,6 +105,9 @@ window.irThreeSchemeView=(function irThreeModule(){
  // и включение ар, км, кмд и тд»); the same in the program and in the exported scheme and report. What is switched off
  // stays so for the object while the window is open (SEC_OFF by the object and grid).
  var SEC_ORDER=["КМ","КМД","АР","ТХ","Вручную"],SEC_OFF={};
+// (the sections switched off, kept by the object on the computer: «irSecOff:<object>»)
+function secKept(oid){try{var v=JSON.parse(localStorage.getItem("irSecOff:"+String(oid||""))||"[]");return Array.isArray(v)?v.map(String):[]}catch(e){return[]}}
+function secKeep(oid,set){try{if(/^export:/.test(String(oid||"")))return;localStorage.setItem("irSecOff:"+String(oid||""),JSON.stringify(Array.from(set)))}catch(e){}}
  function secOf(c){
   var ft=String(c&&(c.ft||c.fitting_type)||"");if(/^(panel|trim|window|door|gate)$/.test(ft))return"АР";
   var s=String(c&&(c.source_section||c.src_section)||"");if(!s)return c&&c.import_batch?"КМД":"Вручную";
@@ -773,7 +776,10 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
     if(!c||typeof c!=="object")return c;var r=kmdSeen.get(c);if(r){if(r!==c)any=true;return r}
     r=kmdPrune(c);kmdSeen.set(c,r);if(r!==c)any=true;return r});
    return any?out:list}
-  var allElems=kmdOwn(P.elements||[]),secOff=SEC_OFF[String(P.objectId||"")+"|"+key]||(SEC_OFF[String(P.objectId||"")+"|"+key]=new Set());
+  // (a section switched off stays off for the object until switched on again — after a restart and an update of the
+  // scheme too, and the exported scheme and the report take it as it is: the engineer 03.12.2026 «при нажатие скрыть
+  // раздел, раздел остается всегда скрытым, пока не нажмешь обратно», «и в выгрузке тоже» — secKept, P.secOff)
+  var allElems=kmdOwn(P.elements||[]),secOff=SEC_OFF[String(P.objectId||"")+"|"+key]||(SEC_OFF[String(P.objectId||"")+"|"+key]=new Set(Array.isArray(P.secOff)?P.secOff.map(String):secKept(P.objectId)));
   // (a section switched off — АР / КМ … on the bar — is hidden, not left out of the build: the model is built of all
   // the members, and the meshes of the hidden section are made invisible — `secShow` in `rebatch`. Built without the
   // steel, the АР lost the girts, purlins and columns it stands on, and a part of its panels went with them — the
@@ -828,18 +834,17 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
    // a white band over the whole width wrapping «Добавить элемент» under it: the engineer, 06.11.2026 «переделай это,
    // раздражает»; the list itself — .ir-three-opts after the bar, placed under the button: toolsMenu)
    '<button type="button" class="ir-three-more" id="irThreeMore" aria-haspopup="true" aria-expanded="false" aria-controls="irThreeOpts" title="Цвет, сетка, оси, узлы, детали"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>Вид</span><b aria-hidden="true">▾</b></button>'+
-   // (the nodes and joints of every section with their pictures — jointsOpen; the engineer, 13.11.2026)
-   '<button type="button" class="ir-three-more" id="irThreeJoints" aria-pressed="false" title="Все узлы и стыки по разделам КМ, КМД, АР, ТХ — как выглядит каждый"><span>Узлы и стыки</span></button>'+
-   // (the metal of the scheme beside the specification of the КМ, by work type — metalOpen; the engineer, 15.11.2026)
-   '<button type="button" class="ir-three-more" id="irThreeMetal" aria-pressed="false" title="Металл схемы по профилям рядом со спецификацией металлопроката КМ — для каждого вида работ"><span>Ведомость металла</span></button>'+
-   // (the tape and the hiding of the chosen — tapeOn, hideChosen; the engineer's editor, 24.11.2026: «рулетка», «скрыть выбранное»)
-   // under one button «Инструменты ▾» like «Вид ▾» — the bar did not fit the window, the engineer 26.11.2026 «создай вкладку
-   // инструменты и туда поставь, а то не вмещается»; the number of the hidden on the button — toolsMenu, hideButtons)
-   '<button type="button" class="ir-three-more" id="irThreeToolsBtn" aria-haspopup="true" aria-expanded="false" aria-controls="irThreeTools" title="Рулетка, скрыть выбранное, показать скрытые"><span>Инструменты</span><i class="ir-three-badge" id="irThreeHidN" hidden></i><b aria-hidden="true">▾</b></button>'+
+   // «Узлы и стыки» and «Ведомость металла» under one button «Документация ▾»; «Инструменты ▾» gone (the engineer 03.12.2026
+   // «перенеси Узлы и Стыки, Ведомость металла в общую вкладку», «инструменты убери, там полная фигня»): the tape and the
+   // hiding stay on the keys H / Shift+H; the list itself — #irThreeDocs, placed under the button as «Вид ▾»
+   '<button type="button" class="ir-three-more" id="irThreeDocsBtn" aria-haspopup="true" aria-expanded="false" aria-controls="irThreeDocs" title="Узлы и стыки, ведомость металла"><span>Документация</span><b aria-hidden="true">▾</b></button>'+
    '<span class="ir-three-secs" id="irThreeSecs" role="group" aria-label="Разделы чертежей" title="Показать или скрыть раздел чертежей: АР, КМ, КМД…"></span>'+
    '<span class="ir-three-count" id="irThreeCount"></span><span class="ir-three-count ir-three-notes" id="irThreeSum" hidden></span><span class="ir-three-count" id="irThreeLight" hidden title="Окно рисует 3D без видеокарты (процессором): сечения и болты показаны только вблизи, края без сглаживания. Включите видеокарту для программы в настройках Windows («Графика» → высокая производительность) или обновите её драйвер.">· упрощённый показ: видеокарта не используется</span>'+
    (P.canEdit?'<button class="ir-three-add" id="irThreeAdd" title="Добавить элемент">＋ Элемент</button>':"")+'</div>'+
-   '<div class="ir-three-opts ir-three-tools" id="irThreeTools" role="group" aria-label="Инструменты" hidden>'+
+   '<div class="ir-three-opts ir-three-tools" id="irThreeDocs" role="group" aria-label="Документация" hidden>'+
+   '<button type="button" class="ir-three-tool" id="irThreeJoints" aria-pressed="false" title="Все узлы и стыки по разделам КМ, КМД, АР, ТХ — как выглядит каждый"><span>Узлы и стыки</span></button>'+
+   '<button type="button" class="ir-three-tool" id="irThreeMetal" aria-pressed="false" title="Металл схемы по профилям рядом со спецификацией металлопроката КМ — для каждого вида работ"><span>Ведомость металла</span></button></div>'+
+   '<div class="ir-three-opts ir-three-tools" id="irThreeTools" role="group" aria-label="Инструменты" hidden style="display:none">'+
    '<button type="button" class="ir-three-tool" id="irThreeTape" aria-pressed="false" title="Рулетка: щёлкните две точки — расстояние и разница по осям X, Y, Z. Щелчок у угла детали — точно в угол. Esc — выйти"><span>📏 Рулетка</span></button>'+
    '<button type="button" class="ir-three-tool" id="irThreeHide" disabled title="Скрыть выбранное (клавиша H). Ещё элементы — Ctrl+щелчок в режиме правки"><span>👁 Скрыть выбранное</span></button>'+
    '<button type="button" class="ir-three-tool" id="irThreeUnhide" disabled title="Показать все скрытые элементы (Shift+H)"><span>Показать скрытые</span></button>'+
@@ -854,7 +859,8 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
    '<label class="ir-three-check" title="Пол во всех помещениях — одним цветом, снаружи асфальт"><input type="checkbox" id="irThreeFloor"> Пол</label>'+
    '<label class="ir-three-check" title="Строка в углу схемы: кадров в секунду, треугольников и команд видеокарте за кадр, время кадра, болтов в поле зрения (и тех, что закрыты стенами)"><input type="checkbox" id="irThreeStats"> Счётчик</label>'+
    '<label class="ir-three-check" title="Все болты в кадре со всеми фасками и гранями на любом расстоянии, блеск серебристой стали, обе стороны граней, повышенная чёткость. Выключено — мелкие на экране болты рисуются проще, вблизи всегда полные, сталь без отражений; так легче видеокарте"><input type="checkbox" id="irThreeBest"> Максимальное качество схемы</label>'+
-   '<label class="ir-three-check" title="Каждый вид фасонных элементов своим цветом. Выключено — в цвете RAL"><input type="checkbox" id="irThreeTrimEach" checked> Фасонные — цвет по виду</label><div id="irThreeTrimLegend" class="ir-three-trim-legend"></div>'+
+   // («Фасонные — цвет по виду» with its counts gone from «Вид ▾» — the engineer 03.12.2026; the trims in their RAL colour)
+   '<input type="checkbox" id="irThreeTrimEach" hidden><div id="irThreeTrimLegend" class="ir-three-trim-legend" hidden></div>'+
    '</div>'+
    '<div id="irThreeCopyHint" class="ir-three-copy-hint" hidden>Щёлкните новое начало конструкции на плоскости X/Y. <button id="irThreeCancelCopy" type="button">Отмена</button></div>'+
    '<div class="ir-three-viewport" id="irThreeViewport" role="img" aria-label="Интерактивная 3D модель металлического каркаса"></div>'+
@@ -1155,7 +1161,7 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
   function plannedMetal(c){return colorMode==="status"&&!ghostOf(c)&&!(c&&(c.status==="mounted"||c.status==="partial"))&&arTint(c)===null}
   // (each trim of the АР its own colour — temporary, on by default, «Вид ▾»: the engineer 19.11.2026 «сделай каждую
   // фасонку своим цветом», to see where which one is; the hue by the golden angle over the number of the trim)
-  var trimEach=true;
+  var trimEach=false;
   // (the trims coloured by their kind — one kind, one colour, its name in «Вид ▾»: the engineer 20.11.2026 «что есть что из
   // фасонки вообще не понятно»; was every trim a colour of its own)
   var TRIM_KIND={corner:["Угловой наружный",0xe6194b],corner_in:["Угловой внутренний",0x808000],abutment:["Примыкание кровли к стене",0x3cb44b],existing:["Примыкание к существующему зданию",0x000075],
@@ -11731,7 +11737,7 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
     if(closeOnPick)box.addEventListener("click",function(e){if(e.target.closest&&e.target.closest("button"))setTimeout(function(){show(false)},0)},true);
     document.addEventListener("pointerdown",function(e){if(!box.hidden&&!box.contains(e.target)&&!btn.contains(e.target))show(false)},true);
     document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!box.hidden)show(false)})};
-   menu("#irThreeMore","#irThreeOpts");menu("#irThreeToolsBtn","#irThreeTools",true);
+   menu("#irThreeMore","#irThreeOpts");menu("#irThreeDocsBtn","#irThreeDocs",true);
    // (the bar one row within the window whatever its width: what does not fit — «Узлы и стыки», «Ведомость металла» — goes
    // into «Инструменты ▾», and back when the window is wide again — fitBar)
    var fitBar=function(){var bar=root.querySelector(".ir-three-toolbar"),more=root.querySelector("#irThreeToolsMore"),tb=root.querySelector("#irThreeToolsBtn");if(!bar||!more||!tb||!root.offsetWidth)return;
@@ -11749,7 +11755,7 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
    var keys=Object.keys(m).sort(function(a,b){var i=SEC_ORDER.indexOf(a),j=SEC_ORDER.indexOf(b);return(i<0?99:i)-(j<0?99:j)||(a<b?-1:1)});
    box.hidden=keys.length<2;if(keys.length<2){box.innerHTML="";return}
    box.innerHTML=keys.map(function(k){var off=secOff.has(k);return'<button type="button" data-sec="'+escapeHtml(k)+'" class="'+(off?"off":"on")+'" aria-pressed="'+(!off)+'" title="'+(off?"Показать":"Скрыть")+" раздел "+escapeHtml(k)+'">'+escapeHtml(k)+'<small>'+m[k]+'</small></button>'}).join("");
-   [].forEach.call(box.querySelectorAll("[data-sec]"),function(b){b.onclick=function(e){e.stopPropagation();var k=b.getAttribute("data-sec");if(secOff.has(k))secOff.delete(k);else secOff.add(k);
+   [].forEach.call(box.querySelectorAll("[data-sec]"),function(b){b.onclick=function(e){e.stopPropagation();var k=b.getAttribute("data-sec");if(secOff.has(k))secOff.delete(k);else secOff.add(k);secKeep(P.objectId,secOff);
     secFilter();paintSecs();rebatch();lit=null;paintHighlight();paintSum();invalidate()}})
   }
   (function(){if(document.getElementById("irThreeSecsCss"))return;var st=document.createElement("style");st.id="irThreeSecsCss";
@@ -16605,7 +16611,7 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
   };
   root.querySelector("#irThreeStats").onchange=function(e){statsOn=e.target.checked;statsTimes=[];statsMoved=performance.now();if(!statsOn)paintStats();invalidate(1100)};
   root.querySelector("#irThreeTrimEach").onchange=function(e){trimEach=e.target.checked;root.setAttribute("data-trim-each",trimEach?"1":"0");refreshMaterials();paintTrimLegend()};
-  root.setAttribute("data-trim-each","1");
+  root.setAttribute("data-trim-each",trimEach?"1":"0");
   root.querySelector("#irThreeBest").onchange=function(e){boltBest=bestLook=e.target.checked;applyLook();boltCells.forEach(function(c){c.shown=-2});invalidate()};
   // (and into the sets drawn: the sets of the scene take only what is shown — the floor turned on stayed out of them)
   root.querySelector("#irThreeFloor").onchange=function(e){floorOn=e.target.checked;floorShow();rebatch();lit=null;paintHighlight();invalidate()};
