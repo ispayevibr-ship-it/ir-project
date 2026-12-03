@@ -176,8 +176,25 @@
   return'<div class="ir-export-daily-additional"><h3>Дополнительные работы</h3><div class="ir-export-daily-table"><table><thead><tr><th>Наименование</th><th>Количество</th><th>Объём</th></tr></thead><tbody>'+rows+'</tbody></table></div></div>'
  }
 
+ // раскрытый отчёт — вся сводка отчёта, а не только таблица работ (инженер 03.12.2026 «в отчетах не показывается другая
+ // информация, а точнее сводка»): сводка за день, работы, доп. работы, люди, ответственные, техника, примечание
+ function reportSummaryLines(r){
+  const text=x=>{if(typeof x==="string")return x;if(x?.text)return String(x.text);const parts=[];if(x?.name||x?.point)parts.push(String(x.name||x.point));if(x?.work||x?.stage)parts.push(String(x.work||x.stage));const pc=x?.percent!==""&&x?.percent!=null?x.percent:x?.progress!==""&&x?.progress!=null?x.progress:null;if(pc!=null)parts.push(pc+"% завершено");return parts.join(" — ")};
+  return array(r.daily_summary).map(text).map(v=>String(v||"").trim()).filter(Boolean)
+ }
  function reportFull(record,r,images,markNames){
-  return '<div class="ir-export-daily-full">'+reportWorkTable(reportWorks(r),markNames)+reportAdditionalWorks(r)+'</div>'
+  const box=(title,body,wide)=>'<section class="ir-export-dsum-box'+(wide?' ir-export-dsum-wide':'')+'"><h3>'+esc(title)+'</h3>'+body+'</section>';
+  const sum=reportSummaryLines(r),works=reportWorks(r),people=reportPeople(r),resp=reportResponsible(r),eq=array(r.equipment);
+  const note=[r.note,r.extra].map(v=>String(v||"").trim()).filter(Boolean);
+  return '<div class="ir-export-dsum">'+
+   (sum.length?box("Сводка за день",'<ul class="ir-export-dsum-list">'+sum.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul>',1):"")+
+   box("Выполненные работы",works.length?reportWorkTable(works,markNames):'<p class="ir-export-dsum-none">Работы не проводились</p>',1)+
+   reportAdditionalWorks(r).replace('class="ir-export-daily-additional"','class="ir-export-daily-additional ir-export-dsum-box ir-export-dsum-wide"')+
+   (people.length?box("Работники",reportChips(people,"people")):"")+
+   (resp.length?box("Ответственные",reportChips(resp,"responsible")):"")+
+   (eq.length?box("Техника",reportChips(eq,"equipment")):"")+
+   (note.length?box("Примечание",note.map(x=>'<p class="ir-export-dsum-note">'+esc(x)+'</p>').join(""),1):"")+
+   '</div>'
  }
 
  function exportMoreCards(htmlList,kind,totalCount=htmlList.length,totalUnits=0){
@@ -1117,7 +1134,7 @@
    const calendar=icon('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18M8 14h2M14 14h2"/>');
    const fact=(symbol,label,value)=>'<div class="ir-export-hero-fact"><span class="ir-export-hero-fact-icon">'+symbol+'</span><span class="ir-export-hero-fact-copy">'+(label?'<span>'+esc(label)+'</span>':"")+'<b>'+esc(value)+'</b></span></div>';
    hero.insertAdjacentHTML("beforeend",'<div class="ir-export-banner-copy"><h1>'+esc(bannerName)+'</h1><div class="ir-export-hero-facts">'+
-    (bannerAddress?fact(pin,"",bannerAddress):"")+(workPeriod?fact(calendar,"Период реализации",workPeriod):"")+'</div></div>');
+    (bannerAddress?fact(pin,"",bannerAddress):"")+(workPeriod?fact(calendar,"Сроки работ",workPeriod):"")+'</div></div>');
    if(headerMarkup)hero.insertAdjacentHTML("afterend",headerMarkup);
    (copy.querySelector(".ir-export-companies")||hero).insertAdjacentHTML("afterend",sidebarHtml(document.querySelector(".ir-object-sidebar-fixed"),keys,includeOverview));
    if(indicatorsMarkup)copy.querySelector(".ir-export-topnav")?.insertAdjacentHTML("afterend",indicatorsMarkup)
@@ -1992,6 +2009,7 @@
     ".ir-export-exd{display:grid;gap:16px}.ir-export-exd-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.ir-export-exd-stats>div{border:1px solid #e3ebf1;border-radius:10px;background:#fbfdff;padding:10px 14px}",
     ".ir-export-exd-stats small{display:block;color:#7a8fa3;font-size:12px}.ir-export-exd-stats b{font-size:20px;color:#1f3d55}.ir-export-exd-block h3{margin:0 0 8px;font-size:15px;color:#1f3d55}.ir-export-exd-block h3 small{color:#7a8fa3;font-weight:600;font-size:12px;margin-left:6px}",
 ".ir-export-letter{padding:6px 14px 14px!important}.ir-export-letter-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin:4px 0 12px}.ir-export-letter-meta>div{padding:9px 12px;border:1px solid #e3ebf1;border-radius:10px;background:#f7fafc;min-width:0}.ir-export-letter-meta small{display:block;font-size:11px;color:#7e909c;margin-bottom:2px}.ir-export-letter-meta b{font-size:13px;font-weight:600;color:#17364d;overflow-wrap:anywhere}.ir-export-letter-paper{border:1px solid #dfe7ee;border-radius:12px;background:#fff;padding:20px 24px;box-shadow:0 2px 8px rgba(23,54,77,.05)}.ir-export-letter-theme{font-size:15px;font-weight:700;color:#17364d;padding-bottom:12px;margin-bottom:14px;border-bottom:1px solid #e6edf3}.ir-export-letter-theme small{display:block;font-size:11px;font-weight:500;color:#7e909c;margin-bottom:2px}.ir-export-letter-paper .ir-export-letter-text{margin:0!important;padding:0!important;border:0!important;background:none!important;font:13.5px/1.6 inherit!important;font-family:inherit!important;color:#1d2b38!important}.ir-export-letter-paper .ir-export-letter-text table{width:100%!important;border-collapse:collapse!important;margin:8px 0 14px!important;font-size:13px!important;border:1px solid #e3ebf1!important}.ir-export-letter-paper .ir-export-letter-text th,.ir-export-letter-paper .ir-export-letter-text td{border:0!important;border-bottom:1px solid #edf2f6!important;padding:8px 10px!important;text-align:left!important}.ir-export-letter-paper .ir-export-letter-text tr:first-child>*{background:#eef4fb!important;font-weight:600!important;color:#4d6476!important;font-size:12px!important}.ir-export-letter-paper .ir-export-letter-text td:first-child,.ir-export-letter-paper .ir-export-letter-text th:first-child{width:44px;color:#7e909c}.ir-export-letter-sign{display:flex;align-items:flex-end;gap:14px;justify-content:flex-end;margin-top:22px;font-size:13px;color:#17364d}.ir-export-letter-sign span{color:#4d6476}.ir-export-letter-sign i{width:140px;border-bottom:1px solid #9fb0bd;height:18px}.ir-export-letter-sign b{font-weight:700}",
+".ir-export-dsum{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;padding:14px 16px 16px;background:#fbfdff;border-top:1px solid #e6edf3}.ir-export-dsum-box{min-width:0;padding:12px 14px;background:#fff;border:1px solid #e2eaf0;border-radius:10px}.ir-export-dsum-wide{grid-column:1/-1}.ir-export-dsum-box h3{font-size:13px;color:#23455c;margin:0 0 10px;font-weight:800}.ir-export-dsum-list{margin:0;padding-left:18px;font-size:13px;line-height:1.55;color:#1d2b38}.ir-export-dsum-none{margin:0;font-size:13px;color:#7e909c}.ir-export-dsum-note{margin:0 0 4px;font-size:13px;line-height:1.55;color:#1d2b38;white-space:pre-wrap}html.ir-dark .ir-export-dsum{background:#12171c!important;border-color:#26313b!important}html.ir-dark .ir-export-dsum-box{background:#161b21!important;border-color:#2a343e!important}html.ir-dark .ir-export-dsum-box h3{color:#cfdbe6!important}html.ir-dark .ir-export-dsum-list,html.ir-dark .ir-export-dsum-note{color:#d6dee6!important}",
     ".ir-export-wk-table{width:100%;border-collapse:collapse;font-size:12.5px}.ir-export-wk-table th{text-align:left;font-size:11px;font-weight:600;color:#7e909c;padding:6px 8px;border-bottom:1px solid #e3eaf0}.ir-export-wk-table td{padding:7px 8px;border-bottom:1px solid #eef2f6;color:#17364d}.ir-export-wk-ok{color:#13895a;font-weight:600}.ir-export-wk-soon,small.ir-export-wk-soon{color:#c27a0e!important;font-weight:600}.ir-export-wk-bad,small.ir-export-wk-bad{color:#d64545!important;font-weight:600}"+
     ".ir-export-letter-subject{display:block;font-style:normal;font-weight:500;color:#5b7389;font-size:12.5px;margin-top:2px}.ir-export-letter-sent{color:#13895a!important}.ir-export-letter-draft{color:#c0612b!important}",
     ".ir-export-letter-text{margin:10px 0;padding:16px 18px;border:1px solid #e3ebf1;border-radius:10px;background:#fff;font:14px/1.6 'Times New Roman',Georgia,serif;color:#1d2b38;overflow-wrap:anywhere}.ir-export-letter-text p{margin:0 0 8px}.ir-export-letter-text table{border-collapse:collapse}.ir-export-letter-text td,.ir-export-letter-text th{border:1px solid #c9d5df;padding:4px 8px}",
