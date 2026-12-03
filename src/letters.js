@@ -247,9 +247,9 @@ ${L.title?`<h1>${esc(L.title)}</h1>`:""}${blocksHtml(L.blocks||[])}${needClosing
  const toDocx=(L,head)=>zipper()(docxFiles(L,head));
  // Имя файла: «Исх. 15 от 02.11.2026 — О поставке металла».
  const firmOf=L=>{const ls=String(L.to||"").split(/\r?\n/).map(x=>x.trim().replace(/"([^"]*)"/g,"«$1»")).filter(Boolean);const i=ls.findIndex(x=>/(^|[\s"«])(ТОО|АО|АҚ|ЖШС|ИП|ЖК|ГКП|РГП|КГП|ГУ|ООО|ПАО|ЗАО|LLP|JSC|Ltd)([\s"«]|$)/.test(x)||/«/.test(x));if(i<0)return"";let f=ls[i];for(let j=i+1;j<ls.length&&(f.split("«").length>f.split("»").length);j++)f+=" "+ls[j];f=f.replace(/^.*?((ТОО|АО|АҚ|ЖШС|ИП|ЖК|ГКП|РГП|КГП|ГУ|ООО|ПАО|ЗАО|LLP|JSC|Ltd)\s*[«"].*)$/,"$1");const m=f.match(/^(.*?»)/);return(m&&m[1].includes("«")?m[1]:f).replace(/[,;.]+$/,"").trim()};
- // Имя файла — фирма адресата из «Кому» (выбор инженера 03.12.2026), без неё — фирма-отправитель: «Исх. АТ-Б-1 от 03.12.2026г - ТОО «…» - Тема»
+ // Имя файла — фирма-отправитель (компания в профиле программы, просьба инженера 03.12.2026): «Исх. АТ-Б-1 от 03.12.2026г - ТОО «…» - Тема»
  // (инженер 03.12.2026). Кавычки " в имени файла Windows нельзя — ёлочками.
- const fileName=(L,sender)=>{const firm=firmOf(L)||String(sender||"").trim().replace(/"([^"]*)"/g,"«$1»");return("Исх. "+(String(L.number||"").trim()||"б-н")+(L.date?" от "+ruDate(L.date)+"г":"")+(firm?" - "+firm:"")+(L.title?" - "+L.title:"")).replace(/[<>:"/\\|?*\x00-\x1F]/g,"_").replace(/\s+/g," ").trim().slice(0,140)};
+ const fileName=(L,sender)=>{const firm=String(sender||"").trim().replace(/"([^"]*)"/g,"«$1»");return("Исх. "+(String(L.number||"").trim()||"б-н")+(L.date?" от "+ruDate(L.date)+"г":"")+(firm?" - "+firm:"")+(L.title?" - "+L.title:"")).replace(/[<>:"/\\|?*\x00-\x1F]/g,"_").replace(/\s+/g," ").trim().slice(0,140)};
  // Следующий номер: наибольший номер писем (с тем же началом) + 1. «АТС-14» → «АТС-15».
  // Следующий номер. «Начало номера» из бланка — буквы («АТ-») или первый номер («АТ-1»): номер идёт за наибольшим
  // номером писем с тем же началом, но не меньше заданного. Без начала берётся начало последнего письма.
@@ -270,7 +270,7 @@ ${L.title?`<h1>${esc(L.title)}</h1>`:""}${blocksHtml(L.blocks||[])}${needClosing
   return src.base+(max+1)
  }
 
- const api={canonText,textCode,sha256,blocksFromHtml,colWidths,plain,textToBlocks,toHtml,blocksHtml,toDocx,documentXml,docxFiles,fileName,nextNumber,nextAfter,ruDate,numberText};
+ const api={canonText,textCode,sha256,blocksFromHtml,colWidths,plain,textToBlocks,toHtml,blocksHtml,toDocx,documentXml,docxFiles,fileName,firmOf,nextNumber,nextAfter,ruDate,numberText};
  root.irLetters=api;
  if(typeof module==="object"&&module.exports)module.exports=api;
 })(typeof window!=="undefined"?window:globalThis);
