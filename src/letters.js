@@ -154,7 +154,9 @@
   const about=aboutLines(L);
   const sign=L.sign_position||L.sign_name?`<table class="sign"><tr><td>${signLines(L,head).map(esc).join("<br>")}</td><td class="r">${esc(L.sign_name||"")}</td></tr></table>`:"";
   const ex=lines(L.executor);
-  const qr=L.qr?.url?`<div class="qr"><div class="qi">${qrSvg(L.qr)}</div><div class="qt"><b>QR-подпись</b>Проверка письма: наведите камеру телефона на код или откройте ${esc(L.qr.url)}<br>Код текста: <b class="qc">${esc(textCode(L.qr.hash))}</b></div></div>`:"";
+  // QR-подпись — вверху первой страницы слева от адресата, на свободном месте: всегда на первом листе и не уходит на второй
+  // (инженер 04.12.2026 «qr код … чтобы был всегда», «а не на второй если места не хватает», выбрал пример 2).
+  const qr=L.qr?.url?`<div class="qr"><div class="qi">${qrSvg(L.qr)}</div><div class="qt"><b>QR-подпись</b>Проверка: ${esc(L.qr.url)}<br>Код текста: <b class="qc">${esc(textCode(L.qr.hash))}</b></div></div>`:"";
   return`<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>${esc(L.title||"Письмо")}</title><style>
 @page{size:A4;margin:15mm 15mm 18mm 25mm}
 body{margin:0;font:12pt/1.4 "Times New Roman",Times,serif;color:#000}
@@ -169,9 +171,9 @@ h1{font-size:12pt;text-align:center;margin:6px 0 12px}
 a{color:inherit;text-decoration:none}p{margin:0 0 4px;text-indent:12.5mm}table.lt{width:100%;table-layout:fixed;border-collapse:collapse;margin:4px 0 8px;page-break-inside:auto}table.lt td{border:1px solid #000;padding:2px 5px;vertical-align:top;overflow-wrap:break-word;text-indent:0;font-size:11pt}table.lt tr{page-break-inside:avoid}li p,li{text-indent:0}ul,ol{margin:0 0 4px;padding-left:12.5mm}
 .sign{width:100%;margin-top:8px;border-collapse:collapse}.sign td{vertical-align:bottom;padding:0}.sign .r{text-align:right;white-space:nowrap}
 .ex{margin-top:30px;font-size:9pt;line-height:1.3}
-.qr{display:flex;gap:4mm;align-items:center;margin-top:8mm;page-break-inside:avoid}.qi{flex:none;width:24mm;height:24mm}.qi svg{display:block;width:100%;height:100%}.qt{font-size:8.5pt;line-height:1.35;color:#222}.qt>b{display:block;font-size:9pt}.qc{font-family:Consolas,monospace;letter-spacing:.04em}
-</style></head><body>${blank}<div class="top"><div class="to">${toLines(L.to).map(x=>x?esc(x):"&nbsp;").join("\n")}</div><div class="num"><span class="no">${esc(numberText(L))}</span>${replyText(L)?"<br>"+esc(replyText(L)):""}${about.length?`<div class="ab">${about.map(([k,v])=>"<b>"+esc(k)+"</b> "+esc(v)).join("<br>")}</div>`:""}</div></div>
-${L.title?`<h1>${esc(L.title)}</h1>`:""}${blocksHtml(L.blocks||[])}${needClosing(L)?'<p class="closing">С уважением,</p>':""}${sign}${qr}${ex.length?`<div class="ex">${ex.map((x,i)=>(i?"":"Исполнитель: ")+esc(x)).join("<br>")}</div>`:""}</body></html>`
+.tq{position:relative;min-height:21mm}.qr{position:absolute;left:0;top:0;width:62mm;display:flex;gap:2.5mm;align-items:flex-start}.qi{flex:none;width:20mm;height:20mm}.qi svg{display:block;width:100%;height:100%}.qt{font-size:7.5pt;line-height:1.3;color:#222;overflow-wrap:anywhere}.qt>b{display:block;font-size:8pt}.qc{font-family:Consolas,monospace;letter-spacing:.04em}
+</style></head><body>${blank}<div class="top">${qr?`<div class="tq">${qr}`:""}<div class="to">${toLines(L.to).map(x=>x?esc(x):"&nbsp;").join("\n")}</div>${qr?"</div>":""}<div class="num"><span class="no">${esc(numberText(L))}</span>${replyText(L)?"<br>"+esc(replyText(L)):""}${about.length?`<div class="ab">${about.map(([k,v])=>"<b>"+esc(k)+"</b> "+esc(v)).join("<br>")}</div>`:""}</div></div>
+${L.title?`<h1>${esc(L.title)}</h1>`:""}${blocksHtml(L.blocks||[])}${needClosing(L)?'<p class="closing">С уважением,</p>':""}${sign}${ex.length?`<div class="ex">${ex.map((x,i)=>(i?"":"Исполнитель: ")+esc(x)).join("<br>")}</div>`:""}</body></html>`
  }
 
  // ---- Word ----
@@ -211,7 +213,12 @@ ${L.title?`<h1>${esc(L.title)}</h1>`:""}${blocksHtml(L.blocks||[])}${needClosing
    body.push(para("",{after:240}))}
   const reply=replyText(L);
   // Сверху справа — кому (инженер, 30.11.2026: как в письмах компании), под ним номер, «на №», объект и договор.
-  for(const l of toLines(L.to))body.push(para(l?run(l):"",{jc:"right",after:0}));
+  const qrOn=L.qr?.url&&L.qr.png?.length,toPs=toLines(L.to).map(l=>para(l?run(l):"",{jc:"right",after:0}));
+  // QR-подпись — слева от адресата, всегда на первой странице (инженер 04.12.2026, пример 2).
+  if(qrOn){const img=para(pictureXml({data:L.qr.png,type:"image/png",ratio:1},media,20,20,"QR-подпись","qr"),{jc:"left",after:0});
+   const txt=para(run("QR-подпись",{b:true,sz:16}),{jc:"left",after:20})+para(run("Проверка: "+L.qr.url,{sz:15}),{jc:"left",after:20})+para(run("Код текста: ",{sz:15})+run(textCode(L.qr.hash),{sz:16,b:true,font:"Consolas"}),{jc:"left",after:0});
+   body.push(table([1300,2300,WIDTH-3600],[[img,txt,toPs.join("")||"<w:p/>"]],{v:"top"}))}
+  else body.push(...toPs);
   body.push(para(run(numberText(L),{sz:22,b:true,u:true}),{jc:"left",after:0,before:toLines(L.to).length?280:0}));
   if(reply)body.push(para(run(reply,{sz:22}),{jc:"left",after:0}));
   aboutLines(L).forEach(([k,v],i)=>body.push(para(run(k+" ",{sz:20,b:true})+run(v,{sz:20}),{jc:"left",after:0,before:i?0:100})));
@@ -227,12 +234,6 @@ ${L.title?`<h1>${esc(L.title)}</h1>`:""}${blocksHtml(L.blocks||[])}${needClosing
    body.push(para("",{after:300}));
    if(needClosing(L))body.push(para(run("С уважением,",{b:true}),{jc:"left",after:60}));
    body.push(table([5600,WIDTH-5600],[[signLines(L,head).map(l=>para(run(l,{b:true}),{jc:"left",after:0})).join("")||"<w:p/>",para(run(L.sign_name||"",{b:true}),{jc:"right",after:0})]],{v:"bottom"}))}
-  // QR-подпись: код слева, справа — как проверить и код текста.
-  if(L.qr?.url&&L.qr.png?.length){
-   body.push(para("",{after:240}));
-   const img=para(pictureXml({data:L.qr.png,type:"image/png",ratio:1},media,24,24,"QR-подпись","qr"),{jc:"left",after:0});
-   const txt=para(run("QR-подпись",{b:true,sz:18}),{jc:"left",after:20})+para(run("Проверка письма: наведите камеру телефона на код или откройте "+L.qr.url,{sz:17}),{jc:"left",after:20})+para(run("Код текста: ",{sz:17})+run(textCode(L.qr.hash),{sz:18,b:true,font:"Consolas"}),{jc:"left",after:0});
-   body.push(table([1500,WIDTH-1500],[[img,txt]],{v:"center"}))}
   const ex=lines(L.executor);if(ex.length){body.push(para("",{after:480}));ex.forEach((l,i)=>body.push(para(run((i?"":"Исполнитель: ")+l,{sz:18}),{jc:"left",after:0})))}
   return`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>${body.join("")}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="850" w:right="850" w:bottom="1020" w:left="1418" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>`
  }
