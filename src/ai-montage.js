@@ -115,13 +115,27 @@ function kmdOnKmLine(payloads,imported,skip){
    const sd=(x,y)=>(x-k.g[0])*k.u[1]-(y-k.g[1])*k.u[0],t=(x,y)=>(x-k.g[0])*k.u[0]+(y-k.g[1])*k.u[1];
    const o0=sd(a[0],a[1]),o1=sd(a[2],a[3]);if(Math.abs(o0-o1)>50)continue;const o=(o0+o1)/2;if(Math.abs(o)<150||Math.abs(o)>1000)continue;
    const t0=Math.min(t(a[0],a[1]),t(a[2],a[3])),t1=Math.max(t(a[0],a[1]),t(a[2],a[3]));if(Math.min(k.L,t1)-Math.max(0,t0)<.5*Math.min(k.L,t1-t0))continue;
-   if(!best||Math.abs(o)<Math.abs(best.o))best={o,n:[k.u[1],-k.u[0]]}}
+   if(!best||Math.abs(o)<Math.abs(best.o))best={o,n:[k.u[1],-k.u[0]],k}}
   if(!best)return;const dx=-best.o*best.n[0],dy=-best.o*best.n[1];
-  d.absolute_x_mm=Math.round(a[0]+dx);d.absolute_y_mm=Math.round(a[1]+dy);d.absolute_x2_mm=Math.round(a[2]+dx);d.absolute_y2_mm=Math.round(a[3]+dy);
+  let p=[a[0]+dx,a[1]+dy,a[2]+dx,a[3]+dy];
+  // (as long as the wall of the КМ on that line: its members there, end to end — ИР-71535 row В 02–03: the girts of the
+  // КМД came from axis 02 to axis 03 and went 10 mm into the brace Св1 of the main building's axis 03, the wall of the
+  // annex and its girts end 680 mm before it)
+  const K=best.k,tt=(x,y)=>(x-K.g[0])*K.u[0]+(y-K.g[1])*K.u[1];let lo=Infinity,hi=-Infinity;
+  for(const k of km){if(Math.abs(k.u[0]*K.u[1]-k.u[1]*K.u[0])>.05)continue;const q=(x,y)=>(x-K.g[0])*K.u[1]-(y-K.g[1])*K.u[0];
+   if(Math.abs(q(k.g[0],k.g[1]))>50||Math.abs(q(k.g[2],k.g[3]))>50)continue;const s0=tt(k.g[0],k.g[1]),s1=tt(k.g[2],k.g[3]);lo=Math.min(lo,s0,s1);hi=Math.max(hi,s0,s1)}
+  if(hi>lo){const s0=tt(p[0],p[1]),s1=tt(p[2],p[3]),c0=Math.min(Math.max(s0,lo),hi),c1=Math.min(Math.max(s1,lo),hi);
+   if(Math.abs(c0-s0)<=1500&&Math.abs(c1-s1)<=1500&&Math.abs(c1-c0)>=.5*L){const f0=(c0-s0)/(s1-s0),f1=(c1-s0)/(s1-s0),ex=p[2]-p[0],ey=p[3]-p[1];
+    p=[p[0]+ex*f0,p[1]+ey*f0,p[0]+ex*f1,p[1]+ey*f1]}}
+  d.absolute_x_mm=Math.round(p[0]);d.absolute_y_mm=Math.round(p[1]);d.absolute_x2_mm=Math.round(p[2]);d.absolute_y2_mm=Math.round(p[3]);
   if(Number.isFinite(pl.x))pl.x=d.absolute_x_mm;if(Number.isFinite(pl.y))pl.y=d.absolute_y_mm;moved++;
-  // (the КМ has no member of its kind at this level of the wall: drawn pale, a question to the engineer — ИР-71535 row В
-  // 02–03: girts of the КМД at +2,040…+6,820 where the КМ shows the braces Св-1 and the door Д-1)
-  d.preliminary=true;d.instance_reasons=[...(d.instance_reasons||[]),"КМД: на этой отметке стены в КМ такого элемента нет — проверьте"]});
+  // (the КМД goes first — the engineer 04.12.2026 «кмд правильный» on row В 02–03, girts of the КМД at +2,040…+6,820
+  // where the КМ shows the brace Св-1 and the АР the door Д-1: the girt is final, not pale; what is in its way yields —
+  // the door goes under it in the 3D, planHeads)
+  // (its level by the bottom, as the КМД and the КМ write girts; the КМ wall's girts are stored at their axis, mark + half
+  // the section — the same girt of the КМД at +9,710 is the КМ's at 9800 — so this one too: □180 +90)
+  const hm=/(?:□|кв\.?)\s*(\d{2,3})\s*[хx×]/i.exec(pa);if(hm&&!d.kmd_level_axis){const h2=Math.round(Number(hm[1])/2);d.z0_mm=z0+h2;if(d.end_z_mm!=null)d.end_z_mm=Number(d.end_z_mm)+h2;if(d.z1_mm!=null)d.z1_mm=Number(d.z1_mm)+h2;d.kmd_level_axis=true}
+  d.preliminary=false;d.instance_reasons=[...(d.instance_reasons||[]),"КМД главнее КМ: ригель КМД на линии стены КМ, в длину этой стены"]});
  return moved
 }
 function matchPlaced(payloads,imported,edited=new Map()){
@@ -164,7 +178,7 @@ const KIND_NAME={columns:"Колонна",fahwerk:"Стойка фахверка
 const TRUSS_KEYS=["span_mm","flip","base_mm","members","gusset_mm","panel","support","supports","post_pad_mm"];
 const trussOut=t=>{const o={};for(const k of TRUSS_KEYS)if(t[k]!==undefined&&t[k]!==null)o[k]=t[k];return o};
 const DRAWING_DETAILS=["joint","truss","nodes","base","column","parts","plates","cuts","drill","place","bevels","cross"];
-const ANALYZER="2026-12-04.1";
+const ANALYZER="2026-12-04.2";
 // АР (architecture) and ТХ (technology) sheets are read for context: Claude places what of them is mounted.
 // (КМД — one kind: the program tells its montage and assembly sheets apart, sheet by sheet — kmdSheetType; the two old
 // kinds of a file are still read, as the engineer's hint for its sheets that say nothing)

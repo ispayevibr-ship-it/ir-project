@@ -10313,12 +10313,14 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
   }
   function planHeads(list){
    var girt=list.filter(function(c){return c&&!c.ft&&c.id&&c.geometryType==="beam"&&number(c.z0)===number(c.z2!=null?c.z2:c.z0)});
+   // (a girt of the КМД over a door of the АР plan: the КМД goes first, the door goes under it up to 400 mm — ИР-71535 row В
+   // 02–03, У114 +2,040 over Д-1 2100, the engineer 04.12.2026 «кмд правильный»)
    return list.map(function(c){if(!c||!(c.ft==="door"||c.ft==="window"||c.ft==="gate")||!c.lay||!c.lay.plan)return c;var reach=c.ft==="gate"?100:60;
     var ax=number(c.x),ay=number(c.y),bx=c.x2!=null?number(c.x2):ax,by=c.y2!=null?number(c.y2):ay,L=Math.hypot(bx-ax,by-ay);if(L<100)return c;
     var ux=(bx-ax)/L,uy=(by-ay)/L,z0=number(c.z0),fd=number(c.fd)||2000,top=z0+fd,t=(number(c.lay.thickness_mm)||120)/2,low=top;
     girt.forEach(function(g){var gx=number(g.x),gy=number(g.y),hx=g.x2!=null?number(g.x2):gx,hy=g.y2!=null?number(g.y2):gy,gl=Math.hypot(hx-gx,hy-gy);if(gl<100)return;
      var vx=(hx-gx)/gl,vy=(hy-gy)/gl;if(Math.abs(vx*uy-vy*ux)>.05)return;var hs=halfSection(g),bot=number(g.z0)-hs.h*1000;
-     if(bot>=top||bot<top-reach)return;if(Math.abs((ax-gx)*vy-(ay-gy)*vx)>t+hs.b*1000)return;
+     if(bot>=top||bot<top-(g.source_section==="КМД"?400:reach))return;if(Math.abs((ax-gx)*vy-(ay-gy)*vx)>t+hs.b*1000)return;
      var s0=(ax-gx)*vx+(ay-gy)*vy,s1=(bx-gx)*vx+(by-gy)*vy;if(Math.max(s0,s1)<0||Math.min(s0,s1)>gl)return;low=Math.min(low,bot)});
     if(low>=top||low-z0<500)return c;var n=Object.assign({},c);n.fd=Math.round(low-z0);planHeadN++;return n})}
   var planHeadN=0,planInWallN=0;
