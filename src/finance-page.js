@@ -123,7 +123,9 @@ window.irFinanceCrypto=(()=>{
  const checkRecord=async()=>({record_type:CHECK,title:"",data:await encryptWith(await load(),OK)});
  const seal=async payload=>({record_type:ENC,title:"",data:await encryptWith(await load(),{record_type:payload.record_type||"",title:payload.title||"",data:payload.data||{}})});
  // строки из базы → как раньше {id, record_type, title, data}; проверка пропускается; не расшифрованные считаются
+ // без права «Финансы» по роли — ничего не расшифровывается, откуда бы ни позвали (инженер 04.12.2026 «могут как-то зайти в обход меню»)
  async function open(rows){
+  if(window.irAccess?.canView&&!window.irAccess.canView("finance")){const out=[];out.bad=0;return out}
   const k=await load(),out=[];let bad=0;
   for(const r of rows||[]){if(isCheck(r))continue;
    if(isEnc(r)){if(!k){bad++;continue}try{const v=await decryptWith(k,r.data||{});out.push({...r,record_type:v.record_type,title:v.title,data:v.data||{}})}catch{bad++}}

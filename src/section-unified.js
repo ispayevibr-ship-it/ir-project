@@ -8,7 +8,7 @@
   if(key==="photos"&&typeof window.irPhotosPage==="function")return window.irPhotosPage(id);
   if(key==="acted-days"&&typeof window.irActedDaysPageV3==="function")return window.irActedDaysPageV3(id);
   if(key==="penalties"&&typeof window.irPenaltiesPageV2==="function")return window.irPenaltiesPageV2(id);
-  if(key==="finance"&&typeof window.irFinancePage==="function")return window.irFinancePage(id);
+  if(key==="finance"){if(window.irAccess?.canView&&!window.irAccess.canView("finance")){location.hash=`/objects/object/${id}`;return}if(typeof window.irFinancePage==="function")return window.irFinancePage(id)}
   if(key==="scheme"&&typeof window.irSchemePage==="function")return window.irSchemePage(id);
   const deliveryMatch=String(key||"").match(/^deliveries(?:\?(.*))?$/);
   if(deliveryMatch&&typeof window.irDeliveriesPage==="function"){

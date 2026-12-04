@@ -1370,7 +1370,9 @@ window.irFinanceCrypto=(()=>{
  const checkRecord=async()=>({record_type:CHECK,title:"",data:await encryptWith(await load(),OK)});
  const seal=async payload=>({record_type:ENC,title:"",data:await encryptWith(await load(),{record_type:payload.record_type||"",title:payload.title||"",data:payload.data||{}})});
  // строки из базы → как раньше {id, record_type, title, data}; проверка пропускается; не расшифрованные считаются
+ // без права «Финансы» по роли — ничего не расшифровывается, откуда бы ни позвали (инженер 04.12.2026 «могут как-то зайти в обход меню»)
  async function open(rows){
+  if(window.irAccess?.canView&&!window.irAccess.canView("finance")){const out=[];out.bad=0;return out}
   const k=await load(),out=[];let bad=0;
   for(const r of rows||[]){if(isCheck(r))continue;
    if(isEnc(r)){if(!k){bad++;continue}try{const v=await decryptWith(k,r.data||{});out.push({...r,record_type:v.record_type,title:v.title,data:v.data||{}})}catch{bad++}}
@@ -6139,7 +6141,7 @@ const m=location.hash.match(/^#\/objects\/object\/(\d+)\/?$/);if(m)setTimeout(()
   if(key==="photos"&&typeof window.irPhotosPage==="function")return window.irPhotosPage(id);
   if(key==="acted-days"&&typeof window.irActedDaysPageV3==="function")return window.irActedDaysPageV3(id);
   if(key==="penalties"&&typeof window.irPenaltiesPageV2==="function")return window.irPenaltiesPageV2(id);
-  if(key==="finance"&&typeof window.irFinancePage==="function")return window.irFinancePage(id);
+  if(key==="finance"){if(window.irAccess?.canView&&!window.irAccess.canView("finance")){location.hash=`/objects/object/${id}`;return}if(typeof window.irFinancePage==="function")return window.irFinancePage(id)}
   if(key==="scheme"&&typeof window.irSchemePage==="function")return window.irSchemePage(id);
   const deliveryMatch=String(key||"").match(/^deliveries(?:\?(.*))?$/);
   if(deliveryMatch&&typeof window.irDeliveriesPage==="function"){
