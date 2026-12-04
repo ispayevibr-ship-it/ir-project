@@ -21,30 +21,30 @@
 .ir-ais-x:hover{background:rgba(255,255,255,.18)}
 .ir-ais-body{overflow:auto;padding:18px 22px 6px;display:flex;flex-direction:column;gap:14px}
 .ir-ais-note{padding:10px 14px;border-radius:10px;border:1px solid #b9e2c9;background:#effaf3;color:#1f6b42}
-.ir-ais-note.err{border-color:#f1c4c4;background:#fff2f2;color:#a43030}
+.ir-ais-card .ir-ais-note{margin:0 0 12px}.ir-ais-note.err{border-color:#f1c4c4;background:#fff2f2;color:#a43030}
 .ir-ais-note.warn{border-color:#f0d690;background:#fff8e6;color:#7a5a0e}
 .ir-ais-card{background:#fff;border:1px solid #dbe5ee;border-radius:14px;padding:18px 20px;box-shadow:0 1px 3px rgba(20,50,80,.05)}
 .ir-ais-card>header{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;margin-bottom:12px}
 .ir-ais-kicker{font-size:10.5px;letter-spacing:.1em;font-weight:700;color:#5d86a6}
 .ir-ais-card h3{margin:3px 0 2px;font-size:17px;color:#123754}
-.ir-ais-card header p{margin:0;color:#6b8296;font-size:12px}
+.ir-ais-card header p{margin:0;max-width:620px;color:#6b8296;font-size:12px}
 .ir-ais-chip{flex:none;font-size:11.5px;font-weight:600;padding:5px 10px;border-radius:999px;background:#eef2f6;color:#6f8597;white-space:nowrap}
 .ir-ais-chip.ok{background:#e4f5ea;color:#22764a}.ir-ais-chip.bad{background:#fdecec;color:#b13a3a}
 .ir-ais-ways{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
 .ir-ais-way{display:flex;flex-direction:row;justify-content:flex-start;text-align:left;gap:10px;align-items:flex-start;padding:12px 14px;border:1.5px solid #dbe5ee;border-radius:12px;cursor:pointer;background:#fafcfe}
 .ir-ais-way:hover{border-color:#9cc2e0}
 .ir-ais-way.on{border-color:#1f6fb8;background:#eef6fd;box-shadow:0 0 0 3px rgba(31,111,184,.12)}
-.ir-ais-way input[type=radio]{width:16px;height:16px;min-width:16px;flex:0 0 16px;margin:3px 0 0;padding:0}.ir-ais-way>div{flex:1 1 auto;min-width:0;text-align:left}
-.ir-ais-way b{display:block;color:#173f5f}.ir-ais-way span{display:block;font-size:12px;color:#6b8296}
+.ir-ais-way input[type=radio]{accent-color:#1f6fb8;width:16px;height:16px;min-width:16px;flex:0 0 16px;margin:3px 0 0;padding:0}.ir-ais-way>div{flex:1 1 auto;min-width:0;text-align:left}
+.ir-ais-way b{display:block;font-size:13px;font-weight:700;color:#173f5f}.ir-ais-way span{display:block;margin-top:2px;font-size:12px;font-weight:400;line-height:1.4;color:#6b8296}
 .ir-ais-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:4px 0 12px}
 .ir-ais-fields .wide{grid-column:1/-1}
-.ir-ais-fields label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:#5c7489}
-.ir-ais input[type=text],.ir-ais input[type=password],.ir-ais select{width:100%;font:inherit;font-size:13px;padding:8px 10px;border:1px solid #cdd9e4;border-radius:9px;background:#fff;color:#1d3247}
+.ir-ais-fields label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:600;color:#5c7489}
+.ir-ais input[type=text],.ir-ais input[type=password],.ir-ais select{width:100%;height:38px;font:inherit;font-size:13px;font-weight:400;padding:8px 10px;border:1px solid #cdd9e4;border-radius:9px;background:#fff;color:#1d3247}
 .ir-ais input:focus,.ir-ais select:focus{outline:none;border-color:#1f6fb8;box-shadow:0 0 0 3px rgba(31,111,184,.15)}
-.ir-ais-check{display:flex;gap:9px;align-items:center;margin:2px 0 12px;color:#25455f;cursor:pointer}
+.ir-ais-check{display:flex;flex-direction:row;justify-content:flex-start;gap:9px;align-items:center;margin:2px 0 12px;font-size:13px;font-weight:500;color:#25455f;cursor:pointer}.ir-ais-check input[type=checkbox]{width:16px;height:16px;min-width:16px;flex:0 0 16px;margin:0;padding:0;accent-color:#1f6fb8}
 .ir-ais-stats{display:flex;gap:22px;flex-wrap:wrap;margin:0 0 12px;color:#5c7489;font-size:12px}.ir-ais-stats b{display:block;color:#173f5f;font-size:14px}
 .ir-ais-actions{display:flex;flex-wrap:wrap;gap:8px}
-.ir-ais-btn{font:inherit;font-size:11px;font-weight:600;min-height:34px;padding:0 14px;border-radius:8px;border:1px solid #c8d8e6;background:#fff;color:#1d5f92;cursor:pointer}
+.ir-ais-btn{font:inherit;font-size:12px;font-weight:600;white-space:nowrap;min-height:34px;padding:0 16px;border-radius:8px;border:1px solid #c8d8e6;background:#fff;color:#1d5f92;cursor:pointer}
 .ir-ais-btn:hover:not(:disabled){background:#f1f7fc}
 .ir-ais-btn.main{background:#1f6fb8;border-color:#1f6fb8;color:#fff}.ir-ais-btn.main:hover:not(:disabled){background:#185d9c}
 .ir-ais-btn.danger{color:#b13a3a;border-color:#efc9c9}
@@ -56,7 +56,7 @@
 .ir-ais-help ol{margin:0;padding:2px 16px 12px 36px;color:#2e4a61}.ir-ais-help li{margin:6px 0}
 .ir-ais-help code{font-family:Consolas,monospace;font-size:12px;background:#e8f0f7;padding:1px 6px;border-radius:5px;color:#123754;user-select:all}
 .ir-ais-help .tip{margin:0 14px 12px;padding:8px 12px;border-radius:8px;background:#fff8e6;color:#6e520c;font-size:12px}
-.ir-ais-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 22px;border-top:1px solid #dbe5ee;background:#fff;font-size:11.5px;color:#7a8fa1}
+.ir-ais-foot>span{min-width:0}.ir-ais-foot .ir-ais-btn{flex:none}.ir-ais-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 22px;border-top:1px solid #dbe5ee;background:#fff;font-size:11.5px;color:#7a8fa1}
 .ir-ais-pw{border:0;border-radius:14px;width:min(400px,94vw);padding:22px 24px;background:#fff;color:#1d3247;font:13px/1.5 "Segoe UI",system-ui,Arial,sans-serif;box-shadow:0 24px 70px rgba(8,28,48,.4)}
 .ir-ais-pw h3{margin:0 0 6px;font-size:17px}.ir-ais-pw p{margin:0 0 12px;color:#5c7489}
 .ir-ais-pw input{width:100%;font:inherit;padding:9px 11px;border:1px solid #cdd9e4;border-radius:9px}
