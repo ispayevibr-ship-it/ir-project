@@ -62,6 +62,32 @@ function createClaudeCode({locateBinary=locate,spawnProcess=spawn,execFileProces
    })
   })
  }
+ // The sign-in, not only the version (the engineer 04.12.2026: «Проверить Claude Code» said «готов: 2.1.308» while the
+ // run failed with «OAuth session expired»): `claude auth status`, then one tiny answer of the smallest model — an
+ // expired sign-in that could not be refreshed shows only on a real request. Only the button «Проверить» calls it.
+ const LOGIN="Вход в Claude Code истёк или не выполнен. Откройте терминал (cmd), запустите claude и выполните /login, затем снова нажмите «Проверить Claude Code».";
+ const authText=t=>/log ?in|auth|credential|oauth|token|unauthori[sz]ed|401/i.test(String(t||""));
+ function checkLogin(){
+  return check().then(c=>{
+   if(!c.available)return c;
+   const bin=locateBinary(),env=childEnv(bin.env);
+   const status=()=>new Promise(res=>execFileProcess(bin.command,[...bin.prefix,"auth","status"],{env,timeout:20000,windowsHide:true},(error,stdout,stderr)=>{
+    const out=String(stdout||"");let j=null;try{j=JSON.parse(out)}catch{}
+    if(j&&j.loggedIn===false)return res(false);
+    if(error&&authText(out+" "+(stderr||"")))return res(false);
+    res(true)}));
+   const ping=()=>new Promise(res=>execFileProcess(bin.command,[...bin.prefix,"-p","Ответь одним словом: ок","--output-format","json",
+    "--tools","","--no-session-persistence","--model","haiku"],{env,timeout:90000,windowsHide:true},(error,stdout,stderr)=>{
+    const out=String(stdout||"");let j=null;try{j=JSON.parse(out.trim().split("\n").pop())}catch{}
+    const text=String(j&&j.result||"")+" "+String(stderr||"")+(j?"":" "+out);
+    if(j&&!j.is_error&&j.subtype==="success")return res({ok:true});
+    if(authText(text))return res({ok:false,reason:LOGIN+" ("+text.trim().slice(0,160)+")"});
+    if(/limit|лимит|usage/i.test(text))return res({ok:false,reason:"Вход в Claude Code есть, но лимит подписки исчерпан: "+text.trim().slice(0,200)});
+    if(error&&error.killed)return res({ok:false,reason:"Claude Code не ответил за 90 с. Проверьте интернет и повторите проверку."});
+    res({ok:false,reason:"Claude Code не ответил: "+(text.trim()||String(error&&error.message||"")).slice(0,240)})}));
+   return status().then(inn=>inn?ping():{ok:false,reason:LOGIN}).then(r=>r.ok?{...c,login:true}:{...c,login:false,reason:r.reason})
+  })
+ }
  // One structured answer. content: Messages API content blocks (text and base64 images).
  function request({system,content,schema,model,timeout=900000}){
   const bin=locateBinary();
@@ -92,7 +118,7 @@ function createClaudeCode({locateBinary=locate,spawnProcess=spawn,execFileProces
     const text=String(result.result||"");
     if(result.subtype!=="success"||result.is_error){
      if(/limit|лимит|usage/i.test(text))return finish(Error("Лимит подписки Claude исчерпан: "+text.slice(0,300)));
-     if(/log ?in|auth|credential/i.test(text))return finish(Error("Claude Code не авторизован. Откройте терминал, запустите claude и выполните /login. "+text.slice(0,200)));
+     if(authText(text))return finish(Error(LOGIN+" "+text.slice(0,200)));
      return finish(Error("Claude Code: "+(text||result.subtype||"ошибка").slice(0,400)))
     }
     let data=result.structured_output;
@@ -107,6 +133,6 @@ function createClaudeCode({locateBinary=locate,spawnProcess=spawn,execFileProces
   })
  }
  function cancel(){for(const p of children)killTree(p,execFileProcess)}
- return{check,request,cancel}
+ return{check,checkLogin,request,cancel}
 }
 module.exports={createClaudeCode,locate,candidates,childEnv};

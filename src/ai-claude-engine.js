@@ -94,7 +94,11 @@ function createEngine({getUserDataPath,safeStorage,fetch,createClient=defaultCli
  }
  // Confirms the key without spending tokens.
  async function start(){
-  if(read().provider==="claude-code"){code=await claudeCode.check();return status()}
+  // («Проверить» — and the sign-in: an expired one is said plainly, «выполните claude → /login», not «готов»)
+  if(read().provider==="claude-code"){
+   code=await(claudeCode.checkLogin||claudeCode.check)();
+   if(code.available&&code.login===false){issue=code.reason}else if(code.login){state="ready";issue=""}
+   return status()}
   const key=apiKey();if(!key)return status();
   const {client,errors}=createClient(key,{timeout:checkTimeout,maxRetries:0,fetch});
   // A network stack that ignores the abort signal must not freeze the check.
@@ -161,6 +165,7 @@ function createEngine({getUserDataPath,safeStorage,fetch,createClient=defaultCli
   content.push({type:"text",text:String(text||"")});
   busy++;
   try{const answer=await claudeCode.request({system:system||SYSTEM,content,schema,model:read().model,timeout:Math.max(timeout,900000)});state="ready";issue="";return answer}
+  catch(error){if(/Вход в Claude Code истёк/.test(String(error&&error.message)))issue=String(error.message).slice(0,300);throw error}
   finally{busy--}
  }
  return{status,start,stop,cancel,requestJSON,settings,setKey,setModel,clearKey,setProvider};

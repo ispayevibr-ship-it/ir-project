@@ -414,7 +414,9 @@
   if(tab.dirty&&!await irConfirm("Во вкладке есть несохранённые изменения. Закрыть её?"))return false;
   const index=order.indexOf(id),wasActive=activeId===id;
   clearTabWait(tab);tab.profilePanel?.remove();tab.frame.remove();frames.delete(id);order=order.filter(x=>x!==id);
-  if(!order.length){activeId="";createTab("/objects");return true}
+  // (a window of its own — the last tab closed closes the window: left open on «Объекты», it was what the button
+  // «ИИ-распознавание» brought forward next time, the engineer 04.12.2026 «если один раз открыл и закрыл потом»)
+  if(!order.length){activeId="";if(isOwn){try{window.close();return true}catch{}}createTab("/objects");return true}
   if(wasActive)selectTab(order[Math.min(index,order.length-1)]);
   else{renderTabBar();save()}
   return true
@@ -673,6 +675,10 @@
  window.irTabUpdates={open:checkAppUpdate};
  // (a page in a window of its own process — the button «⧉ В отдельном окне» of the scheme: scheme-page.js)
  window.irTabWindow={open:route=>openWindow(route)};
+ // The window brought forward again for a page (ai-settings:window-open) shows that page: a tab with it, or a new one.
+ window.irShowRoute=route=>{const r=cleanRoute(route);if(!routeValid(r))return false;
+  const id=order.find(x=>cleanRoute(frames.get(x)?.route||"")===r);if(id){if(id!==activeId)selectTab(id);return true}
+  createTab(r,true);return true};
  // Back along the pages of a tab.
  const HOME_BACK=new Set(["back","actedBack","deliveriesBack","financeBack","marksBack","fastenersBack","execDocsBack","lettersBack","trashBack","penaltiesBack","objectPhotosBack","reportsBack","scheduleBack","schemeBack","unifiedBack","wtBack"]);
  function goBack(tab){
