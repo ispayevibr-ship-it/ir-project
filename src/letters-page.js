@@ -115,7 +115,7 @@
    document.getElementById("ltrNew")?.addEventListener("click",create);
    app.querySelectorAll("[data-open]").forEach(b=>{const go=()=>{cur=rows.find(r=>String(r.id)===b.dataset.open);if(cur)paintEdit()};b.onclick=ev=>{if(!ev.target.closest("[data-copy],[data-del]"))go()};b.onkeydown=ev=>{if(ev.key==="Enter"&&ev.target===b)go()}});
    app.querySelectorAll("[data-del]").forEach(b=>b.onclick=async ev=>{ev.stopPropagation();const r=rows.find(x=>String(x.id)===b.dataset.del);if(!r)return;const d=r.data||{};
-    if(!await irConfirm(`Удалить письмо № ${d.number||"б/н"}${d.title?" «"+d.title+"»":""}?\nУдалённое письмо не вернуть.`))return;
+    if(!await irConfirm(`Удалить письмо № ${d.number||"б/н"}${d.title?" «"+d.title+"»":""}?\nОно попадёт в «Корзину» объекта — восстановить можно 7 дней.`))return;
     try{await api.remove(r.id);await reload();paintList()}catch(e){alert(errText(e))}});
    app.querySelectorAll("[data-copy]").forEach(b=>b.onclick=ev=>{ev.stopPropagation();const r=rows.find(x=>String(x.id)===b.dataset.copy);if(r)copyLetter(r)});
    app.querySelectorAll("[data-mailset]").forEach(b=>b.onclick=()=>openMail());

@@ -220,6 +220,8 @@
     nt.addEventListener("keydown",e=>{if(e.key==="Enter")add();else if(e.key==="Escape"){adding=null;paint()}})}
    app.querySelectorAll("[data-open]").forEach(b=>{if(!b.dataset.i)return;b.onclick=()=>{const d=need(b.dataset.open)?.docs[Number(b.dataset.i)];if(d?.file?.path)call("ai-documents:exec-cert-open",{path:d.file.path}).catch(e=>alert("Файл не открылся: "+e.message))}});
    app.querySelectorAll("[data-deldoc]").forEach(b=>b.onclick=async()=>{const x=need(b.dataset.deldoc),d=x?.docs[Number(b.dataset.i)];if(!d||!await irConfirm(`Удалить «${X.certText(d)}»?`))return;
+    // в корзину (04.12.2026): документ — часть записи пункта, вернётся в неё
+    if(x.record?.id)await call("ai-settings:trash-item",{objectId:oid,section:"executive-docs",recordId:x.record.id,path:"docs",value:d,name:X.certText(d)+" — "+x.title}).catch(()=>{});
     if(d.file?.path)await call("ai-documents:exec-cert-remove",{path:d.file.path}).catch(()=>{});await certRecord(x,{docs:x.docs.filter((_,i)=>i!==Number(b.dataset.i))});reload()});
    const form=app.querySelector(".exd-docform:not(.exd-survey-form):not(.exd-sign-form)");
    if(form){form.querySelectorAll("[data-d]").forEach(i=>i.addEventListener("input",()=>{editing[i.dataset.d]=i.value}));

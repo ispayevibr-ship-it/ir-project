@@ -22,18 +22,16 @@ const SKIP_SECTIONS=new Set(["scheme-snapshots","trash"]);
 const SECTION_NAMES={scheme:"Монтажная схема",marks:"Ведомость марок",fasteners:"Ведомость метизов",reports:"Ежедневные отчёты",
  "extra-works":"Доп. работы","work-types":"Виды работ",deliveries:"Поставки",schedule:"График работ",photos:"Фотографии объекта",
  "acted-days":"Актированные дни",penalties:"Штрафы",finance:"Финансы",letters:"Исходящие письма","executive-docs":"Исполнительная документация",
- "ai-documents":"Чертежи (ИИ-распознавание)","ai-ocr-cache":"Распознанное OCR чертежей"};
+ "ai-documents":"Чертежи (ИИ-распознавание)","ai-ocr-cache":"Распознанное OCR чертежей","object-meta":"Договоры",
+ "company-workers":"Работники и удостоверения"};
+// Общие данные компании (работники, удостоверения, виды удостоверений) не принадлежат объекту: их пачки — с объектом 0,
+// видны в корзине каждого объекта (04.12.2026, «в корзину новые разделы не добавляются?»).
+const COMPANY=0;
 const sectionName=k=>SECTION_NAMES[k]||k;
 // срок пачки: свой (info.keep_days, до 90) или общий 7 дней
 const keepMs=b=>{let d=0;try{d=Number(JSON.parse(b.info_json||"{}").keep_days)||0}catch{d=0}return(d>0?Math.min(d,90):KEEP_DAYS)*864e5};
-// Короткое имя записи для списка корзины: марка элемента, номер отчёта, заголовок.
-function label(row){
- let d={};try{d=JSON.parse(row.data_json||"{}")||{}}catch{d={}}
- if(row.record_type==="scheme_grid")return"Сетка «"+(d.name||row.title||"")+"»";
- const v=d.mark||d.number||d.name||d.title||d.text||d.original_name||row.title||d.date||"";
- const s=String(v).replace(/\s+/g," ").trim().slice(0,80);
- return s||("запись "+row.id)
-}
+// Короткое имя записи — общее с окном корзины (src/trash-label.js): окно так же называет зашифрованные финансы.
+const {label}=require("./trash-label");
 function createTrash({getUserDataPath,now=()=>Date.now()}){
  const dbFile=()=>path.join(getUserDataPath(),"ir-project.db");
  const filesRoot=()=>path.join(getUserDataPath(),"ir-project-trash");
@@ -137,6 +135,21 @@ function createTrash({getUserDataPath,now=()=>Date.now()}){
    return tx(db,()=>{const batch=batchFor(db,oid,String(section),kind,title,info);copyRecords(db,batch,all);return batch})
   })
  }
+ // Часть записи или общих данных компании, удалённая правкой, а не удалением записи (удостоверение у работника, работник,
+ // вид удостоверения, документ в пункте исполнительной документации): items — [{name, restore}], restore —
+ // {target:"record",record_id,path,value} (вернуть value в массив data[path] записи) или {target:"company",…}
+ // (возвращает главный процесс: onCompanyRestore). Одна правка — одна пачка.
+ function captureItems(objectId,section,items,{title=""}={}){
+  const list=(Array.isArray(items)?items:[]).filter(x=>x&&x.restore);if(!list.length)return null;
+  const oid=Number(objectId)||COMPANY;section=String(section||"");
+  return run(db=>tx(db,()=>{
+   const r=db.prepare("INSERT INTO trash_batches(object_id,object_name,kind,section_key,title,count,deleted_at,info_json) VALUES(?,?,?,?,?,?,?,?)")
+    .run(oid,oid?objectName(db,oid):"",'items',section,String(title||""),list.length,iso(now()),"{}");
+   const batch=Number(r.lastInsertRowid),ins=db.prepare("INSERT INTO trash_rows(batch_id,tbl,row_json) VALUES(?,?,?)");
+   for(const x of list)ins.run(batch,"item",JSON.stringify({name:String(x.name||"").slice(0,160),restore:x.restore}));
+   return batch
+  }))
+ }
  // Объект целиком: строка объекта, его разделы и записи, его чертежи (папка ИИ-распознавания) — в корзину.
  function deleteObject(objectId,{docsDir=""}={}){
   const oid=Number(objectId);
@@ -175,7 +188,11 @@ function createTrash({getUserDataPath,now=()=>Date.now()}){
  }
  function parseInfo(b){try{return JSON.parse(b.info_json||"{}")||{}}catch{return{}}}
  function summary(db,b){
-  const items=db.prepare("SELECT id,section_key,record_type,title,data_json FROM trash_records WHERE batch_id=? ORDER BY id LIMIT 30").all(b.id).map(r=>({id:r.id,section:r.section_key,name:label(r)}));
+  const items=b.kind==="items"?db.prepare("SELECT row_json FROM trash_rows WHERE batch_id=? AND tbl='item' LIMIT 30").all(b.id).map((r,i)=>{let x={};try{x=JSON.parse(r.row_json)}catch{x={}}return{id:i+1,section:b.section_key,name:String(x.name||"—")}})
+   :db.prepare("SELECT id,section_key,record_type,title,data_json FROM trash_records WHERE batch_id=? ORDER BY id LIMIT 30").all(b.id).map(r=>{const o={id:r.id,section:r.section_key,record_type:r.record_type,name:label(r)};
+    // финансы в базе зашифрованы (record_type finance_enc): название из суммы и статьи даёт окно, у которого есть ключ
+    if(r.record_type==="finance_enc")try{o.enc=JSON.parse(r.data_json||"{}")}catch{}
+    return o});
   const info=parseInfo(b);delete info.last_at;
   const t=Date.parse(b.deleted_at);
   return{id:b.id,objectId:b.object_id,objectName:b.object_name,kind:b.kind,section:b.section_key,sectionName:b.kind==="object"?"Объект":sectionName(b.section_key),
@@ -184,7 +201,7 @@ function createTrash({getUserDataPath,now=()=>Date.now()}){
  function list({objectId=null,section="",kind=""}={}){
   purge();
   return run(db=>{
-   const rows=objectId==null?db.prepare("SELECT * FROM trash_batches ORDER BY id DESC").all():db.prepare("SELECT * FROM trash_batches WHERE object_id=? ORDER BY id DESC").all(Number(objectId));
+   const rows=objectId==null?db.prepare("SELECT * FROM trash_batches ORDER BY id DESC").all():db.prepare("SELECT * FROM trash_batches WHERE object_id IN (?,?) ORDER BY id DESC").all(Number(objectId),COMPANY);
    return rows.filter(b=>(!section||b.section_key===section)&&(!kind||b.kind===kind)&&(objectId==null||b.kind!=="object")).map(b=>summary(db,b))
   })
  }
@@ -194,7 +211,7 @@ function createTrash({getUserDataPath,now=()=>Date.now()}){
  }
  // Восстановить пачку: строки с прежними номерами (занятый номер — новый), разделы и строка объекта, файлы на место.
  // (guard(batch) — before anything is put back: the scheme of an object under its lock, ai-ipc.js)
- function restore(batchId,{guard=null}={}){
+ function restore(batchId,{guard=null,onCompanyRestore=null}={}){
   const id=Number(batchId);
   const out=run(db=>{
    const b=db.prepare("SELECT * FROM trash_batches WHERE id=?").get(id);
@@ -206,7 +223,23 @@ function createTrash({getUserDataPath,now=()=>Date.now()}){
      if(db.prepare("SELECT id FROM objects WHERE id=?").get(b.object_id))throw Error("Объект с этим номером уже есть");
      for(const r of db.prepare("SELECT row_json FROM trash_rows WHERE batch_id=? AND tbl='objects'").all(id))insertRow(db,"objects",JSON.parse(r.row_json));
      for(const r of db.prepare("SELECT row_json FROM trash_rows WHERE batch_id=? AND tbl='object_sections'").all(id)){const s=JSON.parse(r.row_json);delete s.id;insertRow(db,"object_sections",s)}
-    }else if(!db.prepare("SELECT id FROM objects WHERE id=?").get(b.object_id))throw Error("Объект «"+b.object_name+"» удалён — сначала восстановите объект");
+    }else if(b.object_id!==COMPANY&&!db.prepare("SELECT id FROM objects WHERE id=?").get(b.object_id))throw Error("Объект «"+b.object_name+"» удалён — сначала восстановите объект");
+    if(b.kind==="items"){
+     const items=db.prepare("SELECT row_json FROM trash_rows WHERE batch_id=? AND tbl='item'").all(id).map(r=>JSON.parse(r.row_json));
+     const company=items.filter(x=>x.restore?.target==="company"),rec=items.filter(x=>x.restore?.target==="record");
+     const get=db.prepare("SELECT data_json FROM object_records WHERE object_id=? AND id=?"),put=db.prepare("UPDATE object_records SET data_json=?,updated_at=CURRENT_TIMESTAMP WHERE object_id=? AND id=?");
+     for(const x of rec){const r=x.restore,row=get.get(b.object_id,Number(r.record_id));
+      if(!row)throw Error("Запись, из которой удалили «"+x.name+"», тоже удалена — сначала восстановите её");
+      let d={};try{d=JSON.parse(row.data_json||"{}")||{}}catch{d={}}
+      const arr=Array.isArray(d[r.path])?d[r.path]:[];
+      // поле одного элемента массива (акт доп. работы в отчёте: path additional_works, match_id, field signed_act)
+      if(r.field){const el=arr.find(v=>String(v?.id)===String(r.match_id));if(!el)throw Error("Строка, из которой удалили «"+x.name+"», уже удалена");if(!el[r.field])el[r.field]=r.value}
+      else if(!arr.some(v=>JSON.stringify(v)===JSON.stringify(r.value)))arr.push(r.value);
+      d[r.path]=arr;put.run(JSON.stringify(d),b.object_id,Number(r.record_id))
+      // файлы части записи больше не ждут стирания
+      for(const f of db.prepare("SELECT id,original FROM trash_files WHERE batch_id IS NULL").all()){const nm=path.basename(String(f.original||""));if(nm&&JSON.stringify(r.value).includes(nm))db.prepare("DELETE FROM trash_files WHERE id=?").run(f.id)}}
+     if(company.length){if(typeof onCompanyRestore!=="function")throw Error("Восстановление работников заработает после перезапуска программы");onCompanyRestore(company.map(x=>x.restore))}
+    }
     const taken=db.prepare("SELECT id FROM object_records WHERE id=?"),rows=db.prepare(`SELECT ${RECORD_COLS} FROM trash_records WHERE batch_id=? ORDER BY id`).all(id);
     const map=new Map(),plain=db.prepare(`INSERT INTO object_records(${RECORD_COLS}) VALUES(?,?,?,?,?,?,?,?,?)`),fresh=db.prepare("INSERT INTO object_records(object_id,section_key,record_type,parent_id,title,data_json,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)");
     for(const r of rows){
@@ -261,6 +294,6 @@ function createTrash({getUserDataPath,now=()=>Date.now()}){
   for(const id of r.old)try{fs.rmSync(path.join(filesRoot(),String(id)),{recursive:true,force:true})}catch(_e){}
   return r.old.length
  }
- return{deleteRecords,deleteSections,capture,deleteObject,keepFile,deferFile,list,restore,drop,setInfo,purge,KEEP_DAYS}
+ return{deleteRecords,deleteSections,capture,captureItems,deleteObject,keepFile,deferFile,list,restore,drop,setInfo,purge,KEEP_DAYS}
 }
-module.exports={createTrash,KEEP_DAYS,label};
+module.exports={createTrash,KEEP_DAYS,label,COMPANY};

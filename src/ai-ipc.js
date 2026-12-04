@@ -129,7 +129,19 @@ function registerAll({ipcMain,getUserDataPath,safeStorage,netFetch,dialog:native
  handle("ai-settings:finance-key",(_e,m)=>financeKey.call(m||{}));
  // Общие данные компании: налоговый режим и ставки, работники с удостоверениями (src/company-data.js, 02.12.2026)
  const companyData=require("./company-data").createCompanyData({getUserDataPath});
- handle("ai-settings:company-data",(_e,m)=>companyData.call(m||{}));
+ // Удалённое из работников (работник, удостоверение, вид удостоверения) — в корзину (04.12.2026): старое и новое
+ // сравниваются при каждом сохранении из окна; данные с сервера (src/server-sync.js) идут мимо — это не удаление.
+ handle("ai-settings:company-data",(_e,m)=>{
+  m=m||{};let before=null;
+  if(m.op==="set"&&m.key==="workers")try{before=companyData.get("workers")}catch{before=null}
+  const r=companyData.call(m);
+  if(before)try{const gone=companyData.removedWorkers(before,r?.value);if(gone.length)trash.captureItems(0,"company-workers",gone,{title:"Работники и удостоверения"})}catch(error){console.warn("IR Project: trash workers",error.message)}
+  return r});
+ // Часть записи, убранная правкой (документ в пункте исполнительной, строка внутри записи): окно отдаёт её в корзину
+ // перед сохранением — {objectId, section, recordId, path, value, name} (поле элемента массива — ещё field, matchId). Общий путь для любого нового раздела.
+ handle("ai-settings:trash-item",(_e,x={})=>{
+  const oid=Number(x.objectId);if(!Number.isSafeInteger(oid)||oid<=0)throw Error("Неверный номер объекта");
+  return trash.captureItems(oid,String(x.section||""),[{name:String(x.name||""),restore:{target:"record",record_id:Number(x.recordId),path:String(x.path||""),value:x.value,...(x.field?{field:String(x.field),match_id:String(x.matchId??"")}:{})}}],{title:String(x.title||"")})});
  // «График работ» в Excel без диаграмм (src/schedule-excel.js)
  handle("ai-settings:schedule-excel",(e,m)=>require("./schedule-excel").save(dialog,senderWindow(e),m||{}));
  // The strip under the buttons of the window in the colour of the shade of an open window (src/ir-dialog-guard.js).
@@ -284,7 +296,8 @@ handle("ai-montage:journal-add",(_e,{objectId,elementId,comment,objectName,actio
  const execDocs=require("./executive-docs-ipc").createExecutiveDocs({getUserDataPath,dialog,shell,getWindow});
  handle("ai-documents:exec-cert-add",(_e,v={})=>execDocs.add(v));
  handle("ai-documents:exec-cert-open",(_e,v={})=>execDocs.open(v));
- handle("ai-documents:exec-cert-remove",(_e,v={})=>execDocs.remove(v));
+ // файл документа исполнительной стирается через 7 дней (корзина), а не сразу: восстановленный пункт будет с файлом
+ handle("ai-documents:exec-cert-remove",(_e,v={})=>{try{if(trash.deferFile(v.path))return true}catch(_e2){}return execDocs.remove(v)});
  handle("ai-documents:exec-export",(_e,v={})=>execDocs.exportDocs(v));
  handle("ai-documents:exec-export-many",(_e,v={})=>execDocs.exportMany(v));
  handle("ai-documents:exec-export-secure",(_e,v={})=>execDocs.exportSecure(v));
@@ -408,7 +421,7 @@ accountCall("open-site",({path}={})=>{const p=path==="/_/"?"/_/":"/";return shel
  handle("ai-settings:trash-list",(_e,{objectId,section,kind}={})=>trash.list({objectId:objectId==null||objectId===""?null:objectId,section:String(section||""),kind:String(kind||"")}));
  handle("ai-montage:trash-restore",(_e,{id}={})=>{
   // (the scheme under its lock — «Запретить к редактированию» — is not restored into: assertUnlocked)
-  const r=trash.restore(id,{guard:b=>{if(b.section_key==="scheme"&&b.object_id&&b.kind!=="object")montage.assertUnlocked(b.object_id)}});
+  const r=trash.restore(id,{onCompanyRestore:items=>companyData.restoreItems(items),guard:b=>{if(b.section_key==="scheme"&&b.object_id&&b.kind!=="object")montage.assertUnlocked(b.object_id)}});
   // Очистка схемы держит ещё и свою копию для кнопки «Вернуть»: восстановленное из корзины она больше не вернёт.
   const snap=r.batch?.info?.snapshot;
   if(snap)try{database.deleteEntity(Number(r.batch.objectId),"scheme-snapshots",Number(snap))}catch(_e){}

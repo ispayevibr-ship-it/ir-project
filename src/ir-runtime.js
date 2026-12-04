@@ -4653,6 +4653,8 @@ window.irAdditionalWorksPage=async function(objectId,route={}){
    if(found<0)throw Error("Работа больше не найдена в ежедневном отчёте.");
    const normalized=works.map((w,i)=>({...w,id:String(w.id||w.work_id||legacyId(entry.reportId,i))}));
    const latestAct=safeAct(normalized[found].signed_act);
+   // убранный акт — в корзину объекта (04.12.2026), вернётся в карточку работы
+   if(!next&&latestAct)await irProject.ai?.invoke?.("ai-settings:trash-item",{objectId:oid,section:"extra-works",recordId:entry.reportId,path:"additional_works",field:"signed_act",matchId:entry.id,value:latestAct,name:"Подписанный акт — "+(normalized[found].name||normalized[found].title||normalized[found].work||"доп. работа")}).catch(()=>{});
    normalized[found]={...normalized[found],signed_act:next};
    await reportsApi.update(entry.reportId,{record_type:latest.record_type||"item",title:latest.title||"",data:{...(latest.data||{}),additional_works:normalized}});
    // Do not delete any shared or legacy report act automatically.

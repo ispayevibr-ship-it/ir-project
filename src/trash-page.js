@@ -15,9 +15,18 @@
  const when=iso=>{const d=new Date(iso);return isNaN(d)?"":d.toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"})};
  const left=iso=>{const ms=Date.parse(iso)-Date.now();if(!(ms>0))return"сегодня стирается";const d=Math.floor(ms/864e5),h=Math.floor(ms%864e5/36e5);return d?`ещё ${d} дн.`:`ещё ${h} ч`};
  // Право «менять раздел» — как у страницы раздела (письма и доп. работы — как отчёты, метизы — как марки).
- const RIGHTS={"ai-documents":"scheme",letters:"reports","extra-works":"reports","executive-docs":"reports",fasteners:"marks","":"marks"};
+ const RIGHTS={"ai-documents":"scheme",letters:"reports","extra-works":"reports","executive-docs":"reports",fasteners:"marks","":"marks",
+  "company-workers":"workers","object-meta":"contracts"};
  const canEdit=section=>{try{return window.irAccess?window.irAccess.canEdit(RIGHTS[section||""]||section)!==false:true}catch{return true}};
- const list=(payload)=>call("ai-settings:trash-list",payload).then(r=>Array.isArray(r)?r:[]);
+ // Финансы в базе зашифрованы: название (статья, кому, сумма, дата) — после расшифровки ключом этого компьютера
+ // (src/trash-label.js, 04.12.2026); без права «Финансы» по роли удалённые финансы не показываются.
+ async function named(rows){
+  if(window.irAccess?.canView&&!window.irAccess.canView("finance"))rows=rows.filter(b=>b.section!=="finance"&&!(b.items||[]).some(i=>i.section==="finance"));
+  const fc=window.irFinanceCrypto,L=window.irTrashLabel;
+  for(const b of rows)for(const i of b.items||[])if(i.enc&&fc&&L){try{const v=(await fc.open([{id:i.id,record_type:fc.ENC,title:"",data:i.enc}]))[0];if(v){const n=L.label({...v,section_key:"finance",id:i.id});if(n)i.name=n}}catch{}delete i.enc}
+  return rows
+ }
+ const list=(payload)=>call("ai-settings:trash-list",payload).then(r=>named(Array.isArray(r)?r:[]));
  function batchHtml(b,{showSection=true}={}){
   const names=[...new Set(b.items.map(i=>i.name))],shown=names.slice(0,8).join(", ")+(names.length>8||b.count>b.items.length?" …":"");
   const what=b.title||"";
@@ -30,7 +39,7 @@
  async function restore(b,after){
   const name=b.kind==="object"?`объект «${b.objectName}» со всеми данными`:(b.count>1?`${b.count} записей`:"запись")+(b.items[0]?` «${b.items[0].name}»`:"");
   if(!await irConfirm(`Восстановить ${name}?`))return false;
-  try{const r=await call("ai-montage:trash-restore",{id:b.id});try{api()?.dataCache?.forget?.()}catch{}await after?.(r);return r}
+  try{const r=await call("ai-montage:trash-restore",{id:b.id});try{api()?.dataCache?.forget?.()}catch{}if(b.section==="company-workers")try{localStorage.setItem("ir-company-data-updated",String(Date.now()));window.dispatchEvent(new Event("ir-company-data-changed"))}catch{}await after?.(r);return r}
   catch(e){alert("Не удалось восстановить: "+errText(e));return false}
  }
  function bindRows(host,rows,refresh,after){
@@ -51,8 +60,6 @@
   const box=o.querySelector(".ir-trash-list");
   const refresh=async()=>{
    let rows=[];try{rows=await list({objectId,section,kind})}catch(e){box.innerHTML=`<div class="ir-trash-empty err">${esc(errText(e))}</div>`;return}
-   // удалённые финансы видны только тому, у кого есть право «Финансы» по роли (02.12.2026)
-   if(window.irAccess?.canView&&!window.irAccess.canView("finance"))rows=rows.filter(b=>b.section!=="finance"&&!(b.items||[]).some(i=>i.section==="finance"));
    box.innerHTML=rows.length?rows.map(b=>batchHtml(b,{showSection:!section})).join(""):`<div class="ir-trash-empty">За последние 7 дней ничего не удаляли.</div>`;
    bindRows(box,rows,refresh,onRestored)
   };
@@ -81,7 +88,7 @@
    const total=rows.reduce((n,b)=>n+(Number(b.count)||0),0),soon=rows.filter(b=>Date.parse(b.expiresAt)-Date.now()<864e5);
    const tab=(k,n,c)=>`<button type="button" data-sec="${esc(k)}" class="${filter===k?"on":""}">${esc(n)} <i>${c}</i></button>`;
    app.innerHTML=`<div class="ir-trash-page"><div class="marks-top"><button class="back" id="trashBack">← Назад</button><div><h1>Корзина</h1><p>${esc(object?.name||"")}</p></div></div>
-    <div class="ir-trash-source">Здесь всё, что удалили в объекте за последние <b>7 дней</b>: элементы схемы, марки, отчёты, поставки, письма, чертежи. Через 7 дней удалённое стирается само. Восстановленное возвращается на своё место с прежними номерами — связи с отчётами, ведомостью и схемой сохраняются.</div>
+    <div class="ir-trash-source">Здесь всё, что удалили в объекте за последние <b>7 дней</b>, из любого раздела: схема, марки, отчёты, финансы, договоры, график, фото, письма, чертежи, а также работники и удостоверения компании. Через 7 дней удалённое стирается само. Восстановленное возвращается на своё место с прежними номерами — связи с отчётами, ведомостью и схемой сохраняются.</div>
     <div class="ir-trash-cards"><div class="ir-trash-card"><small>В корзине</small><b>${total} шт.</b><span>удалений: ${rows.length}</span></div>
      <div class="ir-trash-card"><small>Стирается в ближайшие сутки</small><b class="${soon.length?"warn":""}">${soon.reduce((n,b)=>n+(Number(b.count)||0),0)} шт.</b><span>удалений: ${soon.length}</span></div>
      <div class="ir-trash-card"><small>Срок хранения</small><b>7 дней</b><span>от момента удаления</span></div></div>
