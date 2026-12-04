@@ -322,7 +322,7 @@ const reportLinks=require("./report-links").createReportLinks({account:()=>accou
 const letterChecks=require("./letter-checks").createLetterChecks({account:()=>account});
 accountCall("letter-sign",v=>letterChecks.sign(v));
 accountCall("report-link",v=>reportLinks.info(v));accountCall("report-share",v=>reportLinks.share(v));accountCall("report-unshare",v=>reportLinks.remove(v));
-accountCall("open-link",({url}={})=>{const u=String(url||"");if(!/^https:\/\/[a-z0-9.-]+\/r\/[A-Za-z0-9_-]{32}$/.test(u))throw Error("Это не ссылка на отчёт");return shell.openExternal(u)});
+accountCall("open-link",({url}={})=>{const u=String(url||"");if(!/^https?:\/\/[a-z0-9.:-]+\/(r\/[A-Za-z0-9_-]{32}|[a-z0-9-]{1,48}\/(scheme|report)-[a-z0-9]{10})\/?$/.test(u))throw Error("Это не ссылка на отчёт");return shell.openExternal(u)});
 accountCall("ping",async()=>{const t=Date.now();await account.api("/api/health",{auth:false});return{ok:true,ms:Date.now()-t}});
 accountCall("open-site",({path}={})=>{const p=path==="/_/"?"/_/":"/";return shell.openExternal("https://a-ts.kz"+p)});
  // Общий чат компании (src/server-team-chat.js, просьба инженера 12.11.2026): всем или одному сотруднику, 3 месяца.

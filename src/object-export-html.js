@@ -1255,7 +1255,7 @@
   const note=dlg.querySelector("[data-link-note]"),input=dlg.querySelector("[data-link-url]");
   const copy=async()=>{try{await navigator.clipboard.writeText(link.url)}catch(_e){input.select();document.execCommand("copy")}note.className="ok";note.textContent="Ссылка скопирована — вставьте её в WhatsApp, Telegram или письмо."};
   dlg.querySelector("[data-link-copy]").onclick=copy;
-  dlg.querySelector("[data-link-open]").onclick=()=>irProject.ai.invoke("ai-settings:server-open-link",{url:link.url}).catch(e=>{note.className="";note.textContent=linkError(e)});
+  dlg.querySelector("[data-link-open]").onclick=()=>irProject.ai.invoke("ai-settings:server-open-link",{url:link.url}).catch(e=>{note.className="";note.textContent=/не ссылка на отчёт/.test(String(e&&e.message||e))?"Чтобы кнопка «Открыть» заработала, перезапустите программу после обновления. Пока можно скопировать ссылку и вставить её в браузер.":linkError(e)});
   dlg.querySelector("[data-link-close]").onclick=()=>dlg.close();
   dlg.querySelector("[data-link-remove]").onclick=async ev=>{
    if(!await irConfirm("Удалить ссылку? Она сразу перестанет открываться у всех, кому вы её отправили."))return;
