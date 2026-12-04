@@ -109,8 +109,10 @@ function createStore({getUserDataPath,dialog,shell,database,getWindow=()=>undefi
    filters:[{name:"Строительные чертежи",extensions:[...EXTENSIONS].map(x=>x.slice(1))}]
   });
   if(chosen.canceled)return{canceled:true,imported:[],skipped:[],errors:[]};
-  const files=(chosen.filePaths||[]).slice(0,MAX_FILES),imported=[],skipped=[],errors=[];
-  const existing=new Set(list(id).map(x=>x.sha256+"|"+x.size));
+  const files=(chosen.filePaths||[]).slice(0,MAX_FILES),imported=[],skipped=[],duplicates=[],errors=[];
+  // Тот же файл второй раз не загружается (вопрос инженера 04.12.2026 «чертежи же не могут повторяться в загрузке ии
+  // анализа?»): по содержимому — сумма SHA-256 и размер, имя не важно; инженеру — «уже загружен как …».
+  const existing=new Map(list(id).map(x=>[x.sha256+"|"+x.size,x.name]));
   for(const source of files){
    let destination="";
    try{
@@ -126,7 +128,7 @@ function createStore({getUserDataPath,dialog,shell,database,getWindow=()=>undefi
     const sha256=await fingerprint(destination),key=sha256+"|"+stat.size;
     if(existing.has(key)){
      fs.unlinkSync(destination);destination="";
-     skipped.push(path.basename(source));continue
+     skipped.push(path.basename(source));duplicates.push({name:path.basename(source),as:existing.get(key)||""});continue
     }
     const row=database.createEntity(id,"ai-documents",{
      record_type:"document",title:path.basename(source),
@@ -134,14 +136,14 @@ function createStore({getUserDataPath,dialog,shell,database,getWindow=()=>undefi
       kind,size:stat.size,sha256,analysis_status:"not_started"}
     });
     if(!row)throw Error("Не удалось зарегистрировать документ в SQLite");
-    existing.add(key);imported.push(publicRow(id,row));destination="";
+    existing.set(key,path.basename(source));imported.push(publicRow(id,row));destination="";
    }catch(error){
     if(destination)try{fs.unlinkSync(destination)}catch{}
     errors.push({name:path.basename(String(source)),error:String(error.message||error)})
    }
   }
   if((chosen.filePaths||[]).length>MAX_FILES)errors.push({name:"Комплект",error:"За один раз можно загрузить не более 30 файлов"});
-  return{canceled:false,imported,skipped,errors}
+  return{canceled:false,imported,skipped,duplicates,errors}
  }
  function resolveStored(id,row){
   const file=safeFile(id,row.data?.stored_name);

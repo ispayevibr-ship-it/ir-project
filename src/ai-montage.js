@@ -534,6 +534,15 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
  const scanAtOnce=()=>{try{return Math.max(1,Math.min(3,Math.floor(require("node:os").cpus().length/2)))}catch{return 1}};
  // How long a step took, for the journal: «12 мин 5 с» (the engineer: «поставь таймер анализа»).
  const took=ms=>{const t=Math.round(ms/1000),m=Math.floor(t/60);return(m?m+" мин ":"")+(t%60)+" с"};
+ // The whole text of a sheet as one key: its labels sorted (a sheet saved in another PDF keeps them, the places may shift);
+ // a sheet of few labels has none — two such sheets are not told apart by their text.
+ function sheetKey(p){
+  const b=Array.isArray(p?.context?.blocks)?p.context.blocks:[];
+  const t=b.map(x=>String(x.text||"").replace(/\s+/g," ").trim()).filter(Boolean).sort();
+  const size=t.reduce((n,x)=>n+x.length,0);
+  if(t.length<15||size<200)return"";
+  return require("node:crypto").createHash("sha256").update(t.join("\n")).digest("hex")
+ }
  // Step 1 for every stored PDF of the object (or the given ones) as one set of sheets. resume: the last analysis was
  // stopped — its sheets are kept, the sheets and files it did not read are read now.
  async function analyze(id,documentIds=null,{resume=false}={}){
@@ -554,6 +563,8 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   const started=Date.now(),pages=kept?[...(kept.pages||[])]:[],sources=kept?(kept.source?.documents||[]).map(x=>({...x})):[],failed=kept?[...(kept.failed||[])]:[];
   // (what this run read: the project base gets it once; the files read in full before the stop are not read again)
   const fresh=[],touched=[];let stopped=null,ocrAdded=0,ocrHad=0;
+  const duplicates=kept?[...(kept.duplicates||[])]:[],sheetKeys=new Map();
+  for(const p of pages){const k=sheetKey(p);if(k&&!sheetKeys.has(k))sheetKeys.set(k,{documentId:p.documentId,name:p.sourceName,pdfPage:p.pdfPage})}
   // Several files read at once, each in its own worker (the engineer 02.12.2026: «ускорить … не ломая качество»): the
   // reading of a file does not depend on the others; the results are taken in the order of the files as before, so the
   // sheets are numbered the same. A stop ends every worker; a file read ahead of the stopped one is read again on «Продолжить».
@@ -578,8 +589,16 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
     const result=got.result;
     if(result.ocr){ocrAdded+=result.ocr.added||0;ocrHad+=result.ocr.had||0}
     const type=isKmd(file.kind)?"КМД":file.kind;
+    // The same sheet in two files (or twice in one) is read once (the engineer 04.12.2026 «чертежи же не могут
+    // повторяться в загрузке ии анализа?»): by the whole text of the sheet — every label, not the name of the file.
+    const got1=[];
+    for(const p of result.pages){const k=sheetKey(p),was=k&&sheetKeys.get(k);
+     if(was){duplicates.push({documentId:file.id,name:file.name,pdfPage:p.page,as:{documentId:was.documentId,name:was.name,pdfPage:was.pdfPage}});continue}
+     if(k)sheetKeys.set(k,{documentId:file.id,name:file.name,pdfPage:p.page});got1.push(p)}
+    if(result.pages.length&&!got1.length&&!result.stopped){const as=[...new Set(duplicates.filter(d=>String(d.documentId)===String(file.id)).map(d=>d.as.name))];
+     failed.push({documentId:file.id,name:file.name,error:"Все листы уже есть в загруженных чертежах"+(as.length?": «"+as.slice(0,3).join("», «")+"»":"")+" — повтор не читается"});continue}
     // Sheets are numbered through the whole set; the PDF page is kept for rendering.
-    const own=result.pages.map((p,k)=>({...p,page:pages.length+k+1,pdfPage:p.page,documentId:file.id,sourceName:file.name,docType:type}));
+    const own=got1.map((p,k)=>({...p,page:pages.length+k+1,pdfPage:p.page,documentId:file.id,sourceName:file.name,docType:type}));
     pages.push(...own);fresh.push(...own);
     const mine=pages.filter(p=>String(p.documentId)===String(file.id));
     // A КМД: each sheet montage or assembly by itself, the rest by the file (with the sheets read before a stop)
@@ -607,13 +626,13 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   const types={};for(const x of sources)types[x.type]=(types[x.type]||0)+1;
   const kmdSheets=pages.filter(p=>p.docTypeBy),kmdAsm=kmdSheets.filter(p=>p.docType===KMD_ASSEMBLY).length;
   const text="Анализ PDF"+(kept?" (продолжение после остановки, прочитано листов "+fresh.length+")":"")+": файлов "+sources.length+" ("+Object.entries(types).map(([k,v])=>k+" — "+v).join(", ")+"), листов "+pages.length+
-   (kmdSheets.length?" (КМД: монтажных "+(kmdSheets.length-kmdAsm)+", сборочных "+kmdAsm+" — определено по листам)":"")+", схем "+sources.reduce((n,x)=>n+x.schemes,0)+(skippedFiles?", не анализировались "+skippedFiles:"")+(failed.length?", не разобрано "+failed.length:"")+(ocrHad||ocrAdded?", распознанное OCR: готовых кусков "+ocrHad+", прочитано заново "+ocrAdded:"")+" · "+took(Date.now()-started)+
+   (kmdSheets.length?" (КМД: монтажных "+(kmdSheets.length-kmdAsm)+", сборочных "+kmdAsm+" — определено по листам)":"")+", схем "+sources.reduce((n,x)=>n+x.schemes,0)+(skippedFiles?", не анализировались "+skippedFiles:"")+(failed.length?", не разобрано "+failed.length:"")+(duplicates.length?", повторяющихся листов не прочитано "+duplicates.length+" ("+duplicates.slice(0,4).map(d=>"«"+d.name+"» л."+d.pdfPage+" = «"+d.as.name+"» л."+d.as.pdfPage).join("; ")+(duplicates.length>4?" …":"")+")":"")+(ocrHad||ocrAdded?", распознанное OCR: готовых кусков "+ocrHad+", прочитано заново "+ocrAdded:"")+" · "+took(Date.now()-started)+
    (stopped?" · остановлен инженером на файле "+stopped.file+" из "+stopped.files+" («"+stopped.name+"»), прочитанное сохранено — можно продолжить":"");
   // (stopped: the files of the run, to continue with the same ones; a continued analysis asks Claude anew)
   const halt=stopped?{at:new Date().toISOString(),...stopped,documents:files.map(d=>d.id)}:null;
-  const row=kept?(saveDraft(oid,last,{source:{name,documents:sources},pages,failed,stopped:halt,ai:kept.ai?.source==="knowledge"?kept.ai:null,log:logged(kept,{step:"analyze",text})}),draftRow(oid,last.id)):
+  const row=kept?(saveDraft(oid,last,{source:{name,documents:sources},pages,failed,duplicates,stopped:halt,ai:kept.ai?.source==="knowledge"?kept.ai:null,log:logged(kept,{step:"analyze",text})}),draftRow(oid,last.id)):
    database.createEntity(oid,"ai-scheme-draft",{record_type:"pdf_scheme_draft",title:"Анализ PDF: "+name,
-   data:{source:{name,documents:sources},pages,failed,method:"pdf_vector_geometry",generatedByAI:false,review:"requires_review",analyzer:ANALYZER,...(halt?{stopped:halt}:{}),
+   data:{source:{name,documents:sources},pages,failed,...(duplicates.length?{duplicates}:{}),method:"pdf_vector_geometry",generatedByAI:false,review:"requires_review",analyzer:ANALYZER,...(halt?{stopped:halt}:{}),
     log:[{at:new Date().toISOString(),step:"analyze",text}]}});
   if(!row)throw Error("Не удалось сохранить результат анализа");
   try{

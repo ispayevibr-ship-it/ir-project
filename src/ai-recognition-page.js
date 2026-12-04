@@ -125,7 +125,8 @@ window.irAiRecognitionPage=async function(objectId){
   let imported=null;
   try{imported=await bridge.select(id,"")}catch(e){error=String(e.message||e);render();return}
   if(!imported||imported.canceled)return;
-  if(imported.errors?.length)error=imported.errors.map(x=>x.name+": "+x.error).join("; ");
+  const dup=(imported.duplicates||[]).map(x=>"«"+x.name+"» уже загружен"+(x.as&&x.as!==x.name?" (как «"+x.as+"»)":"")+" — повтор не добавлен");
+  if(imported.errors?.length||dup.length)error=[...dup,...(imported.errors||[]).map(x=>x.name+": "+x.error)].join("; ");
   const first=imported.imported?.find(x=>x.ext===".pdf");
   await load();if(first){selected=first.id;render();loadSheets(first.id)}
  }
