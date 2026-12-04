@@ -77,7 +77,7 @@
    const q=query.trim().toLowerCase(),shown=rows.filter(r=>!q||[r.data?.number,r.data?.title,r.data?.to,r.data?.email].join(" ").toLowerCase().includes(q));
    // «Кому» в списке: только фирма адресата целиком (инженер 03.12.2026 «адресат???», «только фирму»)
    const toCell=d=>{const ls=String(d.to||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean),firm=L.firmOf?L.firmOf(d):"";return`<span class="ltr-to" title="${esc(ls.join("\n"))}">${firm?`<b>${esc(firm)}</b>`:esc(ls.join(", "))}</span>`};
-   const status=d=>{const s=arr(d.sent);if(!s.length)return'<span class="ltr-badge draft">Черновик</span>';const last=s[s.length-1];return`<span class="ltr-badge sent" title="${esc(s.map(x=>when(x.at)+" → "+arr(x.to).join(", ")).join("\n"))}">Отправлено ${esc(when(last.at))}</span><small>${esc(arr(last.to).join(", "))}</small>`};
+   const status=d=>{const s=arr(d.sent);if(!s.length)return d.agreed?.at?`<span class="ltr-badge agreed">Согласовано ${esc(when(d.agreed.at))}</span>`:'<span class="ltr-badge draft">Черновик</span>';const last=s[s.length-1];return`<span class="ltr-badge sent" title="${esc(s.map(x=>when(x.at)+" → "+arr(x.to).join(", ")).join("\n"))}">Отправлено ${esc(when(last.at))}</span><small>${esc(arr(last.to).join(", "))}</small>`};
    return`<div class="ltr-tools"><input id="ltrSearch" placeholder="Поиск по номеру, заголовку, адресату" value="${esc(query)}">${canEdit()?'<button class="primary" id="ltrNew">＋ Новое письмо</button>':""}</div>
    ${shown.length?`<div class="ltr-table"><div class="ltr-row head"><span>Исх. №</span><span>Дата</span><span>Кому</span><span>Заголовок</span><span>Статус</span><span></span></div>${shown.map(r=>{const d=r.data||{};return`<div class="ltr-row" role="button" tabindex="0" data-open="${r.id}"><b>${esc(d.number||"б/н")}</b><span>${esc(L.ruDate(d.date))}</span>${toCell(d)}<span class="ltr-title">${esc(d.title||"Без заголовка")}</span><span class="ltr-st">${status(d)}</span><span class="ltr-act">${canEdit()?`<button type="button" data-del="${r.id}" title="Удалить письмо"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button><button type="button" data-copy="${r.id}" title="Копировать письмо"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button>`:""}</span></div>`}).join("")}</div>`
    :`<div class="ltr-empty">${rows.length?"Ничего не найдено":"Писем пока нет."+(canEdit()?" Нажмите «＋ Новое письмо».":"")}</div>`}`
@@ -133,7 +133,7 @@
   async function copyLetter(src){
    if(busy||!canEdit())return;busy=true;
    try{if(cur&&dirty)await save();const h=mailInfo?.letterhead||{},d=src.data||{},nums=await allNumbers(),number=L.nextAfter(nums,d.number)||L.nextNumber(nums,h.prefix||"");
-    const data={...d,number,date:today(),reply_number:"",reply_date:"",sent:[],copied_from:d.number||""};
+    const data={...d,number,date:today(),reply_number:"",reply_date:"",sent:[],agreed:null,copied_from:d.number||""};
     cur=await api.create({record_type:"letter",title:(d.title||"Исх. "+number).slice(0,200),data});dirty=false;await reload();
     note="Создана копия письма № "+(d.number||"б/н")+" — новый номер "+number+". Проверьте адресата и текст.";noteKind="ok";paintEdit()}
    catch(e){alert(errText(e))}finally{busy=false}
@@ -157,11 +157,12 @@
     <input class="ltr-title-input" data-f="title" placeholder="Заголовок письма (напр. «О поставке металлоконструкций»)" value="${esc(d.title||"")}" ${ed}>
     ${ed?"":`<div class="ltr-toolbar">${TOOLS.map(t=>t?`<button type="button" data-cmd="${t[0]}" title="${esc(t[1])}">${t[2]}</button>`:'<i></i>').join("")}<span class="ltr-tbar" hidden>${TBL.map(t=>`<button type="button" data-t="${t[0]}" title="${esc(t[1])}">${t[2]}</button>`).join("")}</span></div>`}
     <div class="ltr-paper"><div class="ltr-editor" id="ltrEditor" contenteditable="${ed?"false":"true"}" spellcheck="true" data-ph="Текст письма…">${editorHtml(d.html)}</div></div>
-    <div class="ltr-actions"><button id="ltrSave" ${ed}>Сохранить</button><button id="ltrPreview">Предпросмотр</button><button id="ltrDocx">Выгрузить в Word</button><button id="ltrPdf">Выгрузить в PDF</button><button id="ltrCopy" title="Новое письмо с тем же адресатом и текстом, со следующим номером">Копировать письмо</button><button id="ltrWa" title="PDF письма в чат WhatsApp">Отправить в WhatsApp</button><button class="primary" id="ltrSend">Отправить на почту</button><span class="grow"></span>${canEdit()?'<button class="danger" id="ltrDel">Удалить письмо</button>':""}</div>
+    <div class="ltr-actions"><button id="ltrSave" class="${dirty?"":"ok"}" ${ed}>${dirty?"Сохранить":"✓ Сохранено"}</button><button id="ltrAgree" class="${cur.data?.agreed?.at?"ok":""}" ${ed} title="Отметить письмо согласованным без отправки; ещё раз — снять отметку">${cur.data?.agreed?.at?"✓ Согласовано "+esc(when(cur.data.agreed.at)):"Согласовано"}</button><button id="ltrPreview">Предпросмотр</button><button id="ltrDocx">Выгрузить в Word</button><button id="ltrPdf">Выгрузить в PDF</button><button id="ltrCopy" title="Новое письмо с тем же адресатом и текстом, со следующим номером">Копировать письмо</button><button id="ltrWa" title="PDF письма в чат WhatsApp">Отправить в WhatsApp</button><button class="primary" id="ltrSend">Отправить на почту</button><span class="grow"></span>${canEdit()?'<button class="danger" id="ltrDel">Удалить письмо</button>':""}</div>
    </div></div></div>`
   }
   const collect=()=>{const d={...(cur.data||{})};app.querySelectorAll("[data-f]").forEach(i=>d[i.dataset.f]=i.value);const q=app.querySelector("[data-qr]");if(q)d.qr_on=q.checked;const e=document.getElementById("ltrEditor");if(e)d.html=L.blocksHtml(L.blocksFromHtml(e.innerHTML));return d};
-  const markSaved=t=>{const s=app.querySelector("[data-saved]");if(s)s.textContent=t};
+  // Кнопка «Сохранить» зелёная «✓ Сохранено», пока письмо записано; любая правка возвращает «Сохранить» (инженер 04.12.2026).
+  const markSaved=t=>{const s=app.querySelector("[data-saved]");if(s)s.textContent=t;const b=document.getElementById("ltrSave");if(b){const ok=t==="Сохранено";b.classList.toggle("ok",ok);b.textContent=ok?"✓ Сохранено":"Сохранить"}};
   async function save(){
    if(!cur||!canEdit())return;clearTimeout(saveTimer);saveTimer=null;const data=collect();
    try{const r=await api.update(cur.id,{record_type:"letter",title:(data.title||"Исх. "+(data.number||"")).slice(0,200),data});if(r)cur=r;else cur.data=data;dirty=false;markSaved("Сохранено");
@@ -330,6 +331,8 @@
    // «Сохранить» (инженер 03.12.2026 «где кнопка сохранить?»): письмо и так пишется само, кнопка — записать сейчас и увидеть.
    document.getElementById("ltrSave").onclick=async()=>{await save();if(!dirty)say("Письмо сохранено — оно в списке писем, его можно открыть и редактировать.","ok")};
    app.querySelector("[data-qr]")?.addEventListener("change",later);
+   // «Согласовано» без отправки (инженер 04.12.2026): отметка с датой в письме, в списке — «Согласовано <дата>»; ещё раз — снять.
+   document.getElementById("ltrAgree").onclick=async()=>{if(!canEdit())return;const on=!cur.data?.agreed?.at;cur.data={...collect(),agreed:on?{at:new Date().toISOString()}:null};await save();const b=document.getElementById("ltrAgree");if(b){b.classList.toggle("ok",on);b.textContent=on?"✓ Согласовано "+when(cur.data.agreed.at):"Согласовано"}if(!dirty)say(on?"Письмо отмечено как согласованное — без отправки.":"Отметка «Согласовано» снята.","ok")};
    document.getElementById("ltrDocx").onclick=()=>exportAs("docx");
    document.getElementById("ltrPdf").onclick=()=>exportAs("pdf");
    document.getElementById("ltrSend").onclick=()=>sendDialog();

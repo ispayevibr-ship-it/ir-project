@@ -37,6 +37,8 @@ body.ir-object-route:not(.ir-object-overview) #app>.letters-page{box-sizing:bord
 .ltr-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
 .ltr-actions button:not(.primary):not(.danger){height:34px;padding:0 14px;border:1px solid #c9d8e4;border-radius:7px;background:#fff;color:#1d4f75;font-size:11px;font-weight:650}
 .ltr-actions .grow{flex:1}
+.ltr-actions button.ok:not(.primary):not(.danger){background:#1f9d5c;border-color:#1f9d5c;color:#fff}
+.ltr-badge.agreed{background:#e3f0ff;color:#1d5fa8}
 .ltr-note{min-height:0;margin:0 0 8px;font-size:11px;color:#4b5d6b;word-break:break-word}
 .ltr-note:empty{display:none}.ltr-note.ok{color:#1f7a4c}.ltr-note.err{color:#b4321f}
 .ltr-saved{font-size:10px;color:#8191a0;white-space:nowrap}
