@@ -66,8 +66,8 @@ const STYLES='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet
  ''+
  '<xf numFmtId="0" fontId="6" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="6" fillId="10" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="7" fillId="11" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1"></xf><xf numFmtId="0" fontId="0" fillId="5" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1"></xf><xf numFmtId="0" fontId="0" fillId="6" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1"></xf><xf numFmtId="0" fontId="0" fillId="7" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1"></xf><xf numFmtId="0" fontId="0" fillId="8" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1"></xf><xf numFmtId="0" fontId="0" fillId="9" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1"></xf><xf numFmtId="0" fontId="3" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
 
-const HEAD=["№","Вид работы","Организация","Шифр","Дата начала","Дата окончания","Дней","Ед.","План","Выполнено","Остаток","Выполнено, %"];
-const WIDTH=[5,34,30,16,12,14,7,6,11,11,11,12];
+const HEAD=["№","Вид работы","Организация","Шифр, договор","Дата начала","Дата окончания","Дней","Ед.","План","Выполнено","Остаток","Выполнено, %"];
+const WIDTH=[5,34,30,26,12,14,7,6,11,11,11,12];
 
 // model: {title, subtitle, sections:[{title, rows:[{n,name,org,code,start,end,unit,plan,fact,remain,pct,status}]}], signer:{fio,position}}
 function sheetXml(m){

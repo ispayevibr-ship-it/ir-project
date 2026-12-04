@@ -71,6 +71,7 @@ html body #app :is(.acted-head,.penalties-head,.deliveries-head,.reports-titleba
 .schedule-head-actions>.schedule-export{border:1px solid #c9d8e3!important;background:#fff!important;color:#1f5f8f!important;box-shadow:none!important}
 .schedule-head-actions>.schedule-export:hover{background:#eef5fb!important;border-color:#9fbfd8!important}
 .schedule-head-actions>.schedule-export svg{width:14px;height:14px;flex:none}
+.schedule-head-actions>.schedule-export-label{align-self:center;color:#5b6f7f;font-size:12px;font-weight:600;margin-right:2px;white-space:nowrap}
 @media(max-width:900px){.schedule-head>.schedule-head-actions{grid-column:1/-1!important;justify-content:flex-end!important}}
 
 /* «Комментарий к графику» — общий над таблицей и у строки (1.12.322, инженер 01.12.2026 «комментарий к графику сделай») */
