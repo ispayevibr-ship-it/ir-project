@@ -123,6 +123,8 @@
   return H.map(x=>(x>>>0).toString(16).padStart(8,"0")).join("")
  }
  const textCode=h=>String(h||"").slice(0,12).toUpperCase().replace(/(.{4})(?=.)/g,"$1-");
+  // Адрес проверки без «https://» и без переноса по дефису: «r.a-ts.kz/p/» и код — каждая часть неразрывно (инженер 04.12.2026: перенос «r.a-» / «ts.kz» терял дефис).
+  const qrAddr=u=>{const s=String(u||"").replace(/^https?:\/\//,"");const i=s.lastIndexOf("/")+1;return i>0&&i<s.length?[s.slice(0,i),s.slice(i)]:[s]};
  const qrSvg=q=>q?.matrix?(root.irQr||(typeof require==="function"?require("./qr-code"):null))?.svg(q.matrix,{border:2}):"";
 
  // ---- HTML для PDF ----
@@ -156,7 +158,7 @@
   const ex=lines(L.executor);
   // QR-подпись — вверху первой страницы слева от адресата, на свободном месте: всегда на первом листе и не уходит на второй
   // (инженер 04.12.2026 «qr код … чтобы был всегда», «а не на второй если места не хватает», выбрал пример 2).
-  const qr=L.qr?.url?`<div class="qr"><div class="qi">${qrSvg(L.qr)}</div><div class="qt"><b>QR-подпись</b>Проверка: ${esc(L.qr.url)}<br>Код текста: <b class="qc">${esc(textCode(L.qr.hash))}</b></div></div>`:"";
+  const qr=L.qr?.url?`<div class="qr"><div class="qi">${qrSvg(L.qr)}</div><div class="qt"><b>QR-подпись</b>Проверка:<br>${qrAddr(L.qr.url).map(x=>`<span class="qu">${esc(x)}</span>`).join("<wbr>")}<br>Код текста: <b class="qc">${esc(textCode(L.qr.hash))}</b></div></div>`:"";
   return`<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>${esc(L.title||"Письмо")}</title><style>
 @page{size:A4;margin:15mm 15mm 18mm 25mm}
 body{margin:0;font:12pt/1.4 "Times New Roman",Times,serif;color:#000}
@@ -171,7 +173,7 @@ h1{font-size:12pt;text-align:center;margin:6px 0 12px}
 a{color:inherit;text-decoration:none}p{margin:0 0 4px;text-indent:12.5mm}table.lt{width:100%;table-layout:fixed;border-collapse:collapse;margin:4px 0 8px;page-break-inside:auto}table.lt td{border:1px solid #000;padding:2px 5px;vertical-align:top;overflow-wrap:break-word;text-indent:0;font-size:11pt}table.lt tr{page-break-inside:avoid}li p,li{text-indent:0}ul,ol{margin:0 0 4px;padding-left:12.5mm}
 .sign{width:100%;margin-top:8px;border-collapse:collapse}.sign td{vertical-align:bottom;padding:0}.sign .r{text-align:right;white-space:nowrap}
 .ex{margin-top:30px;font-size:9pt;line-height:1.3}
-.tq{position:relative;min-height:21mm}.qr{position:absolute;left:0;top:0;width:62mm;display:flex;gap:2.5mm;align-items:flex-start}.qi{flex:none;width:20mm;height:20mm}.qi svg{display:block;width:100%;height:100%}.qt{font-size:7.5pt;line-height:1.3;color:#222;overflow-wrap:anywhere}.qt>b{display:block;font-size:8pt}.qc{font-family:Consolas,monospace;letter-spacing:.04em}
+.tq{position:relative;min-height:21mm}.qr{position:absolute;left:0;top:0;width:62mm;display:flex;gap:2.5mm;align-items:flex-start}.qi{flex:none;width:20mm;height:20mm}.qi svg{display:block;width:100%;height:100%}.qt{font-size:7.5pt;line-height:1.3;color:#222}.qu{white-space:nowrap}.qt>b{display:block;font-size:8pt}.qc{font-family:Consolas,monospace;letter-spacing:.04em}
 </style></head><body>${blank}<div class="top">${qr?`<div class="tq">${qr}`:""}<div class="to">${toLines(L.to).map(x=>x?esc(x):"&nbsp;").join("\n")}</div>${qr?"</div>":""}<div class="num"><span class="no">${esc(numberText(L))}</span>${replyText(L)?"<br>"+esc(replyText(L)):""}${about.length?`<div class="ab">${about.map(([k,v])=>"<b>"+esc(k)+"</b> "+esc(v)).join("<br>")}</div>`:""}</div></div>
 ${L.title?`<h1>${esc(L.title)}</h1>`:""}${blocksHtml(L.blocks||[])}${needClosing(L)?'<p class="closing">С уважением,</p>':""}${sign}${ex.length?`<div class="ex">${ex.map((x,i)=>(i?"":"Исполнитель: ")+esc(x)).join("<br>")}</div>`:""}</body></html>`
  }
@@ -216,7 +218,7 @@ ${L.title?`<h1>${esc(L.title)}</h1>`:""}${blocksHtml(L.blocks||[])}${needClosing
   const qrOn=L.qr?.url&&L.qr.png?.length,toPs=toLines(L.to).map(l=>para(l?run(l):"",{jc:"right",after:0}));
   // QR-подпись — слева от адресата, всегда на первой странице (инженер 04.12.2026, пример 2).
   if(qrOn){const img=para(pictureXml({data:L.qr.png,type:"image/png",ratio:1},media,20,20,"QR-подпись","qr"),{jc:"left",after:0});
-   const txt=para(run("QR-подпись",{b:true,sz:16}),{jc:"left",after:20})+para(run("Проверка: "+L.qr.url,{sz:15}),{jc:"left",after:20})+para(run("Код текста: ",{sz:15})+run(textCode(L.qr.hash),{sz:16,b:true,font:"Consolas"}),{jc:"left",after:0});
+   const txt=para(run("QR-подпись",{b:true,sz:16}),{jc:"left",after:20})+para(run("Проверка:",{sz:15}),{jc:"left",after:0})+qrAddr(L.qr.url).map((x,i,a)=>para(run(x,{sz:15}),{jc:"left",after:i===a.length-1?20:0})).join("")+para(run("Код текста: ",{sz:15})+run(textCode(L.qr.hash),{sz:16,b:true,font:"Consolas"}),{jc:"left",after:0});
    body.push(table([1300,2300,WIDTH-3600],[[img,txt,toPs.join("")||"<w:p/>"]],{v:"top"}))}
   else body.push(...toPs);
   body.push(para(run(numberText(L),{sz:22,b:true,u:true}),{jc:"left",after:0,before:toLines(L.to).length?280:0}));
