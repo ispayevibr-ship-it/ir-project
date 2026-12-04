@@ -342,6 +342,14 @@ function mergeParts(parts){
  for(const n of parts.flatMap(p=>p.nodes||[])){const k=String(n?.ref||"").replace(/\s+/g," ").trim().toLowerCase();if(!k||!(n.marks||[]).length)continue;const o=nodeBy.get(k);if(!o||filled(n)>filled(o))nodeBy.set(k,n)}
  return{elements:mergeElements(parts.flatMap(p=>p.elements||[])),nodes:[...nodeBy.values()],grid,tank,vessel,new_types:newTypes,lessons,conflicts}
 }
+// The marks of one label: «П24-1/П24-2» → П24-1, П24-2; «У84-1…У84-4» → У84-1 … У84-4 (up to 30).
+function markParts(mark){
+ const t=String(mark||"").trim();
+ const r=/^(.+?)(\d+)\s*(?:…|\.{2,3})\s*(.*?)(\d+)$/u.exec(t);
+ if(r&&(!r[3]||r[3]===r[1])){const a=Number(r[2]),b=Number(r[4]);if(b>a&&b-a<30)return Array.from({length:b-a+1},(_,i)=>r[1]+(a+i))}
+ const l=t.split(/\s*[\/,;]\s*/u).filter(Boolean);
+ return l.length>1&&l.length<=8?l:[]
+}
 function createMontage({database,documents,drafts,renderer,engine,knowledge=null,base=null,training=null,writes=fn=>fn(database),draftIds=null,trash=null,onProgress=()=>{}}){
  // The engineer's rules for this set (a rule may be limited to a project code found in the file names).
  const learned=data=>knowledge?{typeOfMark:knowledge.resolver([data.source?.name||"",...(data.source?.documents||[]).map(d=>d.name)].join(" "))}:{};
@@ -886,13 +894,15 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   }
  };
  // Where the PDF grid and the scheme's grid part: spans between shared axes that differ, axes the scheme lacks.
- const gridDiff=(own,other)=>{
+ // (measured: the spans and axes drawn on a plan of the sheets — not Claude's guess, not an elevation)
+ const gridDiff=(own,other,measured=null)=>{
   const names=[...own].filter(([n])=>other.has(n)).sort((a,b)=>a[1]-b[1]).map(([n])=>n),out=[];
   for(let i=1;i<names.length;i++){
    const a=names[i-1],b=names[i],p=Math.round(own.get(b)-own.get(a)),q=Math.round(other.get(b)-other.get(a));
+   if(measured&&!measured.has(a+"|"+b))continue;
    if(Math.abs(p-q)>5)out.push(a+"–"+b+": по PDF "+p+" мм, в схеме "+q+" мм")
   }
-  const lacking=[...own.keys()].filter(n=>!other.has(n));
+  const lacking=[...own.keys()].filter(n=>!other.has(n)&&(!measured||measured.has(n)));
   if(lacking.length)out.push("в схеме нет осей PDF: "+lacking.slice(0,12).join(", ")+(lacking.length>12?"…":""));
   return out
  };
@@ -944,7 +954,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    const existing=existingFrame(gridRow.data),mx=axisMap(plan.posX,existing.posX),my=axisMap(plan.posY,existing.posY);
    if(!mx||!my)throw Error("В монтажной схеме уже есть своя сетка осей ("+[...existing.posX.keys()].join(", ")+" / "+[...existing.posY.keys()].join(", ")+
     "), а у PDF другие названия осей ("+[...plan.posX.keys()].join(", ")+" / "+[...plan.posY.keys()].join(", ")+"). Переименуйте оси в схеме или удалите её сетку.");
-   mapX=mx;mapY=my;gridDiffs=[...gridDiff(plan.posX,existing.posX),...gridDiff(plan.posY,existing.posY)];
+   mapX=mx;mapY=my;gridDiffs=[...gridDiff(plan.posX,existing.posX,plan.measured),...gridDiff(plan.posY,existing.posY,plan.measured)];
    frame=existing
   }
   const conflicts=conflictsOf(data.pages);
@@ -963,7 +973,12 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   for(const m of marks)if(m.ai_created!==true&&m.work_type_id){const w=String(m.work_type_id);if(!given.has(w))given.set(w,[]);given.get(w).push(m)}
   const codesOf=t=>String(t||"").split(/[\s,;:()«»"/]+/u).filter(x=>/\p{L}/u.test(x)&&/\d/u.test(x)).map(normMark);
   const rowCodes=new Map(),codesOfRow=m=>{if(!rowCodes.has(m.id))rowCodes.set(m.id,new Set([normMark(m.mark||m.title),normMark(m.name),...codesOf(m.mark||m.title),...codesOf(m.name)].filter(Boolean)));return rowCodes.get(m.id)};
-  const inGiven=(list,e)=>{const k=normMark(e.mark);if(!k)return{rows:[],code:false};const same=list.filter(m=>normMark(m.mark||m.title)===k);return same.length?{rows:same,code:false}:{rows:list.filter(m=>codesOfRow(m).has(k)),code:true}};
+  const inGiven0=(list,e)=>{const k=normMark(e.mark);if(!k)return{rows:[],code:false};const same=list.filter(m=>normMark(m.mark||m.title)===k);return same.length?{rows:same,code:false}:{rows:list.filter(m=>codesOfRow(m).has(k)),code:true}};
+  // A label of several marks on a КМД montage scheme — «П24-1/П24-2» (the tiers of one column), «У84-1…У84-4» (a set):
+  // the first of them his register has (04.12.2026 «перепроверь»: such labels were «нет в вашей ведомости»).
+  const inGiven=(list,e)=>{const r=inGiven0(list,e);if(r.rows.length)return r;
+   for(const part of markParts(e.mark)){const q=inGiven0(list,{mark:part});if(q.rows.length)return{...q,part}}
+   return r};
   const workTitle=wid=>String(works.get(wid)?.data?.work_type||works.get(wid)?.title||"");
   const touched=new Set(),notInRegister=[];
   // What the engineer took away himself (02.11.2026: «удаляю сэндвич-панели они все равно потом появляются»): an element
@@ -1049,7 +1064,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    const work=kmdRow?String(kmdRow.work_type_id||""):workOf(e0),vol=kmdRow?"":/^КМ\d/u.test(e.doc||"")?e.doc:"",all=kmdRow?[kmdRow]:byName.get(normMark(e.mark))||[],his=kmdRow?null:work?given.get(work):null;
    let named=kmdRow?[kmdRow]:work?all.filter(m=>String(m.work_type_id||"")===work):all,byCode=false;
    if(kmdRow){}else if(his){
-    touched.add(work);const found=inGiven(his,e);named=found.rows;byCode=found.code;
+    touched.add(work);const found=inGiven(his,e);named=found.rows;byCode=found.code;if(found.part)e={...e,mark:found.part};
     // An element with no sheet of its own (the trims of the АР) not in his rows of its work type: his row of another
     // work type of the drawings, as before, or the rows the program made for it under another of them — they move here.
     if(!named.length&&!(e0.page>0)){const alt=inGiven(givenAll,e);
@@ -1059,9 +1074,13 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
     // (a mark the engineer allowed to add to his register — the set's register_add, his words: КМ1 «б», Бл2, the
     // engineer 15.11.2026 «Да меняй ведомость как надо»: a row is made under the work type of its drawing)
     if(!named.length&&e0.register_add)named=addRows(e0,work);
+    // A mark of another work type of his register (Бкр1, Фс1 of the КМ drawn on a КМД montage scheme for reference): that
+    // element stands on the scheme by its own drawing — not «нет в вашей ведомости».
+    if(!named.length&&!e0.register_add){const other=[...new Set((all.length?all:inGiven(givenAll,e).rows).map(m=>String(m.work_type_id||"")).filter(w=>w&&w!==work))];
+     if(other.length){skipped.push({mark:e.mark,page:e.page,reason:"Марка вида работ «"+workTitle(other[0])+"» вашей ведомости — элемент на схеме по своему чертежу"});return}}
     if(!named.length&&!(e0.register_add&&!goneMarks.has(normMark(e.mark)))){notInRegister.push(e.mark);skipped.push({mark:e.mark,page:e.page,reason:"Нет в ведомости марок вида работ «"+workTitle(work)+"» — ведомость задана вами, в неё ничего не добавляется",register:true});return}
    }else if(locked){
-    const found=inGiven(givenAll,e);named=found.rows;byCode=found.code;
+    const found=inGiven(givenAll,e);named=found.rows;byCode=found.code;if(found.part)e={...e,mark:found.part};
     if(!named.length&&e0.register_add&&work)named=addRows(e0,work);
     if(!named.length&&!(e0.register_add&&work&&!goneMarks.has(normMark(e.mark)))){notInRegister.push(e.mark);skipped.push({mark:e.mark,page:e.page,reason:"Нет в ведомости марок — ведомость задана вами, в неё ничего не добавляется",register:true});return}
    }else if(work&&!named.length){
@@ -1658,4 +1677,4 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
  }
  return{latest,documentSheets,analyze,control,process,skipAI,preview,place,undo,clearScheme,restoreScheme,schemeSnapshot,elementCard,placedInfo,nodeView,assertUnlocked,schemeLocked:id=>Boolean(schemeLock(object(id)))};
 }
-module.exports={sameElement,createMontage,SCHEMA,SYSTEM,mergeParts,mergeMarks,sameElementKey,matchPlaced,kmdOverKm,kmdAlongKm,kmdOnKmLine,sameKindOfSection};
+module.exports={sameElement,markParts,createMontage,SCHEMA,SYSTEM,mergeParts,mergeMarks,sameElementKey,matchPlaced,kmdOverKm,kmdAlongKm,kmdOnKmLine,sameKindOfSection};

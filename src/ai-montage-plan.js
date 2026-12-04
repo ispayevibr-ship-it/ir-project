@@ -2116,6 +2116,12 @@ function buildPlan(draft,ai=null,heights={},opts={}){
  const gap=!tank&&!ver?tankGap(draft.pages||[]):null;
  if(!placed.length)return{grid:null,elements:[],skipped,schemes:schemeInfo,ready:false,problems:["Нет схем для расстановки",...(gap?[gap]:[])],catalog};
  const merged=mergeGrids(placed.map(c=>c.scheme));
+ // The spans the drawings themselves give: neighbouring axes of one plan read from a sheet. Claude's grid (its spans a
+ // guess from the text: «500» of an edge for А–Б) and an elevation (its end axes not to scale) give none — the engineer's
+ // grid is not said to differ from them (04.12.2026 «перепроверь»: «А–Б: по PDF 500 мм, в схеме 6200 мм»).
+ const measured=new Set();
+ for(const c of placed){if(c.info?.key==="claude"||c.scheme.kind==="elevation")continue;
+  for(const ax of [c.scheme.axesX,c.scheme.axesY])(ax||[]).forEach((n,i)=>{measured.add(n);if(i){measured.add(ax[i-1]+"|"+n);measured.add(n+"|"+ax[i-1])}})}
  seatFramed(merged,placed,draft);
  // Marks placed as columns on plans (not elevations).
  const planColumns=new Set(placed.filter(c=>c.scheme.kind!=="elevation").flatMap(c=>(c.scheme.placements||[]).filter(p=>p.geometry_type==="column").map(p=>p.mark)));
@@ -2469,7 +2475,7 @@ function buildPlan(draft,ai=null,heights={},opts={}){
  const requirements={};
  for(const p of draft.pages||[])for(const [k,list] of Object.entries(p.details?.requirements||{})){const to=requirements[k]||(requirements[k]=[]);
   for(const x of list){const sheet=(p.sourceName||"").replace(/\.pdf$/iu,"")+" стр. "+(p.pdfPage||p.page);let r=to.find(y=>y.value===x.value);if(!r){r={value:x.value,text:(x.text||[])[0]||"",sheets:[]};to.push(r)}if(r.sheets.length<6&&!r.sheets.includes(sheet))r.sheets.push(sheet)}}
- return{grid:merged.grid,posX:merged.posX,posY:merged.posY,elements:unique,skipped,schemes:schemeInfo,problems,ready:unique.length>0,catalog,requirements}
+ return{grid:merged.grid,posX:merged.posX,posY:merged.posY,measured,elements:unique,skipped,schemes:schemeInfo,problems,ready:unique.length>0,catalog,requirements}
 }
 // The status of a placed element (ТЗ монтажных схем п. 24). «Подтверждено» — the engineer checked it; «вычислено» —
 // its place and levels come from the drawings (scheme, section, the mark's sheet, notes, Claude reading the sheet);
