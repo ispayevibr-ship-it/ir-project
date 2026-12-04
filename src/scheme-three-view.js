@@ -15413,18 +15413,22 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
     if(own){if(!all.has(p))all.set(p,[]);all.get(p).push(calloutSpot(m))}});
    first.forEach(function(m,p){
     // (not a button: the program disables the buttons of a section for a viewer, and these only show)
-    var el=document.createElement("span");el.setAttribute("role","button");el.className="ir-three-callout";el.textContent=p;el.style.borderColor=parts.color[p];el.title="Поз. "+p;
+    var el=document.createElement("span");el.setAttribute("role","button");el.className="ir-three-callout";el.hidden=true;el.textContent=p;el.style.borderColor=parts.color[p];el.title="Поз. "+p;
     el.onclick=function(e){e.stopPropagation();lightPart(litPart===p?null:p)};
     labelLayer.appendChild(el);callouts.push({el:el,pos:new T.Box3().setFromObject(m).getCenter(new T.Vector3()),p:p,near:all.get(p)||null})
    })
   }
+  // A number of a part is hidden till it is painted (it stood at the corner of the view, left 0, top 0, a quarter of a
+  // circle with a digit over «Общий вид» till the next frame — the engineer, 04.12.2026 «в углу иногда появляется что-то
+  // в кружочке, вроде цифры»), and only whole, clear of the panel of buttons.
   function paintCallouts(w,h){
+   var bt=barTop();
    callouts.forEach(function(o){
     // (on a member 0.35 m in from its end at the node: the numbers of the members of one node apart)
     if(o.near){var d=Infinity,t=controls.target;o.near.forEach(function(v){
      var q=v.a;if(v.b){var l=new T.Line3(v.a,v.b),L=l.distance(),k=L>0?Math.min(.5,.35/L):0;q=l.at(Math.max(k,Math.min(1-k,l.closestPointToPointParameter(t,true))),new T.Vector3())}
      var e=q.distanceToSquared(t);if(e<d){d=e;o.pos=q}})}
-    var q=project(o.pos,w,h);o.el.hidden=!q.inside||q.x<8||q.x>w-8||q.y<8||q.y>h-8;
+    var q=project(o.pos,w,h);o.el.hidden=!q.inside||q.x<16||q.x>w-16||q.y<bt+18||q.y>h-16;
     if(!o.el.hidden){o.el.style.left=q.x+"px";o.el.style.top=q.y+"px";o.el.classList.toggle("on",litPart===o.p)}})
   }
   // The selected member (blue, or its parts in their colours) and the one under the cursor (orange) over their batch.

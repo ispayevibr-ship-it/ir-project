@@ -59,13 +59,21 @@ function sameKindOfSection(a,b){const sa=shapeOf(a),sb=shapeOf(b);if(!sa||!sb)re
 function kmdAlongKm(payloads,imported,kmdOf){
  const lin=t=>t==="beam"||t==="brace"||t==="bent"?"line":String(t||"");
  const out=new Map(),seg=d=>{const v=[d.absolute_x_mm,d.absolute_y_mm,d.absolute_x2_mm,d.absolute_y2_mm].map(Number);return v.every(Number.isFinite)?v:null};
- const km=[];imported.forEach((r,j)=>{const d=r.data||{};if((d.source_section||"КМ")!=="КМ"||d.entity_type==="grid")return;const g=seg(d);if(!g)return;const L=Math.hypot(g[2]-g[0],g[3]-g[1]);if(L>=300)km.push({j,g,L,u:[(g[2]-g[0])/L,(g[3]-g[1])/L],p:d.profile_name||d.profile||"",t:d.geometry_type,z:Number(d.z0_mm),z1:Number(d.end_z_mm??d.z1_mm??d.z0_mm),truss:Boolean(d.truss),m:normMark(d.mark)})});
+ const km=[];imported.forEach((r,j)=>{const d=r.data||{};if((d.source_section||"КМ")!=="КМ"||d.entity_type==="grid")return;const g=seg(d);if(!g)return;const L=Math.hypot(g[2]-g[0],g[3]-g[1]);if(L>=300)km.push({j,g,L,u:[(g[2]-g[0])/L,(g[3]-g[1])/L],p:d.profile_name||d.profile||"",t:d.geometry_type,z:Number(d.z0_mm),z1:Number(d.end_z_mm??d.z1_mm??d.z0_mm),truss:Boolean(d.truss),h:d.truss?Math.max(0,...(d.truss.members||[]).flatMap(m=>[Number(m[1])||0,Number(m[3])||0])):0,m:normMark(d.mark)})});
  payloads.forEach((pl,i)=>{const d=pl.data;if(d.source_section!=="КМД"||kmdOf.has(i))return;const a=seg(d);if(!a)return;const L=Math.hypot(a[2]-a[0],a[3]-a[1]);if(L<300)return;
   const da=[(a[2]-a[0])/L,(a[3]-a[1])/L],pa=d.profile_name||pl.prof||"",base=normMark(d.mark).replace(/-\d+$/u,"");let best=null;
   for(const k of km){if(Math.abs(k.u[0]*da[1]-k.u[1]*da[0])>Math.sin(15*Math.PI/180))continue;
    // A piece of a truss of the КМД (У125-3 — a half of the truss У125 of the КМ, its chords and lattice): to that truss
    // by its mark, within 1,5 m of its line (ИР-71535 КМД 055: eleven pieces of У125 drawn as bars through the truss).
-   const ofTruss=k.truss&&base&&base!==normMark(d.mark)&&k.m===base;if(k.truss&&!ofTruss)continue;
+   const ofTruss=k.truss&&base&&base!==normMark(d.mark)&&k.m===base;
+   // A brace of the КМД over the span of a truss-panel of the КМ (П145 of the 053 «Связь-ферма» 4000 at the Св4-3 of the
+   // rows Б, Л, +18,940; Claude wrote it as one diagonal up to +22,940 hanging in the air — 04.12.2026): that panel, its
+   // geometry, when its lower end is within 300 mm of the bottom chord, on its line within 450 mm, over 0.6 of its span.
+   if(k.truss&&!ofTruss){const lo=Math.min(Number(d.z0_mm),Number(d.end_z_mm??d.z1_mm??d.z0_mm));
+    if(!(k.h>0&&(d.geometry_type==="brace"||d.geometry_type==="beam"||/^brace|tie/u.test(String(d.type_key||"")))&&Math.abs(lo-k.z)<=300))continue;
+    const off=(x,y)=>Math.abs((x-k.g[0])*k.u[1]-(y-k.g[1])*k.u[0]),t=(x,y)=>(x-k.g[0])*k.u[0]+(y-k.g[1])*k.u[1],o=Math.max(off(a[0],a[1]),off(a[2],a[3]));if(o>450)continue;
+    const t0=Math.min(t(a[0],a[1]),t(a[2],a[3])),t1=Math.max(t(a[0],a[1]),t(a[2],a[3]));if(Math.min(k.L,t1)-Math.max(0,t0)<.6*k.L)continue;
+    const w=o+Math.abs(lo-k.z)+500;if(!best||w<best.w)best={j:k.j,o,w};continue}
    // the section: both written — of one kind; one of them not written — the kind of the line
    if(!ofTruss&&!(pa&&k.p?sameKindOfSection(pa,k.p):lin(k.t)===lin(d.geometry_type)))continue;
    const off=(x,y)=>Math.abs((x-k.g[0])*k.u[1]-(y-k.g[1])*k.u[0]),t=(x,y)=>(x-k.g[0])*k.u[0]+(y-k.g[1])*k.u[1];
