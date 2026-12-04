@@ -815,7 +815,9 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
  // (an element added by hand — in the section of its work type, not «Вручную»: the engineer, 20.11.2026 «при добавлении
  // элемента надо выборку вида работ сделать, без В ручную»)
  const sectionOfWork=id=>{const w=enabledWorks().find(x=>x.id===String(id||""));const t=w?w.name+" "+w.code:"";return/АР|сэндвич|панел|фасон/i.test(t)?"АР":/КМД/i.test(t)?"КМД":/ТХ|технолог/i.test(t)?"ТХ":"КМ"};
- const sectionOfRecord=c=>{const s=String(c?.source_section||(c?.import_batch?"КМД":sectionOfWork(recordWorkId(c)||c?.work_type_id)));return s==="КМД"&&/^\s*КМ\d*(?![\dД])/u.test(String(c?.source_sheet||""))?"КМ":s};
+ // A member of the КМ that took the sheet of a КМД shipping mark (kmd_mark / kmd_file: КМД first, КМ beside it) is of the
+ // КМД — the layers of the 3D showed «КМД 12» for 84 such members and 12 of the КМД alone (the engineer, 04.12.2026).
+ const sectionOfRecord=c=>{if(c?.kmd_mark||c?.kmd_file)return"КМД";const s=String(c?.source_section||(c?.import_batch?"КМД":sectionOfWork(recordWorkId(c)||c?.work_type_id)));return s==="КМД"&&/^\s*КМ\d*(?![\dД])/u.test(String(c?.source_sheet||""))?"КМ":s};
  const sectionsPresent=()=>{const m=new Map();for(const c of records()){const k=sectionOfRecord(c);m.set(k,(m.get(k)||0)+1)}return[...m].sort((a,b)=>["КМ","КМД","АР","ТХ","Вручную"].indexOf(a[0])-["КМ","КМД","АР","ТХ","Вручную"].indexOf(b[0]))};
  const isShown=c=>{if(hiddenGroups.has(recordMarkGroup(c).key))return false;if(hiddenSections.size&&hiddenSections.has(sectionOfRecord(c)))return false;if(confFilter==="sure"&&isPreliminary(c)||confFilter==="prelim"&&!isPreliminary(c))return false;if(statusFilter!=="all"&&effectiveStatus(c)!==statusFilter)return false;const start=num(c.z0_mm),end=num(c.end_z_mm??c.z1_mm??8400),mid=geometry(c)==="bent"?num(c.mid_z_mm):start,lo=Math.min(start,end,mid),hi=Math.max(start,end,mid),min=String(levelMin).trim()===""?null:Number(levelMin),max=String(levelMax).trim()===""?null:Number(levelMax);if(min!==null&&Number.isFinite(min)&&hi<min)return false;if(max!==null&&Number.isFinite(max)&&lo>max)return false;return true};
  const columns=()=>records().filter(isShown).map(c=>({...c,...coord(c),status:effectiveStatus(c)}));
@@ -1359,7 +1361,7 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
     truss:c.truss||undefined,column:c.column||undefined,base:c.base||undefined,rotation_deg:num(c.rotation_deg)||undefined,steel:c.steel||undefined,joint:c.joint||undefined,drill:Array.isArray(c.drill)?c.drill:undefined,cuts:Array.isArray(c.cuts?.rows)?c.cuts:undefined,parts:Array.isArray(c.parts?.rows)?c.parts:undefined,plates:Array.isArray(c.plates?.rows)||Array.isArray(c.plates?.gussets)?c.plates:undefined,place:Array.isArray(c.place?.rows)?c.place:undefined,bevels:Array.isArray(c.bevels?.rows)?c.bevels:undefined,cross:c.cross||undefined,flat:c.flat||undefined,nodes:c.nodes||undefined,
     // How fully the drawings determined it and its section: the exported page shows the same pale «предварительно».
     preliminary:isPreliminary(c)||undefined,instance_status:INSTANCE_STATUS[c.instance_status]?String(c.instance_status):undefined,
-    instance_reasons:Array.isArray(c.instance_reasons)&&c.instance_reasons.length?c.instance_reasons.map(String).slice(0,5):undefined,source_section:sectionOfRecord(c),source_sheet:c.source_sheet?String(c.source_sheet):undefined,source_file:c.source_file?String(c.source_file):undefined,
+    instance_reasons:Array.isArray(c.instance_reasons)&&c.instance_reasons.length?c.instance_reasons.map(String).slice(0,5):undefined,source_section:sectionOfRecord(c),kmd:c.kmd_mark||c.kmd_file?1:undefined,source_sheet:c.source_sheet?String(c.source_sheet):undefined,source_file:c.source_file?String(c.source_file):undefined,
     param_sources:c.param_sources&&typeof c.param_sources==="object"?c.param_sources:undefined,
     // The card in plain words of the exported page (src/scheme-element-card.js): what a new analysis gives after an edit,
     // what to check, an element placed by hand.
@@ -1796,7 +1798,7 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
     profile:profileShown(c),standard:String(c.profile_standard||""),section:sectionShown(c),steel:String(c.steel||""),joint:c.joint||null,status:c.status,
     status_label:statusText(c.status),status_title:progress?.total>0?"Статус по ведомости марок":"Статус задан вручную",
     x:c.x,y:c.y,x2:c.x2,y2:c.y2,z0:c.z0,z2:c.z2,mx:c.mx,my:c.my,mz:c.mz,r:c.r,ri:c.ri,sw:c.sw,ft:c.ft,
-    doc:String(c.source_import_doc||""),src_section:c.source_section?sectionOfRecord(c):"",src_sheet:String(c.source_sheet||""),src_file:String(c.source_file||""),instance_status:String(c.instance_status||""),preliminary:isPreliminary(c),
+    doc:String(c.source_import_doc||""),src_section:c.source_section||c.kmd_mark||c.kmd_file?sectionOfRecord(c):"",kmd:c.kmd_mark||c.kmd_file?1:undefined,src_sheet:String(c.source_sheet||""),src_file:String(c.source_file||""),instance_status:String(c.instance_status||""),preliminary:isPreliminary(c),
     reasons:Array.isArray(c.instance_reasons)?c.instance_reasons.map(String):[],sources:c.param_sources&&typeof c.param_sources==="object"?c.param_sources:null,
     pdf_new:c.pdf_new&&typeof c.pdf_new==="object"?c.pdf_new:null,check_note:String(c.check_note||""),manual:!c.import_batch&&c.ft!=="porch_part",
     confirmed:c.engineer_confirmed&&typeof c.engineer_confirmed==="object"?c.engineer_confirmed:null,edited:Boolean(c.engineer_edited)};

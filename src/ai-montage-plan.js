@@ -613,14 +613,28 @@ function panelOf(key,z0,z1,width){
 function claudeScheme(ai,candidates,{wallPanels=true}={}){
  const list=(ai?.elements||[]).filter(e=>e?.mark&&["column","beam","brace"].includes(e.geometry_type)&&(wallPanels||e.type!=="sandwich_wall"));
  const g=ai?.grid;if(!list.length||!g||(g.axes_x||[]).length<2||(g.axes_y||[]).length<2)return null;
- const ax=g.axes_x.map(String),ay=g.axes_y.map(String);
+ // The names of the axes as the sheets of the set write them (ИР-71535: the digit axes «О3»…«О8» — Claude wrote «03» in
+ // its grid and «О3», «02» in its elements, and a letter axis as X of some: «В / 02»): the whole scheme of Claude — 232
+ // elements of the КМД 053/055 — did not fit the main grid and was not placed (04.12.2026, «почему только 12?»).
+ const sheetAxes=candidates.flatMap(c=>[...(c.scheme.axesX||[]),...(c.scheme.axesY||[])].map(String)),oForm=sheetAxes.some(n=>/^О\d/u.test(n));
+ const axName=n=>{const t=String(n??"").trim().replace(/\s+/gu,"");return oForm?t.replace(/^[0OoО](?=\d)/u,"О"):t};
+ const ax=g.axes_x.map(axName),ay=g.axes_y.map(axName);
  const sx=(g.spans_x_mm||[]).length===ax.length-1&&g.spans_x_mm.every(v=>v>0)?g.spans_x_mm.map(Number):null;
  const sy=(g.spans_y_mm||[]).length===ay.length-1&&g.spans_y_mm.every(v=>v>0)?g.spans_y_mm.map(Number):null;
  if(!sx||!sy)return null;
  const px=new Map(ax.map((n,i)=>[n,cumulative(sx)[i]])),py=new Map(ay.map((n,i)=>[n,cumulative(sy)[i]]));
+ // An axis of an element that Claude's grid lacks (О1, О2 of the КМД 055 beside the grid О3…О8 of the 053): its place by a
+ // scheme of the sheets that has it and an axis of Claude's grid (the scheme's spans from that axis).
+ const extend=(pos,key,spanKey)=>{for(const c of candidates){const names=(c.scheme[key]||[]).map(axName),sp=c.scheme[spanKey]||[];if(names.length<2||sp.length!==names.length-1)continue;
+  const at=cumulative(sp),ref=names.findIndex(n=>pos.has(n));if(ref<0)continue;const o=pos.get(names[ref])-at[ref];
+  names.forEach((n,i)=>{if(!pos.has(n))pos.set(n,o+at[i])})}};
+ extend(px,"axesX","spansX");extend(py,"axesY","spansY");
  const known=new Set(candidates.flatMap(c=>(c.scheme.placements||[]).map(pl=>normMark(pl.mark))));
  const placements=[],docs={};
- for(const e of list){
+ for(const e00 of list){
+  // (a letter axis given as X and a digit one as Y: swapped)
+  let e={...e00,axis_x:axName(e00.axis_x),axis_y:axName(e00.axis_y),axis_x2:axName(e00.axis_x2),axis_y2:axName(e00.axis_y2)};
+  if(!px.has(e.axis_x)&&py.has(e.axis_x)&&px.has(e.axis_y))e={...e,axis_x:e.axis_y,axis_y:e.axis_x,dx_mm:e.dy_mm,dy_mm:e.dx_mm,axis_x2:e.axis_y2,axis_y2:e.axis_x2,dx2_mm:e.dy2_mm,dy2_mm:e.dx2_mm};
   if(known.has(normMark(e.mark)))continue;
   const x=px.get(String(e.axis_x)),y=py.get(String(e.axis_y));if(x===undefined||y===undefined)continue;
   const column=e.geometry_type==="column";
@@ -644,6 +658,35 @@ function claudeScheme(ai,candidates,{wallPanels=true}={}){
    ...(/^(?:АР|ТХ)$/u.test(e.doc||"")?{section:e.doc}:{}),
    notes:["Определено Claude"+(e.sheet?" · "+e.sheet:"")+(e.note?" · "+e.note:""),...(panel?.note?[panel.note]:[])]})
  }
+ // The same element written again from another view of the sheets (П42 30Ш1 four times — the plan, two sections and the
+ // assembly sheet): once — the same mark, both ends within 300 mm, the levels within 300 mm.
+ const kept=[],eq=(a,b)=>Math.abs(a-b)<=300;
+ for(const q of placements){const k=normMark(q.mark);
+  if(kept.some(o=>normMark(o.mark)===k&&eq(o.x_mm,q.x_mm)&&eq(o.y_mm,q.y_mm)&&eq(o.x2_mm??o.x_mm,q.x2_mm??q.x_mm)&&eq(o.y2_mm??o.y_mm,q.y2_mm??q.y_mm)&&eq(o.z0_mm,q.z0_mm)&&eq(o.z1_mm,q.z1_mm)))continue;kept.push(q)}
+ placements.length=0;placements.push(...kept);
+ // The same girt from three sheets with different ends (ИР-71535 КМД 055: У109 of the row В from the plan О2–О3, from a
+ // section 1575…11545 and from a section seen from the other side 8630…−300 — three tubes in one another, thousands of
+ // clashes): one — the same mark, the same line (both ends of the shorter within 300 mm of the other's line, parallel),
+ // the levels within 150 mm, overlapping by half the shorter; kept the one whose ends are nearest to the axes. And the
+ // same element with no levels (0 / 0) beside one with them (П18 written from the plan without levels): the one with.
+ const onAxes=[...px.values()],onAyes=[...py.values()],near=(v,a)=>Math.min(...a.map(t=>Math.abs(t-v))),
+  score=q=>{const dx=Math.abs((q.x2_mm??q.x_mm)-q.x_mm),dy=Math.abs((q.y2_mm??q.y_mm)-q.y_mm);
+   return dx>=dy?near(q.x_mm,onAxes)+near(q.x2_mm??q.x_mm,onAxes):near(q.y_mm,onAyes)+near(q.y2_mm??q.y_mm,onAyes)},
+  noLevels=q=>!q.z0_mm&&!q.z1_mm,
+  line=q=>{const a=[q.x_mm,q.y_mm],b=[q.x2_mm??q.x_mm,q.y2_mm??q.y_mm],L=Math.hypot(b[0]-a[0],b[1]-a[1]);return L<300?null:{a,b,L,u:[(b[0]-a[0])/L,(b[1]-a[1])/L]}},
+  dup=(o,q)=>{if(normMark(o.mark)!==normMark(q.mark)||o.geometry_type==="column"||q.geometry_type==="column")return false;
+   const lo=line(o),lq=line(q);if(!lo||!lq||Math.abs(lo.u[0]*lq.u[1]-lo.u[1]*lq.u[0])>.09)return false;
+   const off=p=>Math.abs((p[0]-lo.a[0])*lo.u[1]-(p[1]-lo.a[1])*lo.u[0]),t=p=>(p[0]-lo.a[0])*lo.u[0]+(p[1]-lo.a[1])*lo.u[1];
+   if(off(lq.a)>300||off(lq.b)>300)return false;
+   const t0=Math.min(t(lq.a),t(lq.b)),t1=Math.max(t(lq.a),t(lq.b));if(Math.min(lo.L,t1)-Math.max(0,t0)<.5*Math.min(lo.L,lq.L))return false;
+   if(noLevels(o)!==noLevels(q))return true;
+   // (a cross of braces: the second diagonal runs the other way — its levels compared end to end)
+   const back=lo.u[0]*lq.u[0]+lo.u[1]*lq.u[1]<0,qz0=back?q.z1_mm:q.z0_mm,qz1=back?q.z0_mm:q.z1_mm;
+   return Math.abs(o.z0_mm-qz0)<=150&&Math.abs(o.z1_mm-qz1)<=150};
+ const once=[];
+ for(const q of placements){const j=once.findIndex(o=>dup(o,q));if(j<0){once.push(q);continue}
+  const o=once[j];if(noLevels(o)&&!noLevels(q)||noLevels(o)===noLevels(q)&&score(q)<score(o))once[j]=q}
+ placements.length=0;placements.push(...once);
  if(!placements.length)return null;
  const doc=Object.entries(docs).sort((a,b)=>b[1]-a[1])[0]?.[0]||"КМД";
  return{kind:"claude",title:"Элементы по данным Claude",docType:doc==="КМ"?"КМ":"КМД монтажные",axesX:ax,axesY:ay,spansX:sx,spansY:sy,
@@ -1921,7 +1964,44 @@ function sheetNodes(text){
  if(!jointCatalog){try{jointCatalog=require("./ai-joint-catalog").load()}catch{jointCatalog={sheetNodes:()=>[]}}}
  return jointCatalog.sheetNodes(text).filter(n=>n.joints.length).slice(0,12).map(n=>({label:n.label,title:n.title,group:n.group,joints:n.joints.slice(0,2)}))
 }
+// A bare number Claude read off a mounting scheme of a КМД set («31-2», «54», «123» on the plan and the sections of 053-2026
+// КМД МС л.1.1–1.6) is the shipping mark with the letter of that scheme — П31-2 of the assembly sheet «Колонна П31-2»: the
+// letter is in the scheme's title in its stamp («Монтажная схема "П"») or in its notes («буквенный индекс "Т"»). Without
+// it the mark matched no row of the register and the element was not placed (ИР-71535, 04.12.2026: of 691 elements of
+// the КМД 107 had a bare number; the engineer: «на этих кмд идет марка без подписи 31-2, это П31-2»). The letter of the
+// sheet named by the element («МС л.1.5 разрез 3-3» — the sheet М1.5); else the only letter whose mark an assembly sheet
+// of the set has.
+const BARE_MARK=/^\d{1,4}(?:-\d{1,2})?(?:\/\d{1,4}(?:-\d{1,2})?)*$/u;
+function bareLetters(pages){
+ // (the letter is said on one sheet of a file or of a set — «Монтажная схема "П"» on М1.1, М1.2 —, the others of the set
+ // «Разрез по каркасу 3-3» say none: the letter of the file, else the only one of its set code «053-2026»)
+ const stamps=new Set(),title=/монтажн\S*\s+схем\S*\s*[«"“„]\s*([А-ЯЁA-Z]{1,3})\s*[»"”]/iu,note=/цифров\S*\s+(?:обозначени|марк)\S*.{0,160}?буквенн\S*\s+индекс\S*\s*[«"“„]?\s*([А-ЯЁA-Z]{1,3})\s*[»"”]?/iu;
+ const code=p=>(/^\s*(\d{2,4}-\d{4})/u.exec(String(p.sourceName||""))||[])[1]||String(p.sourceName||"");
+ const byFile=new Map(),byCode=new Map(),mont=[];
+ for(const p of pages||[]){if(!/КМД/u.test(String(p.docType||"")))continue;
+  if(p.docType==="КМД сборочные"){for(const m of stampMarks(p.sheet?.stamp?.name))stamps.add(normMark(m));continue}
+  mont.push(p);const t=String(p.sheet?.stamp?.name||"")+" "+String(p.context?.text||"").slice(0,4000),m=title.exec(t)||note.exec(t);
+  const L=m?m[1].toUpperCase():(/^([А-ЯЁA-Z]{1,3})\d/u.exec(String((p.schemes||[]).flatMap(s=>s.parts||[])[0]?.mark||""))||[])[1];
+  if(!L)continue;const f=String(p.sourceName||"");(byFile.get(f)||byFile.set(f,new Set()).get(f)).add(L);(byCode.get(code(p))||byCode.set(code(p),new Set()).get(code(p))).add(L)}
+ const one=v=>v&&v.size===1?[...v][0]:null,bySheet=new Map();
+ for(const p of mont){const L=one(byFile.get(String(p.sourceName||"")))||one(byCode.get(code(p)));if(!L)continue;
+  const sh=(/(\d{1,2}[.,]\d{1,2})\s*$/u.exec(String(p.sheet?.stamp?.block?.sheet||""))||/(?:^|[^\d])(\d{1,2}[.,]\d{1,2})(?:[^\d]|$)/u.exec(String(p.sourceName||"").replace(/\.pdf$/iu,""))||[])[1];
+  if(sh)bySheet.set(sh.replace(",","."),L)}
+ return{bySheet,stamps}
+}
+function bareMarkOf(mark,sheet,letters){
+ const m=String(mark||"").trim();if(!BARE_MARK.test(m))return m;
+ const sh=((/(\d{1,2}[.,]\d{1,2})/u.exec(String(sheet||""))||[])[1]||"").replace(",","."),L=sh&&letters.bySheet.get(sh),all=l=>m.split("/").map(x=>l+x).join("/");if(L)return all(L);
+ const own=[...new Set([...letters.bySheet.values()])].filter(l=>letters.stamps.has(normMark(l+m)));
+ return own.length===1?all(own[0]):m
+}
+function withBareMarks(ai,pages){
+ if(!ai||!(ai.elements||ai.marks))return ai;const letters=bareLetters(pages);if(!letters.bySheet.size)return ai;
+ const fix=list=>Array.isArray(list)?list.map(e=>e&&e.mark&&BARE_MARK.test(String(e.mark).trim())&&(!e.doc||/КМД/u.test(e.doc))?{...e,mark:bareMarkOf(e.mark,e.sheet,letters),mark_read:e.mark}:e):list;
+ return{...ai,elements:fix(ai.elements),marks:fix(ai.marks)}
+}
 function buildPlan(draft,ai=null,heights={},opts={}){
+ ai=withBareMarks(ai,draft.pages);
  const catalog=buildCatalog(draft,ai);
  // КМ and КМД number their marks differently: with КМД mounting schemes in the set, КМ plans are reference only.
  const kmdMounting=(draft.pages||[]).some(p=>p.docType==="КМД монтажные"&&(p.schemes||[]).some(s=>!s.error));
@@ -3205,4 +3285,4 @@ function seatTrusses(elements,catalog){
   e.note=[e.note,"Ферма по геометрической схеме"+(moved?", отметка низа — как у соседних ферм":"")+" — проверьте"].filter(Boolean).join("; ")
  }
 }
-module.exports={kmdByPlace,tierParts,stampMarks,arScheme,snapBand,overRun,arTrims,frameProfiles,depthOf,instanceStatus,sheetNodes,jointNote,platesBySpec,gussetsBySpec,gussetHoles,typeFor,deckFrames,sectionHeight,seatFramed,seatColumnLattices,seatWallRails,buildPlan,buildCatalog,markKey,scopeOf,volumeOf,mergeGrids,groupFor,normMark,GROUPS,cumulative,seatBases,seatOnChords,raiseVerticalBraces,trimGuardPosts,sectionOutliers,roofProfiles,roofLine,roofOnColumns,purlinsOnBeams,hangTracks,relevelNeighbours,oneLadder};
+module.exports={bareMarkOf,bareLetters,withBareMarks,kmdByPlace,tierParts,stampMarks,arScheme,snapBand,overRun,arTrims,frameProfiles,depthOf,instanceStatus,sheetNodes,jointNote,platesBySpec,gussetsBySpec,gussetHoles,typeFor,deckFrames,sectionHeight,seatFramed,seatColumnLattices,seatWallRails,buildPlan,buildCatalog,markKey,scopeOf,volumeOf,mergeGrids,groupFor,normMark,GROUPS,cumulative,seatBases,seatOnChords,raiseVerticalBraces,trimGuardPosts,sectionOutliers,roofProfiles,roofLine,roofOnColumns,purlinsOnBeams,hangTracks,relevelNeighbours,oneLadder};

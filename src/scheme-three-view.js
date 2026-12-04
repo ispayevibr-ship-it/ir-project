@@ -110,6 +110,7 @@ function secKept(oid){try{var v=JSON.parse(localStorage.getItem("irSecOff:"+Stri
 function secKeep(oid,set){try{if(/^export:/.test(String(oid||"")))return;localStorage.setItem("irSecOff:"+String(oid||""),JSON.stringify(Array.from(set)))}catch(e){}}
  function secOf(c){
   var ft=String(c&&(c.ft||c.fitting_type)||"");if(/^(panel|trim|window|door|gate)$/.test(ft))return"АР";
+  if(c&&c.kmd)return"КМД";
   var s=String(c&&(c.source_section||c.src_section)||"");if(!s)return c&&c.import_batch?"КМД":"Вручную";
   return s==="КМД"&&/^\s*КМ\d*(?![\dД])/.test(String(c.source_sheet||c.src_sheet||""))?"КМ":s
  }
@@ -301,9 +302,10 @@ function secKeep(oid,set){try{if(/^export:/.test(String(oid||"")))return;localSt
   // The old classes of ГОСТ 5781-82: «Ø12 А-III», «20-А-II», «Ø10 Ас-II».
   if((m=/^(?:Арматура|Арм\.?)?(?:Ø|ø|∅)?(\d+(?:\.\d+)?)-?[АA][сc]?-?[IІV]{1,3}(?:ГОСТ.*)?$/.exec(t))){r=sections.get("bar-std-5781");
    return{shape:"round",h:+m[1],b:+m[1],s:+m[1]/2,t:+m[1]/2,solid:true,std:r&&r.rows.some(function(x){return x.d_mm===+m[1]})?r.standard:"арматура по обозначению"}}
-  // A round bar (tie rod, rung): «∅16», «Ø20», «Круг 20» without a wall thickness (ГОСТ 2590-2006), wire rod «Катанка 6,5» (ГОСТ 30136-95).
+  // A round bar (tie rod, rung): «∅16», «Ø20», «Круг 20», «Круг ⌀16» (the КМД 055 тяжи У120…У123 — drawn by the
+  // conventional section 12 mm through the purlins until 04.12.2026) without a wall thickness (ГОСТ 2590-2006), wire rod «Катанка 6,5» (ГОСТ 30136-95).
   var listed=function(id,d,label){var x=sections.get(id);return x&&x.sizes_mm.indexOf(d)>=0?x.standard:label};
-  if((m=/^(?:∅|Ø|ø|Круг)(\d{1,3}(?:\.\d)?)$/i.exec(t)))return{shape:"round",h:+m[1],b:+m[1],s:+m[1]/2,t:+m[1]/2,solid:true,std:listed("bar-std-2590",+m[1],"круг по обозначению")};
+  if((m=/^(?:Круг[∅Øø⌀]?|[∅Øø⌀])(\d{1,3}(?:\.\d)?)$/i.exec(t)))return{shape:"round",h:+m[1],b:+m[1],s:+m[1]/2,t:+m[1]/2,solid:true,std:listed("bar-std-2590",+m[1],"круг по обозначению")};
   if((m=/^Катанка(?:[АБВA-C]-)?(\d+(?:\.\d+)?)(?:-|$)/i.exec(t)))return{shape:"round",h:+m[1],b:+m[1],s:+m[1]/2,t:+m[1]/2,solid:true,std:listed("bar-std-30136",+m[1],"катанка по обозначению")};
   // A solid square bar «□20», «Квадрат 20» (no wall thickness: a box always has one), ГОСТ 2591-2006.
   if((m=/^(?:□|Квадрат|Кв\.)(\d{1,3})$/i.exec(t)))return{shape:"plate",h:+m[1],b:+m[1],s:+m[1],t:+m[1],std:listed("bar-std-2591",+m[1],"квадрат по обозначению")};

@@ -52,23 +52,77 @@ function kmdOverKm(payloads,imported,matchOf,taken){
 // КМ, not a second one beside it: the 60 elements of the КМД 055 stood under the roof of the annex О1–О3 through the
 // braces, purlins and ties of the КМ2 — 70 clashes, 34 bolts not in their pack (02.12.2026). Several pieces of the КМД may
 // be one element of the КМ (the two halves of a brace).
-const shapeOf=p=>{const t=String(p||"");if(/^\s*2?\s*L|уголок/iu.test(t))return"L";if(/^\s*(I|Двутавр)/iu.test(t))return"I";if(/^\s*(\[|Швеллер|гн)/iu.test(t))return"C";if(/^\s*(Труба|○|□)/iu.test(t))return"T";if(/^\s*Ø/u.test(t))return"R";return""};
+const shapeOf=p=>{const t=String(p||"");if(/^\s*2?\s*L|уголок/iu.test(t))return"L";if(/^\s*(I|Двутавр)/iu.test(t))return"I";if(/^\s*(\[|Швеллер|гн)/iu.test(t))return"C";if(/^\s*(Труба|Тр\.|○|□)/iu.test(t))return"T";if(/^\s*(Ø|⌀|Круг)/iu.test(t))return"R";return""};
 const firstNum=p=>(String(p||"").replace(/^\s*2\s*L/u,"L").match(/\d+/)||[""])[0];
 function sameKindOfSection(a,b){const sa=shapeOf(a),sb=shapeOf(b);if(!sa||!sb)return false;if(sa!==sb)return sa+sb==="IC"||sa+sb==="CI";
  const na=firstNum(a),nb=firstNum(b);return!na||!nb||na.startsWith(nb)||nb.startsWith(na)}
 function kmdAlongKm(payloads,imported,kmdOf){
  const lin=t=>t==="beam"||t==="brace"||t==="bent"?"line":String(t||"");
  const out=new Map(),seg=d=>{const v=[d.absolute_x_mm,d.absolute_y_mm,d.absolute_x2_mm,d.absolute_y2_mm].map(Number);return v.every(Number.isFinite)?v:null};
- const km=[];imported.forEach((r,j)=>{const d=r.data||{};if((d.source_section||"КМ")!=="КМ"||d.truss||d.entity_type==="grid")return;const g=seg(d);if(!g)return;const L=Math.hypot(g[2]-g[0],g[3]-g[1]);if(L>=300)km.push({j,g,L,u:[(g[2]-g[0])/L,(g[3]-g[1])/L],p:d.profile_name||d.profile||"",t:d.geometry_type})});
+ const km=[];imported.forEach((r,j)=>{const d=r.data||{};if((d.source_section||"КМ")!=="КМ"||d.entity_type==="grid")return;const g=seg(d);if(!g)return;const L=Math.hypot(g[2]-g[0],g[3]-g[1]);if(L>=300)km.push({j,g,L,u:[(g[2]-g[0])/L,(g[3]-g[1])/L],p:d.profile_name||d.profile||"",t:d.geometry_type,z:Number(d.z0_mm),z1:Number(d.end_z_mm??d.z1_mm??d.z0_mm),truss:Boolean(d.truss),m:normMark(d.mark)})});
  payloads.forEach((pl,i)=>{const d=pl.data;if(d.source_section!=="КМД"||kmdOf.has(i))return;const a=seg(d);if(!a)return;const L=Math.hypot(a[2]-a[0],a[3]-a[1]);if(L<300)return;
-  const da=[(a[2]-a[0])/L,(a[3]-a[1])/L];let best=null;
-  for(const k of km){if(Math.abs(k.u[0]*da[1]-k.u[1]*da[0])>Math.sin(15*Math.PI/180)||!(d.profile_name||pl.prof?sameKindOfSection(d.profile_name||pl.prof,k.p):lin(k.t)===lin(d.geometry_type)))continue;
+  const da=[(a[2]-a[0])/L,(a[3]-a[1])/L],pa=d.profile_name||pl.prof||"",base=normMark(d.mark).replace(/-\d+$/u,"");let best=null;
+  for(const k of km){if(Math.abs(k.u[0]*da[1]-k.u[1]*da[0])>Math.sin(15*Math.PI/180))continue;
+   // A piece of a truss of the КМД (У125-3 — a half of the truss У125 of the КМ, its chords and lattice): to that truss
+   // by its mark, within 1,5 m of its line (ИР-71535 КМД 055: eleven pieces of У125 drawn as bars through the truss).
+   const ofTruss=k.truss&&base&&base!==normMark(d.mark)&&k.m===base;if(k.truss&&!ofTruss)continue;
+   // the section: both written — of one kind; one of them not written — the kind of the line
+   if(!ofTruss&&!(pa&&k.p?sameKindOfSection(pa,k.p):lin(k.t)===lin(d.geometry_type)))continue;
    const off=(x,y)=>Math.abs((x-k.g[0])*k.u[1]-(y-k.g[1])*k.u[0]),t=(x,y)=>(x-k.g[0])*k.u[0]+(y-k.g[1])*k.u[1];
-   const o=Math.max(off(a[0],a[1]),off(a[2],a[3]));if(o>450)continue;
-   const t0=Math.min(t(a[0],a[1]),t(a[2],a[3])),t1=Math.max(t(a[0],a[1]),t(a[2],a[3]));if(Math.min(k.L,t1)-Math.max(0,t0)<.6*(t1-t0))continue;
-   if(!best||o<best.o)best={j:k.j,o}}
+   // The same levels end to end (a brace the other way — its ends swapped): up to 1 m off. A wall girt of the КМД given
+   // on its axis, the girt of the КМ on the face of the frame 910 off it, its level by the bottom 90 lower (ИР-71535 КМД
+   // 055 У109…У117 at the Рр/Рст of the row В); a half of a two-plane brace of the КМД 750 off the КМ one drawn on its
+   // axis (П18, П19 at the Свк1 of the row Е) — ±250 mm (У110 +8,400 at the Рст +8,190), a brace ±300.
+   const back=k.u[0]*da[0]+k.u[1]*da[1]<0,z0=Number(d.z0_mm),z1=Number(d.end_z_mm??d.z1_mm??d.z0_mm),kz0=back?k.z1:k.z,kz1=back?k.z:k.z1,
+    tol=d.geometry_type==="brace"?300:250,sameZ=[z0,z1,kz0,kz1].every(Number.isFinite)&&Math.abs(z0-kz0)<=tol&&Math.abs(z1-kz1)<=tol;
+   const o=Math.max(off(a[0],a[1]),off(a[2],a[3]));if(o>(ofTruss?1500:sameZ?1000:450))continue;
+   const t0=Math.min(t(a[0],a[1]),t(a[2],a[3])),t1=Math.max(t(a[0],a[1]),t(a[2],a[3]));if(Math.min(k.L,t1)-Math.max(0,t0)<(ofTruss||sameZ?.3:.6)*(t1-t0))continue;
+   const w=o+(sameZ?Math.abs(z0-kz0)+Math.abs(z1-kz1):o>450&&!ofTruss?1e4:0);if(!best||w<best.w)best={j:k.j,o,w}}
+  if(best)out.set(i,best.j)});
+ // A column of the КМД standing where a column of the КМ stands (in plan within 1 m — a branch of a two-branch column 625
+ // off the axis —, at least half of its height within the height of that column): a tier or the whole of that column, not
+ // a second one beside it (ИР-71535, 04.12.2026: П21-1…П23-2, П24-1/П24-2 of the 053 at the columns К3, К4, К7 of the КМ1).
+ const kc=[];imported.forEach((r,j)=>{const d=r.data||{};if((d.source_section||"КМ")!=="КМ"||d.geometry_type!=="column")return;const x=Number(d.absolute_x_mm),y=Number(d.absolute_y_mm),z0=Number(d.z0_mm),z1=Number(d.z1_mm);if([x,y,z0,z1].every(Number.isFinite))kc.push({j,x,y,lo:Math.min(z0,z1),hi:Math.max(z0,z1)})});
+ // A brace of the КМД given as a vertical (П105…П107 «Вертикальная связь» of the 053 written by Claude as a column at a
+ // point, its levels by Claude): the brace of the КМ passing within 1 m of that point in plan, its height meeting that
+ // of the КМ one or within 300 mm of it (the Свк3 there).
+ const kb=[];imported.forEach((r,j)=>{const d=r.data||{};if((d.source_section||"КМ")!=="КМ"||d.truss||d.geometry_type!=="brace")return;const g=seg(d);if(!g)return;const z0=Number(d.z0_mm),z1=Number(d.end_z_mm??d.z1_mm??d.z0_mm);if([z0,z1].every(Number.isFinite))kb.push({j,g,lo:Math.min(z0,z1),hi:Math.max(z0,z1)})});
+ payloads.forEach((pl,i)=>{const d=pl.data;if(d.source_section!=="КМД"||kmdOf.has(i)||out.has(i)||d.geometry_type!=="column"||!/^brace/u.test(String(d.type_key||"")))return;
+  const x=Number(d.absolute_x_mm),y=Number(d.absolute_y_mm),z0=Number(d.z0_mm),z1=Number(d.z1_mm);if(![x,y,z0,z1].every(Number.isFinite))return;
+  const lo=Math.min(z0,z1),hi=Math.max(z0,z1),L=Math.max(1,hi-lo);let best=null;
+  for(const k of kb){const [ax,ay,bx,by]=k.g,vx=bx-ax,vy=by-ay,q=Math.max(0,Math.min(1,((x-ax)*vx+(y-ay)*vy)/(vx*vx+vy*vy||1))),dd=Math.hypot(ax+q*vx-x,ay+q*vy-y);
+   if(dd>1000||Math.min(hi,k.hi)-Math.max(lo,k.lo)<-300)continue;if(!best||dd<best.d)best={j:k.j,d:dd}}
+  if(best)out.set(i,best.j)});
+ payloads.forEach((pl,i)=>{const d=pl.data;if(d.source_section!=="КМД"||kmdOf.has(i)||out.has(i)||d.geometry_type!=="column")return;
+  const x=Number(d.absolute_x_mm),y=Number(d.absolute_y_mm),z0=Number(d.z0_mm),z1=Number(d.z1_mm);if(![x,y,z0,z1].every(Number.isFinite))return;
+  const lo=Math.min(z0,z1),hi=Math.max(z0,z1),L=Math.max(1,hi-lo);let best=null;
+  for(const k of kc){const dd=Math.hypot(k.x-x,k.y-y);if(dd>1000)continue;if(Math.min(hi,k.hi)-Math.max(lo,k.lo)<.5*L)continue;if(!best||dd<best.d)best={j:k.j,d:dd}}
   if(best)out.set(i,best.j)});
  return out
+}
+// A horizontal member of the КМД the КМ has nothing for at its level, given on the axis, where the members of its kind in
+// the КМ along the same wall stand off the axis (the girts on the face of the frame): onto their line — the plane of the
+// wall (ИР-71535 КМД 055: the girts У114…У117 of the row В at +2,040…+6,820 on the axis В, through the braces Св-1 of the
+// КМ standing there; the girts Рр of the КМ above them 910 off the axis). Moved only across, 150 mm … 1 m.
+function kmdOnKmLine(payloads,imported,skip){
+ const seg=d=>{const v=[d.absolute_x_mm,d.absolute_y_mm,d.absolute_x2_mm,d.absolute_y2_mm].map(Number);return v.every(Number.isFinite)?v:null};
+ const km=[];imported.forEach(r=>{const d=r.data||{};if((d.source_section||"КМ")!=="КМ"||d.truss||d.geometry_type!=="beam")return;const g=seg(d);if(!g)return;const L=Math.hypot(g[2]-g[0],g[3]-g[1]);if(L>=300)km.push({g,L,u:[(g[2]-g[0])/L,(g[3]-g[1])/L],p:d.profile_name||d.profile||""})});
+ let moved=0;
+ payloads.forEach((pl,i)=>{const d=pl.data;if(skip(i)||d.source_section!=="КМД"||d.geometry_type!=="beam")return;const a=seg(d),pa=d.profile_name||pl.prof||"";if(!a||!pa)return;
+  const z0=Number(d.z0_mm),z1=Number(d.end_z_mm??d.z1_mm??d.z0_mm);if(!(Math.abs(z0-z1)<50))return;
+  const L=Math.hypot(a[2]-a[0],a[3]-a[1]);if(L<1000)return;const da=[(a[2]-a[0])/L,(a[3]-a[1])/L];let best=null;
+  for(const k of km){if(Math.abs(k.u[0]*da[1]-k.u[1]*da[0])>.05||!sameKindOfSection(pa,k.p))continue;
+   const sd=(x,y)=>(x-k.g[0])*k.u[1]-(y-k.g[1])*k.u[0],t=(x,y)=>(x-k.g[0])*k.u[0]+(y-k.g[1])*k.u[1];
+   const o0=sd(a[0],a[1]),o1=sd(a[2],a[3]);if(Math.abs(o0-o1)>50)continue;const o=(o0+o1)/2;if(Math.abs(o)<150||Math.abs(o)>1000)continue;
+   const t0=Math.min(t(a[0],a[1]),t(a[2],a[3])),t1=Math.max(t(a[0],a[1]),t(a[2],a[3]));if(Math.min(k.L,t1)-Math.max(0,t0)<.5*Math.min(k.L,t1-t0))continue;
+   if(!best||Math.abs(o)<Math.abs(best.o))best={o,n:[k.u[1],-k.u[0]]}}
+  if(!best)return;const dx=-best.o*best.n[0],dy=-best.o*best.n[1];
+  d.absolute_x_mm=Math.round(a[0]+dx);d.absolute_y_mm=Math.round(a[1]+dy);d.absolute_x2_mm=Math.round(a[2]+dx);d.absolute_y2_mm=Math.round(a[3]+dy);
+  if(Number.isFinite(pl.x))pl.x=d.absolute_x_mm;if(Number.isFinite(pl.y))pl.y=d.absolute_y_mm;moved++;
+  // (the КМ has no member of its kind at this level of the wall: drawn pale, a question to the engineer — ИР-71535 row В
+  // 02–03: girts of the КМД at +2,040…+6,820 where the КМ shows the braces Св-1 and the door Д-1)
+  d.preliminary=true;d.instance_reasons=[...(d.instance_reasons||[]),"КМД: на этой отметке стены в КМ такого элемента нет — проверьте"]});
+ return moved
 }
 function matchPlaced(payloads,imported,edited=new Map()){
  const pairs=[],sameKey=new Map();
@@ -110,7 +164,7 @@ const KIND_NAME={columns:"Колонна",fahwerk:"Стойка фахверка
 const TRUSS_KEYS=["span_mm","flip","base_mm","members","gusset_mm","panel","support","supports","post_pad_mm"];
 const trussOut=t=>{const o={};for(const k of TRUSS_KEYS)if(t[k]!==undefined&&t[k]!==null)o[k]=t[k];return o};
 const DRAWING_DETAILS=["joint","truss","nodes","base","column","parts","plates","cuts","drill","place","bevels","cross"];
-const ANALYZER="2026-12-01.1";
+const ANALYZER="2026-12-04.1";
 // АР (architecture) and ТХ (technology) sheets are read for context: Claude places what of them is mounted.
 // (КМД — one kind: the program tells its montage and assembly sheets apart, sheet by sheet — kmdSheetType; the two old
 // kinds of a file are still read, as the engineer's hint for its sheets that say nothing)
@@ -132,6 +186,7 @@ const SYSTEM=`Ты инженер-конструктор КМ/КМД. Прогр
 - Отметки: «+4,500» = 4500 мм, «−0,250» = −250.
 - В marks перечисли отправочные марки из таблиц («Спецификация», «Требуется изготовить», «Ведомость отправочных марок», «Конструктивные элементы»): профиль основного элемента, длину, количество, массу марки, отметки (has_levels). Не повторяй то, что программа уже нашла и что совпадает с чертежом.
 - КМ (проектная стадия) и КМД нумеруют марки по-разному: не смешивай их.
+- Марки на монтажных схемах КМД часто пишут без буквы — «31-2», «54», «123» на полке с выноской, на плане и на разрезах. Буква марок — в названии схемы в штампе («Монтажная схема "П"») или в примечании («цифровые обозначения имеют буквенный индекс "Т"»): «31-2» на схеме «П» — отправочная марка П31-2 сборочного листа «Колонна П31-2». В elements пиши марку целиком, с буквой, как на сборочном листе (инженер, 04.12.2026).
 - Каждый параметр бери из раздела, где он главный: положение — монтажные схемы; габарит, состав, профиль отправочной марки — сборочные листы КМД; уровни каркаса — КМ; панели и проёмы — АР; оборудование и трубы — ТХ. Разделы расходятся — возьми значение по назначению листа и напиши оба в note. Отметка — не размер: «+6,000» — уровень, «11100» — высота марки; низ колонны, которого нет на листах, не придумывай (0 только если он написан).
 - У каждого элемента в elements укажи type — вид конструкции из справочника программы (ключ из списка ниже). Если вида нет в справочнике — ближайший по смыслу и полное наименование в name, а сам вид предложи в new_types: наименование, группа схемы (ключ группы), геометрия (column — стойка, beam — горизонтальный элемент, brace — наклонный, plate — плоский), буквы марок, слова наименования, почему нужен. Только реально встреченные в комплекте виды, которых нет в справочнике; иначе new_types пустой.
 - Буквы марок по ГОСТ 26047: К колонна, КФ/ТФ стойка фахверка, Б балка (БК подкрановая, БП подстропильная, БР площадки, БТ тормозная), Р/РР ригель, РФ ригель фахверка, П/ПР прогон, РС распорка, СВ/ВС связь вертикальная, СГ/ГС горизонтальная, СФ связь фонаря, Ф/ФС/ФП ферма (в КМД Ф часто фахверк), Т тяж. В проекте буквы могут значить иное — решает чертёж.
@@ -1035,7 +1090,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   // makes one from the drawings. They go under a work type of their own ("из PDF"), so that a register the engineer
   // loaded is never mixed with them; quantity is the larger of "Требуется" and the number placed, mass from the sheets.
   // Everything below is written in one transaction (src/ai-db-batch.js): all of it or nothing.
-  const createdMarks=[],createdNames=[],enabled=[],movedMarks=[];let createdWork=null,previousGrid=null,created=0,same=0,outOfScope=0,kmdMerged=0,kmdPlaced=0,kmdCleared=0;const updated=[],removed=[],kept=[],keptEdited=[],missingNow=[],stillMissing=[],carried=[];
+  const createdMarks=[],createdNames=[],enabled=[],movedMarks=[];let createdWork=null,previousGrid=null,created=0,same=0,outOfScope=0,kmdMerged=0,kmdPlaced=0,kmdCleared=0;const updated=[],removed=[],kept=[],keptEdited=[],missingNow=[],stillMissing=[],carried=[],kmdNoSection=[];
   writes(database=>{
   const missing=payloads.filter(p=>!p.data.mark_id);
   if(missing.length){
@@ -1096,6 +1151,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   const {matchOf,taken}=matchPlaced(payloads,imported,edited);
   const kmdOf=kmdOverKm(payloads,imported,matchOf,taken);
   const alongOf=kmdAlongKm(payloads,imported,kmdOf);
+  kmdOnKmLine(payloads,imported,i=>matchOf.has(i)||kmdOf.has(i)||alongOf.has(i));
   // What this analysis may call «нет в анализе»: only elements of the same section and work type as its drawings — an
   // analysis of КМД alone does not touch the КМ, of АР alone not the steel, of КМ1 alone not КМ2 (01.12.2026: an analysis
   // of the КМД 053 alone marked all 7919 elements of КМ1–КМ3 and АР «нет в новом анализе», the whole 3D went pale).
@@ -1121,6 +1177,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   for(const i of alongOf.keys()){if(!matchOf.has(i))continue;const r=imported[matchOf.get(i)],d=r.data||{};
    if((d.source_section||"КМ")!=="КМД"||edited.get(String(r.id))||d.engineer_confirmed||mounted(r))continue;
    if(database.deleteEntity(oid,"scheme",r.id))removed.push({id:r.id,record_type:r.record_type,title:r.title,data:d})}
+  const bare=m=>normMark(m).replace(/[\s\-‐‑–—]/gu,""),kmMarks=new Set(imported.filter(r=>(r.data?.source_section||"КМ")==="КМ").map(r=>bare(r.data?.mark)));
   payloads.forEach((p,i)=>{
    if(alongOf.has(i))return;
    if(kmdOf.has(i)){
@@ -1136,6 +1193,19 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
     if(database.updateEntity(oid,"scheme",old.id,{record_type:old.record_type||"scheme_column",title:old.title,data:next})){updated.push({id:old.id,record_type:old.record_type,title:old.title,data:before});kmdMerged++}
     return
    }
+   // A new member of the КМД with no section written whose mark the КМ already has (Лш1 «Листовой шарнир» of the КМД 053 —
+   // the plates Лш 1 −280×10 of the КМ1 at the nodes, given by the montage sheet as bars from axis to axis, 5,5 m): not
+   // drawn as a bar through the frame — counted as not placed (a mark the КМ lacks is placed as before).
+   // And a detail of a node of the КМД (У78 «Регулировочный пакет» 100 mm under the bases of the columns): a part of the
+   // node, not a member of the montage — not drawn as a post through the base plate, counted the same.
+   if(!matchOf.has(i)&&p.data.source_section==="КМД"&&p.data.type_key==="node_detail"){kmdNoSection.push(p.data.mark);return}
+   // With the КМ on the scheme, a tie rod of the КМД not found at a tie rod of the КМ, and a brace of the КМД given as a point (a vertical): their place
+   // is Claude's estimate from the montage sheet — the rods У120, У121 of the 055 lay level across the sloping roof in the
+   // air, the braces П105 a post at a point —, not drawn; counted the same (ИР-71535, 04.12.2026).
+   if(!matchOf.has(i)&&kmMarks.size&&p.data.source_section==="КМД"&&(p.data.type_key==="tie_rod"||/^brace/u.test(String(p.data.type_key||""))&&p.data.geometry_type==="column")){kmdNoSection.push(p.data.mark);return}
+   if(!matchOf.has(i)&&p.data.source_section==="КМД"&&p.data.geometry_type!=="column"&&!String(p.data.profile_name||"").trim()&&kmMarks.has(bare(p.data.mark))){
+    const v=[p.data.absolute_x_mm,p.data.absolute_y_mm,p.data.absolute_x2_mm,p.data.absolute_y2_mm].map(Number);
+    if(v.every(Number.isFinite)&&Math.hypot(v[2]-v[0],v[3]-v[1])>=1000){kmdNoSection.push(p.data.mark);return}}
    if(matchOf.has(i)){
     const old=imported[matchOf.get(i)],before=old.data||{},change=edited.get(String(old.id));
     // Changed by the engineer, or confirmed by him as it stands (a button of the card, 31.10.2026): his element stays as
@@ -1152,6 +1222,18 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
      if(database.updateEntity(oid,"scheme",old.id,{record_type:old.record_type||"scheme_column",title:old.title,data:next})){
       updated.push({id:old.id,record_type:old.record_type,title:old.title,data:before});keptEdited.push(before.mark||old.title);if(change)carried.push({id:String(old.id),origin:change.before})
      }
+     return
+    }
+    // An element of the КМ found by the same mark in the КМД (Лш 1 −280×10 of the КМ1, 837 mm at a node, and Лш1 of the
+    // КМД 053 given by its montage sheet as a bar 5,5 m from axis to axis, no section): the element of the КМ stays where
+    // and as the КМ sets it, it takes the sheet of the КМД (as kmdOf above) — not moved onto the bar and its section not
+    // wiped (ИР-71535, 04.12.2026).
+    if((before.source_section||"КМ")==="КМ"&&p.data.source_section==="КМД"){
+     const next={...before,kmd_doc:p.data.source_import_doc||before.kmd_doc,kmd_file:p.data.source_file||before.kmd_file,kmd_sheet:p.data.source_sheet||before.kmd_sheet,kmd_mark:p.data.mark,missing_in_analysis:undefined};
+     for(const k of KMD_DETAILS)if(p.data[k])next[k]=p.data[k];
+     for(const k of Object.keys(next))if(next[k]===undefined)delete next[k];
+     if(sameElement(before,next)){same++;return}
+     if(database.updateEntity(oid,"scheme",old.id,{record_type:old.record_type||"scheme_column",title:old.title,data:next})){updated.push({id:old.id,record_type:old.record_type,title:old.title,data:before});kmdMerged++}
      return
     }
     // Status, mounting data and the position name stay with the element.
@@ -1232,14 +1314,14 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   const workName=wid=>{const w=works.get(wid)||(String(createdWork)===wid?{title:AUTO_WORK}:null);return String(w?.data?.work_type||w?.title||"без вида работ")};
   const byWork=[...perWork].map(([wid,count])=>({id:wid,name:wid?workName(wid):"без вида работ",count})).sort((a,b)=>b.count-a.count);
   const preliminary=payloads.filter(p=>p.data.preliminary).length,statuses={};for(const p of payloads)statuses[p.data.instance_status]=(statuses[p.data.instance_status]||0)+1;
-  const result={batch,created,same,total:payloads.length,updated:updated.length-keptEdited.length-missingNow.length,removed:removed.length,keptMounted:kept.length,keptEdited:keptEdited.length,missing:missingNow.length+stillMissing.length,outOfScope,kmdMerged,kmdPlaced,kmdCleared,
+  const result={batch,created,same,total:payloads.length,updated:updated.length-keptEdited.length-missingNow.length,removed:removed.length,keptMounted:kept.length,keptEdited:keptEdited.length,missing:missingNow.length+stillMissing.length,outOfScope,kmdMerged,kmdPlaced,kmdCleared,kmdNoSection:kmdNoSection.length,kmdNoSectionMarks:[...new Set(kmdNoSection)].slice(0,60),
    preliminary,statuses,gridDiffs:gridDiffs.slice(0,40),linked,qtyDiffs:qtyDiffs.slice(0,200),marksCreated:createdMarks.length,marksCreatedList:createdNames.slice(0,60),marksMoved:movedMarks.length,notInRegister:notInRegister.length,notInRegisterMarks:[...new Set(notInRegister)].slice(0,100),removedByYou:removedByHim.length,removedByYouMarks:[...new Set(removedByHim)].slice(0,100),registerMissing:registerMissing.slice(0,200),workCreated:Boolean(createdWork),byWork,skippedCount:skipped.length,skipped:skipped.slice(0,300),gridMode,at:new Date().toISOString()};
   // What was placed, element by element: the engineer's later changes become corrections (src/ai-training.js).
   try{training?.recordPlacement?.(oid,{batch,draftId,source:data.source,carried})}catch(error){console.error("IR Project: training",error)}
   const after=draftRow(oid,draftId);
   saveDraft(oid,after,{placed:{...result,previousGrid,undo:{updated,removed,marks:createdMarks,work:createdWork,enabled,moved:movedMarks}},log:logged(after.data||{},{step:"place",text:"Расстановка: новых "+created+", обновлено "+result.updated+" (координаты и отметки)"+
    (keptEdited.length?", оставлены ваши правки "+keptEdited.length:"")+(missingNow.length+stillMissing.length?", нет в новом анализе "+(missingNow.length+stillMissing.length)+" (оставлены, помечены)":"")+
-   (kmdMerged?", КМД дополнил элементы КМ "+kmdMerged:"")+(kmdPlaced?", КМД по МС на колоннах КМ "+kmdPlaced:"")+(kmdCleared?", снято старых данных КМД "+kmdCleared:"")+(outOfScope?", не тронуто (другие чертежи) "+outOfScope:"")+
+   (kmdMerged?", КМД дополнил элементы КМ "+kmdMerged:"")+(kmdPlaced?", КМД по МС на колоннах КМ "+kmdPlaced:"")+(kmdCleared?", снято старых данных КМД "+kmdCleared:"")+(kmdNoSection.length?", КМД не поставлено отдельным элементом (без сечения, деталь узла, место только приблизительно) "+kmdNoSection.length+" ("+[...new Set(kmdNoSection)].join(", ")+")":"")+(outOfScope?", не тронуто (другие чертежи) "+outOfScope:"")+
    (preliminary?", предварительно "+preliminary:"")+(movedMarks.length?", марок перенесено под вид работ по их виду "+movedMarks.length:"")+" · "+
    Object.entries(payloads.reduce((a,x)=>(a[x.data.scheme_group_label]=(a[x.data.scheme_group_label]||0)+1,a),{})).map(([k,v])=>k+" "+v).join(", ")+
    ", связано с ведомостью "+linked+(qtyDiffs.length?" (количество не как в ведомости программы: "+qtyDiffs.slice(0,6).map(d=>d.mark+" — в ведомости "+d.register+", на схемах "+d.placed).join("; ")+(qtyDiffs.length>6?"…":"")+")":"")+(createdMarks.length?", в ведомость добавлено марок "+createdMarks.length+(createdWork?" (вид работ «"+AUTO_WORK+"» создан)":""):"")+
@@ -1543,4 +1625,4 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
  }
  return{latest,documentSheets,analyze,control,process,skipAI,preview,place,undo,clearScheme,restoreScheme,schemeSnapshot,elementCard,placedInfo,nodeView,assertUnlocked,schemeLocked:id=>Boolean(schemeLock(object(id)))};
 }
-module.exports={sameElement,createMontage,SCHEMA,SYSTEM,mergeParts,mergeMarks,sameElementKey,matchPlaced,kmdOverKm,kmdAlongKm,sameKindOfSection};
+module.exports={sameElement,createMontage,SCHEMA,SYSTEM,mergeParts,mergeMarks,sameElementKey,matchPlaced,kmdOverKm,kmdAlongKm,kmdOnKmLine,sameKindOfSection};
