@@ -110,7 +110,9 @@ function secKept(oid){try{var v=JSON.parse(localStorage.getItem("irSecOff:"+Stri
 function secKeep(oid,set){try{if(/^export:/.test(String(oid||"")))return;localStorage.setItem("irSecOff:"+String(oid||""),JSON.stringify(Array.from(set)))}catch(e){}}
  function secOf(c){
   var ft=String(c&&(c.ft||c.fitting_type)||"");if(/^(panel|trim|window|door|gate)$/.test(ft))return"АР";
-  if(c&&c.kmd)return"КМД";
+  // (a member of the КМ with the sheet of a КМД shipping mark — in the program the record's kmd_mark / kmd_file, in the
+  // export its «kmd»: the same layer in both, 04.12.2026 «в программе кмд столько, а в выгрузке столько»)
+  if(c&&(c.kmd||c.kmd_mark||c.kmd_file))return"КМД";
   var s=String(c&&(c.source_section||c.src_section)||"");if(!s)return c&&c.import_batch?"КМД":"Вручную";
   return s==="КМД"&&/^\s*КМ\d*(?![\dД])/.test(String(c.source_sheet||c.src_sheet||""))?"КМ":s
  }
