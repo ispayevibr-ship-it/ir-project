@@ -31,10 +31,10 @@
 .ir-ais-chip{flex:none;font-size:11.5px;font-weight:600;padding:5px 10px;border-radius:999px;background:#eef2f6;color:#6f8597;white-space:nowrap}
 .ir-ais-chip.ok{background:#e4f5ea;color:#22764a}.ir-ais-chip.bad{background:#fdecec;color:#b13a3a}
 .ir-ais-ways{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
-.ir-ais-way{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border:1.5px solid #dbe5ee;border-radius:12px;cursor:pointer;background:#fafcfe}
+.ir-ais-way{display:flex;flex-direction:row;justify-content:flex-start;text-align:left;gap:10px;align-items:flex-start;padding:12px 14px;border:1.5px solid #dbe5ee;border-radius:12px;cursor:pointer;background:#fafcfe}
 .ir-ais-way:hover{border-color:#9cc2e0}
 .ir-ais-way.on{border-color:#1f6fb8;background:#eef6fd;box-shadow:0 0 0 3px rgba(31,111,184,.12)}
-.ir-ais-way input{margin-top:3px}
+.ir-ais-way input[type=radio]{width:16px;height:16px;min-width:16px;flex:0 0 16px;margin:3px 0 0;padding:0}.ir-ais-way>div{flex:1 1 auto;min-width:0;text-align:left}
 .ir-ais-way b{display:block;color:#173f5f}.ir-ais-way span{display:block;font-size:12px;color:#6b8296}
 .ir-ais-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:4px 0 12px}
 .ir-ais-fields .wide{grid-column:1/-1}
