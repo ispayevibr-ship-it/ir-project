@@ -66,8 +66,8 @@ const STYLES='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet
  ''+
  '<xf numFmtId="0" fontId="6" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="6" fillId="10" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="7" fillId="11" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1"></xf><xf numFmtId="0" fontId="0" fillId="5" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1"></xf><xf numFmtId="0" fontId="0" fillId="6" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1"></xf><xf numFmtId="0" fontId="0" fillId="7" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1"></xf><xf numFmtId="0" fontId="0" fillId="8" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1"></xf><xf numFmtId="0" fontId="0" fillId="9" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1"></xf><xf numFmtId="0" fontId="3" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
 
-const HEAD=["№","Вид работы","Организация","Шифр","Дата начала","Дата окончания","Ед.","План","Выполнено","Остаток","Выполнено, %"];
-const WIDTH=[5,34,30,16,12,14,6,11,11,11,12];
+const HEAD=["№","Вид работы","Организация","Шифр","Дата начала","Дата окончания","Дней","Ед.","План","Выполнено","Остаток","Выполнено, %"];
+const WIDTH=[5,34,30,16,12,14,7,6,11,11,11,12];
 
 // model: {title, subtitle, sections:[{title, rows:[{n,name,org,code,start,end,unit,plan,fact,remain,pct,status}]}], signer:{fio,position}}
 function sheetXml(m){
@@ -85,14 +85,14 @@ function sheetXml(m){
   const lo=dd<=7?1:dd<=15?8:dd<=23?16:24,hi=lo===1?7:lo===8?15:lo===16?23:dim,a=v-(dd-lo),b=a+(hi-lo);days.push({a,b,label:lo+"–"+hi});v=b+1}}
  // внутри недели — узкие ячейки по дням (инженер 01.12.2026 «отрезки 1,2,3,4,5,6,7 небольшие ячейки»)
  const cols=[];if(days.length)for(let v=days[0].a;v<=days[days.length-1].b;v++)cols.push(v);
- const C0=11,last=C0+cols.length-1;
+ const C0=12,last=C0+cols.length-1;
  const dayOf=v=>new Date((v-25569)*864e5),MON=["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"];
  const toneSt={good:S.dGood,warn:S.dWarn,bad:S.dBad};
- span(0,10);row([cell(0,m.title,S.title)],22);
- if(m.subtitle){span(0,10);row([cell(0,m.subtitle,S.sub)])}
+ span(0,11);row([cell(0,m.title,S.title)],22);
+ if(m.subtitle){span(0,11);row([cell(0,m.subtitle,S.sub)])}
  r++;
  for(const sec of m.sections||[]){
-  const L=cols.length?last:10;span(0,L);row([cell(0,sec.title,S.section),...Array.from({length:L},(_,i)=>cell(i+1,"",S.section))],20);
+  const L=cols.length?last:11;span(0,L);row([cell(0,sec.title,S.section),...Array.from({length:L},(_,i)=>cell(i+1,"",S.section))],20);
   if(!days.length)row(HEAD.map((h,i)=>cell(i,h,S.head)),30);
   else{
    HEAD.forEach((_,i)=>merges.push(col(i)+(r+1)+":"+col(i)+(r+3)));
@@ -103,7 +103,7 @@ function sheetXml(m){
    row([...HEAD.map((_,i)=>cell(i,"",S.head)),...cols.map((v,i)=>{const w=days.find(z=>z.a===v);return cell(C0+i,w?w.label:"",S.dayHead)})],16);
    row([...HEAD.map((_,i)=>cell(i,"",S.head)),...cols.map((v,i)=>cell(C0+i,dayOf(v).getUTCDate(),S.dayHead))],14);
   }
-  const tons={plan:0,fact:0,remain:0,n:0};
+  const tons={plan:0,fact:0,remain:0,n:0},spanOf=it=>{const a=serial(it.start),b=serial(it.end);return a!=null&&b!=null&&b>=a?b-a+1:null};
   // клетки строки: плановые дни — голубые, выполненная доля от начала — цветом состояния, сегодня — розовый столбец
   const grid=it=>{if(!days.length)return[];const a=serial(it.start),b=serial(it.end),service=it.unit==="услуга";
    const len=a!=null&&b!=null&&b>=a?b-a+1:0,p=service?(it.status==="Выполнено"?100:0):Math.max(0,Math.min(100,num(it.pct)||0)),done=len?Math.round(p/100*len):0;
@@ -113,16 +113,22 @@ function sheetXml(m){
   for(const it of sec.rows||[]){
    const service=it.unit==="услуга";
    row([cell(0,it.n,S.center),cell(1,it.name,S.text),cell(2,it.org,S.text),cell(3,codeRuns(it.code),S.center),
-    cell(4,serial(it.start)??"—",serial(it.start)==null?S.center:S.date),cell(5,serial(it.end)??"—",serial(it.end)==null?S.center:S.date),cell(6,it.unit,S.center),
-    service?cell(7,"",S.number):cell(7,num(it.plan),S.number),service?cell(8,"",S.number):cell(8,num(it.fact),S.number),service?cell(9,"",S.number):cell(9,num(it.remain),S.number),
-    service?cell(10,it.status||"",S.center):cell(10,num(it.pct),S.pct),...grid(it)]);
+    cell(4,serial(it.start)??"—",serial(it.start)==null?S.center:S.date),cell(5,serial(it.end)??"—",serial(it.end)==null?S.center:S.date),cell(6,spanOf(it)??"—",S.center),cell(7,it.unit,S.center),
+    service?cell(8,"",S.number):cell(8,num(it.plan),S.number),service?cell(9,"",S.number):cell(9,num(it.fact),S.number),service?cell(10,"",S.number):cell(10,num(it.remain),S.number),
+    service?cell(11,it.status||"",S.center):cell(11,num(it.pct),S.pct),...grid(it)]);
    if(!service&&/^(т|тн|тонн[аы]?)\.?$/i.test(String(it.unit||"").trim())){tons.plan+=num(it.plan)||0;tons.fact+=num(it.fact)||0;tons.remain+=num(it.remain)||0;tons.n++}
   }
-  if(tons.n){const round=v=>Math.round(v*100)/100;span(0,6);
-   row([cell(0,"Итого, т",S.totalLabel),...[1,2,3,4,5,6].map(i=>cell(i,"",S.totalLabel)),cell(7,round(tons.plan),S.totalNum),cell(8,round(tons.fact),S.totalNum),cell(9,round(tons.remain),S.totalNum),
-    cell(10,tons.plan>0?Math.round(tons.fact/tons.plan*1000)/10:null,S.pct)])}
+  // общее количество дней раздела — от самого раннего начала до самого позднего окончания (инженер 04.12.2026
+  // «в графике работ в экселе добавь общее количество дней»)
+  const sa=(sec.rows||[]).map(it=>serial(it.start)).filter(v=>v!=null),sb=(sec.rows||[]).map(it=>serial(it.end)).filter(v=>v!=null);
+  const secDays=sa.length&&sb.length&&Math.max(...sb)>=Math.min(...sa)?Math.max(...sb)-Math.min(...sa)+1:null;
+  if(tons.n||secDays){const round=v=>Math.round(v*100)/100;span(0,5);
+   row([cell(0,tons.n?"Итого, т":"Итого",S.totalLabel),...[1,2,3,4,5].map(i=>cell(i,"",S.totalLabel)),cell(6,secDays,S.totalLabel),cell(7,"",S.totalLabel),
+    cell(8,tons.n?round(tons.plan):null,S.totalNum),cell(9,tons.n?round(tons.fact):null,S.totalNum),cell(10,tons.n?round(tons.remain):null,S.totalNum),
+    cell(11,tons.n&&tons.plan>0?Math.round(tons.fact/tons.plan*1000)/10:null,S.pct)])}
   r++
  }
+ if((m.sections||[]).length>1&&d0!=null&&d1!=null&&d1>=d0){span(0,5);row([cell(0,"Общий срок графика, дней",S.totalLabel),...[1,2,3,4,5].map(i=>cell(i,"",S.totalLabel)),cell(6,d1-d0+1,S.totalLabel)])}
  if(days.length){r++;row([cell(1,"Обозначения:",S.sign),cell(C0,"",S.dPlan),cell(C0+1,"плановый срок",S.sign)]);row([cell(C0,"",S.dGood),cell(C0+1,"выполнено — по графику или раньше",S.sign)]);
   row([cell(C0,"",S.dWarn),cell(C0+1,"есть риск",S.sign)]);row([cell(C0,"",S.dBad),cell(C0+1,"отставание / срок истёк",S.sign)]);if(today!=null&&today>=d0&&today<=d1)row([cell(C0,"",S.dayToday),cell(C0+1,"текущая неделя",S.sign)])}
  const s=m.signer||{};
