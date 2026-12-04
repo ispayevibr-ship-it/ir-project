@@ -427,10 +427,70 @@ function requiredTable(texts){
    // Only the mass of all pieces filled in («Вес, кг: марки | всех»): the mark weighs that over the count.
    const all=!mass&&allH&&row.items.find(t=>number(t)&&Math.abs(t.x-allH.x)<30);
    const count=Number(qty.str),kg=mass?Number(mass.str.replace(",",".")):all&&count?Math.round(Number(all.str.replace(",","."))/count*10)/10:null;
-   for(const mark of titleMarks(markCell.str))out.push({mark,count,mass_kg:kg,...(markCell.ocr?{ocr:true}:{})})
+   // Where the row stands on the sheet (points): the window «Итог расстановки» shows it cut from the sheet, ringed.
+   const rowEnd=Math.max(markCell.x+(markCell.width||0),...row.items.map(t=>t.x+(t.width||0))),hgt=Math.max(markCell.size||8,8);
+   const at={x0:Math.round(markCell.x-4),y0:Math.round(Math.min(row.y,markCell.y)-hgt-2),x1:Math.round(rowEnd+4),y1:Math.round(Math.max(row.y,markCell.y)+4)};
+   for(const mark of titleMarks(markCell.str))out.push({mark,count,mass_kg:kg,at,...(markCell.ocr?{ocr:true}:{})})
   }
  }
  return out
+}
+
+// The rows of «Требуется изготовить» as rows, whatever their marks read as: a table pasted as a picture in a CAD italic
+// loses its marks to OCR («У83» read «583», «У84-3» «98-3», two rows of five with no mark at all) and its «Кол.» header
+// (written upright) — ИР-71535 055-2026 КМД л.10, 04.12.2026 (the engineer: «ты должен полностью весь кмд прогнать»).
+// Each row: the text in the marks' column (or none), its count (the first column of small whole numbers right of the
+// marks), its mass (the next number), where it stands. Taken (requiredByOrder) only where the specification of the same
+// sheet lists as many marks, in order.
+function requiredRows(texts){
+ // («Требуется» itself lost by OCR leaves «изготовить»: 053-2026 КМД л.2)
+ const head=texts.find(t=>/^Тре[бдв]уется|^Таблица\s+отправочных/u.test(t.str))||texts.find(t=>/^изготовить$/u.test(t.str));if(!head)return[];
+ const hdr=texts.filter(t=>t.y>head.y&&t.y<head.y+70&&Math.abs(t.x-head.x)<260&&/^(Марка|Отправочная|Отпр|марка|Кол(?!\.?\s*уч)|Масса|Вес|марки|[Вв]сех)/u.test(t.str));
+ const markH=requiredMarkHead(hdr,head);if(!markH)return[];
+ const top=Math.max(...hdr.map(t=>t.y)),edge=headerEdge(hdr);
+ const endT=texts.filter(t=>t.y>top&&t.y<top+900&&t.x>markH.x-60&&t.x<edge&&/^(Всего|Итого)/u.test(t.str)).sort((a,b)=>a.y-b.y)[0],bottom=endT?endT.y-4:top+400;
+ const rows=rowsOf(texts.filter(t=>t.y>top+4&&t.y<bottom&&t.x>markH.x-60&&t.x<edge));
+ const num=t=>/^\d+(?:[,.]\d+)?°?$/u.test(String(t.str).trim()),val=t=>t?Number(String(t.str).replace(",",".").replace("°","")):null;
+ // The columns by their headers: «Кол.», the mass of a mark («марки», OCR's second «марка»), of all («Всех»); the count
+ // without its header (written upright, lost) is the column of numbers between the marks and the mass of a mark.
+ const qtyH=hdr.find(t=>/^Кол/u.test(t.str)),massH=hdr.filter(t=>/^марк[иа]$/u.test(t.str)&&t.x>markH.x+40).sort((a,b)=>a.x-b.x)[0],allH=hdr.find(t=>/^[Вв]сех/u.test(t.str));
+ const at=(r,x)=>r.items.find(t=>num(t)&&Math.abs(t.x-x)<24);
+ const cols=[];for(const r of rows)for(const t of r.items)if(num(t)&&t.x>markH.x+40&&(!massH||t.x<massH.x-15)){const c=cols.find(c=>Math.abs(c.x-t.x)<22);if(c)c.n++;else cols.push({x:t.x,n:1})}
+ const qx=qtyH?qtyH.x:cols.sort((a,b)=>b.n-a.n)[0]?.x;
+ return rows.map(r=>{const used=new Set([qx,massH?.x,allH?.x].filter(v=>v!==undefined).map(x=>at(r,x)).filter(Boolean));
+   const mark=r.items.find(t=>Math.abs(t.x-markH.x)<60&&!used.has(t)),q=qx!==undefined?at(r,qx):null,m=massH?at(r,massH.x):null,all=allH?at(r,allH.x):null;
+   let count=q&&/^\d{1,3}$/.test(String(q.str).trim())?Number(q.str):null;
+   // the count lost: the mass of all over the mass of a mark, when it comes out whole
+   if(count===null&&val(m)>0&&val(all)>0){const k=val(all)/val(m);if(Math.abs(k-Math.round(k))<0.02&&Math.round(k)>=1&&Math.round(k)<=200)count=Math.round(k)}
+   const x1=Math.max(...r.items.map(t=>t.x+(t.width||0))),h=Math.max(...r.items.map(t=>t.size||8));
+   return{text:mark?String(mark.str):"",count,mass_kg:val(m),at:{x0:Math.round(markH.x-30),y0:Math.round(r.y-h-2),x1:Math.round(x1+4),y1:Math.round(r.y+4)}}}).filter(r=>r.count!==null||r.mass_kg!==null)
+}
+// The rows of «Требуется» whose marks OCR lost or misread get their marks: in order from the specification of the same
+// sheet (as many marks as rows), where what OCR made of a mark does not say another; else each row by itself — the one
+// mark the sheet names elsewhere (its stamp «П120-П145», its views) whose digits are those read («1121» — П121: the П
+// read as «1»).
+function requiredByOrder(texts,required,spec,known=new Set(),titled=[]){
+ const rows=requiredRows(texts);if(!rows.length||required.length>=rows.length)return required;
+ // (the stamp's title in order — «Колонна П1-1, П2-1» — where the specification is not read)
+ const fromSpec=[...new Set(spec.map(e=>e.mark).filter(Boolean))],marks=fromSpec.length===rows.length||!titled.length?fromSpec:[...new Set(titled)];
+ const digits=v=>String(v).replace(/\D/g,"");
+ const tail=v=>(/-(\d{1,3})$/u.exec(String(v).trim())||[])[1];
+ const fits=(r,m)=>!r.text||!digits(r.text)||(tail(r.text)?tail(r.text)===tail(m):digits(m).endsWith(digits(r.text).slice(1))||digits(r.text).endsWith(digits(m).slice(-2)));
+ const make=(r,mark,how)=>required.find(x=>x.mark===mark)||{mark,count:r.count,mass_kg:r.mass_kg,at:r.at,ocr:true,[how]:true,...(r.text?{read_as:r.text}:{})};
+ if(marks.length===rows.length&&rows.every((r,i)=>fits(r,marks[i])))return rows.map((r,i)=>r.count===null?null:make(r,marks[i],"by_order")).filter(Boolean);
+ const pool=[...new Set([...marks,...known])].filter(m=>/^[А-ЯЁ]{1,3}\d/u.test(m)),taken=new Set(required.map(x=>x.mark)),got=rows.map(()=>null);
+ rows.forEach((r,i)=>{const d=digits(r.text);if(!d)return;
+  const hit=pool.filter(m=>!taken.has(m)&&(digits(m)===d.slice(1)||digits(m)===d)&&(!tail(r.text)||tail(r.text)===tail(m)));
+  if(hit.length===1){got[i]=hit[0];taken.add(hit[0])}});
+ // Rows between two marks of one run («П123» … «П126» with two rows between): the marks between, where the sheet names
+ // them — numbered marks are listed in order (053-2026 КМД л.31: П124, П125 lost or read «25»).
+ const run=m=>{const x=/^([А-ЯЁ]{1,3})(\d{1,4})$/u.exec(m||"");return x?{p:x[1],n:+x[2]}:null};
+ for(let i=0;i<rows.length;i++){if(!got[i])continue;let j=i+1;while(j<rows.length&&!got[j])j++;if(j>=rows.length||j===i+1)continue;
+  const a=run(got[i]),b=run(got[j]);if(!a||!b||a.p!==b.p||b.n-a.n!==j-i)continue;
+  const between=Array.from({length:j-i-1},(_,t)=>a.p+(a.n+t+1));
+  if(between.every((m,t)=>pool.includes(m)&&!taken.has(m)&&fits(rows[i+1+t],m)))between.forEach((m,t)=>{got[i+1+t]=m;taken.add(m)})}
+ const out=[...required];rows.forEach((r,i)=>{if(got[i]&&r.count!==null)out.push(make(r,got[i],"by_digits"))});
+ return out.length>required.length?out:required
 }
 
 // КМ "Ведомость элементов": the first cell holds the mark, the row the profile and steel.
@@ -1230,6 +1290,7 @@ function extractSheet({texts=[],widthPt=0,heightPt=0,segments=[]}={}){
  // «Требуется»: the marks made on the sheet that «Требуется» does not list (needed on another scheme) are places too.
  const need=required.map(r=>r.mark),titled=stampOrder(stamp?.name),order=titled.length&&need.every(m=>titled.includes(m))?titled:need;
  const spec=ibeamLetters(checkOcrMarks(specTable(texts,order),known,unread,"Спецификация"),texts,unread);
+ {const whole=requiredByOrder(texts,required,spec,known,titled);if(whole!==required)required.splice(0,required.length,...whole)}
  // The one mark whose member row the reading could not make out takes the one rolled section of the «Выборка металла»
  // no other row of the sheet has (В146: «Тр.□140х4» beside the «Двутавр 25Ш1» of В142).
  {const lost=spec.filter(e=>e.lost&&!e.profile),free=metalProfiles(texts).filter(p=>!spec.some(e=>e.profile===p));
@@ -1289,4 +1350,4 @@ function extractSheet({texts=[],widthPt=0,heightPt=0,segments=[]}={}){
  if(lv?.size)for(const v of [...drilled,...plates]){const f=v.frame,z=f&&f.u.y>0.99&&[...(v.marks||[]),v.mark].map(m=>lv.get(m)).find(Boolean);if(z)v.top_mm=z(f.s0)}
  return{stamp,views,required,elements,spec,fasteners:fastenerTable(texts),holes,...(drilled.length?{drill:{...(drill||{}),views:drilled}}:{}),...(plates.length?{plates}:{}),...(place.length?{place}:{}),...(bevels.length?{bevels}:{}),...(sections.length?{sections}:{}),standards,levelCount:levels.length,assemblyText,...(unread.length?{unread}:{})}
 }
-module.exports={extractSheet,sheetStamp,stampNames,partMarks,profileBefore,titleMarks,levelMm,rowsOf,specTable,specCells,cellAccept,specPictures,specGrid,regrid,gridTexts,pickRow,sectionLike,normProfile,fastenerTable,standardsCited};
+module.exports={extractSheet,requiredRows,requiredByOrder,sheetStamp,stampNames,partMarks,profileBefore,titleMarks,levelMm,rowsOf,specTable,specCells,cellAccept,specPictures,specGrid,regrid,gridTexts,pickRow,sectionLike,normProfile,fastenerTable,standardsCited};

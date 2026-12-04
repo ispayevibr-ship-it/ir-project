@@ -358,6 +358,56 @@ window.irAiRecognitionPage=async function(objectId){
    '<p class="muted">Напишите в чат (значок чата на монтажной схеме), что не так, — Claude исправит программу, а запись появится здесь с обновлением.</p>'+
    (rows.length?table(["Когда","Обновление","Сообщение","Что сделано","Правило"],rows):'')+'</div>'
  }
+ // The result of «Расставить» in tabs (the engineer, 04.12.2026, of the window of tiles and lists: «в этой каше ничего не
+ // пойму», he chose «Вариант 3. Вкладки … прям скриншоты (фото) показывай где и что не так … указывай прям лист какой»):
+ // a strip of three figures, then one table at a time; a remark opens to its facts and the place cut from its sheet,
+ // ringed in red (ai-montage:sheet-crop). Marks of one family with the same figures go on one row: «П25 (−1, −2)».
+ let resTab="",resOpen="";const crops=new Map();
+ const pairUp=(list,sig)=>{const out=[],by=new Map();
+  for(const x of list){const m=/^(.+?)-(\d{1,3})$/u.exec(String(x.mark||"")),k=m?m[1]+"|"+sig(x):null;
+   if(k&&by.has(k)){const g=by.get(k);g.subs.push(m[2]);g.items.push(x);continue}
+   const g={...x,subs:m?[m[2]]:[],base:m?m[1]:String(x.mark||""),items:[x]};if(k)by.set(k,g);out.push(g)}
+  return out.map(g=>({...g,label:g.subs.length>1?g.base+" (−"+g.subs.join(", −")+")":String(g.mark||"")}))};
+ const cropKey=(r,whole)=>r.doc+"|"+r.pdf+"|"+(whole||!r.at?"w":r.at.x0+","+r.at.y0+","+r.at.x1+","+r.at.y1);
+ function wantCrops(refs){
+  for(const r of(refs||[]).slice(0,1))for(const whole of r.at?[false,true]:[true]){const k=cropKey(r,whole);if(crops.has(k))continue;crops.set(k,{loading:true});
+   invoke("ai-montage:sheet-crop",{objectId:Number(id),documentId:r.doc,page:r.pdf,at:whole?null:r.at,w:r.w,h:r.h,whole:whole&&!r.at?true:whole}).then(v=>{crops.set(k,v);if(alive())render()},e=>{crops.set(k,{error:String(e.message||e)});if(alive())render()})}
+ }
+ function shot(r,whole,cap){
+  const c=crops.get(cropKey(r,whole))||{loading:true},ring=whole&&r.at&&r.w&&r.h?{left:r.at.x0/r.w,top:r.at.y0/r.h,width:(r.at.x1-r.at.x0)/r.w,height:(r.at.y1-r.at.y0)/r.h}:c.ring;
+  const pct=v=>(v*100).toFixed(2)+"%";
+  return'<figure class="ir-res-shot'+(whole?' whole':'')+'"><div class="ir-res-ph">'+(c.dataUrl?'<img src="'+c.dataUrl+'" alt="">'+(ring?'<span class="ir-res-ring" style="left:'+pct(ring.left)+';top:'+pct(ring.top)+';width:'+pct(Math.max(ring.width,0.01))+';height:'+pct(Math.max(ring.height,0.006))+'"></span>':''):'<span class="muted">'+(c.error?esc(c.error):'Вырезаем с листа…')+'</span>')+'</div><figcaption>'+esc(cap)+'</figcaption></figure>'
+ }
+ function resRow(key,mark,what,refs,facts,extra=""){
+  const open=resOpen===key,r=(refs||[])[0];if(open)wantCrops(refs);
+  const sheets=(refs||[]).map(x=>x.sheet).filter((v,i,a)=>v&&a.indexOf(v)===i).join(", ");
+  return'<div class="ir-res-row'+(open?' open':'')+'"><div class="ir-res-head" data-res-row="'+esc(key)+'"><b>'+esc(mark)+'</b><span>'+esc(what)+'</span><span class="ir-res-sheet">'+esc(sheets||"—")+'</span><span class="ir-res-arr">'+(open?'▴':'▾')+'</span></div>'+
+   (open?'<div class="ir-res-body"><dl class="ir-res-facts">'+facts.map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd>').join("")+(sheets?'<dt>Лист</dt><dd>'+esc(sheets)+(r?.file&&r.file!==sheets?'<small> · '+esc(r.file)+'</small>':'')+'</dd>':'')+
+    (r?'<div class="ir-ms-row"><button data-res-sheet="'+esc(r.doc)+'">Открыть чертёж</button>'+extra+'</div>':'')+'</dl>'+
+    (r?'<div class="ir-res-shots">'+(r.at?shot(r,false,"Таблица «Требуется изготовить» на листе: "+mark):'')+shot(r,true,r.at?"Где эта таблица на листе":"Лист "+r.sheet)+'</div>':'<p class="muted">Листа КМД с этой маркой в разобранных чертежах нет.</p>')+'</div>':'')+'</div>'
+ }
+ function resultTabs(placed){
+  const qd=pairUp(placed.qtyDiffs||[],d=>d.register+"/"+d.placed+"/"+(d.sheet||"")),
+   nr=pairUp(placed.notInRegisterList||(placed.notInRegisterMarks||[]).map(m=>({mark:m})),()=>""),
+   rm=pairUp(placed.registerMissing||[],m=>m.qty+"|"+m.work),
+   skAll=(placed.skipped||[]).filter(x=>!x.register),sk=[...new Map(skAll.map(x=>[x.mark+"|"+x.reason,x])).values()],
+   works=placed.byWork||[],onScheme=works.reduce((a,w)=>a+(w.count||0),0);
+  const T=[["w","Виды работ",works.length,null],["q","Количество",qd.length],["r","Нет в ведомости",nr.length],["d","Нет на чертежах",rm.length],["s","Не расставлено",sk.length]];
+  if(!resTab||!T.some(t=>t[0]===resTab))resTab=(T.find(t=>t[0]!=="w"&&t[2])||T[0])[0];
+  const check=(placed.qtyDiffs||[]).length+(placed.missing||0);
+  let pane="";
+  if(resTab==="w")pane=works.map(w=>'<div class="ir-res-row"><div class="ir-res-head plain"><b>'+esc(w.name)+'</b><span></span><span class="ir-res-sheet">'+w.count+' на схеме</span><span></span></div></div>').join("")||'<p class="muted">Нет данных</p>';
+  if(resTab==="q")pane=qd.map((d,i)=>{const more=d.placed-d.register;return resRow("q"+i,d.label,"на схеме "+d.placed+", в ведомости "+d.register+(d.sheet?", на листе "+d.sheet:""),d.refs,
+   [["Что не так",more>0?"На схеме больше, чем в вашей ведомости: лишних "+more*d.items.length+" шт.":"На схеме меньше, чем в вашей ведомости: не хватает "+(-more)*d.items.length+" шт."],["Ваша ведомость",d.register+" шт."+(d.items.length>1?" каждой":"")],["На схеме",d.placed+" шт."+(d.items.length>1?" каждой":"")],...(d.sheet?[["На листе «Требуется изготовить»",d.sheet+" шт."]]:[]),...(d.work?[["Вид работ",d.work]]:[])])}).join("");
+  if(resTab==="r")pane=nr.map((d,i)=>resRow("r"+i,d.label,"есть на листе, нет в вашей ведомости — не расставлено",d.refs,[["Что не так","Марки нет в вашей ведомости марок. Ведомость задана вами и не меняется, поэтому элемент не поставлен."],["Что сделать","Добавьте строку марки в ведомость, и при следующей расстановке он встанет."]])).join("");
+  if(resTab==="d")pane=rm.map((m,i)=>resRow("d"+i,m.label,"в ведомости "+(m.qty?m.qty+" шт.":"есть")+", на чертежах не найдено",[],[["Что не так","В вашей ведомости марка есть, а на разобранных листах её не нашли: лист ещё не выпущен или не загружен в «Чертежи»."],...(m.work?[["Вид работ",m.work]]:[])])).join("");
+  if(resTab==="s")pane=sk.map((x,i)=>resRow("s"+i,x.mark,x.reason,x.ref?[x.ref]:[],[["Почему",x.reason]])).join("");
+  if(!pane)pane='<p class="muted">Замечаний нет.</p>';
+  return'<div class="ir-res"><div class="ir-res-sum"><span><b>'+onScheme+'</b> на схеме</span>'+(check?'<span class="warn"><b>'+check+'</b> проверить</span>':'')+((placed.registerMissing||[]).length?'<span class="bad"><b>'+placed.registerMissing.length+'</b> нет на чертежах</span>':'')+
+   '<small>новых '+placed.created+' · обновлено '+(placed.updated||0)+(placed.same!=null?' · без изменений '+placed.same:'')+(placed.keptEdited?' · ваших правок сохранено '+placed.keptEdited:'')+(placed.removed?' · удалено прежних '+placed.removed:'')+'</small></div>'+
+   '<div class="ir-res-tabs">'+T.map(([k,t,n])=>'<button class="ir-res-tab'+(k===resTab?' on':'')+'" data-res-tab="'+k+'">'+esc(t)+(k!=="w"?' · '+n:'')+'</button>').join("")+'</div>'+
+   '<div class="ir-res-pane">'+pane+'</div>'+(placed.missing?'<p class="muted">Нет в новом анализе: <b>'+placed.missing+'</b> — оставлены на схеме бледными. Если такой конструкции нет, уберите их на схеме кнопкой «Убрать «нет в анализе»».</p>':'')+'</div>'
+ }
  function placePage(){
   const placed=view?.placed,plan=view?.plan;let body="";
   if(!view)body='<p class="muted">Сначала выполните анализ.</p>';
@@ -371,32 +421,11 @@ window.irAiRecognitionPage=async function(objectId){
    const ST={confirmed:"подтверждено",computed:"вычислено",partial:"частично",ambiguous:"неоднозначно",conflict:"конфликт",not_found:"нет в анализе"};
    const fold=(title,inner)=>'<details class="ir-ms-fold"><summary>'+title+'</summary>'+inner+'</details>';
    const qd=placed.qtyDiffs||[],mc=placed.marksCreatedList||[];
-   body='<div class="ir-ms-card ok"><p class="ir-ms-head">Расстановка выполнена</p><div class="ir-ms-tiles">'+
-    tile(placed.created,"новых элементов")+
-    tile(placed.updated||0,"обновлено","поправлены координаты и отметки")+
-    (placed.same!=null?tile(placed.same,"без изменений","такие же, как на схеме — не перезаписаны и на сервер не отправлены"):'')+
-    (placed.linked?tile(placed.linked,"связано с ведомостью"):'')+
-    (placed.keptEdited?tile(placed.keptEdited,"ваших правок сохранено","новое чтение чертежей — в карточке элемента"):'')+
-    (placed.preliminary?tile(placed.preliminary,"предварительно","определены не полностью, на схеме бледные"):'')+
-    (placed.missing?tile(placed.missing,"нет в новом анализе","оставлены на схеме и помечены"):'')+
-    '</div>'+
-    (placed.statuses?'<p class="muted">Состояние всех элементов схемы по чертежам: '+Object.entries(placed.statuses).map(([k,v])=>esc(ST[k]||k)+' '+v).join(', ')+'</p>':'')+
-    (placed.byWork?.length?'<p>Всего на схеме по видам работ: '+placed.byWork.map(w=>'«'+esc(w.name)+'» — '+w.count).join(', ')+'</p>':'')+
-    (gridText?'<p>Оси: '+esc(gridText)+'</p>':'')+
-    (placed.removed?'<p>Удалено прежних: '+placed.removed+'</p>':'')+(placed.keptMounted?'<p>Смонтированные оставлены: '+placed.keptMounted+'</p>':'')+
-    (placed.missing?'<p>Нет в новом анализе: <b>'+placed.missing+'</b> — оставлены на схеме и помечены. Если такой конструкции нет, удалите вручную.</p>':'')+
-    (placed.marksCreated?'<p>Новые строки ведомости: <b>'+placed.marksCreated+'</b> — только в видах работ, где своей ведомости у вас ещё не было'+(placed.workCreated?' (вид работ «Монтаж металлоконструкций (из PDF)»)':'')+'.</p>'+
-     (mc.length?fold('Какие марки добавлены',table(["Марка","Название","Вид работ","Шт."],mc.map(m=>'<tr><td>'+esc(m.mark)+'</td><td>'+esc(m.name)+'</td><td>'+esc(m.work)+'</td><td>'+(m.qty||"")+'</td></tr>'))):''):'')+
-    (placed.notInRegister?'<p>Нет в вашей ведомости — не расставлено: <b>'+placed.notInRegister+'</b>. Ведомость не изменена.</p>'+
-     ((placed.notInRegisterMarks||[]).length?fold('Какие марки',(placed.notInRegisterMarks||[]).map(esc).join(', ')):''):'')+
-    (qd.length?'<p><b>Количество не как в вашей ведомости: '+qd.length+(qd.length===1?' марка':qd.length<5?' марки':' марок')+'</b> (главная — ваша ведомость).</p>'+
-     fold('Показать по маркам',table(["Марка","В ведомости","На схемах"],qd.map(d=>'<tr><td>'+esc(d.mark)+'</td><td>'+d.register+'</td><td>'+d.placed+'</td></tr>'))):'')+
-    (placed.registerMissing?.length?'<p class="ir-ms-error">Из вашей ведомости не найдено на чертежах: <b>'+placed.registerMissing.length+'</b></p>'+
-     fold('Какие марки',table(["Марка","Шт."],placed.registerMissing.map(m=>'<tr><td>'+esc(m.mark)+'</td><td>'+(m.qty||"")+'</td></tr>'))):'')+
-    (placed.gridDiffs?.length?'<p class="ir-ms-error">Ваша сетка осей отличается от PDF: '+placed.gridDiffs.length+'</p>'+fold('Показать',esc(placed.gridDiffs.join('; '))):'')+
-    (placed.skippedCount?'<p class="muted">Пропущено элементов: '+placed.skippedCount+' — список ниже.</p>':'')+'</div>'+
-    '<div class="ir-ms-row"><button class="primary" data-ms-open>Открыть монтажную схему</button><button data-ms-placeit '+(busy||!plan?.ready||!canEdit||locked?'disabled':'')+'>Расставить заново</button><button data-ms-undo '+(busy||!canEdit||locked?'disabled':'')+'>Отменить расстановку</button>'+clearButton()+'</div>'+
-    skippedHtml(placed.skipped,placed.skippedCount)+editsCard()
+   body='<div class="ir-ms-card ok"><p class="ir-ms-head">Расстановка выполнена</p>'+resultTabs(placed)+
+    (gridText?'<p class="muted">Оси: '+esc(gridText)+'</p>':'')+
+    (placed.marksCreated?'<p class="muted">Новые строки ведомости: <b>'+placed.marksCreated+'</b> — только в видах работ, где своей ведомости у вас ещё не было.</p>'+(mc.length?fold('Какие марки добавлены',table(["Марка","Название","Вид работ","Шт."],mc.map(m=>'<tr><td>'+esc(m.mark)+'</td><td>'+esc(m.name)+'</td><td>'+esc(m.work)+'</td><td>'+(m.qty||"")+'</td></tr>'))):''):'')+
+    (placed.gridDiffs?.length?'<p class="ir-ms-error">Ваша сетка осей отличается от PDF: '+placed.gridDiffs.length+'</p>'+fold('Показать',esc(placed.gridDiffs.join('; '))):'')+'</div>'+
+    '<div class="ir-ms-row"><button class="primary" data-ms-open>Открыть монтажную схему</button><button data-ms-placeit '+(busy||!plan?.ready||!canEdit||locked?'disabled':'')+'>Расставить заново</button><button data-ms-undo '+(busy||!canEdit||locked?'disabled':'')+'>Отменить расстановку</button>'+clearButton()+'</div>'+editsCard()
   }else{
    const g=plan.grid;
    body=(g?'<p class="ir-ms-result">Оси '+esc(g.axes_x.join(", "))+' · '+mm(g.span_x_mm)+' мм; оси '+esc(g.axes_y.join(", "))+' · '+mm(g.span_y_mm)+' мм</p>':'')+
@@ -618,6 +647,9 @@ window.irAiRecognitionPage=async function(objectId){
    run("undo",async()=>{const r=await montage.undo(id,view.draftId);view=r.view;syncHeights();await loadWorks();window.irWorkTypesSync?.announce(id)})
   });
   on("[data-ms-clear]",clearScheme);
+  on("[data-res-tab]",e=>{resTab=e.currentTarget.dataset.resTab;resOpen="";render()});
+  on("[data-res-row]",e=>{const k=e.currentTarget.dataset.resRow;resOpen=resOpen===k?"":k;render()});
+  on("[data-res-sheet]",e=>invoke("ai-documents:open",{objectId:Number(id),id:Number(e.currentTarget.dataset.resSheet)}).catch(err=>{error=String(err.message||err);render()}));
   on("[data-ms-edits-send]",sendEdits);
   on("[data-ms-open]",()=>{location.hash="#/objects/object/"+id+"/scheme"});
   on("[data-ms-back]",()=>{location.hash="#/objects/object/"+id+"/scheme"})

@@ -116,6 +116,9 @@ function mergeGrids(schemes){
   if(!shared.length)return null;
   const deltas=shared.map(([n,v])=>global.get(n)-v);
   if(Math.max(...deltas)-Math.min(...deltas)<=50)return deltas[0];
+  // Four and more shared axes off by a dimension read 100 mm short here and there (055-2026 КМД М1.4: «5900», «18100»
+  // between Л, К, Е, В, Б of the 6000 / 18000 grid) are still that grid: placed by the middle one.
+  if(shared.length>=4&&Math.max(...deltas)-Math.min(...deltas)<=150){const m=[...deltas].sort((a,b)=>a-b);return m[m.length>>1]}
   // An elevation draws the axes of the next building at its ends without their true span (a break, «О8 О9» side by
   // side): it fits when most of its shared axes agree; the odd ones out are left alone.
   if(!elevation)return null;
@@ -133,7 +136,9 @@ function mergeGrids(schemes){
   // Plans first: an elevation only finds its place in the frame they make.
   for(const s of [...pending].sort((a,b)=>(a.kind==="elevation")-(b.kind==="elevation"))){
    let fit=null;elevation=s.kind==="elevation";
-   for(const v of VARIANTS){
+   // An elevation of a wall is drawn as seen from outside or inside: its axes may run either way (055-2026 КМД М1.5 «по ряду
+   // "К"»: О3 at the left, О2 at the right — the main grid has О2 left of О3). A plan is never mirrored.
+   for(const v of elevation?[...VARIANTS,{swap:false,fx:-1,fy:1}]:VARIANTS){
     const ax=v.swap?s.axesY:s.axesX,ay=v.swap?s.axesX:s.axesY,sx=v.swap?s.spansY:s.spansX,sy=v.swap?s.spansX:s.spansY;
     // Half letters, half numbers («О3 К/1 О2 К» — К and К/1 are the annex's own axes, not rows): the kind of the
     // direction is the one of the axes the frame already has (Бозшаколь «Промежут. монт. схема (по КМ2)» л.3–4).

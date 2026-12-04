@@ -128,3 +128,24 @@ body.ir-object-route:not(.ir-object-overview) #app>.ir-ms{box-sizing:border-box;
 .ir-ms-files .ir-ms-scroll{resize:vertical;max-height:none;height:calc(100vh - 380px)}
 .ir-ms-filelist [data-ms-work]{max-width:none}
 @media(max-width:1100px){.ir-ms-split-drag{grid-template-columns:1fr!important}.ir-ms-gutter{display:none}}
+/* «Итог расстановки» вкладками (инженер 04.12.2026, вариант 3): полоса цифр, вкладки, замечание с вырезом листа. */
+.ir-res{margin-top:6px}
+.ir-res-sum{display:flex;flex-wrap:wrap;gap:18px;align-items:baseline;margin:4px 0 6px}
+.ir-res-sum b{font-size:22px;font-variant-numeric:tabular-nums}.ir-res-sum .warn{color:#b26a00}.ir-res-sum .bad{color:#c62f2f}
+.ir-res-sum small{color:#6b7480;font-size:12px}
+.ir-res-tabs{display:flex;gap:4px;border-bottom:1px solid #e2e6ec;overflow-x:auto}
+.ir-res-tab{padding:8px 12px;border:0;background:none;font:500 13px inherit;color:#6b7480;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;border-radius:0}
+.ir-res-tab.on{color:#1d232b;border-bottom-color:#1f6fb2}
+.ir-res-pane{max-height:640px;overflow:auto}
+.ir-res-row{border-bottom:1px solid #e2e6ec}
+.ir-res-head{display:grid;grid-template-columns:140px minmax(0,1fr) 190px 20px;gap:12px;align-items:center;padding:9px 6px;cursor:pointer}
+.ir-res-head.plain{cursor:default}.ir-res-head:not(.plain):hover,.ir-res-row.open .ir-res-head{background:#f5f8ff}
+.ir-res-sheet{color:#1f6fb2;font-size:12px}.ir-res-arr{color:#6b7480;text-align:right}
+.ir-res-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.8fr);gap:16px;padding:6px 6px 16px}
+.ir-res-facts{margin:0;font-size:13px}.ir-res-facts dt{color:#6b7480;font-size:12px;margin-top:7px}.ir-res-facts dd{margin:0;font-weight:500}
+.ir-res-shots{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:10px;align-items:start}
+.ir-res-shot{margin:0}.ir-res-ph{position:relative;border:1px solid #e2e6ec;border-radius:6px;overflow:hidden;background:#fff;min-height:80px;display:flex;align-items:center;justify-content:center}
+.ir-res-ph img{display:block;width:100%;height:auto}
+.ir-res-ring{position:absolute;border:3px solid #e11d1d;border-radius:5px;box-shadow:0 0 0 2px rgba(255,255,255,.7);pointer-events:none}
+.ir-res-shot figcaption{font-size:11.5px;color:#6b7480;margin-top:3px}
+@media(max-width:900px){.ir-res-body,.ir-res-shots{grid-template-columns:1fr}.ir-res-head{grid-template-columns:100px minmax(0,1fr) 20px}.ir-res-head .ir-res-sheet{display:none}}

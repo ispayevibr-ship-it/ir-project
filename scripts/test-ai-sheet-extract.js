@@ -26,7 +26,7 @@ assert.deepEqual([view("Ф3").z0_mm,view("Ф3").z1_mm],[-400,4144]);
 assert.deepEqual(view("Ф4, Ф5 (обр. Ф4)").marks,["Ф4","Ф5"]);
 assert.deepEqual([view("К3").z0_mm,view("К3").length_mm],[null,4760],"a beam view has a length but no levels");
 assert(!assembly.views.some(v=>v.marks.includes("Ф3")&&v.title!=="Ф3"),"stamp text is not a view title");
-assert.deepEqual(assembly.required,[{mark:"Ф3",count:2,mass_kg:343},{mark:"Ф4",count:3,mass_kg:381}]);
+assert.deepEqual(assembly.required.map(({at,...r})=>r),[{mark:"Ф3",count:2,mass_kg:343},{mark:"Ф4",count:3,mass_kg:381}]);
 // A КМ element list: profile symbol and size are separate text items.
 const km=extractSheet({widthPt:1684,heightPt:2384,texts:[T("Ведомость элементов",256,39,22),
  T("Ф3",81,120),T("ｴ",258,120),T("50Ш2",263,120),T("C345-3",494,120),

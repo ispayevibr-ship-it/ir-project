@@ -215,6 +215,22 @@ handle("ai-settings:clipboard-write",(_e,p)=>{try{const t=String(p&&p.text||""),
  handle("ai-montage:skip-ai",(_e,{objectId,draftId})=>montage.skipAI(objectId,draftId));
  handle("ai-montage:preview",(_e,{objectId,draftId,heights})=>montage.preview(objectId,draftId,heights));
  handle("ai-montage:place",(_e,{objectId,draftId,heights})=>montage.place(objectId,draftId,heights));
+ // Вырез листа у замечания окна «Итог расстановки» (инженер 04.12.2026, вариант «Вкладки»: «прям скриншоты (фото)
+ // показывай где и что не так … указывай прям лист какой»): строка марки в «Требуется изготовить» с запасом вокруг и весь
+ // лист мелко, место обводит окно (ring — доля выреза). Листы рисуются по одному, ответы помнятся до закрытия программы.
+ const sheetCrops=new Map();let cropChain=Promise.resolve();
+ handle("ai-montage:sheet-crop",(_e,{objectId,documentId,page,at,w,h,whole})=>{
+  const key=[objectId,documentId,page,whole?"w":JSON.stringify(at)].join("|");if(sheetCrops.has(key))return sheetCrops.get(key);
+  const W=Number(w)||0,H=Number(h)||0,box=at&&W&&H?at:null;
+  const reg=whole||!box?null:(()=>{const mx=Math.max(160,(box.x1-box.x0)*0.6),my=Math.max(110,(box.y1-box.y0)*5);
+   const x0=Math.max(0,box.x0-mx),y0=Math.max(0,box.y0-my),x1=Math.min(W,box.x1+mx),y1=Math.min(H,box.y1+my);return{x0,y0,x1,y1}})();
+  const job=async()=>{for(let i=0;;i++){try{
+   const r=await raster.regionPreview(objectId,documentId,page,reg?{x:reg.x0/W,y:reg.y0/H,width:(reg.x1-reg.x0)/W,height:(reg.y1-reg.y0)/H}:{x:0,y:0,width:1,height:1});
+   const f=reg||{x0:0,y0:0,x1:W,y1:H},cw=f.x1-f.x0,ch=f.y1-f.y0;
+   return{dataUrl:r.dataUrl,ring:box&&cw&&ch?{left:(box.x0-f.x0)/cw,top:(box.y0-f.y0)/ch,width:(box.x1-box.x0)/cw,height:(box.y1-box.y0)/ch}:null}
+  }catch(e){if(i<20&&/уже обрабатывается/u.test(String(e.message||"")))await new Promise(r=>setTimeout(r,800));else throw e}}};
+  const p=cropChain.then(job,job);cropChain=p.catch(()=>{});sheetCrops.set(key,p);p.catch(()=>sheetCrops.delete(key));return p
+ });
  handle("ai-montage:undo",(_e,{objectId,draftId})=>montage.undo(objectId,draftId));
  handle("ai-montage:clear-scheme",(_e,{objectId,grid,missing,ids,preliminary}={})=>montage.clearScheme(objectId,{grid:grid===true,missing:missing===true,preliminary:preliminary===true,ids:Array.isArray(ids)?ids.slice(0,5000).map(String):null}));
  handle("ai-montage:restore-scheme",(_e,{objectId}={})=>montage.restoreScheme(objectId));

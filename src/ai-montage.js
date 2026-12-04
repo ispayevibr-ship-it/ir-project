@@ -69,11 +69,14 @@ function kmdAlongKm(payloads,imported,kmdOf){
    // A brace of the КМД over the span of a truss-panel of the КМ (П145 of the 053 «Связь-ферма» 4000 at the Св4-3 of the
    // rows Б, Л, +18,940; Claude wrote it as one diagonal up to +22,940 hanging in the air — 04.12.2026): that panel, its
    // geometry, when its lower end is within 300 mm of the bottom chord, on its line within 450 mm, over 0.6 of its span.
-   if(k.truss&&!ofTruss){const lo=Math.min(Number(d.z0_mm),Number(d.end_z_mm??d.z1_mm??d.z0_mm));
-    if(!(k.h>0&&(d.geometry_type==="brace"||d.geometry_type==="beam"||/^brace|tie/u.test(String(d.type_key||"")))&&Math.abs(lo-k.z)<=300))continue;
+   // A piece of the КМД with no level read (both ends at ±0,000 — П52, П100 of the 053 л.10-16, л.30-32 lay on the ground
+   // along the Св4 panels of the rows Б, Л, 04.12.2026) over a bracing panel of the КМ (span up to 6,5 m, not a roof truss):
+   // that panel too, when over 0.6 of the piece lies on it.
+   if(k.truss&&!ofTruss){const z0=Number(d.z0_mm),z1=Number(d.end_z_mm??d.z1_mm??d.z0_mm),lo=Math.min(z0,z1),noLvl=z0===0&&z1===0&&k.L<=6500&&k.z>2000;
+    if(!(k.h>0&&(d.geometry_type==="brace"||d.geometry_type==="beam"||/^brace|tie/u.test(String(d.type_key||"")))&&(Math.abs(lo-k.z)<=300||noLvl)))continue;
     const off=(x,y)=>Math.abs((x-k.g[0])*k.u[1]-(y-k.g[1])*k.u[0]),t=(x,y)=>(x-k.g[0])*k.u[0]+(y-k.g[1])*k.u[1],o=Math.max(off(a[0],a[1]),off(a[2],a[3]));if(o>450)continue;
-    const t0=Math.min(t(a[0],a[1]),t(a[2],a[3])),t1=Math.max(t(a[0],a[1]),t(a[2],a[3]));if(Math.min(k.L,t1)-Math.max(0,t0)<.6*k.L)continue;
-    const w=o+Math.abs(lo-k.z)+500;if(!best||w<best.w)best={j:k.j,o,w};continue}
+    const t0=Math.min(t(a[0],a[1]),t(a[2],a[3])),t1=Math.max(t(a[0],a[1]),t(a[2],a[3]));if(Math.min(k.L,t1)-Math.max(0,t0)<.6*(noLvl&&Math.abs(lo-k.z)>300?t1-t0:k.L))continue;
+    const w=o+(noLvl?300:Math.abs(lo-k.z))+500;if(!best||w<best.w)best={j:k.j,o,w};continue}
    // the section: both written — of one kind; one of them not written — the kind of the line
    if(!ofTruss&&!(pa&&k.p?sameKindOfSection(pa,k.p):lin(k.t)===lin(d.geometry_type)))continue;
    const off=(x,y)=>Math.abs((x-k.g[0])*k.u[1]-(y-k.g[1])*k.u[0]),t=(x,y)=>(x-k.g[0])*k.u[0]+(y-k.g[1])*k.u[1];
@@ -82,10 +85,15 @@ function kmdAlongKm(payloads,imported,kmdOf){
    // 055 У109…У117 at the Рр/Рст of the row В); a half of a two-plane brace of the КМД 750 off the КМ one drawn on its
    // axis (П18, П19 at the Свк1 of the row Е) — ±250 mm (У110 +8,400 at the Рст +8,190), a brace ±300.
    const back=k.u[0]*da[0]+k.u[1]*da[1]<0,z0=Number(d.z0_mm),z1=Number(d.end_z_mm??d.z1_mm??d.z0_mm),kz0=back?k.z1:k.z,kz1=back?k.z:k.z1,
-    tol=d.geometry_type==="brace"?300:250,sameZ=[z0,z1,kz0,kz1].every(Number.isFinite)&&Math.abs(z0-kz0)<=tol&&Math.abs(z1-kz1)<=tol;
+    tol=d.geometry_type==="brace"?300:250,
+    // (an end of the КМД at the base of the column below ±0,000 — П19 of the 053 л.10-16 −0,600…+6,700 on the axis of
+    // the row Е between the two planes of the Свк1 0…+6,700, through its lattice, 04.12.2026 — is the end of the КМ at the
+    // top of the footing, up to 100 mm over ±0,000)
+    zEq=(p,q)=>Math.abs(p-q)<=tol||p<0&&p>=-1000&&q>=-tol&&q<=100||q<0&&q>=-1000&&p>=-tol&&p<=100,
+    sameZ=[z0,z1,kz0,kz1].every(Number.isFinite)&&zEq(z0,kz0)&&zEq(z1,kz1);
    const o=Math.max(off(a[0],a[1]),off(a[2],a[3]));if(o>(ofTruss?1500:sameZ?1000:450))continue;
    const t0=Math.min(t(a[0],a[1]),t(a[2],a[3])),t1=Math.max(t(a[0],a[1]),t(a[2],a[3]));if(Math.min(k.L,t1)-Math.max(0,t0)<(ofTruss||sameZ?.3:.6)*(t1-t0))continue;
-   const w=o+(sameZ?Math.abs(z0-kz0)+Math.abs(z1-kz1):o>450&&!ofTruss?1e4:0);if(!best||w<best.w)best={j:k.j,o,w}}
+   const w=o+(sameZ?Math.min(tol,Math.abs(z0-kz0))+Math.min(tol,Math.abs(z1-kz1)):o>450&&!ofTruss?1e4:0);if(!best||w<best.w)best={j:k.j,o,w}}
   if(best)out.set(i,best.j)});
  // A column of the КМД standing where a column of the КМ stands (in plan within 1 m — a branch of a two-branch column 625
  // off the axis —, at least half of its height within the height of that column): a tier or the whole of that column, not
@@ -186,7 +194,7 @@ const KIND_NAME={columns:"Колонна",fahwerk:"Стойка фахверка
 const TRUSS_KEYS=["span_mm","flip","base_mm","members","gusset_mm","panel","support","supports","post_pad_mm"];
 const trussOut=t=>{const o={};for(const k of TRUSS_KEYS)if(t[k]!==undefined&&t[k]!==null)o[k]=t[k];return o};
 const DRAWING_DETAILS=["joint","truss","nodes","base","column","parts","plates","cuts","drill","place","bevels","cross"];
-const ANALYZER="2026-12-04.2";
+const ANALYZER="2026-12-04.3";
 // АР (architecture) and ТХ (technology) sheets are read for context: Claude places what of them is mounted.
 // (КМД — one kind: the program tells its montage and assembly sheets apart, sheet by sheet — kmdSheetType; the two old
 // kinds of a file are still read, as the engineer's hint for its sheets that say nothing)
@@ -1145,7 +1153,19 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   const markLabel=m=>m.name&&((byName.get(normMark(m.mark||m.title))||[]).length>1||codesOf(m.name).length)?(m.mark||m.title)+" "+m.name:m.mark||m.title;
   const onScheme=new Set([...placedBy.keys(),...manual.map(r=>String(r.data?.mark_id||"")).filter(Boolean)]);
   const registerMissing=[...touched].flatMap(w=>given.get(w).filter(m=>!onScheme.has(m.id)).map(m=>({mark:markLabel(m),qty:Number(m.qty)||0,work:workTitle(w)})));
-  const qtyDiffs=[...placedBy].map(([id,n])=>{const m=marks.find(x=>x.id===id),q=Number(m?.qty);return m&&q>0&&q!==n?{mark:markLabel(m),register:q,placed:n}:null}).filter(Boolean);
+  // The sheet of each remark for the window «Итог расстановки» (the engineer, 04.12.2026, variant «Вкладки»: «прям
+  // скриншоты показывай где и что не так … указывай прям лист какой»): the drawing, its page, the sheet as its stamp
+  // names it («053-2026 КМД л.10») and the row of «Требуется изготовить» of the mark on it, which the window cuts from
+  // the sheet and rings (ai-montage:sheet-crop).
+  const refOf=(i,at)=>{const p=(data.pages||[]).find(q=>Number(q.page)===Number(i));if(!p||!p.documentId)return null;
+   const st=p.sheet?.stamp||{},code=(/^\s*\d{2,4}-\d{4}\s*КМД|^\s*\S+/u.exec(String(st.code||""))||[""])[0].trim(),sh=String(st.block?.sheet||"").trim();
+   return{doc:String(p.documentId),pdf:Number(p.pdfPage)||1,sheet:code&&sh?code+" л."+sh:String(p.sourceName||"").replace(/\.pdf$/iu,"")+(p.pdfPage>1?", стр. "+p.pdfPage:""),file:String(p.sourceName||""),w:Number(p.widthPt)||0,h:Number(p.heightPt)||0,...(at?{at}:{})}};
+  const reqRefs=new Map();
+  for(const p of data.pages||[])for(const r of p.sheet?.required||[]){const k=normMark(r.mark),ref=refOf(p.page,r.at);if(!ref)continue;if(!reqRefs.has(k))reqRefs.set(k,[]);reqRefs.get(k).push({...ref,count:Number(r.count)||0})}
+  const refsOf=(mark,page)=>{const r=reqRefs.get(normMark(mark))||[];if(r.length)return r.slice(0,3);const p=page>0?refOf(page):null;return p?[p]:[]};
+  const qtyDiffs=[...placedBy].map(([id,n])=>{const m=marks.find(x=>x.id===id),q=Number(m?.qty);if(!(m&&q>0&&q!==n))return null;
+   const refs=refsOf(m.mark||m.title),onSheet=refs.reduce((a,r)=>a+(r.count||0),0);
+   return{mark:markLabel(m),register:q,placed:n,...(onSheet?{sheet:onSheet}:{}),...(refs.length?{refs}:{}),work:workTitle(String(m.work_type_id||""))}}).filter(Boolean);
   // Marks that the register does not have are added to it: without a register prepared beforehand the program
   // makes one from the drawings. They go under a work type of their own ("из PDF"), so that a register the engineer
   // loaded is never mixed with them; quantity is the larger of "Требуется" and the number placed, mass from the sheets.
@@ -1375,7 +1395,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   const byWork=[...perWork].map(([wid,count])=>({id:wid,name:wid?workName(wid):"без вида работ",count})).sort((a,b)=>b.count-a.count);
   const preliminary=payloads.filter(p=>p.data.preliminary).length,statuses={};for(const p of payloads)statuses[p.data.instance_status]=(statuses[p.data.instance_status]||0)+1;
   const result={batch,created,same,total:payloads.length,updated:updated.length-keptEdited.length-missingNow.length,removed:removed.length,keptMounted:kept.length,keptEdited:keptEdited.length,missing:missingNow.length+stillMissing.length,outOfScope,kmdMerged,kmdPlaced,kmdCleared,kmdNoSection:kmdNoSection.length,kmdNoSectionMarks:[...new Set(kmdNoSection)].slice(0,60),
-   preliminary,statuses,gridDiffs:gridDiffs.slice(0,40),linked,qtyDiffs:qtyDiffs.slice(0,200),marksCreated:createdMarks.length,marksCreatedList:createdNames.slice(0,60),marksMoved:movedMarks.length,notInRegister:notInRegister.length,notInRegisterMarks:[...new Set(notInRegister)].slice(0,100),removedByYou:removedByHim.length,removedByYouMarks:[...new Set(removedByHim)].slice(0,100),registerMissing:registerMissing.slice(0,200),workCreated:Boolean(createdWork),byWork,skippedCount:skipped.length,skipped:skipped.slice(0,300),gridMode,at:new Date().toISOString()};
+   preliminary,statuses,gridDiffs:gridDiffs.slice(0,40),linked,qtyDiffs:qtyDiffs.slice(0,200),marksCreated:createdMarks.length,marksCreatedList:createdNames.slice(0,60),marksMoved:movedMarks.length,notInRegister:notInRegister.length,notInRegisterMarks:[...new Set(notInRegister)].slice(0,100),notInRegisterList:[...new Map(skipped.filter(x=>x.register).map(x=>[normMark(x.mark),x])).values()].slice(0,300).map(x=>({mark:x.mark,...(refsOf(x.mark,x.page).length?{refs:refsOf(x.mark,x.page)}:{})})),removedByYou:removedByHim.length,removedByYouMarks:[...new Set(removedByHim)].slice(0,100),registerMissing:registerMissing.slice(0,200),workCreated:Boolean(createdWork),byWork,skippedCount:skipped.length,skipped:skipped.slice(0,300).map(x=>{const r=x.page>0?refOf(x.page):null;return r?{...x,ref:r}:x}),gridMode,at:new Date().toISOString()};
   // What was placed, element by element: the engineer's later changes become corrections (src/ai-training.js).
   try{training?.recordPlacement?.(oid,{batch,draftId,source:data.source,carried})}catch(error){console.error("IR Project: training",error)}
   const after=draftRow(oid,draftId);

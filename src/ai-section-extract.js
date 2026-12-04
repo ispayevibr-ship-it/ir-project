@@ -587,7 +587,7 @@ function extractElevations({segments=[],texts=[]}={},page=1){
  const titles=elevationTitles(texts);if(!titles.length)return[];
  // (two bubbles make a row only when they are the ends the title names — «в осях Б-А по оси 8» of КМ2 л.14 ИР-71535)
  const rows=bubbleRows(texts,segments,2);if(!rows.length)return[];
- const spanOf=t=>{const m=/в\s+осях\s+([0-9А-ЯЁA-Z]{1,3})\s*[-–]\s*([0-9А-ЯЁA-Z]{1,3})/iu.exec(t.str);return m?[m[1],m[2]].map(n=>cyrAxis(n.toUpperCase())):null};
+ const spanOf=t=>{const m=/в\s+осях\s+["«]?([0-9А-ЯЁA-Z]{1,3})\s*[-–]\s*([0-9А-ЯЁA-Z]{1,3})/iu.exec(t.str);return m?[m[1],m[2]].map(n=>cyrAxis(n.toUpperCase())):null};
  // (views side by side under titles on one line — eleven girt elevations on КМ2 л.14 ИР-71535 — share their rows of
  //  bubbles at one height: each view takes the part of the row between the middles to the titles beside it)
  const sideOf=title=>{const sib=titles.filter(o=>Math.abs(o.y-title.y)<=40).sort((a,b)=>a.x-b.x),k=sib.indexOf(title);
@@ -621,7 +621,8 @@ function extractElevations({segments=[],texts=[]}={},page=1){
   const {title,fixed}=queue[qi];
   const side=sideOf(title),span=spanOf(title);
   const part=r=>{const items=r.items.filter(t=>t.x>=side.lo&&t.x<=side.hi);if(!items.length)return null;
-   const ok=items.length>=3||items.length===2&&span&&items.every(t=>span.includes(t.str))&&items[0].str!==items[1].str;
+   // (055-2026 КМД М1.5 «в осях "03-К" по ряду "К"» over the bubbles 02, 03 only: one end the title names is enough)
+   const ok=items.length>=3||items.length===2&&span&&items[0].str!==items[1].str&&(items.every(t=>span.includes(t.str))||items.some(t=>span.includes(t.str))&&span.some(n=>/^[А-ЯЁ]$/u.test(n)));
    return ok?{...r,items,x0:Math.min(...items.map(t=>t.x)),x1:Math.max(...items.map(t=>t.x)),whole:r}:null};
   const row=rows.filter(r=>r.y>title.y&&r.y-title.y<1300).map(part).filter(r=>r&&title.x>=r.x0-300&&title.x<=r.x1+300||r&&r.x0>=side.lo&&r.x1<=side.hi&&side.hi<Infinity).sort((a,b)=>a.y-b.y)[0];
   if(!row)continue;
@@ -645,6 +646,13 @@ function extractElevations({segments=[],texts=[]}={},page=1){
    const e0=fam(title.facade[0]),e1=fam(title.facade[1]);
    if(e0&&e1&&e0.p===e1.p){const lo=Math.min(e0.v,e1.v),hi=Math.max(e0.v,e1.v)+.99,own=b=>{const f=fam(b.name);return f&&f.p===e0.p&&f.v>=lo&&f.v<=hi};
     alien=bubbles.filter(b=>!own(b));bubbles=bubbles.filter(own)}}
+  // (a bubble of the same name far past the end of the row is another view's — 055-2026 КМД М1.5: «К» of the truss
+  //  detail at the right beyond «К 02 03» of the girts by row В)
+  while(bubbles.length>2&&new Set(bubbles.map(b=>b.name)).size!==bubbles.length){
+   const gaps=bubbles.slice(1).map((b,i)=>b.pt-bubbles[i].pt),inner=[...gaps].sort((a,b)=>a-b)[gaps.length>>1];
+   const dup=n=>bubbles.filter(b=>b.name===n).length>1;
+   if(gaps[gaps.length-1]>inner*2&&dup(bubbles[bubbles.length-1].name))bubbles.pop();
+   else if(gaps[0]>inner*2&&dup(bubbles[0].name))bubbles.shift();else break}
   if(bubbles.length<2||new Set(bubbles.map(b=>b.name)).size!==bubbles.length)continue;
   // Along a lettered row the axes are numbered, and the other way round: a row of mixed or same-kind bubbles is a
   // detail view («… фонтанчику в осях Б / О4»), not the elevation of that row.

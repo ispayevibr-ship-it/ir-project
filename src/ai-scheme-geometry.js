@@ -20,7 +20,8 @@ async function readPageTexts(page,viewport=page.getViewport({scale:1})){
   texts.push({str:str.slice(0,200),x:m[4],y:m[5],width:Number(item.width)||0,
    size:Math.hypot(m[2],m[3])||Number(item.height)||10,angle:-Math.atan2(m[1],m[0])*180/Math.PI})
  }
- return{texts:joinProfiles(texts.map(t=>({...t,str:plainText(t.str)})).filter(t=>t.str)),widthPt:viewport.width,heightPt:viewport.height}
+ const latin=pageCp1251(texts);
+ return{texts:joinProfiles(texts.map(t=>({...t,str:plainText(t.str,latin)})).filter(t=>t.str)),widthPt:viewport.width,heightPt:viewport.height}
 }
 // AutoCAD sheets write profile signs with a ГОСТ symbol font whose glyphs come out as private-use characters:
 // U+F056 angle, U+F058 I-beam, U+F059 channel, U+F04D box tube. A shipping mark written with a space «К 1»,
@@ -34,10 +35,21 @@ const CP1251="ЂЃ‚ѓ„…†‡€‰Љ‹ЊЌЋЏђ‘’“”•–—\u0
 function cp1251(s){
  const hi=(s.match(/[\u00c0-\u00ff]/gu)||[]).length,letters=(s.match(/[A-Za-z\u00c0-\u00ff]/gu)||[]).length;
  if(hi<2||hi<letters*.6||/[\u0400-\u04ff]/u.test(s))return s;
- return[...s].map(c=>{const k=c.charCodeAt(0);return k>=0xc0&&k<=0xff?String.fromCharCode(0x410+k-0xc0):k>=0x80&&k<0xc0?CP1251[k-0x80]||c:c}).join("")
+ return toCyr(s)
 }
-function plainText(str){
- let s=cp1251(String(str)).replace(/[\uf056\uf058\uf059\uf04d]/g,c=>GLYPH[c]).trim();
+function toCyr(s){return[...s].map(c=>{const k=c.charCodeAt(0);return k>=0xc0&&k<=0xff?String.fromCharCode(0x410+k-0xc0):k>=0x80&&k<0xc0?CP1251[k-0x80]||c:c}).join("")}
+// A sheet whose Cyrillic font is read as Latin-1 letter by letter (055-2026 КМД М1.1…М1.7: marks «Ó102» = «У102», axes
+// «Ê», «2Â», «Ê/1», profiles «48õ26», steel «Ñ255»): short texts of one such letter are many there and different, and
+// every text of the sheet with those letters is turned back, one letter too. A few lone signs («Ç» beside welds on the
+// assembly sheets) do not make a sheet so.
+function pageCp1251(texts){
+ const seen=new Set();
+ for(const t of texts){const s=String(t.str).trim();if(/[\u0400-\u04ff]/u.test(s))continue;
+  if(/^\d?[\u00c0-\u00df](?:\s?\d{1,3}(?:[-.\/]\d{1,3})?)?$/u.test(s))seen.add(s)}
+ return seen.size>=5
+}
+function plainText(str,latin=false){
+ let s=(latin&&/[\u00c0-\u00ff]/u.test(String(str))&&!/[\u0400-\u04ff]/u.test(String(str))?toCyr(String(str)):cp1251(String(str))).replace(/[\uf056\uf058\uf059\uf04d]/g,c=>GLYPH[c]).trim();
  const m=SPACED_MARK.exec(s);
  if(m&&!NOT_SPACED.test(m[1]))s=m[1]+m[2].replace(/\s+/g,"");
  return s
@@ -185,4 +197,4 @@ async function readPageGeometry(pdfjs,page){
  const {texts}=await readPageTexts(page,viewport);
  return{segments,glyphs,images,...(fills.length?{fills}:{}),...(painted.size&&painted.size<=MAX_PAINT?{paint:[...painted].map(([k,c])=>{const [x,y]=k.split(",").map(Number);return{x:x*PAINT_PT,y:y*PAINT_PT,c}})}:{}),texts:joinSplitTexts(texts),widthPt:viewport.width,heightPt:viewport.height,...(tiny?{tiny}:{}),...(cut?{cut}:{})}
 }
-module.exports={readPageGeometry,readPageTexts,joinSplitTexts,plainText,joinProfiles};
+module.exports={readPageGeometry,readPageTexts,joinSplitTexts,plainText,joinProfiles,pageCp1251};
