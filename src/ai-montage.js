@@ -162,6 +162,24 @@ function kmdOnKmLine(payloads,imported,skip){
 // length — the shortest piece to the shortest member, the piece 0…1,2 m shorter than the member axis to axis (the
 // gussets). П60 L110×8 4800 ×36 → Рпф2 2L110×8 5000 ×36, П61 → Рпф1, П68–П86 L90×8 ×192 → Сгф2 2L90×8 ×192. Lattice
 // panels and trusses (П62–П67, П87–П92) are not bars — no place by the КМ, they wait for the scheme.
+// A preliminary element never takes a mark past the number in his register (the engineer, 05.12.2026: «перепроверь,
+// особенно предварительные» — 055 КМД У103-1 by the register 1, on the scheme 5: Claude put the column of an assembly
+// sheet at a place of each sheet that drew it — the sheet, its mounting scheme М1.2, the intermediate scheme). The
+// elements the drawings determined and those added by hand count first; of the preliminary the ones from a mounting
+// scheme are kept, then the intermediate scheme, then the rest in order; the extra are taken out of payloads (in place)
+// and returned, each with the line for «не поставлено».
+function capPreliminary(payloads,marks,manual=[]){
+ const qtyOf=new Map((marks||[]).map(m=>[String(m.id),Number(m.qty)||0])),have=new Map(),add=id=>have.set(id,(have.get(id)||0)+1);
+ for(const p of payloads)if(p.data?.mark_id&&!p.data.preliminary)add(String(p.data.mark_id));
+ for(const r of manual)if(r.data?.mark_id)add(String(r.data.mark_id));
+ const rank=p=>{const t=String(p.data.source_file||"")+" "+String(p.data.source_import_doc||"")+" "+(p.data.instance_reasons||[]).join(" ");
+  return/[Пп]ромежут/u.test(t)?1:/М\s?1\.\d|[Мм]онтажн\S* схем/u.test(t)?0:2};
+ const pre=payloads.map((p,i)=>({p,i})).filter(o=>o.p.data?.preliminary&&/^КМ/u.test(String(o.p.data.source_section||""))&&o.p.data.mark_id&&qtyOf.get(String(o.p.data.mark_id))>0)
+  .sort((a,b)=>rank(a.p)-rank(b.p)||a.i-b.i),drop=new Set(),out=[];
+ for(const{p,i}of pre){const id=String(p.data.mark_id),q=qtyOf.get(id);if((have.get(id)||0)>=q){drop.add(i);
+  out.push({...p,skip:{mark:p.mark||p.data.mark,reason:"Предварительно — сверх ведомости ("+q+" шт.): марка уже стоит, лишнее место не ставится",over:true}})}else add(id)}
+ if(drop.size){const keep=payloads.filter((p,i)=>!drop.has(i));payloads.length=0;payloads.push(...keep)}
+ return out}
 function kmdByKmSpec(data,imported,{skipMarks,skipIds}={}){
  const pkey=p=>String(p||"").replace(/[\s]/gu,"").replace(/[×хxX*]/gu,"x").replace(/^2(?=L)/u,"").toUpperCase();
  const angleKg=p=>{const m=/^L(\d+(?:[.,]\d+)?)X(\d+(?:[.,]\d+)?)(?:X(\d+(?:[.,]\d+)?))?$/u.exec(pkey(p));if(!m)return 0;const b=parseFloat(m[1].replace(",",".")),c=m[3]?parseFloat(m[2].replace(",",".")):b,t=parseFloat((m[3]||m[2]).replace(",","."));return(b+c-t)*t*7.85e-3};
@@ -1085,7 +1103,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    return pick(e,common)
   };
   const near=(r,e)=>{const d=r.data||{};return normMark(d.mark)===normMark(e.mark)&&Math.abs(Number(d.absolute_x_mm)-e.x)<250&&Math.abs(Number(d.absolute_y_mm)-e.y)<250&&Math.abs(Number(d.z0_mm)-e.z0_mm)<250};
-  const skipped=[...plan.skipped],payloads=[];let linked=0;
+  const skipped=[...plan.skipped],payloads=[];let linked=0,overQty=0;
   // The nodes Claude wrote down from their sheets: to the joint of each of their marks, where the element has no value of
   // its own (one checked by the engineer keeps his); the reference of the node over «общие данные».
   const nodeJoint=nodeJoints(data.ai?.result?.nodes);
@@ -1177,6 +1195,12 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
     instance_status:status,instance_reasons:reasons.length?reasons:undefined,preliminary:!SURE.has(status),missing_in_analysis:undefined,
     source_import_doc:e.page>0?(e.file||data.source?.name||"PDF")+" · лист "+(e.sheet||e.page):/база знаний/.test(e.levels||"")||data.ai?.source==="knowledge"?"база знаний":/^листы/u.test(e.levels||"")?"листы КМД комплекта":"по данным Claude",import_requires_verification:false,check_note:String(e.note||"").split("; ").filter(x=>/проверьте/iu.test(x)).join("; ")||undefined,import_batch:batch}})
   });
+  // A preliminary element never takes a mark past the number in his register (the engineer, 05.12.2026: «перепроверь,
+  // особенно предварительные» — 055 КМД У103-1 by the register 1, on the scheme 5: Claude put the column of an assembly
+  // sheet at a place of each sheet that drew it — the sheet, its mounting scheme М1.2, the intermediate scheme). The
+  // elements the drawings determined and those added by hand count first; of the preliminary the ones from a mounting
+  // scheme are kept, the rest are not placed and are listed with the reason.
+  {const dropped=capPreliminary(payloads,marks,manual);overQty=dropped.length;for(const p of dropped)skipped.push(p.skip)}
   if(!payloads.length)throw Error(notInRegister.length?"Нечего расставлять: на чертежах не найдено ни одной марки из вашей ведомости марок («"+[...touched].map(workTitle).join("», «")+
    "»); нет в ведомости: "+[...new Set(notInRegister)].slice(0,12).join(", ")+". Ведомость не изменена.":removedByHim.length?"Нечего расставлять: остальное вы удалили сами (со схемы или из ведомости марок) — заново не ставится: "+[...new Set(removedByHim)].slice(0,12).join(", ")+".":"Нечего расставлять: все элементы вне сетки схемы или уже добавлены вручную.");
   // The count of each linked mark of the register against the number on the montage schemes (placed now and added by
@@ -1464,14 +1488,14 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    else if(!on)why=touched.has(w)?"на разобранных чертежах не найдено":"вид работ не в этом анализе";
    else why=byKmNow?"стоит по КМ — ждёт монтажную схему; на схеме меньше, чем в ведомости":"на схеме меньше, чем в ведомости";
    return{mark:m.mark||m.title||"",work:wt+(code?" · "+code:""),qty,on,why}}).filter(x=>x.mark).slice(0,3000);
-  const result={batch,created,same,total:payloads.length,updated:updated.length-keptEdited.length-missingNow.length,removed:removed.length,keptMounted:kept.length,keptEdited:keptEdited.length,missing:missingNow.length+stillMissing.length,outOfScope,kmdMerged,kmdPlaced,kmdCleared,kmdByKm,kmdByKmMarks:[...kmdByKmMarks],kmdNoSection:kmdNoSection.length,kmdNoSectionMarks:[...new Set(kmdNoSection)].slice(0,60),
+  const result={batch,created,same,total:payloads.length,updated:updated.length-keptEdited.length-missingNow.length,removed:removed.length,keptMounted:kept.length,keptEdited:keptEdited.length,missing:missingNow.length+stillMissing.length,outOfScope,kmdMerged,kmdPlaced,kmdCleared,kmdByKm,kmdByKmMarks:[...kmdByKmMarks],overQty,kmdNoSection:kmdNoSection.length,kmdNoSectionMarks:[...new Set(kmdNoSection)].slice(0,60),
    preliminary,statuses,gridDiffs:gridDiffs.slice(0,40),linked,qtyDiffs:qtyDiffs.slice(0,200),marksCreated:createdMarks.length,marksCreatedList:createdNames.slice(0,60),marksMoved:movedMarks.length,notInRegister:notInRegister.length,notInRegisterMarks:[...new Set(notInRegister)].slice(0,100),notInRegisterList:[...new Map(skipped.filter(x=>x.register).map(x=>[normMark(x.mark),x])).values()].slice(0,300).map(x=>({mark:x.mark,...(refsOf(x.mark,x.page).length?{refs:refsOf(x.mark,x.page)}:{})})),removedByYou:removedByHim.length,removedByYouMarks:[...new Set(removedByHim)].slice(0,100),registerMissing:registerMissing.slice(0,200),registerAll,workCreated:Boolean(createdWork),byWork,skippedCount:skipped.length,skipped:skipped.slice(0,300).map(x=>{const r=x.page>0?refOf(x.page):null;return r?{...x,ref:r}:x}),gridMode,at:new Date().toISOString()};
   // What was placed, element by element: the engineer's later changes become corrections (src/ai-training.js).
   try{training?.recordPlacement?.(oid,{batch,draftId,source:data.source,carried})}catch(error){console.error("IR Project: training",error)}
   const after=draftRow(oid,draftId);
   saveDraft(oid,after,{placed:{...result,previousGrid,undo:{updated,removed,marks:createdMarks,work:createdWork,enabled,moved:movedMarks}},log:logged(after.data||{},{step:"place",text:"Расстановка: новых "+created+", обновлено "+result.updated+" (координаты и отметки)"+
    (keptEdited.length?", оставлены ваши правки "+keptEdited.length:"")+(missingNow.length+stillMissing.length?", нет в новом анализе "+(missingNow.length+stillMissing.length)+" (оставлены, помечены)":"")+
-   (kmdMerged?", КМД дополнил элементы КМ "+kmdMerged:"")+(kmdPlaced?", КМД по МС на колоннах КМ "+kmdPlaced:"")+(kmdCleared?", снято старых данных КМД "+kmdCleared:"")+(kmdByKm?", КМД по КМ (ждёт монтажную схему) "+kmdByKm+" ("+[...kmdByKmMarks].join(", ")+")":"")+(kmdNoSection.length?", КМД не поставлено отдельным элементом (без сечения, деталь узла, место только приблизительно) "+kmdNoSection.length+" ("+[...new Set(kmdNoSection)].join(", ")+")":"")+(outOfScope?", не тронуто (другие чертежи) "+outOfScope:"")+
+   (overQty?", предварительных сверх ведомости не поставлено "+overQty:"")+(kmdMerged?", КМД дополнил элементы КМ "+kmdMerged:"")+(kmdPlaced?", КМД по МС на колоннах КМ "+kmdPlaced:"")+(kmdCleared?", снято старых данных КМД "+kmdCleared:"")+(kmdByKm?", КМД по КМ (ждёт монтажную схему) "+kmdByKm+" ("+[...kmdByKmMarks].join(", ")+")":"")+(kmdNoSection.length?", КМД не поставлено отдельным элементом (без сечения, деталь узла, место только приблизительно) "+kmdNoSection.length+" ("+[...new Set(kmdNoSection)].join(", ")+")":"")+(outOfScope?", не тронуто (другие чертежи) "+outOfScope:"")+
    (preliminary?", предварительно "+preliminary:"")+(movedMarks.length?", марок перенесено под вид работ по их виду "+movedMarks.length:"")+" · "+
    Object.entries(payloads.reduce((a,x)=>(a[x.data.scheme_group_label]=(a[x.data.scheme_group_label]||0)+1,a),{})).map(([k,v])=>k+" "+v).join(", ")+
    ", связано с ведомостью "+linked+(qtyDiffs.length?" (количество не как в ведомости программы: "+qtyDiffs.slice(0,6).map(d=>d.mark+" — в ведомости "+d.register+", на схемах "+d.placed).join("; ")+(qtyDiffs.length>6?"…":"")+")":"")+(createdMarks.length?", в ведомость добавлено марок "+createdMarks.length+(createdWork?" (вид работ «"+AUTO_WORK+"» создан)":""):"")+
@@ -1775,4 +1799,4 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
  }
  return{latest,documentSheets,analyze,control,process,skipAI,preview,place,undo,clearScheme,restoreScheme,schemeSnapshot,elementCard,placedInfo,nodeView,assertUnlocked,schemeLocked:id=>Boolean(schemeLock(object(id)))};
 }
-module.exports={sameElement,markParts,createMontage,SCHEMA,SYSTEM,mergeParts,mergeMarks,sameElementKey,matchPlaced,kmdOverKm,kmdAlongKm,kmdOnKmLine,kmdByKmSpec,sameKindOfSection};
+module.exports={sameElement,markParts,createMontage,SCHEMA,SYSTEM,mergeParts,mergeMarks,sameElementKey,matchPlaced,kmdOverKm,kmdAlongKm,kmdOnKmLine,kmdByKmSpec,capPreliminary,sameKindOfSection};
