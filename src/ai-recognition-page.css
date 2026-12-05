@@ -154,3 +154,91 @@ body.ir-object-route:not(.ir-object-overview) #app>.ir-ms{box-sizing:border-box;
 .ir-res-reg td{padding:4px 8px;border-bottom:1px solid #eef0f2}.ir-res-reg td:nth-child(2),.ir-res-reg td:nth-child(3),.ir-res-reg th:nth-child(2),.ir-res-reg th:nth-child(3){text-align:right;white-space:nowrap}
 .ir-res-reg tr.left td:nth-child(3){color:#b42318;font-weight:600}
 .ir-res-head.wide{grid-template-columns:minmax(0,1fr) 190px 20px}.ir-res-head.wide small{font-weight:400;color:#6b7480;margin-left:6px}
+
+/* «Чертежи» по комплектам — вариант 1 инженера 05.12.2026 */
+.ir-sets{display:flex;flex-direction:column;gap:8px;padding:2px}
+.ir-set{border:1px solid var(--ir-line,#e2e5ea);border-radius:10px;background:var(--ir-card,#fff);overflow:hidden}
+.ir-set.open{border-color:#93c5fd}.ir-set.warn{border-color:#fdba74;background:#fff7ed}
+.ir-set-head{display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer}
+.ir-set-arr{width:12px;color:#5b6472}
+.ir-set-tag{padding:3px 9px;border-radius:6px;color:#fff;font-weight:700;font-size:12px;white-space:nowrap}
+.ir-set-name{display:flex;flex-direction:column;gap:1px;flex:1;min-width:0}
+.ir-set-name b,.ir-set-name small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ir-set-name small{color:#5b6472;font-size:11px}
+.ir-set-count{color:#5b6472;font-size:12px;white-space:nowrap}
+.ir-set-body{border-top:1px solid #eef0f3}
+.ir-set-edit{display:flex;align-items:center;gap:8px;padding:8px 12px;flex-wrap:wrap;font-size:12px}
+.ir-set-edit select{height:28px;font-size:11px;max-width:240px}
+.ir-set-file{display:grid;grid-template-columns:auto minmax(0,1fr) auto 18px auto;align-items:center;gap:10px;padding:7px 12px 7px 34px;border-top:1px solid #f1f3f5;cursor:pointer;font-size:13px}
+.ir-set-file.sel{background:#eff6ff}
+.ir-set-fname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ir-set-file .ok{color:#15803d;font-weight:700}.ir-set-file .bad{color:#c2410c;font-weight:700}
+.ir-set-badge{padding:3px 9px;border-radius:12px;background:#dcfce7;color:#14532d;font-weight:600;font-size:12px}
+.ir-set-badge.bad{background:#fff7ed;color:#9a3412}
+.ir-set-thumb{height:220px;border:1px solid #d5d9df;border-radius:8px;margin:8px 0;display:flex;align-items:center;justify-content:center;background:#fff;cursor:zoom-in;overflow:hidden}
+.ir-set-thumb img{max-width:100%;max-height:100%;object-fit:contain}
+.ir-set-acts button.danger{color:#b91c1c;border-color:#fecaca}
+.ir-set-empty{padding:12px}
+html[data-theme="dark"] .ir-set,body.dark .ir-set{background:#1f2328;border-color:#313131}
+html[data-theme="dark"] .ir-set.open,body.dark .ir-set.open{border-color:#3d5f8f}
+html[data-theme="dark"] .ir-set.warn,body.dark .ir-set.warn{background:#2d2717;border-color:#6b5628}
+html[data-theme="dark"] .ir-set-body,html[data-theme="dark"] .ir-set-file,body.dark .ir-set-body,body.dark .ir-set-file{border-color:#2a2e33}
+html[data-theme="dark"] .ir-set-file.sel,body.dark .ir-set-file.sel{background:#18263a}
+html[data-theme="dark"] .ir-set-badge,body.dark .ir-set-badge{background:#163323;color:#9be3b5}
+html[data-theme="dark"] .ir-set-badge.bad,body.dark .ir-set-badge.bad{background:#2d2717;color:#f0d49a}
+.ir-set{flex-shrink:0}
+.ir-set-edit label{display:inline-flex;align-items:center;gap:4px;margin:0;font-size:12px;font-weight:500}
+.ir-set-edit input[type=checkbox],.ir-set-file input[type=checkbox]{width:auto;height:auto;margin:0}
+.ir-set-edit select{width:auto;min-width:0;padding:0 8px}
+.ir-set-head b{font-size:14px}
+/* «Анализ»: листы с отметками — вариант А инженера 05.12.2026 */
+.ir-sv{padding:12px}
+.ir-sv-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.ir-sv-grow{flex:1}
+.ir-sv-cnt{display:inline-flex;gap:8px;flex-wrap:wrap;font-style:normal}
+.ir-sv-cnt i{font-style:normal;font-size:12px;font-weight:600}
+.ir-sv-cnt .ok{color:#15803d}.ir-sv-cnt .half{color:#b45309}.ir-sv-cnt .miss{color:#b91c1c}.ir-sv-cnt .cm{color:#6d28d9}
+.ir-sv-grid{display:grid;grid-template-columns:260px minmax(0,1fr) 300px;gap:12px;height:calc(100vh - 300px);min-height:520px}
+.ir-sv-list,.ir-sv-side,.ir-sv-main{display:flex;flex-direction:column;min-height:0;border:1px solid #e2e5ea;border-radius:10px;background:#fff;overflow:hidden}
+.ir-sv-filter,.ir-sv-tabs{display:flex;gap:4px;padding:8px;border-bottom:1px solid #eef0f3;flex-wrap:wrap}
+.ir-sv-filter button,.ir-sv-tabs button{height:28px;padding:0 10px;border-radius:14px;border:1px solid #d5d9df;background:#fff;font-size:12px}
+.ir-sv-filter button.on,.ir-sv-tabs button.on{background:#1c2330;border-color:#1c2330;color:#fff}
+.ir-sv-items,.ir-sv-rows{overflow:auto;flex:1;min-height:0}
+.ir-sv-item{display:grid;grid-template-columns:64px minmax(0,1fr);gap:8px;width:100%;text-align:left;padding:8px;border:0;border-bottom:1px solid #f1f3f5;background:transparent;height:auto}
+.ir-sv-item.sel{background:#eff6ff}
+.ir-sv-thumb{width:64px;height:46px;border:1px solid #e2e5ea;border-radius:4px;background:#f8f9fb;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.ir-sv-thumb img{max-width:100%;max-height:100%}
+.ir-sv-meta{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ir-sv-meta b,.ir-sv-meta small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ir-sv-meta b{font-size:12px}.ir-sv-meta small{font-size:11px;color:#5b6472}
+.ir-sv-bar{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid #eef0f3}
+.ir-sv-bar button{height:28px;min-width:28px;padding:0 8px;font-size:12px}
+.ir-sv-view{flex:1;min-height:0;overflow:auto;background:#eef0f3;cursor:grab;padding:8px}
+.ir-sv-paper{position:relative;background:#fff;margin:0 auto;box-shadow:0 1px 4px rgba(0,0,0,.15);cursor:crosshair}
+.ir-sv-paper img{position:absolute;inset:0;width:100%;height:100%;user-select:none}
+.ir-sv-pin{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;padding:0;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.35);cursor:pointer;min-width:0;height:12px}
+.ir-sv-pin.ok{background:#16a34a}.ir-sv-pin.half{background:#f59e0b}.ir-sv-pin.miss{background:#dc2626;width:14px;height:14px;margin:-7px 0 0 -7px}
+.ir-sv-pin.cm{background:#fff;width:20px;height:20px;margin:-10px 0 0 -10px;font-size:11px;line-height:16px;border-color:#7c3aed}
+.ir-sv-card{position:absolute;z-index:3;transform:translate(12px,12px);width:280px;background:#fff;border:1px solid #d5d9df;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:10px;display:flex;flex-direction:column;gap:6px;cursor:default}
+.ir-sv-card label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600}
+.ir-sv-card textarea{font:inherit;font-size:12px;font-weight:400}
+.ir-sv-card p{margin:0;font-size:12px}
+.ir-sv-card-head{display:flex;align-items:center;gap:8px}
+.ir-sv-chip{padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700;color:#fff}
+.ir-sv-chip.ok{background:#16a34a}.ir-sv-chip.half{background:#d97706}.ir-sv-chip.miss{background:#dc2626}.ir-sv-chip.cm{background:#7c3aed}
+.ir-sv-legend{margin:0;padding:6px 10px;font-size:11px;color:#5b6472;border-top:1px solid #eef0f3}
+.ir-sv-legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin:0 3px 0 6px;vertical-align:-1px}
+.ir-sv-legend .ok{background:#16a34a}.ir-sv-legend .half{background:#f59e0b}.ir-sv-legend .miss{background:#dc2626}
+.ir-sv-row{display:grid;grid-template-columns:10px minmax(0,1fr);column-gap:8px;width:100%;text-align:left;padding:8px 10px;border:0;border-bottom:1px solid #f1f3f5;background:transparent;height:auto}
+.ir-sv-row i{grid-row:span 2;width:9px;height:9px;border-radius:50%;margin-top:4px}
+.ir-sv-row i.ok{background:#16a34a}.ir-sv-row i.half{background:#f59e0b}.ir-sv-row i.miss{background:#dc2626}
+.ir-sv-row b{font-size:13px}.ir-sv-row small{font-size:11px;color:#5b6472}
+.ir-sv-tabs button.miss b{color:#b91c1c}.ir-sv-tabs button.half b{color:#b45309}.ir-sv-tabs button.ok b{color:#15803d}.ir-sv-tabs button.on b{color:#fff}
+html[data-theme="dark"] .ir-sv-list,html[data-theme="dark"] .ir-sv-side,html[data-theme="dark"] .ir-sv-main,body.dark .ir-sv-list,body.dark .ir-sv-side,body.dark .ir-sv-main{background:#1f2328;border-color:#313131}
+html[data-theme="dark"] .ir-sv-view,body.dark .ir-sv-view{background:#15181c}
+html[data-theme="dark"] .ir-sv-item.sel,body.dark .ir-sv-item.sel{background:#18263a}
+html[data-theme="dark"] .ir-sv-card,body.dark .ir-sv-card{background:#23272d;border-color:#3a3f46}
+.ir-sv button.ir-sv-item{height:auto!important;min-height:64px!important;max-height:none!important;align-items:start!important;flex-shrink:0;line-height:1.3;white-space:normal}
+.ir-sv button.ir-sv-pin{min-width:0!important;min-height:0!important;padding:0!important;border-radius:50%!important;width:12px!important;height:12px!important;line-height:0!important;font-size:0}
+.ir-sv button.ir-sv-pin.miss{width:14px!important;height:14px!important}
+.ir-sv button.ir-sv-pin.cm{width:20px!important;height:20px!important;font-size:11px!important;line-height:16px!important}

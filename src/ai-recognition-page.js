@@ -169,20 +169,53 @@ window.irAiRecognitionPage=async function(objectId){
    document.body.classList.add("ir-ms-dragging");window.addEventListener("pointermove",move);window.addEventListener("pointerup",up)});
   bar.addEventListener("dblclick",()=>{splitSave({w:0,h:0});box.style.gridTemplateColumns="";if(list)list.style.height=""});
  }
+
+ // «Чертежи» по комплектам (выбор инженера 05.12.2026, вариант 1 «Комплекты по видам работ»): файлы сложены в карточки
+ // по типу и виду работ — «КМ», «КМД по КМ1», «КМД по КМ2», «АР»; тип и вид работ написаны у карточки один раз,
+ // карточка раскрывается списком файлов, справа — выбранный файл с картинкой листа.
+ const openSets=new Set();const thumbs=new Map();
+ const setKey=d=>(typed(d)?d.kind:"")+"|"+workOf(d);
+ const KIND_ORD={"КМ":1,"КМД":2,"АР":3,"ТХ":4,"Не анализировать":6};
+ const KIND_BG={"КМ":"#475569","КМД":"#1d4ed8","АР":"#0f766e","ТХ":"#7c3aed","Не анализировать":"#94a3b8"};
+ const pagesOf=d=>{const c=sheetCache.get(String(d.id));return c?.sheets?.length||d.pages||0};
+ function setCards(){
+  if(!pdfs.length)return'<p class="muted ir-set-empty">Загрузите PDF чертежей: КМ, КМД, АР, ТХ. Монтажные и сборочные листы КМД программа различает сама.</p>';
+  const groups=new Map();for(const d of pdfs){const k=setKey(d);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(d)}
+  const sel=pdfs.find(d=>String(d.id)===String(selected));if(sel)openSets.add(setKey(sel));
+  const list=[...groups].sort((x,y)=>{const bx=!x[0].split("|")[0]||!x[0].split("|")[1],by=!y[0].split("|")[0]||!y[0].split("|")[1];if(bx!==by)return bx?-1:1;
+   return(KIND_ORD[x[0].split("|")[0]]||5)-(KIND_ORD[y[0].split("|")[0]]||5)||workName(x[0].split("|")[1]).localeCompare(workName(y[0].split("|")[1]),"ru")});
+  return'<div class="ir-ms-scroll ir-sets">'+list.map(([k,l])=>{const [kind,wid]=k.split("|"),w=works.find(x=>x.id===wid),open=openSets.has(k),bad=!kind||!wid&&works.length;
+   const sheets=l.reduce((n,d)=>n+pagesOf(d),0),all=l.every(d=>picked.has(String(d.id)));
+   return'<div class="ir-set'+(open?' open':'')+(bad?' warn':'')+'"><div class="ir-set-head" data-set-toggle="'+esc(k)+'">'+
+    '<span class="ir-set-arr">'+(open?'▾':'▸')+'</span><span class="ir-set-tag" style="background:'+(KIND_BG[kind]||"#c2410c")+'">'+esc(kind||"без типа")+'</span>'+
+    '<span class="ir-set-name"><b>'+esc(w?w.name:(works.length?"Вид работ не выбран":"Монтаж металлоконструкций (из PDF)"))+'</b>'+(w?.code?'<small>'+esc(w.code)+'</small>':'')+'</span>'+
+    '<span class="ir-set-count">'+l.length+' '+(l.length%10===1&&l.length%100!==11?'файл':l.length%10>=2&&l.length%10<=4&&(l.length%100<12||l.length%100>14)?'файла':'файлов')+(sheets?' · '+sheets+' л.':'')+'</span></div>'+
+    (open?'<div class="ir-set-body">'+(canEdit?'<div class="ir-set-edit"><label><input type="checkbox" data-set-pick="'+esc(k)+'" '+(all?'checked':'')+'> все</label><span class="muted">Всем файлам карточки:</span>'+kindSelect('data-set-kind="'+esc(k)+'"',kind,"тип")+(works.length?workSelect('data-set-work="'+esc(k)+'"',wid,"вид работ"):'')+'</div>':'')+
+     l.map(d=>'<div class="ir-set-file'+(String(d.id)===String(selected)?' sel':'')+'" data-ms-select="'+d.id+'">'+(canEdit?'<input type="checkbox" data-ms-pick="'+d.id+'" '+(picked.has(String(d.id))?'checked':'')+'>':'')+
+      '<span class="ir-set-fname" title="'+esc(d.name)+'">'+esc(String(d.name).replace(/\.pdf$/iu,""))+'</span><span class="muted">'+sheetCount(d)+'</span>'+
+      '<span class="'+(typed(d)&&(workOf(d)||!works.length)?'ok':'bad')+'">'+(typed(d)&&(workOf(d)||!works.length)?'✓':'!')+'</span>'+
+      (canEdit?'<button class="link" data-ms-remove="'+d.id+'" title="Удалить из IR Project AI">✕</button>':'')+'</div>').join("")+'</div>':'')+'</div>'}).join("")+'</div>'
+ }
+ async function wantThumb(doc,page){
+  const k=doc+"|"+page;if(thumbs.has(k)||!bridge.preview)return;thumbs.set(k,"");
+  try{const r=await bridge.preview(id,doc,page);if(/^data:image\/png;base64,/.test(r.dataUrl)){thumbs.set(k,r.dataUrl);if(alive()&&tab==="drawings"&&String(selected)===String(doc))render()}}catch{}
+ }
+ function fileThumb(doc,entry){
+  const list=entry?.sheets||[],ex=entry?.excluded||new Set(),first=list.find(s=>!ex.has(s.page))||list[0];if(!first)return"";
+  const k=doc.id+"|"+first.page,src=thumbs.get(k);if(src===undefined)setTimeout(()=>wantThumb(doc.id,first.page),0);
+  return'<div class="ir-set-thumb" data-ms-preview="'+first.page+'" title="Лист '+first.page+' — открыть крупно">'+(src?'<img alt="Лист '+first.page+'" src="'+src+'">':'<span class="muted">Лист '+first.page+'…</span>')+'</div>'
+ }
  function drawingsPage(){
   const missing=pdfs.filter(d=>!typed(d)).length,counts={};for(const d of pdfs)if(typed(d))counts[d.kind]=(counts[d.kind]||0)+1;
   const doc=pdfs.find(d=>String(d.id)===String(selected)),entry=doc&&sheetCache.get(String(doc.id));
   const chosen=pdfs.filter(d=>picked.has(String(d.id)));
-  const files='<div class="ir-ms-pane ir-ms-files"><div class="ir-ms-pane-head"><b>Файлы · '+pdfs.length+'</b>'+
+  const files='<div class="ir-ms-pane ir-ms-files"><div class="ir-ms-pane-head"><b>Файлы · '+pdfs.length+'</b>'+(pdfs.length?(missing||works.length&&pdfs.some(d=>!workOf(d))?'<span class="ir-set-badge bad">Нет типа или вида работ: '+pdfs.filter(d=>!typed(d)||works.length&&!workOf(d)).length+'</span>':'<span class="ir-set-badge">✓ У всех файлов есть тип и вид работ</span>'):'')+
    '<button class="primary" data-ms-upload '+(busy||!canEdit?'disabled':'')+'>Загрузить PDF…</button></div>'+
    (pdfs.length?'<div class="ir-ms-row ir-ms-bulk">Всем без типа: '+kindSelect("data-ms-bulk","","— тип —")+'<button data-ms-bulk-apply '+(busy||!canEdit||!missing?'disabled':'')+'>Применить</button></div>':'')+
    (pdfs.length&&works.length?'<div class="ir-ms-row ir-ms-bulk">Вид работ всем без него: '+workSelect("data-ms-work-bulk","","— вид работ —")+'<button data-ms-work-bulk-apply '+(busy||!canEdit||!pdfs.some(d=>!workOf(d))?'disabled':'')+'>Применить</button></div>':'')+
    (pdfs.length&&canEdit?'<div class="ir-ms-row ir-ms-bulk"><button data-ms-remove-picked '+(busy||!chosen.length?'disabled':'')+'>Удалить выбранные'+(chosen.length?' ('+chosen.length+')':'')+'</button><button data-ms-remove-all '+(busy?'disabled':'')+'>Удалить все</button></div>':'')+
-   '<div class="ir-ms-scroll"><table class="ir-ms-table ir-ms-log ir-ms-filelist"><thead><tr>'+(canEdit?'<th><input type="checkbox" data-ms-pick-all aria-label="Выбрать все файлы" '+(pdfs.length&&chosen.length===pdfs.length?'checked':'')+'></th>':'')+'<th>Файл</th><th>Тип чертежа</th><th>Вид работ</th><th>Листы</th><th></th></tr></thead><tbody>'+
-   (pdfs.length?pdfs.map(d=>'<tr class="'+(String(d.id)===String(selected)?'sel ':'')+(typed(d)?'':'warn')+'" data-ms-select="'+d.id+'">'+(canEdit?'<td><input type="checkbox" data-ms-pick="'+d.id+'" '+(picked.has(String(d.id))?'checked':'')+'></td>':'')+'<td title="'+esc(d.name)+'">'+esc(d.name)+'</td>'+
-    '<td>'+kindSelect('data-ms-kind="'+d.id+'"',typed(d)?d.kind:"","не выбран")+'</td><td>'+workCell(d)+'</td><td>'+sheetCount(d)+'</td>'+
-    '<td>'+(canEdit?'<button class="link" data-ms-remove="'+d.id+'" title="Удалить из IR Project AI">✕</button>':'')+'</td></tr>').join(""):
-    '<tr><td colspan="6" class="muted">Загрузите PDF чертежей: КМ, КМД, АР, ТХ. Монтажные и сборочные листы КМД программа различает сама.</td></tr>')+'</tbody></table></div>'+
+   setCards()+
+
    '<p class="ir-ms-note">'+(missing?'<b class="bad">Без типа: '+missing+'</b> · ':'')+Object.entries(counts).map(([k,v])=>esc(k)+' — '+v).join(" · ")+'</p>'+
    (coming?'<p class="ir-ms-note">Ещё '+coming+' — загружается с сервера: чертежи общие для всех компьютеров, файл приходит при обмене с сайтом.</p>':'')+
    (pdfs.length?'<p class="ir-ms-note">'+(works.length?'Вид работ — под каким видом работ объекта элементы чертежа встанут в монтажную схему (там можно смотреть все виды вместе или каждый отдельно). Чертежу можно дать несколько видов работ (справа, над листами): окна, панели, двери и ворота разойдутся по ним сами. Не выбран — «Монтаж металлоконструкций (из PDF)».':'У объекта нет видов работ: элементы встанут под «Монтаж металлоконструкций (из PDF)». Свои виды работ добавляются в разделе «Виды работ».')+'</p>':'')+'</div>';
@@ -191,6 +224,8 @@ window.irAiRecognitionPage=async function(objectId){
    const list=entry?.sheets||[],excluded=entry?.excluded||new Set();
    const shown=list.filter(s=>!sheetFilter||(s.page+" "+s.name+" "+s.code).toLowerCase().includes(sheetFilter.toLowerCase()));
    sheets='<div class="ir-ms-pane ir-ms-sheets"><div class="ir-ms-pane-head"><b title="'+esc(doc.name)+'">'+esc(doc.name)+'</b>'+kindSelect('data-ms-kind="'+doc.id+'"',typed(doc)?doc.kind:"","тип не выбран")+'</div>'+(works.length?workEditor(doc):'')+
+    (entry&&!entry.loading&&!entry.error&&doc.kind!=="Не анализировать"?fileThumb(doc,entry):'')+
+    '<div class="ir-ms-row ir-set-acts"><button data-ms-open-pdf="'+doc.id+'">Открыть PDF</button>'+(canEdit?'<button class="danger" data-ms-remove="'+doc.id+'" '+(busy?'disabled':'')+'>Удалить</button>':'')+'</div>'+
     (doc.kind==="Не анализировать"?'<p class="muted">Файл не участвует в анализе.</p>':
     entry?.loading?'<p class="ir-ms-wait"><i></i>Читаем листы и штампы…</p>':entry?.error?'<p class="ir-ms-error">'+esc(entry.error)+'</p>':
     '<div class="ir-ms-row ir-ms-sheet-tools"><input type="search" data-ms-sheet-filter placeholder="Найти лист по номеру, названию, марке" value="'+esc(sheetFilter)+'">'+
@@ -245,6 +280,91 @@ window.irAiRecognitionPage=async function(objectId){
   await loadWorks();window.irWorkTypesSync?.announce(id);
   if(alive())go("place")
  }
+
+ // ---- Листы анализа (выбор инженера 05.12.2026, вариант А: «киллометр текста и ничего не понятно визуально»): слева листы
+ // с числом прочитанного, по центру сам лист с отметками — зелёная прочитано, жёлтая марка без элемента, красная не
+ // распознано, — увеличение; щелчок по месту — карточка «Комментарий для Claude» прямо у отметки (как в варианте 4);
+ // справа вкладки «Не распознано / Без элемента / Готово»; «Повторить анализ с комментариями».
+ const SV={key:null,zoom:1,side:"miss",card:null,comments:null,shown:new Map(),thumbs:new Map(),list:"all"};
+ const svSheets=()=>view?.journal?.audit?.view||[];
+ const svKey=s=>s.doc+"|"+s.pdf;
+ const svCount=s=>{const c={ok:0,half:0,miss:0};for(const p of s.pins)c[p.s]++;return c};
+ async function svLoadComments(){if(SV.comments)return;SV.comments=[];try{SV.comments=(await invoke("ai-montage:sheet-comments",{objectId:id})).list||[]}catch{}if(alive()&&tab==="analyze")render()}
+ const svMine=s=>(SV.comments||[]).filter(c=>c.doc===s.doc&&Number(c.pdf)===s.pdf);
+ async function svImage(s,small){const k=svKey(s),map=small?SV.thumbs:SV.shown;if(map.has(k))return;map.set(k,"");
+  try{const r=await bridge.preview(id,Number(s.doc),s.pdf);if(/^data:image\/png;base64,/.test(r.dataUrl)){map.set(k,r.dataUrl);if(!small)SV.thumbs.set(k,r.dataUrl);if(small&&!SV.shown.get(k))SV.shown.set(k,r.dataUrl);if(alive()&&tab==="analyze")render()}}catch{map.delete(k)}}
+ function sheetsBlock(){
+  const list=svSheets();if(!list.length)return"";svLoadComments();
+  const tot={ok:0,half:0,miss:0};for(const s of list){const c=svCount(s);tot.ok+=c.ok;tot.half+=c.half;tot.miss+=c.miss}
+  const shownList=list.filter(s=>{const c=svCount(s);return SV.list==="all"||SV.list==="miss"&&(c.miss||c.half)});
+  if(!SV.key||!list.some(s=>svKey(s)===SV.key))SV.key=svKey((shownList[0]||list[0]));
+  const cur=list.find(s=>svKey(s)===SV.key),cc=svCount(cur),img=SV.shown.get(SV.key);if(img===undefined)setTimeout(()=>svImage(cur,false),0);
+  const nComments=(SV.comments||[]).length;
+  const left='<div class="ir-sv-list"><div class="ir-sv-filter"><button class="'+(SV.list==="all"?'on':'')+'" data-sv-list="all">Все '+list.length+'</button><button class="'+(SV.list==="miss"?'on':'')+'" data-sv-list="miss">С ошибками '+list.filter(s=>{const c=svCount(s);return c.miss||c.half}).length+'</button></div><div class="ir-sv-items">'+
+   shownList.map(s=>{const c=svCount(s),k=svKey(s),th=SV.thumbs.get(k),mine=svMine(s).length;
+    return'<button class="ir-sv-item'+(k===SV.key?' sel':'')+'" data-sv-sheet="'+esc(k)+'"><span class="ir-sv-thumb" data-sv-thumb="'+esc(k)+'">'+(th?'<img alt="" src="'+th+'">':'')+'</span><span class="ir-sv-meta"><b>'+esc(s.sheet)+'</b><small>'+esc(s.name)+'</small>'+
+     '<span class="ir-sv-cnt"><i class="ok">✓ '+c.ok+'</i><i class="half">◐ '+c.half+'</i><i class="miss">✕ '+c.miss+'</i>'+(mine?'<i class="cm">💬 '+mine+'</i>':'')+'</span></span></button>'}).join("")+'</div></div>';
+  const W=cur.w||842,H=cur.h||595,z=SV.zoom;
+  const pins=cur.pins.map((p,i)=>'<button class="ir-sv-pin '+p.s+'" style="left:'+(p.x/W*100)+'%;top:'+(p.y/H*100)+'%" data-sv-pin="'+i+'" title="'+esc(p.t+(p.s==="ok"?" — прочитано, элемент на схеме":" — "+(p.why||"")))+'"></button>').join("")+
+   svMine(cur).map(c=>'<button class="ir-sv-pin cm" style="left:'+(c.x/W*100)+'%;top:'+(c.y/H*100)+'%" data-sv-cm="'+esc(c.id)+'" title="'+esc("Комментарий: "+c.text)+'">💬</button>').join("");
+  let card="";if(SV.card){const c=SV.card,st={ok:["ok","Прочитано"],half:["half","Марка без элемента"],miss:["miss","Не распознано"],free:["cm","Место на листе"]}[c.s]||["cm",""];
+   card='<div class="ir-sv-card" style="left:'+(c.x/W*100)+'%;top:'+(c.y/H*100)+'%"><div class="ir-sv-card-head"><span class="ir-sv-chip '+st[0]+'">'+st[1]+'</span>'+(c.t?'<b>'+esc(c.t)+'</b>':'')+'</div>'+(c.why?'<p class="muted">'+esc(c.why)+'</p>':'')+
+    (c.s==="ok"&&!c.edit?'':'<label>Комментарий для Claude<textarea data-sv-text rows="3" placeholder="Например: «это П31-2, лист 053 КМД л.26», «здесь узел, не элемент»">'+esc(c.text||"")+'</textarea></label>'+
+    '<div class="ir-ms-row"><button class="primary" data-sv-save '+(canEdit?'':'disabled')+'>Сохранить</button><button data-sv-cancel>Отмена</button>'+(c.id?'<button class="link" data-sv-del>Удалить</button>':'')+'</div>')+
+    (c.s==="ok"&&!c.edit?'<div class="ir-ms-row"><button data-sv-edit>Комментарий для Claude</button><button data-sv-cancel>Закрыть</button></div>':'')+'</div>'}
+  const centre='<div class="ir-sv-main"><div class="ir-sv-bar"><b>'+esc(cur.sheet)+'</b><span class="muted">'+esc(cur.name)+'</span><span class="ir-sv-grow"></span><button data-sv-zoom="-1">−</button><span>'+Math.round(z*100)+'%</span><button data-sv-zoom="1">+</button><button data-sv-zoom="0">По размеру</button></div>'+
+   '<div class="ir-sv-view" data-sv-view><div class="ir-sv-paper" data-sv-paper style="width:'+(z*100)+'%;aspect-ratio:'+W+'/'+H+'">'+(img?'<img alt="" src="'+img+'" draggable="false">':'<p class="ir-ms-wait"><i></i>Готовим изображение листа…</p>')+pins+card+'</div></div>'+
+   '<p class="ir-sv-legend"><i class="ok"></i>прочитано · <i class="half"></i>марка без элемента · <i class="miss"></i>не распознано · 💬 ваш комментарий. Щёлкните по отметке или по любому месту листа, чтобы написать Claude.</p></div>';
+  const groups={miss:cur.pins.map((p,i)=>[p,i]).filter(([p])=>p.s==="miss"),half:cur.pins.map((p,i)=>[p,i]).filter(([p])=>p.s==="half"),ok:cur.pins.map((p,i)=>[p,i]).filter(([p])=>p.s==="ok")};
+  const right='<div class="ir-sv-side"><div class="ir-sv-tabs">'+[["miss","Не распознано"],["half","Без элемента"],["ok","Готово"]].map(([k,t])=>'<button class="'+(SV.side===k?'on ':'')+k+'" data-sv-side="'+k+'">'+t+' <b>'+groups[k].length+'</b></button>').join("")+'</div><div class="ir-sv-rows">'+
+   (groups[SV.side].map(([p,i])=>'<button class="ir-sv-row" data-sv-pin="'+i+'"><i class="'+p.s+'"></i><b>'+esc(p.t)+'</b><small>'+esc(p.why||(p.s==="ok"?"элемент на схеме":""))+(p.axes?' · '+esc(p.axes):'')+'</small></button>').join("")||'<p class="muted">Нет</p>')+'</div></div>';
+  return'<div class="ir-ms-card ir-sv"><div class="ir-sv-top"><b>Листы</b><span class="ir-sv-cnt"><i class="ok">✓ '+mm(tot.ok)+' прочитано</i><i class="half">◐ '+mm(tot.half)+' без элемента</i><i class="miss">✕ '+mm(tot.miss)+' не распознано</i></span><span class="ir-sv-grow"></span>'+
+   '<button class="primary" data-sv-redo '+(busy||!canEdit||!nComments||!engine?.installed?'disabled':'')+' title="'+(engine?.installed?'Claude читает заново листы с вашими комментариями, затем схема расставляется':'Claude не подключён')+'">Повторить анализ с комментариями'+(nComments?' ('+nComments+')':'')+'</button></div>'+
+   '<div class="ir-sv-grid">'+left+centre+right+'</div></div>'
+ }
+ async function svRedo(){
+  const list=svSheets(),pages=[...new Set((SV.comments||[]).map(c=>list.find(s=>s.doc===c.doc&&s.pdf===Number(c.pdf))?.page).filter(Number.isFinite))];
+  if(!pages.length)return;
+  await run("ai",async()=>{try{view=await invoke("ai-montage:process",{objectId:id,draftId:view.draftId,restart:false,comment:view?.comment||"",redo:pages})}finally{if(!view?.ai||view.ai.status!=="done")view=await montage.latest(id)}});
+  if(view?.ai?.status==="done"&&view?.plan?.ready&&canEdit){await run("place",async()=>{view=await montage.place(id,view.draftId,heights)});await loadWorks();window.irWorkTypesSync?.announce(id)}
+  render()
+ }
+ function sheetsBind(){
+  const box=app.querySelector(".ir-sv");if(!box)return;
+  const on=(sel,fn,type)=>box.querySelectorAll(sel).forEach(el=>el.addEventListener(type||"click",fn));
+  const cur=()=>svSheets().find(s=>svKey(s)===SV.key);
+  on("[data-sv-list]",e=>{SV.list=e.currentTarget.dataset.svList;render()});
+  on("[data-sv-sheet]",e=>{SV.key=e.currentTarget.dataset.svSheet;SV.card=null;SV.zoom=1;render()});
+  on("[data-sv-side]",e=>{SV.side=e.currentTarget.dataset.svSide;render()});
+  on("[data-sv-zoom]",e=>{const d=Number(e.currentTarget.dataset.svZoom);SV.zoom=d===0?1:Math.max(1,Math.min(8,SV.zoom*(d>0?1.5:1/1.5)));render()});
+  on("[data-sv-pin]",e=>{e.stopPropagation();const p=cur().pins[Number(e.currentTarget.dataset.svPin)];if(!p)return;const old=svMine(cur()).find(c=>Math.abs(c.x-p.x)<1&&Math.abs(c.y-p.y)<1);
+   SV.card={x:p.x,y:p.y,t:p.t,s:p.s,why:p.why,id:old?.id||"",text:old?.text||""};render();
+   const v=box.ownerDocument.querySelector("[data-sv-paper] .ir-sv-card");v?.scrollIntoView({block:"nearest",inline:"nearest"})});
+  on("[data-sv-cm]",e=>{e.stopPropagation();const c=svMine(cur()).find(x=>x.id===e.currentTarget.dataset.svCm);if(c){SV.card={x:c.x,y:c.y,t:c.mark,s:c.state||"free",id:c.id,text:c.text,edit:true};render()}});
+  on("[data-sv-edit]",e=>{e.stopPropagation();SV.card.edit=true;render()});
+  on("[data-sv-cancel]",e=>{e.stopPropagation();SV.card=null;render()});
+  box.querySelector(".ir-sv-card")?.addEventListener("click",e=>e.stopPropagation());
+  const save=async remove=>{const s=cur(),c=SV.card,text=box.querySelector("[data-sv-text]")?.value||"";
+   try{SV.comments=(await invoke("ai-montage:sheet-comment-save",{objectId:id,id:c.id,doc:s.doc,pdf:s.pdf,page:s.page,x:c.x,y:c.y,mark:c.t||"",state:c.s,text,remove})).list||[];SV.card=null}catch(err){error=String(err.message||err)}render()};
+  on("[data-sv-save]",e=>{e.stopPropagation();save(false)});on("[data-sv-del]",e=>{e.stopPropagation();save(true)});
+  on("[data-sv-redo]",svRedo);
+  for(const [sel,k] of [[".ir-sv-items","li"],[".ir-sv-rows","ri"]]){const el=box.querySelector(sel);if(!el)continue;if(SV[k])el.scrollTop=SV[k];el.addEventListener("scroll",()=>{SV[k]=el.scrollTop})}
+  const paper=box.querySelector("[data-sv-paper]"),vw=box.querySelector("[data-sv-view]");
+  if(paper)paper.addEventListener("click",e=>{if(moved||!canEdit)return;const s=cur(),r=paper.getBoundingClientRect();SV.card={x:Math.round((e.clientX-r.left)/r.width*(s.w||842)*10)/10,y:Math.round((e.clientY-r.top)/r.height*(s.h||595)*10)/10,t:"",s:"free",text:"",edit:true};render()});
+  let moved=false;
+  if(vw){if(SV.scroll){vw.scrollLeft=SV.scroll[0];vw.scrollTop=SV.scroll[1]}
+   vw.addEventListener("scroll",()=>{SV.scroll=[vw.scrollLeft,vw.scrollTop]});
+   vw.addEventListener("wheel",e=>{if(!e.ctrlKey&&!e.altKey&&SV.zoom===1&&e.deltaY>0)return;e.preventDefault();const r=vw.getBoundingClientRect(),fx=(vw.scrollLeft+e.clientX-r.left)/vw.scrollWidth,fy=(vw.scrollTop+e.clientY-r.top)/vw.scrollHeight;
+    const z0=SV.zoom;SV.zoom=Math.max(1,Math.min(8,SV.zoom*(e.deltaY<0?1.25:0.8)));if(SV.zoom===z0)return;paper.style.width=(SV.zoom*100)+"%";
+    box.querySelector(".ir-sv-bar span:nth-of-type(3)")&&(box.querySelector(".ir-sv-bar span:nth-of-type(3)").textContent=Math.round(SV.zoom*100)+"%");
+    vw.scrollLeft=fx*vw.scrollWidth-(e.clientX-r.left);vw.scrollTop=fy*vw.scrollHeight-(e.clientY-r.top)},{passive:false});
+   vw.addEventListener("pointerdown",e=>{if(e.target.closest(".ir-sv-card,.ir-sv-pin"))return;moved=false;const x0=e.clientX,y0=e.clientY,l0=vw.scrollLeft,t0=vw.scrollTop;
+    const mv=ev=>{if(Math.abs(ev.clientX-x0)+Math.abs(ev.clientY-y0)>4)moved=true;vw.scrollLeft=l0-(ev.clientX-x0);vw.scrollTop=t0-(ev.clientY-y0)};
+    const up=()=>{window.removeEventListener("pointermove",mv);window.removeEventListener("pointerup",up);setTimeout(()=>{moved=false},0)};window.addEventListener("pointermove",mv);window.addEventListener("pointerup",up)})}
+  // миниатюры листов — по мере прокрутки списка
+  const io=new IntersectionObserver(es=>{for(const en of es)if(en.isIntersecting){const k=en.target.dataset.svThumb,s=svSheets().find(x=>svKey(x)===k);io.unobserve(en.target);if(s&&!SV.thumbs.has(k))svImage(s,true)}},{root:box.querySelector(".ir-sv-items")});
+  box.querySelectorAll("[data-sv-thumb]").forEach(el=>{if(!el.querySelector("img"))io.observe(el)});
+ }
  function analyzePage(){
   const missing=pdfs.filter(d=>!typed(d)).length,files=pdfs.filter(d=>typed(d)&&d.kind!=="Не анализировать");
   const sheetsTotal=files.reduce((n,d)=>{const c=sheetCache.get(String(d.id));const total=c?.sheets?.length||d.pages||0;return n+Math.max(0,total-(c?.excluded?c.excluded.size:(d.excluded||[]).length))},0);
@@ -264,7 +384,7 @@ window.irAiRecognitionPage=async function(objectId){
    body+='<div class="ir-ms-card ok"><b>Последний анализ</b><p>Файлов: <b>'+view.files+'</b> ('+Object.entries(types2).map(([k,v])=>esc(k)+' — '+v).join(", ")+') · листов: '+view.sheets+
     ' · схем: <b>'+view.schemesFound+'</b>, элементов: '+view.elementsFound+' · марок с чертежей: '+(view.journal?.catalog||[]).filter(c=>c.sources?.some(x=>!/монтажная схема/.test(x))).length+'</p>'+
     (view.failed?.length?'<details class="ir-ms-skipped"><summary>Не разобрано файлов: '+view.failed.length+'</summary><ul>'+view.failed.map(f=>'<li>'+esc(f.name)+' — '+esc(f.error)+'</li>').join("")+'</ul></details>':'')+'</div>'+
-    '<div class="ir-ms-next"><button class="primary" data-ms-go="claude">Далее: обработка Claude →</button></div>'
+    '<div class="ir-ms-next"><button class="primary" data-ms-go="claude">Далее: обработка Claude →</button></div>'+sheetsBlock()
   }
   return'<div class="ir-ms-page">'+body+'</div>'
  }
@@ -600,7 +720,7 @@ window.irAiRecognitionPage=async function(objectId){
   app.querySelectorAll(".ir-ms-scroll").forEach((el,i)=>{if(keep[i]){el.scrollTop=keep[i][0];el.scrollLeft=keep[i][1]}});
   for(const [el,t,l] of ups){el.scrollTop=t;el.scrollLeft=l}
   if(se&&page0){se.scrollTop=page0[0];se.scrollLeft=page0[1]}
-  splitBind();
+  splitBind();sheetsBind();
   const on=(sel,fn,type)=>app.querySelectorAll(sel).forEach(el=>el.addEventListener(type||(el.tagName==="SELECT"||el.tagName==="INPUT"?"change":"click"),fn));
   on("[data-ms-tab]",e=>go(e.currentTarget.dataset.msTab));
   on("[data-ms-go]",e=>go(e.currentTarget.dataset.msGo));
@@ -616,6 +736,11 @@ window.irAiRecognitionPage=async function(objectId){
   on("[data-ms-pick-all]",e=>{picked.clear();if(e.target.checked)for(const d of pdfs)picked.add(String(d.id));render()});
   on("[data-ms-remove-picked]",()=>removeDocs(pdfs.filter(d=>picked.has(String(d.id)))));
   on("[data-ms-remove-all]",()=>removeDocs(pdfs));
+  on("[data-set-toggle]",e=>{const k=e.currentTarget.dataset.setToggle;if(openSets.has(k))openSets.delete(k);else openSets.add(k);render()});
+  on("[data-set-pick]",e=>{const k=e.target.dataset.setPick;for(const d of pdfs)if(setKey(d)===k){if(e.target.checked)picked.add(String(d.id));else picked.delete(String(d.id))}render()});
+  on("[data-set-kind]",e=>{const k=e.target.dataset.setKind,v=e.target.value;if(v){const l=pdfs.filter(d=>setKey(d)===k);openSets.add(v+"|"+k.split("|")[1]);setKinds(l.map(d=>({id:d.id,kind:v})))}});
+  on("[data-set-work]",e=>{const k=e.target.dataset.setWork,v=e.target.value;const l=pdfs.filter(d=>setKey(d)===k);openSets.add(k.split("|")[0]+"|"+v);setWorkTypes(l.map(d=>({id:d.id,workTypeIds:v?[v]:[]})))});
+  on("[data-ms-open-pdf]",e=>invoke("ai-documents:open",{objectId:Number(id),id:Number(e.currentTarget.dataset.msOpenPdf)}).catch(err=>{error=String(err.message||err);render()}));
   on("[data-ms-upload]",upload);
   const sheetsOf=()=>sheetCache.get(String(selected));
   const filtered=()=>(sheetsOf()?.sheets||[]).filter(s=>!sheetFilter||(s.page+" "+s.name+" "+s.code).toLowerCase().includes(sheetFilter.toLowerCase())).map(s=>s.page);
