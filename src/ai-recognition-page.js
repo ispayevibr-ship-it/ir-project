@@ -384,7 +384,7 @@ window.irAiRecognitionPage=async function(objectId){
   return'<div class="ir-res-row'+(open?' open':'')+'"><div class="ir-res-head" data-res-row="'+esc(key)+'"><b>'+esc(mark)+'</b><span>'+esc(what)+'</span><span class="ir-res-sheet">'+esc(sheets||"—")+'</span><span class="ir-res-arr">'+(open?'▴':'▾')+'</span></div>'+
    (open?'<div class="ir-res-body"><dl class="ir-res-facts">'+facts.map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd>').join("")+(sheets?'<dt>Лист</dt><dd>'+esc(sheets)+(r?.file&&r.file!==sheets?'<small> · '+esc(r.file)+'</small>':'')+'</dd>':'')+
     (r?'<div class="ir-ms-row"><button data-res-sheet="'+esc(r.doc)+'">Открыть чертёж</button>'+extra+'</div>':'')+'</dl>'+
-    (r?'<div class="ir-res-shots">'+(r.at?shot(r,false,"Таблица «Требуется изготовить» на листе: "+mark):'')+shot(r,true,r.at?"Где эта таблица на листе":"Лист "+r.sheet)+'</div>':'<p class="muted">Листа КМД с этой маркой в разобранных чертежах нет.</p>')+'</div>':'')+'</div>'
+    (r?'<div class="ir-res-shots">'+(r.at?shot(r,false,"Таблица «Требуется изготовить» на листе: "+mark):'')+shot(r,true,r.at?"Где эта таблица на листе":"Лист "+r.sheet)+'</div>':'<p class="muted">Лист, где написана эта марка, в разобранных чертежах не найден.</p>')+'</div>':'')+'</div>'
  }
  function resultTabs(placed){
   const qd=pairUp(placed.qtyDiffs||[],d=>d.register+"/"+d.placed+"/"+(d.sheet||"")),
@@ -393,18 +393,24 @@ window.irAiRecognitionPage=async function(objectId){
    skAll=(placed.skipped||[]).filter(x=>!x.register),sk=[...new Map(skAll.map(x=>[x.mark+"|"+x.reason,x])).values()],
    works=placed.byWork||[],onScheme=works.reduce((a,w)=>a+(w.count||0),0);
   const ra=placed.registerAll||[],raLeft=ra.filter(x=>x.qty>x.on||!x.qty&&!x.on);
-  const T=[["a","По ведомости",raLeft.length],["w","Виды работ",works.length,null],["q","Количество",qd.length],["r","Нет в ведомости",nr.length],["d","Нет на чертежах",rm.length],["s","Не расставлено",sk.length]];
+  const T=[["a","По ведомости",ra.length],["w","Виды работ",works.length,null],["q","Количество",qd.length],["r","Нет в ведомости",nr.length],["d","Нет на чертежах",rm.length],["s","Не расставлено",sk.length]];
   if(!resTab||!T.some(t=>t[0]===resTab))resTab=(T.find(t=>t[0]!=="w"&&t[2])||T[0])[0];
   const check=(placed.qtyDiffs||[]).length+(placed.missing||0);
   let pane="";
-  if(resTab==="w")pane=works.map(w=>'<div class="ir-res-row"><div class="ir-res-head plain"><b>'+esc(w.name)+'</b><span></span><span class="ir-res-sheet">'+w.count+' на схеме</span><span></span></div></div>').join("")||'<p class="muted">Нет данных</p>';
+  if(resTab==="w")pane=works.map(w=>'<div class="ir-res-row"><div class="ir-res-head plain"><b>'+esc(w.name)+'</b>'+(w.code?'<small class="muted"> '+esc(w.code)+'</small>':'')+'<span></span><span class="ir-res-sheet">'+w.count+' на схеме</span><span></span></div></div>').join("")||'<p class="muted">Нет данных</p>';
   // His whole register (the engineer, 04.12.2026, «В ведомости 1000+ марок»): figures, then by work type each mark —
   // on the scheme of the register, and why the rest is not.
   if(resTab==="a"){const fmtN=n=>String(n).replace(/\B(?=(\d{3})+(?!\d))/gu," "),sum=(l,f)=>l.reduce((a,x)=>a+f(x),0),
     mk=n=>n+" "+(n%10===1&&n%100!==11?"марка":n%10>=2&&n%10<=4&&(n%100<12||n%100>14)?"марки":"марок");
    const byW=new Map();for(const x of ra){if(!byW.has(x.work))byW.set(x.work,[]);byW.get(x.work).push(x)}
    const why=new Map();for(const x of ra){const left=Math.max(0,x.qty-x.on);if(!left||!x.why)continue;const k=x.why.replace(/ \(.*?\)/u,"");if(!why.has(k))why.set(k,{n:0,q:0});const w=why.get(k);w.n++;w.q+=left}
-   pane=ra.length?'<div class="ir-res-row"><div class="ir-res-head plain"><b>Ведомость</b><span>'+mk(ra.length)+', '+fmtN(sum(ra,x=>x.qty))+' шт.</span><span class="ir-res-sheet">на схеме '+fmtN(sum(ra,x=>Math.min(x.qty||x.on,x.on)))+' шт.</span><span></span></div></div>'+
+   const raVis=ra.filter(x=>!x.hid),raHid=ra.length-raVis.length,pos=n=>n+" "+(n%10===1&&n%100!==11?"позиция":n%10>=2&&n%10<=4&&(n%100<12||n%100>14)?"позиции":"позиций");
+   // (the figures as «Ведомость марок» counts them — positions and pieces, the hidden work types apart: the engineer,
+   // 05.12.2026, «почему в распознование пишет 1488, а в ведомости марок 1513» — 1488 were the positions not all on the
+   // scheme, of all work types with the hidden ones, against the pieces of the shown ones)
+   pane=ra.length?'<div class="ir-res-row"><div class="ir-res-head plain"><b>Ведомость</b><span>'+pos(ra.length)+', '+fmtN(sum(ra,x=>x.qty))+' шт.'+(raHid?' — все виды работ, со скрытыми':'')+'</span><span class="ir-res-sheet">на схеме '+fmtN(sum(ra,x=>Math.min(x.qty||x.on,x.on)))+' шт.</span><span></span></div></div>'+
+    (raHid?'<div class="ir-res-row"><div class="ir-res-head plain"><b>Видно в «Ведомости марок»</b><span>'+pos(raVis.length)+', '+fmtN(sum(raVis,x=>x.qty))+' шт. — без скрытых видов работ ('+pos(raHid)+' в скрытых)</span><span class="ir-res-sheet">на схеме '+fmtN(sum(raVis,x=>Math.min(x.qty||x.on,x.on)))+' шт.</span><span></span></div></div>':'')+
+    '<div class="ir-res-row"><div class="ir-res-head plain"><b>Не все на схеме</b><span>'+pos(raLeft.length)+', '+fmtN(sum(raLeft,x=>Math.max(0,x.qty-x.on)))+' шт. — почему:</span><span class="ir-res-sheet"></span><span></span></div></div>'+
     [...why].sort((a,b)=>b[1].q-a[1].q).map(([k,w])=>'<div class="ir-res-row"><div class="ir-res-head plain"><b>'+fmtN(w.q)+' шт.</b><span>'+esc(k)+'</span><span class="ir-res-sheet">'+mk(w.n)+'</span><span></span></div></div>').join("")+
     [...byW].map(([w,l],i)=>{const key="a"+i,open=resOpen===key,on=sum(l,x=>Math.min(x.qty||x.on,x.on)),q=sum(l,x=>x.qty);
      return'<div class="ir-res-row'+(open?' open':'')+'"><div class="ir-res-head wide" data-res-row="'+key+'"><b>'+esc(w||"без вида работ")+' <small>'+mk(l.length)+'</small></b><span class="ir-res-sheet">на схеме '+fmtN(on)+' из '+fmtN(q)+' шт.</span><span class="ir-res-arr">'+(open?'▴':'▾')+'</span></div>'+

@@ -211,7 +211,7 @@ function auditSheet(geometry,page){
   const mk=keyOf(str);
   // (a mark of a door, gate, window, partition with a hyphen «Д-2», «В-6», «ОК-4», «П-1» — the АР reader takes it from its
   // plans and tables: read when the АР of the sheet has it; on ИР-71535 АР ч.1 л.10 they stood «unknown», 13.11.2026)
-  if(/^[А-ЯЁ](?:[А-ЯЁ]{0,2}|[а-яё]{1,2})-\d{1,3}(?:\.\d{1,2})?[а-я]?$/u.test(mk)&&!/^(?:АР|КМД?|КЖ|ТХ|ОВ|ВК|ЭМ|ЭО|ГП|АС|КР|ПЗ)-/u.test(mk)&&page?.ar){const used=arText().includes('"'+mk+'"')||usedMarks.has(mk)||sheetMarks.has(mk);items.marks.push({text:str,used,scheme:k});
+  if(/^[А-ЯЁ](?:[А-ЯЁ]{0,2}|[а-яё]{1,2})-\d{1,3}(?:\.\d{1,2})?[а-я]?$/u.test(mk)&&!/^(?:АР|КМД?|КЖ|ТХ|ОВ|ВК|ЭМ|ЭО|ГП|АС|КР|ПЗ)-/u.test(mk)&&page?.ar){const used=arText().includes('"'+mk+'"')||usedMarks.has(mk)||sheetMarks.has(mk);items.marks.push({text:str,used,scheme:k,at:at(t)});
    if(!used)missed.push({kind:"mark",text:mk,scheme:k,at:at(t),axes:axesAt(c),why:"марка проёма или перегородки АР на листе — в найденном её нет"});continue}
   // (a colour «RAL5012» and a position of a table «Поз.23» are no marks of elements: on the АР of ИР-71535 they were 77 of
   // 82 «misses» — the colours of the panels the АР reader takes from its own tables)
@@ -222,7 +222,7 @@ function auditSheet(geometry,page){
   if(!page?.ar&&/^(?:[А-ЯЁ]{1,3}|[А-ЯЁ][а-яё]{1,2})-\d{1,3}(?:\.\d{1,2})?[а-я]?$/u.test(mk)&&!/^(?:АР|КМД?|КЖ|ТХ|ОВ|ВК|ЭМ|ЭО|ГП|АС|КР|ПЗ|ИР|СП|СН)-/u.test(mk)&&!notMark(mk,aMarks)){pending.push({t,str,mk,c,k});continue}
   // (a mark of letters only or small letters «Рр», «Ро», «а», «б», «р1», «б 1» — the girts, posts, braces of the frames of
   //  КМ1 л.30, КМ3 —: read when an element of a scheme or a list of the sheet has it)
-  if(/^(?:[А-ЯЁ][а-яё]{0,2}|[а-яё]{1,2})\d{0,2}$/u.test(mk)&&(usedMarks.has(mk)||sheetMarks.has(mk))){items.marks.push({text:str,used:true,scheme:k,letters:true});continue}
+  if(/^(?:[А-ЯЁ][а-яё]{0,2}|[а-яё]{1,2})\d{0,2}$/u.test(mk)&&(usedMarks.has(mk)||sheetMarks.has(mk))){items.marks.push({text:str,used:true,scheme:k,letters:true,at:at(t)});continue}
   if(MARK.test(str)&&!notMark(mk,aMarks)&&!/^\d/u.test(mk)&&!/^[AА][0-4]$/u.test(mk)&&!/^С(?:235|245|255|275|285|345|355|375|390|440|590)$/u.test(mk)){pending.push({t,str,mk,c,k});continue}
   if(DIM.test(str)){
    const v=Number(str.replace(/[^\d]/gu,"")),d=dimOf.get(t);
@@ -292,7 +292,7 @@ function auditSheet(geometry,page){
   //  ИР-71535 «258,50», «24 188,27» stood among the unknowns, 101 of them; инженер 16.11.2026)
   if(/^\d{1,3}(?:\s?\d{3})*(?:[.,]\d{1,3})?$/u.test(str)&&page?.ar){const v=Number(str.replace(/\s/gu,"").replace(",","."));if(arNums().has(Math.round(v*100))){items.notes.push({text:str,ar:true});continue}}
   // (two labels in one text «Пс-46.1 Пс-46.1» — two panels side by side, АР ч.2 л.4: read when the АР has each)
-  if(page?.ar&&/\s/u.test(str)){const parts=str.split(/\s+/u).map(keyOf);if(parts.length>=2&&parts.every(m=>/^[А-ЯЁ][а-яёА-ЯЁ]{0,2}-\d/u.test(m)&&arText().includes('"'+m+'"'))){items.marks.push({text:str,used:true,scheme:k,joined:true});continue}}
+  if(page?.ar&&/\s/u.test(str)){const parts=str.split(/\s+/u).map(keyOf);if(parts.length>=2&&parts.every(m=>/^[А-ЯЁ][а-яёА-ЯЁ]{0,2}-\d/u.test(m)&&arText().includes('"'+m+'"'))){items.marks.push({text:str,used:true,scheme:k,joined:true,at:at(t)});continue}}
   // (an approximate size «~10000» and the axes of a title written apart from its words «К -03 - В -К» — АР ч.2 л.11
   //  ИР-71535 «Схема раскладки кровельных панелей в осях К-03 - В-К»)
   if(/^[~≈]\s?\d{3,6}$/u.test(str)){items.notes.push({text:str,approx:true});continue}
@@ -349,8 +349,8 @@ function auditSheet(geometry,page){
   // (or a mark on a node or a section of the sheet, taken into that view with its plates, bolts, sizes — the members that
   //  meet in the node, src/ai-sheet-details.js: КМ2 л.12 «Б2, К3, Рс-1, П1» of the section 3-3)
   // (the column under the end of a truss on its geometric scheme «К2», «К4», «Фп1» — the support named, КМ1 л.14)
-  if(x.k===null&&/Геометрическ/iu.test(sheetTitle())&&/^(?:К|Фп|Ст|Кф)\d/u.test(x.mk)){items.marks.push({text:x.str,used:true,scheme:null,support:true});continue}
-  if(x.k===null){const used=sheetMarks.has(x.mk)||usedMarks.has(x.mk)||inView(x.t,"marks",x.str)||inView(x.t,"marks",x.mk);items.marks.push({text:x.str,used,scheme:null});
+  if(x.k===null&&/Геометрическ/iu.test(sheetTitle())&&/^(?:К|Фп|Ст|Кф)\d/u.test(x.mk)){items.marks.push({text:x.str,used:true,scheme:null,support:true,at:at(x.t)});continue}
+  if(x.k===null){const used=sheetMarks.has(x.mk)||usedMarks.has(x.mk)||inView(x.t,"marks",x.str)||inView(x.t,"marks",x.mk);items.marks.push({text:x.str,used,scheme:null,at:at(x.t)});
    if(!used)missed.push({kind:"mark",text:x.mk,scheme:null,at:at(x.t),axes:"",why:"марка на виде или разрезе вне схем — элемент с листа не взят"});continue}
   const list=pool[x.k].get(x.mk)||[];
   let hit=list.find(e=>!e.taken&&e.p.sheet_point_pt&&near(e.p.sheet_point_pt,x.c)<=wide(x.t));
@@ -365,7 +365,7 @@ function auditSheet(geometry,page){
  }
  for(const x of pending){
   if(x.k===null)continue;
-  items.marks.push({text:x.str,used:Boolean(x.hit),scheme:x.k});
+  items.marks.push({text:x.str,used:Boolean(x.hit),scheme:x.k,at:at(x.t)});
   if(!x.hit){let target=x.c;try{const tg=leaderTarget(x.t,segments,index,new Set(),lines());if(tg?.leader)target={x:tg.x,y:tg.y}}catch{}
    missed.push({kind:"mark",text:x.mk,scheme:x.k,at:{x:Math.round(target.x*10)/10,y:Math.round(target.y*10)/10},axes:axesAt(target),
     why:(pool[x.k].get(x.mk)||[]).length?"марка подписана на схеме ещё раз, а элемент найден реже":"марка на схеме, элемент не найден (выноска или линия элемента не прочитаны)"})}
@@ -416,7 +416,7 @@ function auditSheet(geometry,page){
  const symbols=(page?.details?.symbols||[]).map(x=>{const c={x:(x.box.x0+x.box.x1)/2,y:(x.box.y0+x.box.y1)/2};return{...x,read:Boolean(x.view)||schemeOf(c)>=0}});
  if(symbols.length){const b=symbols.filter(x=>x.kind==="bolt"),w=symbols.filter(x=>x.kind!=="bolt");
   counts.symbols={bolts:b.length,bolts_read:b.filter(x=>x.read).length,welds:w.length,welds_read:w.filter(x=>x.read).length}}
- return{counts,missed:missed.slice(0,400),...(symbols.length?{symbols:symbols.slice(0,3000)}:{}),nodes:items.nodes.slice(0,200),unknown:[...new Set(items.unknown.map(u=>u.text))].slice(0,80),...(drawing.length?{drawing}:{}),...(markIndex?{markIndex}:{}),...(process.env.IR_AUDIT_ALL?{unknownAt:items.unknown,missedAll:missed}:{})}
+ return{counts,missed:missed.slice(0,400),marksAt:items.marks.filter(m=>m.used&&m.at).slice(0,1500).map(m=>({t:m.text,at:m.at})),...(symbols.length?{symbols:symbols.slice(0,3000)}:{}),nodes:items.nodes.slice(0,200),unknown:[...new Set(items.unknown.map(u=>u.text))].slice(0,80),...(drawing.length?{drawing}:{}),...(markIndex?{markIndex}:{}),...(process.env.IR_AUDIT_ALL?{unknownAt:items.unknown,missedAll:missed}:{})}
 }
 
 // The whole text of a sheet for Claude (the engineer, 13.11.2026: «1 страница без разницы чего АР, КМД, КМ, ТХ — при анализе

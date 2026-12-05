@@ -2467,9 +2467,12 @@ function buildPlan(draft,ai=null,heights={},opts={}){
    for(const e of gone)skipped.push({mark:e.mark,page:e.page,reason:"Ярусы колонны КМ на этом месте — листы КМД ярусов на колонне КМ"});
    if(gone.size)unique.splice(0,unique.length,...unique.filter(e=>!gone.has(e)))}}
  const byPlace=kmdByPlace(unique,draft,merged);
- for(const e of unique)if(e.tier_mm){e.z0_mm=e.tier_mm[0];if(e.z1_mm!==undefined)e.z1_mm=e.tier_mm[1]}
- for(const sp of byPlace?.splits||[]){const c={...sp.of,z0_mm:sp.z0_mm,z1_mm:sp.z1_mm,kmd_mark:sp.kmd.mark,tier_mm:[sp.z0_mm,sp.z1_mm],key:(sp.of.key||sp.of.mark)+"|"+sp.kmd.mark};
-  for(const k of KMD_KEYS){if(sp.kmd[k])c[k]=sp.kmd[k];else delete c[k]}unique.push(c)}
+ // КМ и КМД — два отдельных слоя схемы (решение инженера 05.12.2026: «разделим и сделаем отдельно КМ и КМД», «не только
+ // в ведомости, а всю схему саму», «отключаю АР и КМ, показывается только КМД»): лист КМД, найденный по месту на элементе
+ // КМ (его ярус, его длина), не ложится на этот элемент — элемент КМ остаётся как в КМ, а рядом свой элемент КМД той же
+ // геометрии со своей маркой, листом и деталями (`kmdApart`), в строке своей марки КМД ведомости; ярусы колонны КМ —
+ // элементы КМД, колонна КМ целая.
+ kmdApart(unique,byPlace);
  seatBases(unique,draft,merged,catalog);
  seatColumnLattices(unique,merged,catalog);
  seatWallRails(unique,merged,catalog);
@@ -2831,6 +2834,18 @@ function tierParts(draft){
     const X=posOf(s.axesX,s.spansX,pl.axis_x),Y=posOf(s.axesY,s.spansY,pl.axis_y);if(X===null||Y===null)continue;
     marks.add(M);for(const n of tiers)parts.push({mark:String(pl.mark)+"-"+n,tier:n,axis_x:pl.axis_x,axis_y:pl.axis_y,dx_mm:Number(pl.x_mm)-X,dy_mm:Number(pl.y_mm)-Y,page:pl.page,from:"tiers"})}}}
  return{marks,parts}
+}
+function kmdApart(unique,byPlace){
+ const copies=[];
+ const copyOf=(e,kmd,z0,z1)=>{const c={...e,mark:kmd.mark,kmd_mark:kmd.mark,kmd_copy:true,km_mark:e.mark,section:"КМД",key:(e.key||e.mark)+"|КМД|"+kmd.mark};
+  delete c.tier_mm;if(z0!==undefined){c.z0_mm=z0;if(c.z1_mm!==undefined)c.z1_mm=z1;if(c.end_z_mm!==undefined)c.end_z_mm=z1}
+  for(const k of KMD_KEYS){if(kmd[k])c[k]=kmd[k];else delete c[k]}return c};
+ for(const e of unique){if(!e.kmd_mark)continue;
+  const kmd={mark:e.kmd_mark};for(const k of KMD_KEYS)if(e[k])kmd[k]=e[k];
+  copies.push(e.tier_mm?copyOf(e,kmd,e.tier_mm[0],e.tier_mm[1]):copyOf(e,kmd));
+  for(const k of KMD_KEYS)delete e[k];delete e.kmd_mark;delete e.tier_mm}
+ for(const sp of byPlace?.splits||[])copies.push(copyOf(sp.of,sp.kmd,sp.z0_mm,sp.z1_mm));
+ unique.push(...copies);return copies.length
 }
 function kmdByPlace(elements,draft,merged){
  const pages=draft.pages||[],parts=[];
@@ -3296,4 +3311,4 @@ function seatTrusses(elements,catalog){
   e.note=[e.note,"Ферма по геометрической схеме"+(moved?", отметка низа — как у соседних ферм":"")+" — проверьте"].filter(Boolean).join("; ")
  }
 }
-module.exports={bareMarkOf,bareLetters,withBareMarks,kmdByPlace,tierParts,stampMarks,arScheme,snapBand,overRun,arTrims,frameProfiles,depthOf,instanceStatus,sheetNodes,jointNote,platesBySpec,gussetsBySpec,gussetHoles,typeFor,deckFrames,sectionHeight,seatFramed,seatColumnLattices,seatWallRails,buildPlan,buildCatalog,markKey,scopeOf,volumeOf,mergeGrids,groupFor,normMark,GROUPS,cumulative,seatBases,seatOnChords,raiseVerticalBraces,trimGuardPosts,sectionOutliers,roofProfiles,roofLine,roofOnColumns,purlinsOnBeams,hangTracks,relevelNeighbours,oneLadder};
+module.exports={kmdApart,bareMarkOf,bareLetters,withBareMarks,kmdByPlace,tierParts,stampMarks,arScheme,snapBand,overRun,arTrims,frameProfiles,depthOf,instanceStatus,sheetNodes,jointNote,platesBySpec,gussetsBySpec,gussetHoles,typeFor,deckFrames,sectionHeight,seatFramed,seatColumnLattices,seatWallRails,buildPlan,buildCatalog,markKey,scopeOf,volumeOf,mergeGrids,groupFor,normMark,GROUPS,cumulative,seatBases,seatOnChords,raiseVerticalBraces,trimGuardPosts,sectionOutliers,roofProfiles,roofLine,roofOnColumns,purlinsOnBeams,hangTracks,relevelNeighbours,oneLadder};

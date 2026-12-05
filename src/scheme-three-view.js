@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=127;
+ var MODEL_BUILD=128;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -783,7 +783,7 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
   // (a section switched off stays off for the object until switched on again — after a restart and an update of the
   // scheme too, and the exported scheme and the report take it as it is: the engineer 03.12.2026 «при нажатие скрыть
   // раздел, раздел остается всегда скрытым, пока не нажмешь обратно», «и в выгрузке тоже» — secKept, P.secOff)
-  var allElems=kmdOwn(P.elements||[]),secOff=SEC_OFF[String(P.objectId||"")+"|"+key]||(SEC_OFF[String(P.objectId||"")+"|"+key]=new Set(Array.isArray(P.secOff)?P.secOff.map(String):secKept(P.objectId)));
+  var rawElems=P.elements||[],allElems=kmdOwn(rawElems),secOff=SEC_OFF[String(P.objectId||"")+"|"+key]||(SEC_OFF[String(P.objectId||"")+"|"+key]=new Set(Array.isArray(P.secOff)?P.secOff.map(String):secKept(P.objectId)));
   // (a section switched off — АР / КМ … on the bar — is hidden, not left out of the build: the model is built of all
   // the members, and the meshes of the hidden section are made invisible — `secShow` in `rebatch`. Built without the
   // steel, the АР lost the girts, purlins and columns it stands on, and a part of its panels went with them — the
@@ -792,7 +792,12 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
   // (and the members the engineer hid himself — «Скрыть выбранное», userHid: hidden the same way, their bolts, welds and
   // nodes with them; «Показать скрытые» brings them back; nothing is written, only the view — 24.11.2026, tools of the editor)
   var userHid=new Set();
-  function secFilter(){P.elements=allElems;secHid=new Set();if(secOff.size)allElems.forEach(function(c){if(c&&c.id!=null&&secOff.has(secOf(c)))secHid.add(String(c.id))});userHid.forEach(function(id){secHid.add(id)})}
+  // (КМ и КМД — два отдельных слоя одной конструкции, решение инженера 05.12.2026 «разделим и сделаем отдельно КМ и КМД»,
+  // «отключаю КМ все, показываются КМД и АР», «отключаю АР и КМ, показывается только КМД»: выключенный слой стали не
+  // скрывается, а не строится — модель собирается из одного слоя, узлы, обрезка, опирание и сэндвич по его стали, а не по
+  // стали другого слоя на том же месте; оба включены — оба строятся, как они есть; АР и прочее — скрываются, как раньше)
+  function layerOff(c){var k=secOf(c);return(k==="КМ"||k==="КМД")&&secOff.has(k)}
+  function secFilter(){P.elements=secOff.has("КМ")||secOff.has("КМД")?allElems.filter(function(c){return!c||!layerOff(c)}):allElems;secHid=new Set();if(secOff.size)allElems.forEach(function(c){if(c&&c.id!=null&&secOff.has(secOf(c)))secHid.add(String(c.id))});userHid.forEach(function(id){secHid.add(id)})}
   function secHidden(id){return secHid.size>0&&id!=null&&secHid.has(String(id))}
   function secShow(){allMeshes.forEach(function(m){var h=secHidden(m.userData.memberId);if(h){if(m.visible){m.visible=false;m.userData.secHid=true}}else if(m.userData.secHid){m.visible=true;delete m.userData.secHid}})}
   secFilter();
@@ -3182,6 +3187,7 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
   // welded to (ИР КМ3 л.15, узел 8: Кр1 at the back of Б3), with no gusset of a brace 400 × 300 at its end and no web
   // joint; its end cut in the plane of that face (endPlanes, cutEnds): cut square its lower corner went 57 mm into the beam.
   var endPlanes=new Map();
+  var weldReach=new Map(),weldSum=function(){var y=0,n=0;weldReach.forEach(function(v){if(v)y++;else n++});return y+"/"+n};
   // (a member at a face it meets aslant, more than 0.8° off square and less than 72°: a roof beam at 1:10 to a column)
   function slant(d,n){var a=Math.abs(d.dot(n));return a<.9999&&a>.3}
   // How far along d past the point where its line leaves the body (face normal n) a member's section still has a corner in
@@ -4120,6 +4126,16 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
     // through the wall panel, the panel cut round it — the engineer, 19.11.2026: the porch moves with the wall, the wall is
     // not cut; porchWithWall)
     var porchOut=function(h){return Boolean(h&&h.body&&h.body.m&&!h.body.m.porch&&porchKey(c))};if(porchOut(hit))hit=null;
+    // (a sloped member welded straight onto the member it comes to, without a gusset — the brace of the bracket Кр2 L100×8
+    // КМ1 л.35 rising to the underside of its consola —: its end goes on to that face and is cut in its plane, the whole
+    // end on it. Cut square at its point of the data the brace touched the consola by one corner, the rest of the end
+    // 78 mm under it — the engineer, 05.12.2026, the line drawn level across the end: «вот так рез уголков делай тут».
+    // Searched from the end outward up to 0,3 m; counted: data-weld-reach — reached / left with no face)
+    var wKey=id+":"+k;weldReach.delete(wKey);
+    if(!hit&&c.joint&&c.joint.welded===true&&Math.abs(v.y)>.15&&Math.abs(v.y)<.98){var wr=null;
+     for(var ws=.005;ws<=.3&&!wr;ws+=.005){var wh=host(id,E0.clone().sub(e[1].clone().multiplyScalar(ws)),e[1]);if(wh&&wh.n&&wh.body&&wh.t<ws+.002&&Math.abs(e[1].dot(wh.n))>.25)wr={P:E0.clone().sub(e[1].clone().multiplyScalar(ws-wh.t)),n:wh.n.clone()}}
+     weldReach.set(wKey,wr?1:0);if(root)root.setAttribute("data-weld-reach",weldSum());
+     if(wr){out[k]=wr.P;endPlanes.set(wKey,{P:wr.P.clone(),n:wr.n});faced[k]=true;return}}
     // (an angle welded by the back of its leg onto the leg of the post it comes to — the braces of the brackets Кр1–Кр5
     // КМ1 л.35, section г-г: the flat leg on the post's back, welded there, its end at the post's far edge —: the post all
     // behind the plane of its back, it is not cut at the post's near face; cut there it stopped at the heel of the post,
@@ -11762,6 +11778,7 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
    box.hidden=keys.length<2;if(keys.length<2){box.innerHTML="";return}
    box.innerHTML=keys.map(function(k){var off=secOff.has(k);return'<button type="button" data-sec="'+escapeHtml(k)+'" class="'+(off?"off":"on")+'" aria-pressed="'+(!off)+'" title="'+(off?"Показать":"Скрыть")+" раздел "+escapeHtml(k)+'">'+escapeHtml(k)+'<small>'+m[k]+'</small></button>'}).join("");
    [].forEach.call(box.querySelectorAll("[data-sec]"),function(b){b.onclick=function(e){e.stopPropagation();var k=b.getAttribute("data-sec");if(secOff.has(k))secOff.delete(k);else secOff.add(k);secKeep(P.objectId,secOff);
+    if(k==="КМ"||k==="КМД"){paintSecs();update(Object.assign({},P,{elements:rawElems}));paintSum();return}
     secFilter();paintSecs();rebatch();lit=null;paintHighlight();paintSum();invalidate()}})
   }
   (function(){if(document.getElementById("irThreeSecsCss"))return;var st=document.createElement("style");st.id="irThreeSecsCss";
@@ -16985,7 +17002,7 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    // scheme was built again — the engineer, 27.11.2026 «все зависло»)
    if(P.editGlobal&&!editSess&&!P.report&&typeof P.onTrimFix==="function"&&built&&!building)editStart("select");
    lastFull=false;
-   allElems=kmdOwn(P.elements||[]);secFilter();paintSecs();
+   rawElems=P.elements||[];allElems=kmdOwn(rawElems);secFilter();paintSecs();
    // The page opened again over the built model waits for its own first picture (its loading screen stayed forever:
    // the model was drawn behind it, but only the first opening was told so).
    firstPaint=false;
@@ -22428,28 +22445,38 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    var only=Object.keys(by).filter(function(id){return!known.has(id)}).length===1&&!works.length;
    Object.keys(by).forEach(function(id){if(!known.has(id)){works.push({id:id,label:only&&P.work?String(P.work):id===""?(P.work||"Без вида работ"):"Вид работ "+id});known.add(id)}});
    return works.map(function(w){var rows=by[w.id]||{},kg=Object.keys(rows).reduce(function(s,k){return s+rows[k]},0),sp=specFor(w.label,new Set([w.id]));
-    var vol=workVolume(w.label)||(sp[0]&&sp[0].volume)||"",short=vol||String(w.label).split("·")[0].trim()||"Без вида работ";
-    return{id:w.id,label:w.label,short:short,rows:rows,kg:kg,specs:sp}}).filter(function(w){return w.kg>0||w.specs.length}).sort(function(a,b){return a.short.localeCompare(b.short,"ru",{numeric:true})})
-   .concat((function(){var K=kmdMetal();return K.rows.length||K.node.length?[{id:"\u0000kmd",label:"КМД — листы КМД на элементах схемы",short:"КМД",rows:{},kg:K.kg,specs:[],kmd:K}]:[]})())
+    var tag=workShort(w.label),vol=workVolume(w.label)||(sp[0]&&sp[0].volume)||"",short=tag||vol||String(w.label).split("·")[0].trim()||"Без вида работ",isKmd=/^КМД/.test(tag);
+    // (a work type of the КМД — its own layer: its members against the specifications of its sheets КМД, not the КМ)
+    if(isKmd){var K=kmdMetal(new Set([w.id]));return{id:w.id,label:w.label,short:short,rows:rows,kg:kg,specs:[],kmd:K,ord:1}}
+    return{id:w.id,label:w.label,short:short,rows:rows,kg:kg,specs:isKmd?[]:sp,ord:/^АР/.test(short)?2:0}}).filter(function(w){return w.kg>0||w.specs.length}).sort(function(a,b){return a.ord-b.ord||a.short.localeCompare(b.short,"ru",{numeric:true})})
   }
+  // The short name of a work type on its tab — by its codes (the engineer, 05.12.2026: «КМ-1, КМ-2, КМ-3, КМД 055, КМД 054,
+  // КМД 053, АР»; two tabs «КМ1» — the КМД 053 has the КМ1 as its second code — could not be told apart): a code of the КМД
+  // first («053-2026 КМД» → «КМД 053»), then the volume of the КМ («…-КМ1» → «КМ-1»), АР, ТХ.
+  function workShort(label){var codes=String(label||"").split("·").slice(1).map(function(x){return x.trim()}).filter(Boolean),t=String(label||"");
+   for(var i=0;i<codes.length;i++){var c=codes[i].toUpperCase().replace(/K/g,"К").replace(/M/g,"М");if(/КМД/.test(c)){var n=/(\d{2,4})\s*-\s*\d{4}/.exec(c)||/(\d{2,4})/.exec(c);return"КМД"+(n?" "+n[1]:"")}}
+   for(var j=0;j<codes.length;j++){var d=codes[j].toUpperCase().replace(/K/g,"К").replace(/M/g,"М"),m=/(?:^|[^А-Я])КМ\s*-?\s*(\d{1,2})(?!\d)/.exec(d);if(m)return"КМ-"+m[1];if(/(?:^|[^А-Я])АР(?![А-Я])/.test(d))return"АР";if(/(?:^|[^А-Я])ТХ(?![А-Я])/.test(d))return"ТХ"}
+   if(/КМД/.test(t))return"КМД";var v=/(?:^|[^А-Я])КМ\s*-?\s*(\d{1,2})(?!\d)/.exec(t.toUpperCase());return v?"КМ-"+v[1]:""}
   // The tab «КМД» of the metal sheet: the КМД columns are not a work type of their own — their parts are drawn in the
   // columns of КМ1 —, so by sheet: each sheet of КМД laid on a member of its own length (plates, place rows, holes — kmdPrune),
   // its marks, on how many members of the scheme, the metal of those members by the scheme and the mass of the sheet's
   // specification (parts of that same sheet, mass × count) on them; a sheet of a node with no length (cuts only) is told
   // apart, not compared. The engineer, 30.11.2026 «по кмд где?». kmdMetal, data-metal-kmd.
-  function kmdMetal(){
+  function kmdMetal(only){
    var det=[];metalOf(det);var kg=new Map();det.forEach(function(r){kg.set(r[1],(kg.get(r[1])||0)+r[4])});
    var file=function(v){return String(v&&(v.sheet||(Array.isArray(v)&&v[0]&&v[0].sheet))||"")};
    var by=new Map(),node=new Map();
-   elems.forEach(function(c){if(!c||c.ft)return;var id=String(c.id);
-    var sh=file(c.plates)||file(c.place)||file(c.drill);
+   elems.forEach(function(c){if(!c||c.ft)return;var id=String(c.id);if(only&&!only.has(String(c.work||"")))return;
+    var sh=file(c.plates)||file(c.place)||file(c.drill)||(c.sheet&&/КМД/i.test(String(c.sheet))?String(c.sheet):"");
     if(!sh){var cs=file(c.cuts)||file(c.bevels);if(cs&&/КМД/i.test(cs)){var q=node.get(cs)||{sheet:cs,n:0,marks:new Set()};q.n++;q.marks.add(String(c.mark||""));node.set(cs,q)}return}
     if(!/КМД/i.test(sh))return;
     var R=by.get(sh)||{sheet:sh,ids:[],marks:new Set(),views:new Set(),sc:0,km:0,kmN:0};by.set(sh,R);R.ids.push(id);R.marks.add(String(c.mark||""));
     [c.plates&&c.plates.views,c.place&&c.place.rows&&c.place.rows.map(function(x){return x&&x.view})].forEach(function(vs){(vs||[]).forEach(function(v){if(v)String(v).replace(/\([^)]*\)/g," ").split(/[\s,;]+/).forEach(function(x){if(/^[А-ЯA-Z]{1,4}\d+-\d+$/.test(x))R.views.add(x)})})});
     R.sc+=(kg.get(id)||0)/1000;
     var pr=c.parts&&Array.isArray(c.parts.rows)&&file(c.parts)===sh?c.parts.rows:null;
-    if(pr&&pr.length&&pr.every(function(x){return number(x.mass_kg)>0&&number(x.count)>0})){R.km+=pr.reduce(function(a,x){return a+number(x.mass_kg)*number(x.count)},0)/1000;R.kmN++}});
+    if(pr&&pr.length&&pr.every(function(x){return number(x.mass_kg)>0&&number(x.count)>0})){R.km+=pr.reduce(function(a,x){return a+number(x.mass_kg)*number(x.count)},0)/1000;R.kmN++}
+    // (no specification of the sheet in the data: the mass of one piece of its mark by the register КМД)
+    else if(number(c.mass_kmd)>0){R.km+=number(c.mass_kmd)/1000;R.kmN++}});
    var rows=Array.from(by.values()).sort(function(a,b){return a.sheet.localeCompare(b.sheet,"ru",{numeric:true})});
    return{rows:rows,node:Array.from(node.values()),kg:rows.reduce(function(a,r){return a+r.sc*1000},0)}
   }
@@ -22498,7 +22525,7 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    metalEl.innerHTML='<div class="ir-joints-head"><b>Ведомость металла</b><div class="ir-joints-tabs" role="tablist">'+
     list.map(function(x){return'<button type="button" role="tab" data-metal-work="'+escapeHtml(x.id)+'" class="'+(x.id===metalWork?"on":"")+'" aria-selected="'+(x.id===metalWork)+'" title="'+escapeHtml(x.label)+'">'+escapeHtml(x.short)+'<small>'+(x.kg/1000).toLocaleString("ru-RU",{maximumFractionDigits:1})+' т</small></button>'}).join("")+
     '</div><button type="button" class="ir-joints-close" data-metal-close title="Вернуться к 3D" aria-label="Закрыть">✕</button></div><div class="ir-joints-body">'+
-    (w&&w.kmd?'<p class="ir-joints-sum"><b>'+escapeHtml(w.label)+'</b> — металл этих элементов входит и в свой вид работ КМ; по схеме '+tb.s.toLocaleString("ru-RU",{minimumFractionDigits:3,maximumFractionDigits:3})+' т</p>'+tb.html:
+    (w&&w.kmd?'<p class="ir-joints-sum"><b>'+escapeHtml(w.label)+'</b> — отдельный слой КМД; по схеме '+tb.s.toLocaleString("ru-RU",{minimumFractionDigits:3,maximumFractionDigits:3})+' т'+(tb.k?', по листам КМД '+tb.k.toLocaleString("ru-RU",{minimumFractionDigits:3,maximumFractionDigits:3})+' т':'')+'</p>'+tb.html:
      w?'<p class="ir-joints-sum"><b>'+escapeHtml(w.label)+'</b> — по схеме '+tb.s.toLocaleString("ru-RU",{minimumFractionDigits:3,maximumFractionDigits:3})+' т'+(w.specs.length?', по КМ '+tb.k.toLocaleString("ru-RU",{minimumFractionDigits:3,maximumFractionDigits:3})+' т':', спецификации КМ нет')+'</p>'+tb.html:
      '<p class="ir-joints-empty">В схеме нет металла.</p>')+'</div>';
    metalEl.querySelectorAll("[data-metal-work]").forEach(function(b){b.onclick=function(){metalWork=b.getAttribute("data-metal-work");metalPaint()}});

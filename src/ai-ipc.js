@@ -211,7 +211,7 @@ handle("ai-settings:clipboard-write",(_e,p)=>{try{const t=String(p&&p.text||""),
  handle("ai-montage:analyze",(_e,{objectId,documentIds,resume})=>montage.analyze(objectId,documentIds,{resume:resume===true}));
  // The engineer's «Стоп» of a running analysis or Claude run: pause, resume, stop, status.
  handle("ai-montage:control",(_e,{objectId,action}={})=>montage.control(objectId,String(action||"status")));
- handle("ai-montage:process",async(_e,{objectId,draftId,restart,comment})=>{const r=await montage.process(objectId,draftId,{restart:restart===true,comment:typeof comment==="string"?comment:undefined});github.schedule("ответ Claude");return r});
+ handle("ai-montage:process",async(_e,{objectId,draftId,restart,comment,redo})=>{const r=await montage.process(objectId,draftId,{restart:restart===true,comment:typeof comment==="string"?comment:undefined,redo:Array.isArray(redo)?redo.slice(0,2000).map(Number).filter(Number.isFinite):undefined});github.schedule("ответ Claude");return r});
  handle("ai-montage:skip-ai",(_e,{objectId,draftId})=>montage.skipAI(objectId,draftId));
  handle("ai-montage:preview",(_e,{objectId,draftId,heights})=>montage.preview(objectId,draftId,heights));
  handle("ai-montage:place",(_e,{objectId,draftId,heights})=>montage.place(objectId,draftId,heights));
@@ -219,6 +219,8 @@ handle("ai-settings:clipboard-write",(_e,p)=>{try{const t=String(p&&p.text||""),
  // показывай где и что не так … указывай прям лист какой»): строка марки в «Требуется изготовить» с запасом вокруг и весь
  // лист мелко, место обводит окно (ring — доля выреза). Листы рисуются по одному, ответы помнятся до закрытия программы.
  const sheetCrops=new Map();let cropChain=Promise.resolve();
+ handle("ai-montage:sheet-comments",(_e,{objectId}={})=>montage.sheetComments(objectId));
+ handle("ai-montage:sheet-comment-save",(_e,v={})=>montage.sheetCommentSave(v.objectId,v));
  handle("ai-montage:sheet-crop",(_e,{objectId,documentId,page,at,w,h,whole})=>{
   const key=[objectId,documentId,page,whole?"w":JSON.stringify(at)].join("|");if(sheetCrops.has(key))return sheetCrops.get(key);
   const W=Number(w)||0,H=Number(h)||0,box=at&&W&&H?at:null;

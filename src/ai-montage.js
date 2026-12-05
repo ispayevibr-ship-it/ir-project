@@ -188,31 +188,43 @@ function kmdByKmSpec(data,imported,{skipMarks,skipIds}={}){
  for(const pg of data?.pages||[]){const sh=pg.sheet||{},blk=sh.stamp?.block||{};if(!/КМД/u.test(String(blk.section||sh.stamp?.code||"")))continue;
   for(const q of sh.required||[]){const m=normMark(q.mark),n=Number(q.count)||0;if(!m||n<=0||skipMarks?.has(m)||bars.has(m))continue;
    const s=(sh.spec||[]).find(x=>normMark(x.mark)===m);if(!s)continue;const kg=angleKg(s.profile),L=Number(s.length_mm),mass=Number(s.mass_kg||q.mass_kg);
-   if(!kg||!(L>500)||!(mass>0)||mass>2*2*kg*L/1000)continue;const id=num(m);if(!id)continue;
-   bars.set(m,{mark:q.mark,key:m,count:n,L,prof:pkey(s.profile),id,file:pg.sourceName||"",sheet:String(blk.sheet||""),doc:(pg.sourceName||"")+", лист "+(pg.page||"")})}}
+   // (a cross of two diagonals under one mark — 055 КМД У80 L75×8: поз. 1 8240 ×2 through, поз. 2, 3 4040 + 4030 ×2 the
+   // other diagonal in halves at it, 325 kg —: one piece of it is two members of the КМ crossing each other, Св-1 2L75×8)
+   const same=(s.parts||[]).filter(x=>pkey(x.section)===pkey(s.profile)&&Number(x.length_mm)>0).map(x=>Number(x.length_mm)).sort((a,b)=>b-a);
+   const cross=same.length>=3&&Math.abs(same[1]+same[2]-same[0])<.12*same[0];
+   if(!kg||!(L>500)||!(mass>0)||mass>(cross?2.5:1)*2*2*kg*L/1000)continue;const id=num(m);if(!id)continue;
+   bars.set(m,{mark:q.mark,key:m,count:n,L,prof:pkey(s.profile),id,per:cross?2:1,file:pg.sourceName||"",sheet:String(blk.sheet||""),doc:(pg.sourceName||"")+", лист "+(pg.page||"")})}}
  if(!bars.size)return[];
  const seg=d=>{const v=[d.absolute_x_mm,d.absolute_y_mm,d.absolute_x2_mm,d.absolute_y2_mm,d.z0_mm,d.end_z_mm??d.z1_mm??d.z0_mm].map(Number);return v.every(Number.isFinite)?Math.hypot(v[2]-v[0],v[3]-v[1],v[5]-v[4]):0};
  const km=new Map();
  imported.forEach((r,j)=>{const d=r.data||{};if((d.source_section||"КМ")!=="КМ"||d.truss||d.geometry_type==="column"||skipIds?.has(j))return;if(d.kmd_mark&&!d.kmd_by_km)return;
-  const L=seg(d);if(L<500)return;const k=normMark(d.km_mark&&d.kmd_by_km?d.km_mark:d.mark)+"|"+pkey(d.profile_name||d.profile);if(!km.has(k))km.set(k,[]);km.get(k).push({j,L})});
+  const L=seg(d);if(L<500)return;const k=normMark(d.km_mark&&d.kmd_by_km?d.km_mark:d.mark)+"|"+pkey(d.profile_name||d.profile);if(!km.has(k))km.set(k,[]);
+  const mid=[(Number(d.absolute_x_mm)+Number(d.absolute_x2_mm))/2,(Number(d.absolute_y_mm)+Number(d.absolute_y2_mm))/2,(Number(d.z0_mm)+Number(d.end_z_mm??d.z1_mm??d.z0_mm))/2];
+  km.get(k).push({j,L,mid,dir:[Number(d.absolute_x2_mm)-Number(d.absolute_x_mm),Number(d.absolute_y2_mm)-Number(d.absolute_y_mm),Number(d.end_z_mm??d.z1_mm??d.z0_mm)-Number(d.z0_mm)].map(v=>v/L)})});
+ // (the members of a mark crossing each other in pairs — their middles within 0,3 m, not parallel —: the crosses, else null)
+ const crosses=ms=>{const left=[...ms],out=[];while(left.length){const a=left.shift();let bi=-1;
+   for(let i=0;i<left.length;i++){const b=left[i],dd=Math.hypot(a.mid[0]-b.mid[0],a.mid[1]-b.mid[1],a.mid[2]-b.mid[2]),c=Math.abs(a.dir[0]*b.dir[0]+a.dir[1]*b.dir[1]+a.dir[2]*b.dir[2]);if(dd<300&&c<.95){bi=i;break}}
+   if(bi<0)return null;const b=left.splice(bi,1)[0];out.push({j:a.j,j2:b.j,L:Math.max(a.L,b.L)})}return out};
  const used=new Set(),out=[];
  const fit=(pieces,members)=>{if(pieces.length!==members.length)return null;const a=[...pieces].sort((u,v)=>u.L-v.L),b=[...members].sort((u,v)=>u.L-v.L);
-  for(let i=0;i<a.length;i++){const d=b[i].L-a[i].L;if(d<-100||d>1200||a[i].L<.6*b[i].L)return null}return a.map((p,i)=>({j:b[i].j,...p.b}))};
+  for(let i=0;i<a.length;i++){const d=b[i].L-a[i].L;if(d<-Math.max(100,.1*a[i].L)||d>1200||a[i].L<.6*b[i].L)return null}return a.flatMap((p,i)=>[{j:b[i].j,...p.b},...(b[i].j2!==undefined?[{j:b[i].j2,...p.b}]:[])])};
  // the marks of the КМ by size, the larger first (a run is tried before it could be split by a smaller mark)
  for(const [k,members] of [...km].sort((u,v)=>v[1].length-u[1].length)){const prof=k.split("|")[1];
-  const cand=[...bars.values()].filter(b=>b.prof===prof&&!used.has(b.key)).sort((u,v)=>u.id.p.localeCompare(v.id.p)||u.id.n-v.id.n||u.id.k-v.id.k);
+  const xs=crosses(members);
+  for(const per of [1,2]){const units=per===2?xs:members;if(!units)continue;
+  const cand=[...bars.values()].filter(b=>b.prof===prof&&b.per===per&&!used.has(b.key)).sort((u,v)=>u.id.p.localeCompare(v.id.p)||u.id.n-v.id.n||u.id.k-v.id.k);
   let got=null;
-  for(let s=0;s<cand.length&&!got;s++){let sum=0;for(let e=s;e<cand.length;e++){if(e>s&&(cand[e].id.p!==cand[s].id.p||cand[e].id.n-cand[e-1].id.n>3))break;sum+=cand[e].count;if(sum>members.length)break;
-   if(sum===members.length){const run=cand.slice(s,e+1),pieces=run.flatMap(b=>Array.from({length:b.count},()=>({L:b.L,b})));const f=fit(pieces,members);if(f){got={run,f};break}}}}
+  for(let s=0;s<cand.length&&!got;s++){let sum=0;for(let e=s;e<cand.length;e++){if(e>s&&(cand[e].id.p!==cand[s].id.p||cand[e].id.n-cand[e-1].id.n>3))break;sum+=cand[e].count;if(sum>units.length)break;
+   if(sum===units.length){const run=cand.slice(s,e+1),pieces=run.flatMap(b=>Array.from({length:b.count},()=>({L:b.L,b})));const f=fit(pieces,units);if(f){got={run,f};break}}}}
   if(!got)continue;for(const b of got.run)used.add(b.key);
-  for(const x of got.f)out.push({j:x.j,mark:x.mark,file:x.file,sheet:x.sheet,doc:x.doc})}
+  for(const x of got.f)out.push({j:x.j,mark:x.mark,file:x.file,sheet:x.sheet,doc:x.doc});break}}
  return out
 }
 function matchPlaced(payloads,imported,edited=new Map()){
  const pairs=[],sameKey=new Map();
  // An element whose mark the engineer changed is found by the mark it was placed with, at either of its positions.
  const keyed=(k,j)=>{if(!sameKey.has(k))sameKey.set(k,[]);if(!sameKey.get(k).includes(j))sameKey.get(k).push(j)};
- imported.forEach((r,j)=>{const d=r.data||{},was=edited.get(String(r.id))?.before;keyed(sameElementKey(d.mark,d.geometry_type,d.fitting_type),j);if(was?.mark)keyed(sameElementKey(was.mark,d.geometry_type,d.fitting_type),j)});
+ imported.forEach((r,j)=>{const d=r.data||{},was=edited.get(String(r.id))?.before;if(d.kmd_of)return;keyed(sameElementKey(d.mark,d.geometry_type,d.fitting_type),j);if(was?.mark)keyed(sameElementKey(was.mark,d.geometry_type,d.fitting_type),j)});
  // The distance of two states of an element: start, end and both levels — the parts of one mark (a ladder: its
  // stringers, rungs, hoops, the bent top of its guard) share the start in plan, by the start alone a rung took the place
  // of the bent top (the engineer, 13.11.2026, chat: «нет одного уголка будто верхнего загругленного»). The part of the
@@ -535,7 +547,20 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    welds:checked.reduce((n,p)=>({total:n.total+(p.audit.counts?.symbols?.welds||0),used:n.used+(p.audit.counts?.symbols?.welds_read||0)}),{total:0,used:0}),
    missed:checked.reduce((n,p)=>n+(p.audit.missed||[]).length,0),after:after.slice(0,500),nodes:nodes.slice(0,500),nodesMissing:nodes.filter(n=>n.state==="no-sheet").length,
    sheets:checked.filter(p=>(p.audit.missed||[]).length||(p.audit.unknown||[]).length||(p.audit.drawing||[]).length).map(p=>({page:p.page,file:p.sourceName||"",sheet:p.pdfPage||p.page,counts:p.audit.counts,
-    missed:(p.audit.missed||[]).slice(0,120).map(m=>({kind:m.kind,text:m.text,axes:m.axes||"",why:m.why})),unknown:(p.audit.unknown||[]).slice(0,40),drawing:(p.audit.drawing||[]).slice(0,60)}))}
+    missed:(p.audit.missed||[]).slice(0,120).map(m=>({kind:m.kind,text:m.text,axes:m.axes||"",why:m.why})),unknown:(p.audit.unknown||[]).slice(0,40),drawing:(p.audit.drawing||[]).slice(0,60)})),
+   view:sheetsView(checked,plan)}
+ }
+ // Every sheet as the page «Анализ» shows it (the engineer, 05.12.2026, chose «вариант А»: the sheet with what was read on
+ // it and what not, «киллометр текста и ничего не понятно визуально»): its marks where they are written — read and an
+ // element placed (ok), read and no element (half), not read (miss) — in points of the sheet, its name from the stamp.
+ function sheetsView(pages,plan){
+  const have=new Set((plan.elements||[]).map(e=>normMark(e.mark)));
+  return pages.filter(p=>p.documentId).map(p=>{const st=p.sheet?.stamp||{},code=(/^\s*\d{2,4}-\d{4}\s*КМД?|^\s*\S+/u.exec(String(st.code||""))||[""])[0].trim(),sh=String(st.block?.sheet||"").trim();
+   const pins=[];
+   for(const m of p.audit.marksAt||[])pins.push({t:m.t,x:m.at.x,y:m.at.y,s:have.has(normMark(m.t))?"ok":"half",why:have.has(normMark(m.t))?"":"марка прочитана, элемента на схеме нет"});
+   for(const m of p.audit.missed||[])if(m.at&&Number.isFinite(m.at.x))pins.push({t:m.text,x:m.at.x,y:m.at.y,s:"miss",k:m.kind,why:m.why,axes:m.axes||""});
+   return{page:p.page,doc:String(p.documentId),pdf:Number(p.pdfPage)||1,file:String(p.sourceName||""),sheet:code&&sh?code+" л."+sh:String(p.sourceName||"").replace(/\.pdf$/iu,""),
+    name:String(st.name||(p.context?.titles||[])[0]||""),w:Number(p.widthPt)||0,h:Number(p.heightPt)||0,pins:pins.slice(0,1500)}})
  }
  // Levels Б and Г of the knowledge (knowledge/quality of the closed repository, pulled to this computer): how each way
  // of reading did on the checked sets and the errors fixed in the rules. For the journal; nothing of an object.
@@ -791,7 +816,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   return out
  }
  // Only this request: the schemes on its sheets.
- function batchPrompt(batch,kmReference=false){
+ function batchPrompt(batch,kmReference=false,oid=null){
   const lines=["СХЕМЫ ЭТОГО ЗАПРОСА (координаты в мм от первой оси):"];
   let any=false;
   for(const p of batch)(p.schemes||[]).forEach((s,index)=>{
@@ -808,6 +833,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   });
   // The check of the sheets of this request: what the program saw on them and did not take — each to be placed or explained.
   for(const p of batch){const a=AUDIT.promptLines(p);if(a.length)lines.push("",...a)}
+  if(oid)for(const p of batch){const c=commentLines(oid,p);if(c.length)lines.push("",...c)}
   // The whole text of each sheet of the request, every label (the engineer, 13.11.2026: «при анализе должно читаться все с
   // этого листа, абсолютно все») — blocks by place, (x,y) in points of the sheet from its top left corner.
   for(const p of batch)lines.push("",...fullText(p));
@@ -816,6 +842,27 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   return lines.join("\n")
  }
  const objectName=oid=>{try{return String(database.getObject?.(oid)?.name||"")}catch{return""}};
+ // The engineer's comments on the sheets, left on the page «Анализ» at the place of a mark not read (the engineer,
+ // 05.12.2026: «оставлять комментарии в месте где не распознал, они идут комментарием для клод, потом повторный анализ»):
+ // one record of the object (object-meta «sheet_comments»), a comment by file, sheet and point in points of the sheet.
+ const commentRow=oid=>database.listEntity(oid,"object-meta").find(r=>r.record_type==="sheet_comments")||null;
+ function sheetComments(id){const oid=object(id),r=commentRow(oid);return{list:(r?.data?.list||[]).filter(c=>!c.removed)}}
+ function sheetCommentSave(id,v={}){
+  const oid=object(id);assertUnlocked(oid);const r=commentRow(oid),list=[...(r?.data?.list||[])];
+  const text=String(v.text||"").trim().slice(0,2000),cid=String(v.id||"");
+  const i=cid?list.findIndex(c=>c.id===cid):-1;
+  if(i>=0)list[i]=v.remove===true?{...list[i],removed:true,at:new Date().toISOString()}:{...list[i],text,at:new Date().toISOString()};
+  else if(text)list.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),doc:String(v.doc||""),pdf:Number(v.pdf)||1,page:Number(v.page)||0,
+   x:Math.round(Number(v.x)*10)/10||0,y:Math.round(Number(v.y)*10)/10||0,mark:String(v.mark||"").slice(0,40),state:String(v.state||""),text,at:new Date().toISOString()});
+  const data={list:list.slice(-2000)};
+  if(r)database.updateEntity(oid,"object-meta",r.id,{record_type:"sheet_comments",title:"Комментарии к листам",data});
+  else database.createEntity(oid,"object-meta",{record_type:"sheet_comments",title:"Комментарии к листам",data});
+  return sheetComments(oid)
+ }
+ const commentLines=(oid,p)=>{let list=[];try{list=sheetComments(oid).list}catch{return[]}
+  const mine=list.filter(c=>c.doc===String(p.documentId||"")&&Number(c.pdf)===Number(p.pdfPage||1));if(!mine.length)return[];
+  return["КОММЕНТАРИИ ИНЖЕНЕРА к листу page="+p.page+" — главнее догадок, исправить по каждому и сказать в summary, что сделано (x,y — точки листа от левого верхнего угла):",
+   ...mine.map(c=>"— у ("+c.x+", "+c.y+")"+(c.mark?" надпись «"+c.mark+"»":"")+": "+c.text)]};
  // The renderer draws one sheet at a time: batches asked side by side take their turns for the pictures.
  let rendering=Promise.resolve();
  const renderSheet=(...args)=>{const run=rendering.then(()=>renderer.renderForAnalysis(...args));rendering=run.catch(()=>{});return run};
@@ -837,7 +884,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
     catch(error){console.error("IR Project: sheet part",error)}}
   }
   try{
-   const answer=await engine.requestJSON({system:SYSTEM,shared,images,text:batchPrompt(batch,kmReference),schema:SCHEMA,maxTokens:MAX_ANSWER_TOKENS,
+   const answer=await engine.requestJSON({system:SYSTEM,shared,images,text:batchPrompt(batch,kmReference,oid),schema:SCHEMA,maxTokens:MAX_ANSWER_TOKENS,
     // what the administrator sees in the queue when the request goes through him (src/server-relay.js)
     title:(objectName(oid)?"«"+objectName(oid)+"» · ":"")+batch.map(sheetName).join(", ").slice(0,240)});
    finish({key,schemes:answer.data?.schemes||[],marks:answer.data?.marks||[],elements:answer.data?.elements||[],grid:answer.data?.grid||null,tank:answer.data?.tank||null,vessel:answer.data?.vessel||null,new_types:answer.data?.new_types||[],lessons:answer.data?.lessons||[],summary:answer.data?.summary||"",model:answer.model,usage:answer.usage})
@@ -853,7 +900,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   const g=openGate(oid,"ai");
   try{return await processRun(oid,draftId,options,g)}finally{closeGate(oid,g)}
  }
- async function processRun(oid,draftId,{restart=false,comment}={},gate){
+ async function processRun(oid,draftId,{restart=false,comment,redo}={},gate){
   const row=draftRow(oid,draftId),data=row.data||{};
   // The engineer's comment is kept with the analysis: a repeated run uses it unless a new one is given.
   const note=typeof comment==="string"?comment.trim().slice(0,4000):String(data.comment||"");
@@ -882,6 +929,8 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   const sent=new Set(pages),started=Date.now(),shared=sharedPrompt(data,note,(data.pages||[]).filter(p=>!sent.has(p)));
   // Finished batches survive an error, so a new run continues where the last one stopped.
   const done=restart?{}:{...(data.ai?.partial||{})};
+  // «Повторить анализ с комментариями»: the sheets with the engineer's comments are asked again, the rest kept.
+  if(Array.isArray(redo)&&redo.length){const want=new Set(redo.map(Number));for(const k of Object.keys(done))if(k.split(",").some(n=>want.has(Number(n))))delete done[k]}
   const resumed=Object.keys(done).length;
   const save=patch=>{const fresh=draftRow(oid,draftId);saveDraft(oid,fresh,typeof patch==="function"?patch(fresh.data||{}):patch)};
   try{
@@ -1048,6 +1097,10 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   // the first of them his register has (04.12.2026 «перепроверь»: such labels were «нет в вашей ведомости»).
   const inGiven=(list,e)=>{const r=inGiven0(list,e);if(r.rows.length)return r;
    for(const part of markParts(e.mark)){const q=inGiven0(list,{mark:part});if(q.rows.length)return{...q,part}}
+   // A mark written without its number where his register has only the numbered ones — «У125» over У125-1 and У125-2
+   // (055 КМД, one line is both shipping marks, the engineer 05.12.2026 «скорее всего идет У125-1 и У125-2 вместе»).
+   const k=normMark(e.mark);if(k&&!/-\d+$/u.test(k)){const set=list.filter(m=>new RegExp("^"+k.replace(/[.*+?^${}()|[\]\\]/gu,"\\$&")+"-\\d+$","u").test(normMark(m.mark||m.title)));
+    if(set.length)return{rows:set,code:false,part:String(set[0].mark||set[0].title),set:set.map(m=>String(m.mark||m.title))}}
    return r};
   const workTitle=wid=>String(works.get(wid)?.data?.work_type||works.get(wid)?.title||"");
   const touched=new Set(),notInRegister=[];
@@ -1072,6 +1125,8 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   const docWork=new Map(documents.list(oid,{all:true}).map(d=>[String(d.id),(Array.isArray(d.workTypeIds)&&d.workTypeIds.length?d.workTypeIds:[d.workTypeId]).map(x=>String(x||"")).filter(x=>works.has(x))]));
   const sourceDocs=(data.source?.documents||[]).map(x=>({name:String(x.name||""),work:docWork.get(String(x.documentId))||[]}));
   const common=sourceDocs.length&&sourceDocs.every(x=>x.work.length&&x.work.join(",")===sourceDocs[0].work.join(","))?sourceDocs[0].work:[];
+  const kmdFileWork=e=>{for(const k of KMD_DETAILS){const v=e[k],sh=String((Array.isArray(v)?v[0]?.sheet:v?.sheet)||"");if(!sh)continue;
+    const d=sourceDocs.find(x=>x.name&&sh.startsWith(x.name));if(d&&d.work.length)return String(d.work[0])}return""};
   const pick=(e,list)=>ST.workTypeFor(e,list.map(id=>({id,name:works.get(id)?.data?.work_type||works.get(id)?.title||""})));
   // A mark the program made from these drawings under another of their work types (before the drawing got several) moves
   // to the work type of its kind instead of being made again beside it: only one made from PDF and not mounted.
@@ -1120,18 +1175,21 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   plan.elements.forEach(e00=>{
    const e0=withNode(e00,nodeJoint);
    let e=e0;const x=mapX(e.x_mm),y=mapY(e.y_mm),x2=e.x2_mm===undefined?undefined:mapX(e.x2_mm),y2=e.y2_mm===undefined?undefined:mapY(e.y2_mm);
-   if(tierMarks.size&&kmColsAt.length&&tierMarks.has(normMark(e.mark))){skipped.push({mark:e.mark,page:e.page,reason:"Ярусы колонны КМ на этом месте — листы КМД ярусов ложатся на колонну КМ"});return}
+   if(tierMarks.size&&kmColsAt.length&&tierMarks.has(normMark(e.mark))){skipped.push({mark:e.mark,page:e.page||Number(e.source_page)||0,reason:"Ярусы колонны КМ на этом месте — листы КМД ярусов ложатся на колонну КМ"});return}
    const out=v=>v<-1||v>frame.spanX+1,outY=v=>v<-1||v>frame.spanY+1;
    // Everything read is placed, beyond the outer axes too (canopies, stairs, platforms): such an element is marked.
    if(e.levels!=="проверено инженером"&&(out(x)||outY(y)||x2!==undefined&&(out(x2)||outY(y2)))&&!/За крайними осями/u.test(e.note||""))e={...e,note:[e.note,"За крайними осями — проверьте"].filter(Boolean).join("; ")};
-   if(manual.some(r=>near(r,{...e,x,y}))){skipped.push({mark:e.mark,page:e.page,reason:"Уже есть в монтажной схеме (добавлен вручную)"});return}
-   if(deletedHere({...e,x,y,x2,y2})){removedByHim.push(e.mark);skipped.push({mark:e.mark,page:e.page,reason:"Удалён вами с монтажной схемы — заново не ставится (нужен — добавьте вручную)",removed:true});return}
+   if(manual.some(r=>near(r,{...e,x,y}))){skipped.push({mark:e.mark,page:e.page||Number(e.source_page)||0,reason:"Уже есть в монтажной схеме (добавлен вручную)"});return}
+   if(deletedHere({...e,x,y,x2,y2})){removedByHim.push(e.mark);skipped.push({mark:e.mark,page:e.page||Number(e.source_page)||0,reason:"Удалён вами с монтажной схемы — заново не ставится (нужен — добавьте вручную)",removed:true});return}
    // A mark of one КМ volume of several (К1 of КМ1, К1 of КМ2) links only to the register row of its volume.
    // A member of the КМ carrying the sheet of a КМД shipping mark (its tier: П1-1, У102-1 — src/ai-montage-plan.js
    // kmdByPlace) is counted in the row of that mark where the register has one (the engineer, 02.12.2026: КМД first —
    // «В строку КМД (П1-1)»), not in the row of its КМ mark: the same steel is not counted twice.
    const kmdRow=kmdRowOf(e0.kmd_mark);
-   const work=kmdRow?String(kmdRow.work_type_id||""):workOf(e0),vol=kmdRow?"":/^КМ\d/u.test(e.doc||"")?e.doc:"",all=kmdRow?[kmdRow]:byName.get(normMark(e.mark))||[],his=kmdRow?null:work?given.get(work):null;
+   // (an element of the КМД by the place of an element of the КМ — src/ai-montage-plan.js kmdApart — with no row of its mark
+   // in the register: the work type of the file of its sheet КМД, not of the sheet of the КМ it was found on)
+   const copyWork=!kmdRow&&e0.kmd_copy?kmdFileWork(e0):"";
+   const work=kmdRow?String(kmdRow.work_type_id||""):copyWork||workOf(e0),vol=kmdRow?"":/^КМ\d/u.test(e.doc||"")?e.doc:"",all=kmdRow?[kmdRow]:byName.get(normMark(e.mark))||[],his=kmdRow?null:work?given.get(work):null;
    let named=kmdRow?[kmdRow]:work?all.filter(m=>String(m.work_type_id||"")===work):all,byCode=false;
    if(kmdRow){}else if(his){
     touched.add(work);const found=inGiven(his,e);named=found.rows;byCode=found.code;if(found.part)e={...e,mark:found.part};
@@ -1147,17 +1205,17 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
     // A mark of another work type of his register (Бкр1, Фс1 of the КМ drawn on a КМД montage scheme for reference): that
     // element stands on the scheme by its own drawing — not «нет в вашей ведомости».
     if(!named.length&&!e0.register_add){const other=[...new Set((all.length?all:inGiven(givenAll,e).rows).map(m=>String(m.work_type_id||"")).filter(w=>w&&w!==work))];
-     if(other.length){skipped.push({mark:e.mark,page:e.page,reason:"Марка вида работ «"+workTitle(other[0])+"» вашей ведомости — элемент на схеме по своему чертежу"});return}}
-    if(!named.length&&!(e0.register_add&&!goneMarks.has(normMark(e.mark)))){notInRegister.push(e.mark);skipped.push({mark:e.mark,page:e.page,reason:"Нет в ведомости марок вида работ «"+workTitle(work)+"» — ведомость задана вами, в неё ничего не добавляется",register:true});return}
+     if(other.length){skipped.push({mark:e.mark,page:e.page||Number(e.source_page)||0,reason:"Марка вида работ «"+workTitle(other[0])+"» вашей ведомости — элемент на схеме по своему чертежу"});return}}
+    if(!named.length&&!(e0.register_add&&!goneMarks.has(normMark(e.mark)))){notInRegister.push(e.mark);skipped.push({mark:e.mark,page:e.page||Number(e.source_page)||0,reason:"Нет в ведомости марок вида работ «"+workTitle(work)+"» — ведомость задана вами, в неё ничего не добавляется",register:true});return}
    }else if(locked){
     const found=inGiven(givenAll,e);named=found.rows;byCode=found.code;if(found.part)e={...e,mark:found.part};
     if(!named.length&&e0.register_add&&work)named=addRows(e0,work);
-    if(!named.length&&!(e0.register_add&&work&&!goneMarks.has(normMark(e.mark)))){notInRegister.push(e.mark);skipped.push({mark:e.mark,page:e.page,reason:"Нет в ведомости марок — ведомость задана вами, в неё ничего не добавляется",register:true});return}
+    if(!named.length&&!(e0.register_add&&work&&!goneMarks.has(normMark(e.mark)))){notInRegister.push(e.mark);skipped.push({mark:e.mark,page:e.page||Number(e.source_page)||0,reason:"Нет в ведомости марок — ведомость задана вами, в неё ничего не добавляется",register:true});return}
    }else if(work&&!named.length){
     const own=all.filter(m=>m.ai_created===true&&!(Number(m.mounted)>0)&&drawingWorks.has(String(m.work_type_id||""))&&(!vol||!m.volume||m.volume===vol));
     if(own.length===1){if(!moved.has(own[0].id))moved.set(own[0].id,{from:String(own[0].work_type_id||""),to:work});own[0].work_type_id=work;named=own}
    }
-   if(!his&&!named.length&&goneMarks.has(normMark(e.mark))){removedByHim.push(e.mark);skipped.push({mark:e.mark,page:e.page,reason:"Марка удалена вами из ведомости марок — заново не добавляется и не расставляется (нужна — добавьте строку марки)",removed:true});return}
+   if(!his&&!named.length&&goneMarks.has(normMark(e.mark))){removedByHim.push(e.mark);skipped.push({mark:e.mark,page:e.page||Number(e.source_page)||0,reason:"Марка удалена вами из ведомости марок — заново не добавляется и не расставляется (нужна — добавьте строку марки)",removed:true});return}
    // One mark in one volume may be two things on two sheets (Кс1 — косоур марша Лм1 and подкос площадки +9,500 in КМ3):
    // of several rows the one of the same name.
    const inVolume=vol&&named.some(m=>m.volume)?named.filter(m=>m.volume===vol):named,sameName=inVolume.filter(m=>e.name&&m.name===e.name);
@@ -1222,7 +1280,15 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    return{doc:String(p.documentId),pdf:Number(p.pdfPage)||1,sheet:code&&sh?code+" л."+sh:String(p.sourceName||"").replace(/\.pdf$/iu,"")+(p.pdfPage>1?", стр. "+p.pdfPage:""),file:String(p.sourceName||""),w:Number(p.widthPt)||0,h:Number(p.heightPt)||0,...(at?{at}:{})}};
   const reqRefs=new Map();
   for(const p of data.pages||[])for(const r of p.sheet?.required||[]){const k=normMark(r.mark),ref=refOf(p.page,r.at);if(!ref)continue;if(!reqRefs.has(k))reqRefs.set(k,[]);reqRefs.get(k).push({...ref,count:Number(r.count)||0})}
-  const refsOf=(mark,page)=>{const r=reqRefs.get(normMark(mark))||[];if(r.length)return r.slice(0,3);const p=page>0?refOf(page):null;return p?[p]:[]};
+  // Where else a mark is written: its label on a montage scheme, a section, a table of the sheet — so that a mark «есть
+  // на листе» always names that sheet, not «листа КМД нет» (the engineer, 05.12.2026, Рст, Ро, П35-1: «а почему тогда
+  // чертежа нет откуда эта марка?», «в многих так»).
+  const labelPages=new Map();
+  for(const p of data.pages||[]){if(!p.documentId)continue;const seen=new Set();
+   for(const m of JSON.stringify({s:p.schemes,c:p.sections,t:p.sheet,ms:p.ms,lv:p.levelMarks,x:p.context}).matchAll(/"(?:text|mark|label|title)":"([^"]{1,24})"/gu)){
+    for(const w of m[1].split(/[\s|,;]+/u)){const k=normMark(w);if(!k||seen.has(k))continue;seen.add(k);if(!labelPages.has(k))labelPages.set(k,[]);labelPages.get(k).push(p.page)}}}
+  const refsOf=(mark,page)=>{const r=reqRefs.get(normMark(mark))||[];if(r.length)return r.slice(0,3);const p=page>0?refOf(page):null;if(p)return[p];
+   return(labelPages.get(normMark(mark))||[]).slice(0,3).map(i=>refOf(i)).filter(Boolean)};
   const qtyDiffs=[...placedBy].map(([id,n])=>{const m=marks.find(x=>x.id===id),q=Number(m?.qty);if(!(m&&q>0&&q!==n))return null;
    const refs=refsOf(m.mark||m.title),onSheet=refs.reduce((a,r)=>a+(r.count||0),0);
    return{mark:markLabel(m),register:q,placed:n,...(onSheet?{sheet:onSheet}:{}),...(refs.length?{refs}:{}),work:workTitle(String(m.work_type_id||""))}}).filter(Boolean);
@@ -1230,7 +1296,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   // makes one from the drawings. They go under a work type of their own ("из PDF"), so that a register the engineer
   // loaded is never mixed with them; quantity is the larger of "Требуется" and the number placed, mass from the sheets.
   // Everything below is written in one transaction (src/ai-db-batch.js): all of it or nothing.
-  const createdMarks=[],createdNames=[],enabled=[],movedMarks=[];let createdWork=null,previousGrid=null,created=0,same=0,outOfScope=0,kmdMerged=0,kmdPlaced=0,kmdCleared=0,kmdByKm=0;const kmdByKmMarks=new Set();const updated=[],removed=[],kept=[],keptEdited=[],missingNow=[],stillMissing=[],carried=[],kmdNoSection=[];
+  const createdMarks=[],createdNames=[],enabled=[],movedMarks=[];let createdWork=null,previousGrid=null,created=0,same=0,outOfScope=0,kmdMerged=0,kmdPlaced=0,kmdCleared=0,kmdByKm=0,kmdGuessDropped=0;const kmdByKmMarks=new Set();const updated=[],removed=[],kept=[],keptEdited=[],missingNow=[],stillMissing=[],carried=[],kmdNoSection=[];
   writes(database=>{
   const missing=payloads.filter(p=>!p.data.mark_id);
   if(missing.length){
@@ -1288,6 +1354,54 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   // The same mark and kind, nearest first: that is the same element drawn again (sameElementKey: with or without a dash
   // in the mark, a ladder upright or leaning).
   // Looked up by mark and kind: 4000 new against 4000 placed before, each with each, held the program for 16 s.
+  // КМ и КМД — два отдельных слоя схемы (решение инженера 05.12.2026: «разделим и сделаем отдельно КМ и КМД», «всю схему
+  // саму», «отключаю АР и КМ, показывается только КМД»). Что прежние расстановки положили из КМД на элементы КМ (лист КМД,
+  // марка и строка КМД, ярусы колонны), возвращается: элемент КМ — своя марка КМ, строка КМ, вся колонна; ярус — элемент
+  // КМД (`kmd_of`). Дальше лист КМД, найденный на элементе КМ, — свой элемент КМД той же геометрии (`kmdCopy`), КМ не меняется.
+  const kmdSheetOf=v=>/КМД/u.test(String((Array.isArray(v)?v[0]?.sheet:v?.sheet)||""));
+  let kmdApartBack=0;
+  {const kmW=wid=>!/КМД/u.test(workTitle(String(wid))+" "+String(works.get(String(wid))?.data?.project_code||""));
+   const kmRowOf=(mark,wid)=>{const rows=(byName.get(normMark(mark))||[]).filter(m=>m.work_type_id&&works.has(String(m.work_type_id))&&kmW(m.work_type_id));return rows.find(m=>String(m.work_type_id)===String(wid||""))||rows[0]||null};
+   const splitsOf=new Map();imported.forEach(r=>{const k=String(r.data?.split_of||"");if(k){if(!splitsOf.has(k))splitsOf.set(k,[]);splitsOf.get(k).push(r.data)}});
+   const zz=d=>[Number(d.z0_mm),Number(d.end_z_mm??d.z1_mm)].filter(Number.isFinite);
+   // Прежние записи без km_mark (марка КМ заменена маркой КМД): марка КМ — самая частая марка КМ у элементов того же листа
+   // КМ и сечения (П1-1 на «КМ1 л.8, л.25» с 30К1 → К1).
+   const guess=new Map();imported.forEach(r=>{const b=r.data||{};if((b.source_section||"КМ")!=="КМ"||b.kmd_mark||b.kmd_file||b.split_of||b.km_mark||(b.work_type_id&&!kmW(b.work_type_id)))return;
+    const k=String(b.source_sheet||"")+"|"+String(b.profile_name||"");const m=guess.get(k)||new Map();m.set(b.mark,(m.get(b.mark)||0)+1);guess.set(k,m)});
+   const guessOf=b=>{const m=guess.get(String(b.source_sheet||"")+"|"+String(b.profile_name||""));return m?[...m].sort((x,y)=>y[1]-x[1])[0][0]:""};
+   imported.forEach((r,j)=>{const b=r.data||{};let next=null;
+    if(b.split_of){next={...b,source_section:"КМД",kmd_of:String(b.split_of),kmd_copy:true};delete next.split_of}
+    else if((b.source_section||"КМ")==="КМ"&&(b.kmd_mark||b.kmd_file||b.kmd_by_km||b.km_mark||b.km_work_type_id||KMD_DETAILS.some(k=>b[k]&&kmdSheetOf(b[k])))){
+     next={...b,mark:b.km_mark||(normMark(b.kmd_mark||"")===normMark(b.mark)&&guessOf(b))||b.mark};const row=kmRowOf(next.mark,b.km_work_type_id);
+     if(row){next.mark_id=String(row.id);next.work_type_id=String(row.work_type_id||"");if(row.name)next.mark_name=row.name}else if(b.km_work_type_id)next.work_type_id=b.km_work_type_id;
+     for(const k of ["kmd_mark","kmd_file","kmd_sheet","kmd_doc","kmd_by_km","kmd_note","km_mark","km_work_type_id","tier_mm"])delete next[k];
+     for(const k of KMD_DETAILS)if(next[k]&&kmdSheetOf(next[k]))delete next[k];
+     const rs=(b.instance_reasons||[]).filter(t=>!/^по КМ, ждёт монтажную схему/u.test(t));if(rs.length)next.instance_reasons=rs;else delete next.instance_reasons;
+     const sp=splitsOf.get(String(r.id));if(sp){const all=[...zz(b),...sp.flatMap(zz)];if(all.length){const lo=Math.min(...all),hi=Math.max(...all);next.z0_mm=lo;if(next.z1_mm!==undefined)next.z1_mm=hi;if(next.end_z_mm!==undefined)next.end_z_mm=hi}}}
+    if(!next||sameElement(b,next))return;
+    if(database.updateEntity(oid,"scheme",r.id,{record_type:r.record_type||"scheme_column",title:r.title,data:next})){updated.push({id:r.id,record_type:r.record_type,title:r.title,data:b});imported[j]={...r,data:next};kmdApartBack++}});
+  }
+  // A member of the КМД made by the place of a member of the КМ (kmd_of): found again by that member and its mark КМД.
+  const copyKey=(kmId,m)=>String(kmId)+"|"+normMark(m),copyBy=new Map(),copiesNow=new Set();
+  for(const r of imported)if(r.data?.kmd_of)copyBy.set(copyKey(r.data.kmd_of,r.data.kmd_mark||r.data.mark),r);
+  const kmdCopy=(kmRec,k)=>{
+   const src=(database.getEntity(oid,"scheme",kmRec.id)||kmRec).data||{},row=kmdRowOf(k.mark),key=copyKey(kmRec.id,k.mark);copiesNow.add(key);
+   const d={...src,mark:row?(row.mark||row.title||k.mark):k.mark,kmd_mark:k.mark,kmd_copy:true,kmd_of:String(kmRec.id),km_mark:src.mark,source_section:"КМД",
+    kmd_file:k.file||undefined,kmd_sheet:k.sheet||undefined,kmd_doc:k.doc||undefined,mark_id:row?String(row.id):(k.mark_id||""),work_type_id:row?String(row.work_type_id||""):(k.work||""),mark_name:row?.name||k.mark_name||src.mark_name,
+    status:"planned",mounted:undefined,engineer_edited:undefined,engineer_confirmed:undefined,missing_in_analysis:undefined,pdf_new:undefined,split_of:undefined,km_work_type_id:undefined,kmd_by_km:k.byKm?true:undefined,kmd_note:k.byKm?"по КМ, ждёт монтажную схему":undefined,import_batch:batch};
+   for(const x of KMD_DETAILS){if(k.details&&k.details[x])d[x]=k.details[x]}
+   if(k.z0!==undefined){d.z0_mm=k.z0;if(d.z1_mm!==undefined)d.z1_mm=k.z1;if(d.end_z_mm!==undefined)d.end_z_mm=k.z1}
+   const rs=(src.instance_reasons||[]).filter(t=>!/^по КМ, ждёт монтажную схему|^нет в новом анализе/u.test(t));if(k.byKm)rs.push("по КМ, ждёт монтажную схему: КМД "+k.mark+(k.file?", "+String(k.file).replace(/\.pdf$/iu,""):""));if(rs.length)d.instance_reasons=rs;else delete d.instance_reasons;
+   for(const x of Object.keys(d))if(d[x]===undefined)delete d[x];
+   const old=copyBy.get(key);
+   if(old){const b0=old.data||{};if(edited.get(String(old.id))||b0.engineer_confirmed)return;
+    const n0={...d,status:b0.status||"planned",position:b0.position||old.title,import_batch:b0.import_batch||batch,...(b0.mounted!==undefined?{mounted:b0.mounted}:{})};
+    if(sameElement(b0,n0)){same++;return}
+    if(database.updateEntity(oid,"scheme",old.id,{record_type:old.record_type||"scheme_column",title:old.title,data:n0})){updated.push({id:old.id,record_type:old.record_type,title:old.title,data:b0});kmdMerged++}return}
+   const position="PDF-"+batch.slice(4)+"-"+String(created+1).padStart(4,"0");
+   const row2=database.createEntity(oid,"scheme",{record_type:kmRec.record_type||"scheme_column",title:position,data:{...d,position}});
+   if(row2){created++;kmdMerged++;copyBy.set(key,row2)}};
+  const detailsOf=pd=>{const o={};for(const x of KMD_DETAILS)if(pd[x])o[x]=pd[x];return o};
   const {matchOf,taken}=matchPlaced(payloads,imported,edited);
   const kmdOf=kmdOverKm(payloads,imported,matchOf,taken);
   const alongOf=kmdAlongKm(payloads,imported,kmdOf);
@@ -1307,6 +1421,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   // КМД»); a record of such a piece placed by an earlier reading goes (it stood through the КМ).
   const alongBy=new Map();for(const [i,j] of alongOf){if(!alongBy.has(j))alongBy.set(j,[]);alongBy.get(j).push(i)}
   for(const [j,list] of alongBy){const old=imported[j],before=old.data||{};
+   {const ps=list.map(i=>payloads[i].data),pd=ps[0];kmdCopy(old,{mark:pd.mark,file:pd.source_file,sheet:pd.source_sheet,doc:pd.source_import_doc,details:Object.assign({},...ps.map(detailsOf).reverse()),mark_id:pd.mark_id,work:pd.work_type_id,mark_name:pd.mark_name});continue}
    if(edited.get(String(old.id))||before.engineer_confirmed)continue;
    const ps=list.map(i=>payloads[i].data),one=list.length===1?ps[0]:null;
    const next={...before,kmd_doc:ps[0].source_import_doc||before.kmd_doc,kmd_file:ps[0].source_file||before.kmd_file,kmd_sheet:ps[0].source_sheet||before.kmd_sheet,kmd_mark:[...new Set(ps.map(d=>d.mark))].join(", "),missing_in_analysis:undefined};
@@ -1319,31 +1434,29 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    if(database.deleteEntity(oid,"scheme",r.id))removed.push({id:r.id,record_type:r.record_type,title:r.title,data:d})}
   // The marks of the КМД with no mounting scheme yet (kmdByKmSpec): onto the elements of the КМ of the same section and
   // length, marked «по КМ, ждёт монтажную схему»; an element given so by an earlier reading and not given now is freed.
-  const kmdOnScheme=new Set(payloads.filter(p=>p.data.source_section==="КМД").map(p=>normMark(p.data.mark)));
+  // (a mark the КМД placed only preliminarily — Claude's guess of its place, 055 КМД У80–У83 put at 08 instead of the
+  // rows В, К of the annex 01–03, the engineer 05.12.2026 «у тебя конструкции вообще вбок ушли» — is not taken for on the
+  // scheme: by the КМ it goes, the guess is not placed)
+  const kmdOnScheme=new Set(payloads.filter(p=>p.data.source_section==="КМД"&&!p.data.preliminary).map(p=>normMark(p.data.mark)));
   for(const r of imported){const d=r.data||{};if(d.kmd_mark&&!d.kmd_by_km)for(const m of String(d.kmd_mark).split(/,\s*/u))kmdOnScheme.add(normMark(m))}
   const kmTaken=new Set([...taken,...kmdOf.values(),...alongOf.values()]);
   const byKm=payloads.some(p=>p.data.source_section==="КМД")?kmdByKmSpec(data,imported,{skipMarks:kmdOnScheme,skipIds:kmTaken}):[];
   const byKmJ=new Map(byKm.map(x=>[x.j,x]));
-  imported.forEach((old,j)=>{const before=old.data||{},x=byKmJ.get(j);if(!x&&!before.kmd_by_km)return;
-   if(edited.get(String(old.id))||before.engineer_confirmed)return;
-   const next={...before};
-   if(x){Object.assign(next,{kmd_mark:x.mark,kmd_file:x.file,kmd_sheet:x.sheet,kmd_doc:x.doc,kmd_by_km:true,kmd_note:"по КМ, ждёт монтажную схему",missing_in_analysis:undefined,instance_reasons:[...(before.instance_reasons||[]).filter(t=>!/^по КМ, ждёт монтажную схему/u.test(t)),"по КМ, ждёт монтажную схему: КМД "+x.mark+", "+x.file.replace(/\.pdf$/iu,"")]});
-    const row=kmdRowOf(x.mark);if(row){next.km_mark=before.km_mark||before.mark;next.mark_id=String(row.id);next.work_type_id=String(row.work_type_id||"");next.mark=row.mark||row.title||x.mark;if(row.name)next.mark_name=row.name}
-    kmdByKm++;kmdByKmMarks.add(x.mark)}
-   else{for(const k of ["kmd_mark","kmd_file","kmd_sheet","kmd_doc","kmd_by_km","kmd_note"])delete next[k];const rs=(before.instance_reasons||[]).filter(t=>!/^по КМ, ждёт монтажную схему/u.test(t));if(rs.length)next.instance_reasons=rs;else delete next.instance_reasons;
-    if(before.km_mark){next.mark=before.km_mark;delete next.km_mark;const row=(byName.get(normMark(before.km_mark))||[]).find(m=>String(m.work_type_id||"")===String(before.km_work_type_id||m.work_type_id||""));if(row){next.mark_id=String(row.id);next.work_type_id=String(row.work_type_id||"")}}
-    if(before.km_work_type_id)next.work_type_id=before.km_work_type_id;delete next.km_work_type_id}
-   if(x&&!before.km_work_type_id&&!before.kmd_by_km)next.km_work_type_id=before.work_type_id;
-   for(const k of Object.keys(next))if(next[k]===undefined)delete next[k];
-   if(sameElement(before,next)){if(x)same++;return}
-   if(database.updateEntity(oid,"scheme",old.id,{record_type:old.record_type||"scheme_column",title:old.title,data:next}))updated.push({id:old.id,record_type:old.record_type,title:old.title,data:before})});
+  // (by the КМ: a member of the КМД of its own at the place of that member of the КМ — the КМ stays as it is)
+  for(const x of byKm){kmdCopy(imported[x.j],{mark:x.mark,file:x.file,sheet:x.sheet,doc:x.doc,byKm:true});kmdByKm++;kmdByKmMarks.add(x.mark)}
   const bare=m=>normMark(m).replace(/[\s\-‐‑–—]/gu,""),kmMarks=new Set(imported.filter(r=>(r.data?.source_section||"КМ")==="КМ").map(r=>bare(r.data?.mark)));
+  const byKmN=new Set(byKm.map(x=>normMark(x.mark)));
+  // (the guess placed by an earlier reading of a mark now by the КМ: taken off — not kept as «нет в новом анализе»)
+  const guessGone=r=>{const d=r?.data||{};return d.source_section==="КМД"&&d.preliminary===true&&!d.kmd_by_km&&!edited.get(String(r.id))&&!d.engineer_confirmed&&!mounted(r)&&(byKmN.has(normMark(d.mark))||byKmN.has(normMark(d.km_mark||"")))};
   payloads.forEach((p,i)=>{
    if(alongOf.has(i))return;
+   if(p.data.preliminary&&p.data.source_section==="КМД"&&(byKmN.has(normMark(p.data.mark))||byKmN.has(normMark(p.data.km_mark||"")))){kmdGuessDropped++;
+    if(matchOf.has(i)){const r=imported[matchOf.get(i)];if(guessGone(r)&&database.deleteEntity(oid,"scheme",r.id))removed.push({id:r.id,record_type:r.record_type,title:r.title,data:r.data})}return}
    if(kmdOf.has(i)){
     // КМД first, КМ beside it: the element of the КМ at this place takes the sheet of the КМД and its details (holes,
     // plates, cuts, bevels); its place and section stay as the КМ (and the engineer) set them.
     const old=imported[kmdOf.get(i)],before=old.data||{};
+    kmdCopy(old,{mark:p.data.mark,file:p.data.source_file,sheet:p.data.source_sheet,doc:p.data.source_import_doc,details:detailsOf(p.data),mark_id:p.data.mark_id,work:p.data.work_type_id,mark_name:p.data.mark_name});return;
     if(edited.get(String(old.id))||before.engineer_confirmed)return;
     const next={...before,kmd_doc:p.data.source_import_doc||undefined,kmd_file:p.data.source_file||undefined,kmd_sheet:p.data.source_sheet||undefined,missing_in_analysis:undefined};
     for(const k of KMD_DETAILS)if(p.data[k])next[k]=p.data[k];
@@ -1368,6 +1481,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
     if(v.every(Number.isFinite)&&Math.hypot(v[2]-v[0],v[3]-v[1])>=1000){kmdNoSection.push(p.data.mark);return}}
    if(matchOf.has(i)){
     const old=imported[matchOf.get(i)],before=old.data||{},change=edited.get(String(old.id));
+    if((before.source_section||"КМ")==="КМ"&&p.data.source_section==="КМД"){kmdCopy(old,{mark:p.data.mark,file:p.data.source_file,sheet:p.data.source_sheet,doc:p.data.source_import_doc,details:detailsOf(p.data),mark_id:p.data.mark_id,work:p.data.work_type_id,mark_name:p.data.mark_name});return}
     // Changed by the engineer, or confirmed by him as it stands (a button of the card, 31.10.2026): his element stays as
     // it is, the new reading beside it (shown in its card).
     if(change||before.engineer_confirmed){
@@ -1389,6 +1503,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
     // and as the КМ sets it, it takes the sheet of the КМД (as kmdOf above) — not moved onto the bar and its section not
     // wiped (ИР-71535, 04.12.2026).
     if((before.source_section||"КМ")==="КМ"&&p.data.source_section==="КМД"){
+     kmdCopy(old,{mark:p.data.mark,file:p.data.source_file,sheet:p.data.source_sheet,doc:p.data.source_import_doc,details:detailsOf(p.data),mark_id:p.data.mark_id,work:p.data.work_type_id,mark_name:p.data.mark_name});return;
      const next={...before,kmd_doc:p.data.source_import_doc||before.kmd_doc,kmd_file:p.data.source_file||before.kmd_file,kmd_sheet:p.data.source_sheet||before.kmd_sheet,kmd_mark:p.data.mark,missing_in_analysis:undefined};
      for(const k of KMD_DETAILS)if(p.data[k])next[k]=p.data[k];
      for(const k of Object.keys(next))if(next[k]===undefined)delete next[k];
@@ -1411,13 +1526,14 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   });
   // Not in the new reading: kept and marked (mounted or not), to be removed by hand if it is really gone.
   imported.forEach((r,j)=>{
-   if(taken.has(j))return;
+   if(taken.has(j)||r.data?.kmd_of)return;
    if(!inScope(r)){outOfScope++;return}
    if(mounted(r))kept.push(r.data?.mark||r.title);
    const before=r.data||{},change=edited.get(String(r.id));
    // Changed or confirmed by the engineer: his element, left as it is.
    if(change){carried.push({id:String(r.id),origin:change.before});return}
    if(before.engineer_confirmed)return;
+   if(guessGone(r)){if(database.deleteEntity(oid,"scheme",r.id))removed.push({id:r.id,record_type:r.record_type,title:r.title,data:before});return}
    if(before.missing_in_analysis){stillMissing.push(before.mark||r.title);
     if(before.engineer_edited){const next={...before};delete next.engineer_edited;database.updateEntity(oid,"scheme",r.id,{record_type:r.record_type||"scheme_column",title:r.title,data:next})}
     return}
@@ -1442,6 +1558,12 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    // the row of the КМД mark the member now carries (П1-1, У102-1): counted there (the engineer, 02.12.2026)
    const relink=(next,km,before)=>{const row=kmdRowOf(km);if(!row)return;next.km_mark=before.km_mark||before.mark;next.mark_id=String(row.id);next.work_type_id=String(row.work_type_id||"");next.mark=row.mark||row.title||km;if(row.name)next.mark_name=row.name};
    const given=new Map(els.filter(o=>o.kmd_mark).map(o=>[String(o._r.id),o])),merged=new Set([...kmdOf.values(),...alongOf.values()].map(j=>String(imported[j]?.id)));
+   // (КМ и КМД раздельно: лист яруса — элемент КМД по месту элемента КМ, ярусы выше — тоже; КМ не трогается)
+   for(const [rid,g] of given){const r=km.find(o=>String(o.id)===rid);if(!r)continue;const det={};for(const x of KK)if(g[x])det[x]=g[x];
+    kmdCopy(r,{mark:g.kmd_mark,doc:(g[KK.find(x=>g[x])]?.sheet)||undefined,details:det,...(g.tier_mm?{z0:g.tier_mm[0],z1:g.tier_mm[1]}:{})});kmdPlaced++}
+   for(const sp of byPlace?.splits||[]){const r=sp.of._r,k=sp.kmd,det={};for(const x of KK)if(k[x])det[x]=k[x];
+    kmdCopy(r,{mark:k.mark,doc:(k[KK.find(x=>k[x])]?.sheet)||undefined,details:det,z0:sp.z0_mm,z1:sp.z1_mm});kmdPlaced++}
+   const OLD_MERGE=false;if(OLD_MERGE){
    for(const r of km){const before=r.data||{},g=given.get(String(r.id));
     if(edited.get(String(r.id))||before.engineer_confirmed)continue;
     const next={...before};let touchedKmd=false;
@@ -1467,12 +1589,20 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
      if(!sameElement(b0,n0)&&database.updateEntity(oid,"scheme",old.id,{record_type:old.record_type||"scheme_column",title:old.title,data:n0})){updated.push({id:old.id,record_type:old.record_type,title:old.title,data:b0});kmdPlaced++}continue}
     const position="PDF-"+batch.slice(4)+"-"+String(created+1).padStart(4,"0");
     if(database.createEntity(oid,"scheme",{record_type:r.record_type||"scheme_column",title:position,data:{...data2,position}})){created++;kmdPlaced++}}
+   }
   }
+  // the members of the КМД made by the place of the КМ by an earlier reading of these drawings and not given now go (not
+  // mounted, not changed or confirmed by the engineer)
+  for(const r of imported){const d=r.data||{};if(!d.kmd_of||copiesNow.has(copyKey(d.kmd_of,d.kmd_mark||d.mark))||!inScope(r))continue;
+   if(mounted(r)||edited.get(String(r.id))||d.engineer_confirmed)continue;
+   if(database.deleteEntity(oid,"scheme",r.id))removed.push({id:r.id,record_type:r.record_type,title:r.title,data:d})}
   });
   // Elements by work type: what each work type's scheme now shows.
   const perWork=new Map();for(const p of payloads){const k=String(p.data.work_type_id||"");perWork.set(k,(perWork.get(k)||0)+1)}
   const workName=wid=>{const w=works.get(wid)||(String(createdWork)===wid?{title:AUTO_WORK}:null);return String(w?.data?.work_type||w?.title||"без вида работ")};
-  const byWork=[...perWork].map(([wid,count])=>({id:wid,name:wid?workName(wid):"без вида работ",count})).sort((a,b)=>b.count-a.count);
+  const codeOf=wid=>[works.get(wid)?.data?.project_code,works.get(wid)?.data?.project_code_2].map(v=>String(v||"").trim()).filter(Boolean).join(" / ");
+  // (the codes beside the name — two «Монтаж металлоконструкций» told apart: the engineer, 05.12.2026, «где шифры?»)
+  const byWork=[...perWork].map(([wid,count])=>({id:wid,name:wid?workName(wid):"без вида работ",code:wid?codeOf(wid):"",count})).sort((a,b)=>b.count-a.count);
   const preliminary=payloads.filter(p=>p.data.preliminary).length,statuses={};for(const p of payloads)statuses[p.data.instance_status]=(statuses[p.data.instance_status]||0)+1;
   // His whole register against the scheme now (the engineer, 04.12.2026: «Сколько всего марок расставлено? В ведомости
   // 1000+ марок»): each row — how many pieces stand on the scheme and, for those that do not, why: no sheet of the КМД
@@ -1487,8 +1617,8 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    else if(kmd&&!sheet&&!on)why="листа КМД с этой маркой нет в разобранных чертежах (не выпущен или не загружен)";
    else if(!on)why=touched.has(w)?"на разобранных чертежах не найдено":"вид работ не в этом анализе";
    else why=byKmNow?"стоит по КМ — ждёт монтажную схему; на схеме меньше, чем в ведомости":"на схеме меньше, чем в ведомости";
-   return{mark:m.mark||m.title||"",work:wt+(code?" · "+code:""),qty,on,why}}).filter(x=>x.mark).slice(0,3000);
-  const result={batch,created,same,total:payloads.length,updated:updated.length-keptEdited.length-missingNow.length,removed:removed.length,keptMounted:kept.length,keptEdited:keptEdited.length,missing:missingNow.length+stillMissing.length,outOfScope,kmdMerged,kmdPlaced,kmdCleared,kmdByKm,kmdByKmMarks:[...kmdByKmMarks],overQty,kmdNoSection:kmdNoSection.length,kmdNoSectionMarks:[...new Set(kmdNoSection)].slice(0,60),
+   return{mark:m.mark||m.title||"",work:wt+(codeOf(w)?" · "+codeOf(w):""),qty,on,why,hid:[true,"true"].includes(works.get(w)?.data?.hidden)}}).filter(x=>x.mark).slice(0,3000);
+  const result={batch,created,same,total:payloads.length,updated:updated.length-keptEdited.length-missingNow.length,removed:removed.length,keptMounted:kept.length,keptEdited:keptEdited.length,missing:missingNow.length+stillMissing.length,outOfScope,kmdMerged,kmdPlaced,kmdCleared,kmdByKm,kmdByKmMarks:[...kmdByKmMarks],kmdGuessDropped,overQty,kmdNoSection:kmdNoSection.length,kmdNoSectionMarks:[...new Set(kmdNoSection)].slice(0,60),
    preliminary,statuses,gridDiffs:gridDiffs.slice(0,40),linked,qtyDiffs:qtyDiffs.slice(0,200),marksCreated:createdMarks.length,marksCreatedList:createdNames.slice(0,60),marksMoved:movedMarks.length,notInRegister:notInRegister.length,notInRegisterMarks:[...new Set(notInRegister)].slice(0,100),notInRegisterList:[...new Map(skipped.filter(x=>x.register).map(x=>[normMark(x.mark),x])).values()].slice(0,300).map(x=>({mark:x.mark,...(refsOf(x.mark,x.page).length?{refs:refsOf(x.mark,x.page)}:{})})),removedByYou:removedByHim.length,removedByYouMarks:[...new Set(removedByHim)].slice(0,100),registerMissing:registerMissing.slice(0,200),registerAll,workCreated:Boolean(createdWork),byWork,skippedCount:skipped.length,skipped:skipped.slice(0,300).map(x=>{const r=x.page>0?refOf(x.page):null;return r?{...x,ref:r}:x}),gridMode,at:new Date().toISOString()};
   // What was placed, element by element: the engineer's later changes become corrections (src/ai-training.js).
   try{training?.recordPlacement?.(oid,{batch,draftId,source:data.source,carried})}catch(error){console.error("IR Project: training",error)}
@@ -1797,6 +1927,6 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   }
   return null
  }
- return{latest,documentSheets,analyze,control,process,skipAI,preview,place,undo,clearScheme,restoreScheme,schemeSnapshot,elementCard,placedInfo,nodeView,assertUnlocked,schemeLocked:id=>Boolean(schemeLock(object(id)))};
+ return{latest,documentSheets,analyze,control,process,sheetComments,sheetCommentSave,skipAI,preview,place,undo,clearScheme,restoreScheme,schemeSnapshot,elementCard,placedInfo,nodeView,assertUnlocked,schemeLocked:id=>Boolean(schemeLock(object(id)))};
 }
 module.exports={sameElement,markParts,createMontage,SCHEMA,SYSTEM,mergeParts,mergeMarks,sameElementKey,matchPlaced,kmdOverKm,kmdAlongKm,kmdOnKmLine,kmdByKmSpec,capPreliminary,sameKindOfSection};
