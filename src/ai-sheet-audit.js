@@ -216,6 +216,9 @@ function auditSheet(geometry,page){
   // (a colour «RAL5012» and a position of a table «Поз.23» are no marks of elements: on the АР of ИР-71535 they were 77 of
   // 82 «misses» — the colours of the panels the АР reader takes from its own tables)
   if(/^(?:RAL|РАЛ)\d{4}$/iu.test(mk)||/^Поз\.?\d/u.test(mk))continue;
+  // (words of the stamp and tables run into a figure — «Вес 0,…» read «Вес0», «Ч66» — no marks of elements: the engineer
+  //  07.12.2026, «Не распознано» of the sheets viewer)
+  if(/^(?:Вес|Кол|Изм|Лист|Ч)\s?\d/u.test(mk))continue;
   // (steel «C345» in Latin, concrete «F150», «W6», primer «ГФ021» — no marks of elements)
   if(/^[CС]\d{3}(?:-\d)?$/u.test(mk)||/^[FW]\d{1,3}$/u.test(mk)||/^ГФ\d{3}$/u.test(mk))continue;
   // (a mark with a hyphen of КМ «Рс-1», «Сг-10», «Св-3», «Ф-1» written «Рс -1» — paired with its element like any mark)
