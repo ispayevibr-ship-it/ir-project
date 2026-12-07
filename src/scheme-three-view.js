@@ -22428,7 +22428,7 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
   function metalOf(det){
    var out={},seen=new Set();
    var skip=function(m){return!m||!m.isMesh||seen.has(m)||m.userData.hole||m.userData.anchor||m.userData.footing||m.userData.wood||m.userData.weld||m.userData.seam||m.userData.edges||m.userData.bolt||m.userData.nut||m.material===concreteMat};
-   elems.forEach(function(c){if(!c||c.id===undefined||c.id===null)return;var ft=c.ft||"";if(ft!==""&&ft!=="deck")return;
+   elems.forEach(function(c){if(!c||c.id===undefined||c.id===null||secHidden(c.id))return;var ft=c.ft||"";if(ft!==""&&ft!=="deck")return;
     var id=String(c.id),w=String(c.work||""),list=meshesById.get(id)||[],to=out[w]||(out[w]={}),add=function(k,kg){if(kg>0){to[k]=(to[k]||0)+kg;if(det)det.push([w,id,String(c.mark||c.name||""),k,kg])}};
     var pn=String(c.profile_name||c.profileName||"");
     if(ft==="deck"){list.forEach(function(m){if(!skip(m))seen.add(m)});var dp=memberPoints(c),dl=0;for(var dk=1;dk<dp.length;dk++)dl+=dp[dk].distanceTo(dp[dk-1]);add(pn?metalKey(pn):"настил",dl*deckWidth(c)*deckKgm2(c));return}
@@ -22468,11 +22468,78 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    var by=metalOf(),works=(P.works||[]).map(function(w){return{id:String(w.id),label:String(w.label||w.name||"")}}),known=new Set(works.map(function(w){return w.id}));
    var only=Object.keys(by).filter(function(id){return!known.has(id)}).length===1&&!works.length;
    Object.keys(by).forEach(function(id){if(!known.has(id)){works.push({id:id,label:only&&P.work?String(P.work):id===""?(P.work||"Без вида работ"):"Вид работ "+id});known.add(id)}});
-   return works.map(function(w){var rows=by[w.id]||{},kg=Object.keys(rows).reduce(function(s,k){return s+rows[k]},0),sp=specFor(w.label,new Set([w.id]));
+   // (a tab only for a layer switched on — the engineer, 07.12.2026: «в ведомости кмд показывается ведомость металла км и кмд»,
+   // «в ар показывается ведомость металла км, хотя должно быть ведомость сэндвич панелей и фасонных элементов»; layOfWork)
+   var lay=new Map();allElems.forEach(function(c){if(!c)return;var w=String(c.work||""),k=secOf(c),m=lay.get(w)||(lay.set(w,new Map()),lay.get(w));m.set(k,(m.get(k)||0)+1)});
+   var layOfWork=function(id){var m=lay.get(id),b="",n=-1;if(m)m.forEach(function(v,k){if(v>n){n=v;b=k}});return b};
+   works=works.filter(function(w){var k=layOfWork(w.id);return!(k&&secOff.has(k))});
+   var out=works.map(function(w){var rows=by[w.id]||{},kg=Object.keys(rows).reduce(function(s,k){return s+rows[k]},0),sp=specFor(w.label,new Set([w.id]));
     var tag=workShort(w.label),vol=workVolume(w.label)||(sp[0]&&sp[0].volume)||"",short=tag||vol||String(w.label).split("·")[0].trim()||"Без вида работ",isKmd=/^КМД/.test(tag);
     // (a work type of the КМД — its own layer: its members against the specifications of its sheets КМД, not the КМ)
     if(isKmd){var K=kmdMetal(new Set([w.id]));return{id:w.id,label:w.label,short:short,rows:rows,kg:kg,specs:[],kmd:K,ord:1}}
-    return{id:w.id,label:w.label,short:short,rows:rows,kg:kg,specs:isKmd?[]:sp,ord:/^АР/.test(short)?2:0}}).filter(function(w){return w.kg>0||w.specs.length}).sort(function(a,b){return a.ord-b.ord||a.short.localeCompare(b.short,"ru",{numeric:true})})
+    if(/^АР/.test(short)||layOfWork(w.id)==="АР"){var A=arSheet(new Set([w.id]));return{id:w.id,label:w.label,short:short||"АР",rows:{},kg:0,specs:[],ar:A,ord:3}}
+    return{id:w.id,label:w.label,short:short,rows:rows,kg:kg,specs:isKmd?[]:sp,ord:0}}).filter(function(w){return w.kg>0||w.specs.length||w.ar&&w.ar.n});
+   // (the fasteners of the КМД layer — its own tab: «также в кмд выведи ведомость метизов», 07.12.2026)
+   var kw=out.filter(function(w){return w.kmd}).map(function(w){return w.id});
+   if(kw.length){var B=boltSheet(new Set(kw));if(B.rows.length)out.push({id:"bolts:КМД",label:"Метизы КМД — болты, гайки, шайбы по 3D схемы",short:"Метизы КМД",rows:{},kg:0,specs:[],bolts:B,ord:2})}
+   return out.sort(function(a,b){return a.ord-b.ord||a.short.localeCompare(b.short,"ru",{numeric:true})})
+  }
+  // The АР of the scheme: sandwich panels by mark (pieces, m² whole as ordered and as cut in the scheme), trims by mark and
+  // position (lines, length, pieces of 2 m with the lap of 100 mm), windows, doors, gates by mark — as schemeTotals counts them.
+  function arSheet(only){
+   var P2=new Map(),Tr=new Map(),O=new Map(),box=new T.Box3(),bb=new T.Box3(),seen=new Set(),n=0;
+   var skip=function(m){return!m||!m.isMesh||seen.has(m)||m.userData.hole||m.userData.weld||m.userData.seam||m.userData.edges||m.userData.bolt||m.userData.nut};
+   elems.forEach(function(c){if(!c||c.id==null||secHidden(c.id)||!only.has(String(c.work||"")))return;var ft=c.ft||"",id=String(c.id),list=meshesById.get(id)||[],mk=String(c.mark||"—");
+    if(ft==="panel"&&c.lay&&!c.lay.existing){var t=number(c.lay.thickness_mm)/1000,pv=0,any=false;box.makeEmpty();
+     list.forEach(function(m){if(skip(m))return;seen.add(m);pv+=volumeOf(m);m.updateWorldMatrix(true,false);if(!m.geometry.boundingBox)m.geometry.computeBoundingBox();bb.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld);box.union(bb);any=true});
+     var w=number(c.lay.width_mm)/1000||1,L2=0;if(c.lay.panel==="roof"){var q=memberPoints(c);L2=q.length>1?q[0].distanceTo(q[q.length-1]):0}else if(any)L2=box.max.y-box.min.y;
+     var R=P2.get(mk)||{mark:mk,name:String(c.mark_name||c.title||""),th:number(c.lay.thickness_mm),ral:String(c.lay.ral||""),roof:c.lay.panel==="roof",n:0,whole:0,cut:0};
+     R.n++;R.whole+=w*L2;if(t>0)R.cut+=pv/t;P2.set(mk,R);n++}
+    else if(ft==="trim"&&c.lay){var L=number(c.lay.length_mm)/1000;if(!(L>0)){var p2=memberPoints(c);L=p2.length>1?p2[0].distanceTo(p2[p2.length-1]):0}if(!(L>0))return;
+     var pos=c.lay.shape&&c.lay.shape.pos?"поз. "+c.lay.shape.pos:"",k=mk+"|"+pos+"|"+String(c.mark_name||""),pc=number(c.lay.piece_mm)/1000||2;
+     var Q=Tr.get(k)||{mark:mk,pos:pos,name:String(c.mark_name||c.title||""),ral:String(c.lay.ral||""),lines:0,len:0,pcs:0};Q.lines++;Q.len+=L;Q.pcs+=pc>.2?Math.max(1,Math.ceil((L-.1)/(pc-.1))):1;Tr.set(k,Q);n++}
+    else if(/^(window|door|gate)$/.test(ft)){var Z=O.get(mk)||{mark:mk,name:String(c.mark_name||c.title||""),kind:ft,n:0};Z.n++;O.set(mk,Z);n++}});
+   var nat=function(a,b){return String(a.mark+(a.pos||"")).localeCompare(String(b.mark+(b.pos||"")),"ru",{numeric:true})};
+   var panels=Array.from(P2.values()).sort(function(a,b){return(a.roof-b.roof)||nat(a,b)});
+   return{n:n,panels:panels,trims:Array.from(Tr.values()).sort(nat),open:Array.from(O.values()).sort(nat),
+    whole:panels.reduce(function(a,r){return a+r.whole},0),cut:panels.reduce(function(a,r){return a+r.cut},0)}
+  }
+  function arTable(A){
+   var f=function(v,d){return number(v).toLocaleString("ru-RU",{minimumFractionDigits:d,maximumFractionDigits:d})},e=escapeHtml,h="";
+   if(A.panels.length){var sn=0,sw=0,sc=0;
+    h+='<h3 class="ir-metal-h">Сэндвич-панели</h3><table class="ir-metal-t"><thead><tr><th>Марка</th><th>Наименование</th><th>Толщина, мм</th><th>RAL</th><th>Шт.</th><th>Без обреза, м²</th><th>С обрезом, м²</th></tr></thead><tbody>';
+    [false,true].forEach(function(roof){var L=A.panels.filter(function(r){return r.roof===roof});if(!L.length)return;h+='<tr class="g"><td colspan="7">'+(roof?"Кровельные":"Стеновые")+'</td></tr>';
+     L.forEach(function(r){sn+=r.n;sw+=r.whole;sc+=r.cut;h+='<tr><td>'+e(r.mark)+'</td><td>'+e(r.name)+'</td><td>'+(r.th||"")+'</td><td>'+e(r.ral)+'</td><td>'+r.n+'</td><td>'+f(r.whole,2)+'</td><td>'+f(r.cut,2)+'</td></tr>'})});
+    h+='</tbody><tfoot><tr><td colspan="4">Всего сэндвич-панелей</td><td>'+sn+'</td><td>'+f(sw,2)+'</td><td>'+f(sc,2)+'</td></tr></tfoot></table>'}
+   if(A.trims.length){var tl=0,tn=0,tp=0;
+    h+='<h3 class="ir-metal-h">Фасонные элементы</h3><table class="ir-metal-t"><thead><tr><th>Марка</th><th>Наименование</th><th>Позиция</th><th>RAL</th><th>Линий</th><th>Длина, м</th><th>Шт. по 2 м</th></tr></thead><tbody>';
+    A.trims.forEach(function(r){tl+=r.len;tn+=r.lines;tp+=r.pcs;h+='<tr><td>'+e(r.mark)+'</td><td>'+e(r.name)+'</td><td>'+e(r.pos)+'</td><td>'+e(r.ral)+'</td><td>'+r.lines+'</td><td>'+f(r.len,2)+'</td><td>'+r.pcs+'</td></tr>'});
+    h+='</tbody><tfoot><tr><td colspan="4">Всего фасонных элементов</td><td>'+tn+'</td><td>'+f(tl,2)+'</td><td>'+tp+'</td></tr></tfoot></table>'}
+   if(A.open.length){h+='<h3 class="ir-metal-h">Окна, двери, ворота</h3><table class="ir-metal-t"><thead><tr><th>Марка</th><th>Наименование</th><th>Шт.</th></tr></thead><tbody>';
+    A.open.forEach(function(r){h+='<tr><td>'+e(r.mark)+'</td><td>'+e(r.name)+'</td><td>'+r.n+'</td></tr>'});h+='</tbody></table>'}
+   try{root.setAttribute("data-metal-ar",A.panels.length+"/"+A.trims.length+"/"+A.open.length)}catch(x){}
+   return{html:h||'<p class="ir-joints-empty">В схеме нет АР.</p>'}
+  }
+  // The fasteners of the given work types by the bolts of the 3D (boltItems of each member): bolt by diameter, length,
+  // class and standard; nuts and washers by diameter.
+  function boltSheet(only){
+   var g=new Map(),nu=new Map(),ws=new Map();
+   elems.forEach(function(c){if(!c||c.id==null||secHidden(c.id)||!only.has(String(c.work||"")))return;var id=String(c.id),mk=String(c.mark||"");
+    boltItems(id).forEach(function(q){var k=q.d+"|"+q.len+"|"+q.cls+"|"+q.high,R=g.get(k)||{d:q.d,len:q.len,cls:q.cls,high:q.high,n:0,marks:new Set()};R.n+=q.n;R.marks.add(mk);g.set(k,R);
+     var nk=q.d+"|"+q.high;nu.set(nk,(nu.get(nk)||0)+q.nuts);ws.set(nk,(ws.get(nk)||0)+q.washers)})});
+   var rows=Array.from(g.values()).sort(function(a,b){return a.d-b.d||a.len-b.len});
+   return{rows:rows,nuts:nu,washers:ws}
+  }
+  function boltTable(B){
+   var e=escapeHtml,f=function(v){return number(v).toLocaleString("ru-RU")},n=0;
+   var h='<table class="ir-metal-t"><thead><tr><th>Метиз</th><th>Марки</th><th>Шт.</th></tr></thead><tbody><tr class="g"><td colspan="3">Болты</td></tr>';
+   B.rows.forEach(function(r){n+=r.n;h+='<tr><td>Болт М'+r.d+'×'+r.len+(r.cls?' кл. '+e(r.cls):'')+' ('+(r.high?'ГОСТ Р 52644-2006':'ГОСТ 7798-70')+')</td><td>'+e(Array.from(r.marks).sort(function(a,b){return a.localeCompare(b,"ru",{numeric:true})}).join(", "))+'</td><td>'+f(r.n)+'</td></tr>'});
+   var gh=function(map,name,std){var L=Array.from(map.entries()).filter(function(x){return x[1]>0}).sort(function(a,b){return parseFloat(a[0])-parseFloat(b[0])});if(!L.length)return;
+    h+='<tr class="g"><td colspan="3">'+name+'</td></tr>';L.forEach(function(x){var d=x[0].split("|")[0],hi=x[0].split("|")[1]==="true";h+='<tr><td>'+(name==="Гайки"?"Гайка М":"Шайба ")+d+' ('+(hi?std[1]:std[0])+')</td><td></td><td>'+f(x[1])+'</td></tr>'})};
+   gh(B.nuts,"Гайки",["ГОСТ 5915-70","ГОСТ Р 52645-2006"]);gh(B.washers,"Шайбы",["ГОСТ 11371-78","ГОСТ Р 52646-2006"]);
+   h+='</tbody><tfoot><tr><td colspan="2">Всего болтов</td><td>'+f(n)+'</td></tr></tfoot></table>';
+   try{root.setAttribute("data-metal-bolts",B.rows.length+"/"+n)}catch(x){}
+   return{html:h,n:n}
   }
   // The short name of a work type on its tab — by its codes (the engineer, 05.12.2026: «КМ-1, КМ-2, КМ-3, КМД 055, КМД 054,
   // КМД 053, АР»; two tabs «КМ1» — the КМД 053 has the КМ1 as its second code — could not be told apart): a code of the КМД
@@ -22502,18 +22569,31 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
     // (no specification of the sheet in the data: the mass of one piece of its mark by the register КМД)
     else if(number(c.mass_kmd)>0){R.km+=number(c.mass_kmd)/1000;R.kmN++}});
    var rows=Array.from(by.values()).sort(function(a,b){return a.sheet.localeCompare(b.sheet,"ru",{numeric:true})});
-   return{rows:rows,node:Array.from(node.values()),kg:rows.reduce(function(a,r){return a+r.sc*1000},0)}
+   // (by mark, as a register: the engineer, 07.12.2026 «ведомость по кмд кривая» — by sheet the marks stood twice, a sheet of
+   // several marks gave its whole specification to each member, 412 t «по листам» at 223 t of the scheme. The mass of one
+   // piece: the register КМД (mass_kmd), else the specification of its sheet when that sheet is of this mark alone.)
+   var sheetMarks=new Map();elems.forEach(function(c){if(!c||c.ft||only&&!only.has(String(c.work||"")))return;var sh=file(c.parts);if(!sh)return;var m=sheetMarks.get(sh)||(sheetMarks.set(sh,new Set()),sheetMarks.get(sh));m.add(String(c.mark||""))});
+   var M=new Map(),all=0;
+   elems.forEach(function(c){if(!c||c.ft||c.id==null||secHidden(c.id)||only&&!only.has(String(c.work||"")))return;var id=String(c.id),mk=String(c.mark||"—");
+    var R=M.get(mk)||{mark:mk,name:String(c.mark_name||c.title||""),prof:String(c.profile_name||c.profile||""),sheet:"",n:0,sc:0,one:0};M.set(mk,R);
+    R.n++;var k=kg.get(id)||0;R.sc+=k/1000;all+=k;
+    if(!R.sheet)R.sheet=String(c.sheet||file(c.parts)||file(c.plates)||file(c.place)||c.source_file||"");
+    if(!R.one){var mm=number(c.mass_kmd);if(mm>0)R.one=mm;else{var pr=c.parts&&Array.isArray(c.parts.rows)?c.parts.rows:null,sh=file(c.parts);
+     if(pr&&pr.length&&sheetMarks.get(sh)&&sheetMarks.get(sh).size===1&&pr.every(function(x){return number(x.mass_kg)>0&&number(x.count)>0}))R.one=pr.reduce(function(a,x){return a+number(x.mass_kg)*number(x.count)},0)}}});
+   var marks=Array.from(M.values()).sort(function(a,b){return a.mark.localeCompare(b.mark,"ru",{numeric:true})});
+   return{rows:rows,marks:marks,node:Array.from(node.values()),kg:all}
   }
   function kmdTable(K){
-   var t3=function(v){return(Math.round(v*1000)/1000).toLocaleString("ru-RU",{minimumFractionDigits:3,maximumFractionDigits:3})},sS=0,sK=0,allK=true;
-   var short=function(s){return String(s).replace(/\.pdf/i,"").replace(/\s+/g," ")};
-   var html='<table class="ir-metal-t"><thead><tr><th>Лист КМД</th><th>Марки на листе</th><th>Элементов</th><th>По схеме, т</th><th>По КМД, т</th><th>Разница, т</th></tr></thead><tbody>';
-   K.rows.forEach(function(R){var full=R.kmN===R.ids.length,d=R.sc-R.km,cl=!full?"":Math.abs(d)<.0005?"eq":d<0?"lo":"hi";sS+=R.sc;if(full)sK+=R.km;else allK=false;
-    html+='<tr class="'+cl+'"><td>'+escapeHtml(short(R.sheet))+'</td><td>'+escapeHtml(Array.from(R.views).join(", ")||Array.from(R.marks).join(", "))+'</td><td>'+R.ids.length+' — '+escapeHtml(Array.from(R.marks).join(", "))+'</td><td>'+t3(R.sc)+'</td><td>'+(full?t3(R.km):R.kmN?t3(R.km)+' <small>у '+R.kmN+' из '+R.ids.length+'</small>':'нет <small>спецификации листа в данных</small>')+'</td><td class="d">'+(full?(Math.abs(d)<.0005?"0":(d>0?"+":"−")+t3(Math.abs(d))):"")+'</td></tr>'});
-   html+='</tbody><tfoot><tr><td colspan="3">Всего по листам КМД</td><td>'+t3(sS)+'</td><td>'+(allK&&K.rows.length?t3(sK):"—")+'</td><td class="d"></td></tr></tfoot></table>';
-   if(K.node.length)html+='<p class="ir-joints-sum">Листы узлов без длины элемента — по ним не сравнивается: '+K.node.map(function(q){return escapeHtml(short(q.sheet))+' (на '+q.n+' «'+escapeHtml(Array.from(q.marks).join(", "))+'» по марке)'}).join("; ")+'.</p>';
-   try{root.setAttribute("data-metal-kmd",K.rows.length+"/"+K.rows.reduce(function(a,r){return a+r.ids.length},0)+"/"+K.node.length)}catch(e){}
-   return{html:html,s:sS,k:sK}
+   var t3=function(v){return(Math.round(v*1000)/1000).toLocaleString("ru-RU",{minimumFractionDigits:3,maximumFractionDigits:3})},sS=0,sK=0,nK=0;
+   var short=function(s){return String(s).replace(/\.pdf/i,"").replace(/\s*·\s*лист\s*\d+\s*$/i,"").replace(/,\s*лист\s*\d+\s*$/i,"").replace(/\s+/g," ")};
+   var html='<table class="ir-metal-t"><thead><tr><th>Марка</th><th>Наименование</th><th>Сечение</th><th>Лист КМД</th><th>Шт.</th><th>Масса 1 шт. по КМД, кг</th><th>По схеме, т</th><th>По КМД, т</th><th>Разница, т</th></tr></thead><tbody>';
+   // (a mass of one piece three times off the piece of the scheme — the specification of a sheet of several marks summed up
+   // for one, П1-1 371 971 kg — is shown with ⚠ and not counted)
+   K.marks.forEach(function(R){var per=R.n?R.sc*1000/R.n:0;R.bad=R.one>0&&per>0&&(R.one>per*3||R.one<per/3);var km=R.one>0&&!R.bad?R.one*R.n/1000:null,d=km==null?null:R.sc-km,cl=km==null?"":Math.abs(d)<.0005?"eq":d<0?"lo":"hi";sS+=R.sc;if(km!=null){sK+=km;nK++}
+    html+='<tr class="'+cl+'"><td>'+escapeHtml(R.mark)+'</td><td>'+escapeHtml(R.name)+'</td><td>'+escapeHtml(R.prof)+'</td><td>'+escapeHtml(short(R.sheet))+'</td><td>'+R.n+'</td><td>'+(R.one>0?(Math.round(R.one*10)/10).toLocaleString("ru-RU")+(R.bad?' <small title="Масса с листа не сходится с элементом схемы больше чем втрое — не считается">⚠ не сходится</small>':''):'<small>нет массы</small>')+'</td><td>'+t3(R.sc)+'</td><td>'+(km==null?"—":t3(km))+'</td><td class="d">'+(d==null?"":Math.abs(d)<.0005?"0":(d>0?"+":"−")+t3(Math.abs(d)))+'</td></tr>'});
+   html+='</tbody><tfoot><tr><td colspan="4">Всего марок КМД: '+K.marks.length+'</td><td>'+K.marks.reduce(function(a,r){return a+r.n},0)+'</td><td></td><td>'+t3(sS)+'</td><td>'+(nK?t3(sK)+(nK<K.marks.length?' <small>у '+nK+' из '+K.marks.length+' марок</small>':''):"—")+'</td><td class="d"></td></tr></tfoot></table>';
+   try{root.setAttribute("data-metal-kmd",K.marks.length+"/"+K.marks.reduce(function(a,r){return a+r.n},0)+"/"+nK)}catch(e){}
+   return{html:html,s:sS,k:nK===K.marks.length?sK:0,part:nK<K.marks.length?sK:0}
   }
   function metalTable(w){
    var t3=function(v){return v==null?"—":(Math.round(v*1000)/1000).toLocaleString("ru-RU",{minimumFractionDigits:3,maximumFractionDigits:3})};
@@ -22545,11 +22625,13 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    if(!metalRows){metalEl.innerHTML='<div class="ir-joints-head"><b>Ведомость металла</b><span style="flex:1"></span><button type="button" class="ir-joints-close" data-metal-close aria-label="Закрыть">✕</button></div><div class="ir-joints-body"><p class="ir-joints-sum">Загрузка спецификаций…</p></div>';
     metalEl.querySelector("[data-metal-close]").onclick=function(){metalOpen(false)};metalBuilt="";return}
    var list=metalRows;if(!metalWork||!list.some(function(w){return w.id===metalWork}))metalWork=list[0]?list[0].id:"";
-   var w=list.find(function(x){return x.id===metalWork}),tb=w?(w.kmd?kmdTable(w.kmd):metalTable(w)):null;
+   var w=list.find(function(x){return x.id===metalWork}),tb=w?(w.kmd?kmdTable(w.kmd):w.ar?arTable(w.ar):w.bolts?boltTable(w.bolts):metalTable(w)):null;
    metalEl.innerHTML='<div class="ir-joints-head"><b>Ведомость металла</b><div class="ir-joints-tabs" role="tablist">'+
-    list.map(function(x){return'<button type="button" role="tab" data-metal-work="'+escapeHtml(x.id)+'" class="'+(x.id===metalWork?"on":"")+'" aria-selected="'+(x.id===metalWork)+'" title="'+escapeHtml(x.label)+'">'+escapeHtml(x.short)+'<small>'+(x.kg/1000).toLocaleString("ru-RU",{maximumFractionDigits:1})+' т</small></button>'}).join("")+
+    list.map(function(x){return'<button type="button" role="tab" data-metal-work="'+escapeHtml(x.id)+'" class="'+(x.id===metalWork?"on":"")+'" aria-selected="'+(x.id===metalWork)+'" title="'+escapeHtml(x.label)+'">'+escapeHtml(x.short)+'<small>'+(x.ar?Math.round(x.ar.whole).toLocaleString("ru-RU")+' м²':x.bolts?x.bolts.rows.reduce(function(a,r){return a+r.n},0).toLocaleString("ru-RU")+' шт':(x.kg/1000).toLocaleString("ru-RU",{maximumFractionDigits:1})+' т')+'</small></button>'}).join("")+
     '</div><button type="button" class="ir-joints-close" data-metal-close title="Вернуться к 3D" aria-label="Закрыть">✕</button></div><div class="ir-joints-body">'+
-    (w&&w.kmd?'<p class="ir-joints-sum"><b>'+escapeHtml(w.label)+'</b> — отдельный слой КМД; по схеме '+tb.s.toLocaleString("ru-RU",{minimumFractionDigits:3,maximumFractionDigits:3})+' т'+(tb.k?', по листам КМД '+tb.k.toLocaleString("ru-RU",{minimumFractionDigits:3,maximumFractionDigits:3})+' т':'')+'</p>'+tb.html:
+    (w&&w.ar?'<p class="ir-joints-sum"><b>'+escapeHtml(w.label)+'</b> — сэндвич-панели без обреза '+Math.round(w.ar.whole).toLocaleString("ru-RU")+' м², с обрезом '+Math.round(w.ar.cut).toLocaleString("ru-RU")+' м²</p>'+tb.html:
+     w&&w.bolts?'<p class="ir-joints-sum"><b>'+escapeHtml(w.label)+'</b> — всего болтов '+tb.n.toLocaleString("ru-RU")+'</p>'+tb.html:
+     w&&w.kmd?'<p class="ir-joints-sum"><b>'+escapeHtml(w.label)+'</b> — отдельный слой КМД; по схеме '+tb.s.toLocaleString("ru-RU",{minimumFractionDigits:3,maximumFractionDigits:3})+' т'+(tb.k?', по ведомости КМД '+tb.k.toLocaleString("ru-RU",{minimumFractionDigits:3,maximumFractionDigits:3})+' т':tb.part?', по ведомости КМД (не у всех марок) '+tb.part.toLocaleString("ru-RU",{minimumFractionDigits:3,maximumFractionDigits:3})+' т':'')+'</p>'+tb.html:
      w?'<p class="ir-joints-sum"><b>'+escapeHtml(w.label)+'</b> — по схеме '+tb.s.toLocaleString("ru-RU",{minimumFractionDigits:3,maximumFractionDigits:3})+' т'+(w.specs.length?', по КМ '+tb.k.toLocaleString("ru-RU",{minimumFractionDigits:3,maximumFractionDigits:3})+' т':', спецификации КМ нет')+'</p>'+tb.html:
      '<p class="ir-joints-empty">В схеме нет металла.</p>')+'</div>';
    metalEl.querySelectorAll("[data-metal-work]").forEach(function(b){b.onclick=function(){metalWork=b.getAttribute("data-metal-work");metalPaint()}});
@@ -22565,7 +22647,7 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
   }
   (function(){var b=root.querySelector("#irThreeMetal");if(b)b.onclick=function(e){e.stopPropagation();metalOpen(!metalEl||metalEl.hidden)};
    if(document.getElementById("irMetalCss"))return;var s=document.createElement("style");s.id="irMetalCss";
-   s.textContent=".ir-metal-t{border-collapse:collapse;min-width:620px;width:100%;max-width:980px;background:#fff;font-variant-numeric:tabular-nums}.ir-metal-t th,.ir-metal-t td{border:1px solid #d6e0e8;padding:4px 8px;text-align:right;white-space:nowrap}"+
+   s.textContent=".ir-metal-h{margin:14px 0 6px;font-size:14px;color:#173f5b}.ir-metal-t{border-collapse:collapse;min-width:620px;width:100%;max-width:980px;background:#fff;font-variant-numeric:tabular-nums}.ir-metal-t th,.ir-metal-t td{border:1px solid #d6e0e8;padding:4px 8px;text-align:right;white-space:nowrap}"+
     ".ir-metal-t th:first-child,.ir-metal-t td:first-child,.ir-metal-t th:nth-child(2),.ir-metal-t td:nth-child(2){text-align:left}.ir-metal-t td:first-child{white-space:normal}.ir-metal-t thead th{background:#eef3f8;position:sticky;top:-12px}"+
     ".ir-metal-t tr.g td{background:#f3f8fc;font-weight:800;text-align:left;color:#173f5b}.ir-metal-t tr.s td{font-weight:700;background:#fafcfe}.ir-metal-t tfoot td{font-weight:800;background:#eef3f8}"+
     ".ir-metal-t tr.lo td.d{color:#b3261e}.ir-metal-t tr.hi td.d{color:#9a5b00}.ir-metal-t tr.eq td.d{color:#2e7d32}.ir-metal-t small{color:#9a5b00;font-weight:500}"+

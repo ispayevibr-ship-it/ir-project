@@ -1484,11 +1484,20 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
  function markShown(c){const l=c?.lay||c?.layout,ft=String(c?.ft||c?.fitting_type||""),pos=ft==="trim"&&l?.shape?.pos;if(ft!=="trim")return String(c?.mark||"");
   const nm=String(c?.mark_name||"").trim();return(pos?"поз. "+pos:String(c?.mark||"Нщ"))+(nm?" · "+nm:"")}
  const trimSketch=(lay,W,H)=>window.irSchemeElementCard?.trimSketch?.(lay,W,H)||"";
+ // (the layers КМ / КМД / АР switched off on the 3D — the list «Размещённые элементы», its search and «На экране» show only the
+ // switched-on ones; the engineer 07.12.2026 «поиске тоже надо поправить, а то все элементы показывает»)
+ function layOffNow(){try{const v=JSON.parse(localStorage.getItem("irSecOff:"+oid)||"[]");return new Set(Array.isArray(v)?v.map(String):[])}catch(_e){return new Set()}}
+ function inLayers(list){const off=layOffNow(),f=window.irSchemeSecOf;if(!off.size||typeof f!=="function")return list;
+  return list.filter(c=>{let k="";try{k=f(c)}catch(_e){k=""}return!((k==="КМ"||k==="КМД"||k==="АР")&&off.has(k))})}
+ // (a switch of a layer on the 3D — the list and the counter anew; one window listener, the latest page takes it)
+ window.__irLayRefresh=e=>{if(String(e?.detail?.objectId||"")!==String(oid))return;if(Array.isArray(e.detail.off))try{localStorage.setItem("irSecOff:"+oid,JSON.stringify(e.detail.off))}catch(_e){}try{renderDetails()}catch(_e){}
+  const b=document.querySelector(".scheme-visible-counter b");if(b)try{b.textContent=String(inLayers(columns()).length)}catch(_e){}};
+ if(!window.__irLayHook){window.__irLayHook=1;window.addEventListener("ir-sec-off",e=>window.__irLayRefresh?.(e))}
  function pickerRecords(){
   // (one comparer for the whole list: the comparison of strings with options built a new one at each of the ~60 000 comparisons of
   // 5000 members, and the list is drawn anew at every choice on the scheme — «монтажная схема подвисает», 03.11.2026)
   pickerCollator||=new Intl.Collator("ru",{numeric:true,sensitivity:"base"});
-  return records().map(c=>({...c,...coord(c),status:effectiveStatus(c)})).sort((a,b)=>pickerCollator.compare(String(a.mark||""),String(b.mark||""))||Number(a.id)-Number(b.id))
+  return inLayers(records()).map(c=>({...c,...coord(c),status:effectiveStatus(c)})).sort((a,b)=>pickerCollator.compare(String(a.mark||""),String(b.mark||""))||Number(a.id)-Number(b.id))
  }
  function pickerMatches(c,query){
   const q=norm(query);return !q||norm([c.mark,c.mark_name,c.position,c.title,c.id,c.axisX,c.axisY,fmt(c.x),fmt(c.y)].join(" ")).includes(q)
@@ -2559,7 +2568,7 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
      <label>Отметка от, мм<input id="schemeLevelMin" type="number" step="100" placeholder="Любая" value="${esc(levelMin)}"></label>
      <label>До, мм<input id="schemeLevelMax" type="number" step="100" placeholder="Любая" value="${esc(levelMax)}"></label>
      <button id="schemeVisibilityReset" type="button">Сбросить фильтры</button>
-     <span class="scheme-visible-counter">На экране: <b>${shownNow.length}</b> из ${s.total}</span>
+     <span class="scheme-visible-counter">На экране: <b>${inLayers(shownNow).length}</b> из ${s.total}</span>
     </div>
    </section>
    <div class="scheme-workspace ${sidePanelOpen?"":"side-off"}">${editOn?editToolsHtml():""}

@@ -853,12 +853,14 @@ function memberLine(t,target,segments,lines,skip,slant=false){
    // (a dash of a dashed member is short: КМ2 л.7, «Сг-10» along its diagonal of dashes 8.5 pt long)
    const s=segments[i],l=dist(s.a,s.b);if(l<10&&!(l>=5&&dashOf(i,segments,lines)))continue;
    const v={x:(s.b.x-s.a.x)/l,y:(s.b.y-s.a.y)/l};
-   if(Math.abs(cross(v,f.dir))>.07)continue;
-   const w={x:f.c.x-s.a.x,y:f.c.y-s.a.y},along=w.x*v.x+w.y*v.y,off=Math.abs(cross(v,w));
+   // (a label turned a few degrees off its long diagonal — 055 КМД М1.4 «У88»…«У93» written at 40,8° on the diagonals
+   // 6 000 × 6 050 at 45,3° — up to 7°, after the lines along it: the cross of the bottom chord lay at a point)
+   const skew=Math.abs(cross(v,f.dir));if(skew>.12||skew>.07&&l<f.w*3)continue;
+   const w={x:f.c.x-s.a.x,y:f.c.y-s.a.y},along=w.x*v.x+w.y*v.y,off=Math.abs(cross(v,w))*(skew>.07?.5:1);
    if(off>f.h*1.7||along<-f.w/2-f.h||along>l+f.w/2+f.h)continue;
    // A line passing under the label goes before one that only starts beside it (029-2025: «53» over its beam, the
    // frame of a level mark beside it, nearer).
-   consider(i,off+(along<-f.w/2||along>l+f.w/2?f.h*2:0)+(slant?f.h*3:0))
+   consider(i,off+(along<-f.w/2||along>l+f.w/2?f.h*2:0)+(slant?f.h*3:0)+(skew>.07?f.h*2:0))
   }
   // A slanted brace beside the label: after a line along it, unless the mark is one of slanted braces.
   for(const c of slanted)consider(c.i,c.off+(slant?0:f.h))
@@ -2006,7 +2008,9 @@ function extractScheme({segments=[],texts=[],glyphs=[],page=1,kinds=DEFAULT_KIND
   // middle (±10 %), of its length (±15 %), its ends at the other two corners of the box (±8 %), no other label's line.
   for(const [p,d] of [...drawn]){
    // (a bracing mark only: the cross on a panel of decking «Н2» is the sign of the panel, its diagonal drawn once)
-   if(p.geometry_type!=="brace"||markKind(core(p.mark),kinds)!=="brace")continue;const l=d.line;if(!l)continue;
+   // (or a mark of no kind by its letters — the shipping marks «У88»…«У93» of a КМД — on a scheme of bracing: 055 КМД М1.4
+   // «…горизонтальных связей по нижнему поясу ферм», one label per cross)
+   {const mk=markKind(core(p.mark),kinds);if(p.geometry_type!=="brace"||!(mk==="brace"||!mk&&/связ/iu.test(String(title||""))))continue}const l=d.line;if(!l)continue;
    const n=dist(l.a,l.b);if(n<30)continue;const u={x:(l.b.x-l.a.x)/n,y:(l.b.y-l.a.y)/n};if(Math.abs(u.x)<.17||Math.abs(u.y)<.17)continue;
    const m={x:(l.a.x+l.b.x)/2,y:(l.a.y+l.b.y)/2},want=[{x:l.a.x,y:l.b.y},{x:l.b.x,y:l.a.y}];let twin=null;
    for(const i of lines.near(m,n*.55)){
