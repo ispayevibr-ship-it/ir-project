@@ -100,7 +100,7 @@ const issOf=list=>[...new Set([...savedIss,...list.flatMap(w=>(w.certs||[]).map(
     const order=rows.filter(r=>!r.dataset.off).map(r=>r.querySelector("input").value.replace(/\s+/g," ").trim()).filter((k,i,a)=>a.findIndex(x=>kkey(x)===kkey(k))===i);
     try{const prev=[all,kindNames,kindsOff,savedTerms,kindsOrder];all=lst;kindNames=names;kindsOff=[...new Set(off)];savedTerms=terms;kindsOrder=order;
      try{await store()}catch(x){[all,kindNames,kindsOff,savedTerms,kindsOrder]=prev;throw x}
-     savedKinds=savedKinds.filter(k=>!kindsOff.some(o=>kkey(o)===kkey(k)));d.close();draw()}catch(x){err.textContent=String(x?.message||x);err.hidden=false}};
+     savedKinds=savedKinds.filter(k=>!kindsOff.some(o=>kkey(o)===kkey(k)));d.close();draw()}catch(x){err.textContent=(typeof irErrText==="function"?irErrText(x):String(x?.message||x));err.hidden=false}};
    d.showModal()
   }
   const pickHtml=()=>`<dialog id="workerPick" class="finance-dialog workers-dialog"><div class="finance-form-head"><div><h2>Добавить работника на объект</h2><p>Найдите в общем списке компании или создайте нового</p></div><button type="button" class="finance-x" id="pickX">×</button></div><input id="pickSearch" class="workers-pick-search" placeholder="Поиск: ФИО, должность, удостоверение"><div id="pickList" class="workers-pick-list"></div><div class="actions"><button type="button" id="pickNew">＋ Новый работник</button><button type="button" class="primary" id="pickDone">Готово</button></div></dialog>`;
@@ -133,7 +133,7 @@ const issOf=list=>[...new Set([...savedIss,...list.flatMap(w=>(w.certs||[]).map(
     const bad=certs.find(c=>!c.kind);if(bad){err.textContent="Укажите вид каждого удостоверения.";err.hidden=false;return}
     const seenK=new Set,dup=certs.find(c=>{const q=kkey(kindFix(c.kind));if(seenK.has(q))return true;seenK.add(q)});if(dup){err.textContent=`Удостоверение «${kindFix(dup.kind)}» уже есть у работника — у каждого вида только одно. Измените существующее (для нового срока — «Продлить»), а лишнюю строку удалите.`;err.hidden=false;return}
     const rec={id:w?.id||uid(),objects:w?(w.objects||[]):oid?[oid]:[],name,position:String(f.elements.position.value||"").trim(),iin:w?.iin||"",phone:w?.phone||"",certs,ppe:w?.ppe||[]};
-    try{all=w?all.map(x=>x===w?rec:x):[...all,rec];await store();d.close();draw()}catch(x){err.textContent=String(x?.message||x);err.hidden=false}};
+    try{all=w?all.map(x=>x===w?rec:x):[...all,rec];await store();d.close();draw()}catch(x){err.textContent=(typeof irErrText==="function"?irErrText(x):String(x?.message||x));err.hidden=false}};
    d.showModal()
   }
   draw()

@@ -1241,7 +1241,7 @@
  }
  // The link to the report on the company's server (the engineer, 10.11.2026 «Отчет по объекту ссылкой»): copy, open,
  // delete. One link per object — the next «Поделиться ссылкой» puts the new report under the same link.
- const linkError=e=>String(e?.message||e).replace(/^Error invoking remote method '[^']+': (Error: )?/,"");
+ const linkError=e=>(typeof irErrText==="function"?irErrText(e?.message||e):String(e?.message||e));
  // (kind "scheme" — the montage scheme alone, the «🔗 Ссылка» button of the scheme window, 11.11.2026: its own link)
  function showReportLink(objectId,r,kind){
   const link=r&&r.link;if(!link)throw Error("Сервер не вернул ссылку");
@@ -2162,8 +2162,8 @@
    return result
   }catch(error){
    console.error("HTML export of object failed",error);
-   if(typeof window.irProjectNotice==="function")window.irProjectNotice("Не удалось выгрузить объект: "+String(error?.message||error),"error");
-   else alert("Не удалось выгрузить объект: "+String(error?.message||error));
+   if(typeof window.irProjectNotice==="function")window.irProjectNotice("Не удалось выгрузить объект: "+(typeof irErrText==="function"?irErrText(error):String(error?.message||error)),"error");
+   else alert("Не удалось выгрузить объект: "+(typeof irErrText==="function"?irErrText(error):String(error?.message||error)));
    return false
   }finally{exportObject.busy=false;if(bar)bar.done()}
  }

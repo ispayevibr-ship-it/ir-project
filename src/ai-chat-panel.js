@@ -248,7 +248,7 @@
   try{
    if(f){const v=await invoke("ai-montage:chat-inbox-forward",{id});take(v)}
    else{const text=String(drafts.get(id)||"").trim();if(!text)throw Error("Напишите ответ");const i=await invoke("ai-montage:chat-inbox-answer",{id,text});if(i)state.inbox=i;drafts.delete(id);replying.delete(id)}
-  }catch(e){inErr.set(id,(f?"Не передано: ":"Не отправлено: ")+String(e.message||e).replace(/^Error invoking remote method '[^']+': (Error: )?/,""))}
+  }catch(e){inErr.set(id,(f?"Не передано: ":"Не отправлено: ")+(typeof irErrText==="function"?irErrText(e.message||e):String(e.message||e)))}
   finally{inBusy.delete(id);paint()}
  });
  function paint(){
@@ -336,7 +336,7 @@
  toast.querySelector("[data-later]").onclick=()=>{toast.hidden=true};
  try{ai()?.on?.("ai-montage:chat-open",d=>{if(onScreen())showChat(String(d?.route||""))})}catch(_e){}
  async function sync(){
-  try{const v=await invoke("ai-montage:chat-sync");take(v);announce();if(!panel.hidden&&state.unread)take(await invoke("ai-montage:chat-seen"))}catch(e){state.error=String(e.message||e);paint()}
+  try{const v=await invoke("ai-montage:chat-sync");take(v);announce();if(!panel.hidden&&state.unread)take(await invoke("ai-montage:chat-seen"))}catch(e){state.error=(typeof irErrText==="function"?irErrText(e):String(e.message||e));paint()}
  }
  function schedule(){clearInterval(timer);timer=setInterval(sync,panel.hidden?30000:8000)}
  function open(show){
@@ -413,7 +413,7 @@
   const act=ev.target.closest("[data-act]");if(act){
    const k=act.dataset.act,cut=k.lastIndexOf("|"),m=state.messages.find(x=>x.id===k.slice(0,cut)),a=m&&m.actions&&m.actions[Number(k.slice(cut+1))];if(!a)return;
    acted.set(k,{busy:true,text:""});paint();let text=null;
-   try{text=typeof window.irChatAction==="function"?await window.irChatAction(a):null}catch(e){text="Не удалось: "+String(e&&e.message||e).replace(/^Error invoking remote method '[^']+': (Error: )?/,"")}
+   try{text=typeof window.irChatAction==="function"?await window.irChatAction(a):null}catch(e){text="Не удалось: "+(typeof irErrText==="function"?irErrText(e&&e.message||e):String(e&&e.message||e))}
    acted.set(k,{busy:false,text:text==null?"Откройте монтажную схему объекта "+(a.object?"«"+a.object+"»":"(id "+a.object_id+")")+" и нажмите кнопку там":String(text)});paint();return}
   const img=ev.target.closest("img[data-shot]");if(img&&img.src){const z=document.createElement("div");z.className="irc-zoom";z.innerHTML='<img alt="">';z.querySelector("img").src=img.src;z.onclick=()=>z.remove();document.body.appendChild(z)}
  });

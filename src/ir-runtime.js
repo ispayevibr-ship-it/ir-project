@@ -1899,7 +1899,7 @@ document.getElementById("f").onsubmit=async ev=>{ev.preventDefault();const e=doc
    const f=document.getElementById("financeLock"),err=document.getElementById("financeLockError");f.elements.pw.focus();
    f.onsubmit=async e=>{e.preventDefault();err.hidden=true;const b=f.querySelector("button[type=submit]");b.disabled=true;
     try{await fc.unlock(f.elements.pw.value,f.elements.again?.value);await fc.sealAll().catch(e=>console.warn("Finance encryption:",e));window.irFinancePage(oid)}
-    catch(x){err.textContent=String(x?.message||x);err.hidden=false;b.disabled=false}}
+    catch(x){err.textContent=(typeof irErrText==="function"?irErrText(x):String(x?.message||x));err.hidden=false;b.disabled=false}}
   })
  }
  draw();
@@ -2112,7 +2112,7 @@ window.irSchemePage=async function(objectId,opts){
     if(i>=0){editStage.ops.splice(i,1);if(Array.isArray(editStage.journal))editStage.journal=editStage.journal.filter(j=>!(sameId(j[0],id)&&j[1]==="deleted"));editReplay()}paint()});
    dlg.querySelectorAll("[data-gone]").forEach(b=>b.onclick=async()=>{b.disabled=true;
     try{await direct(async()=>{await irProject.ai.invoke("ai-montage:trash-restore",{id:Number(b.dataset.gone)});rows=await realApi.list().catch(()=>rows);await loadSnapshot();refreshGridModel();draw()});bumpTrash()}
-    catch(error){alert("Не удалось вернуть: "+String(error?.message||error).replace(/^Error invoking remote method '[^']+': (Error: )?/,""))}paint()})};
+    catch(error){alert("Не удалось вернуть: "+(typeof irErrText==="function"?irErrText(error?.message||error):String(error?.message||error)))}paint()})};
   paint();document.body.appendChild(dlg);dlg.addEventListener("close",()=>{dlg.remove();restoreKeyboardAfterConfirm()});dlg.showModal()}
  // Сдвиг на мм (инженер 24.11.2026, инструменты редактора: «выделение нескольких», «сдвиг на мм»): выбранные элементы —
  // щелчком, ещё — Ctrl+щелчок — переносятся целиком на ΔX (вдоль цифровых осей), ΔY (вдоль буквенных), ΔZ (вверх) одной
@@ -2321,7 +2321,7 @@ window.irSchemePage=async function(objectId,opts){
      if(o.op==="create"){const saved=await realApi.create(mapIds(o.p,map));if(saved?.id!=null)map.set(String(o.id),saved.id)}
      else if(o.op==="update")await realApi.update(id,mapIds(o.p,map));
      else{await realApi.remove(id);removed=true}}
-   }catch(error){alert(`Сохранено ${Math.max(0,i-1)} из ${ops.length} правок. Остальные не записались: `+String(error?.message||error))}
+   }catch(error){alert(`Сохранено ${Math.max(0,i-1)} из ${ops.length} правок. Остальные не записались: `+(typeof irErrText==="function"?irErrText(error):String(error?.message||error)))}
    const jr=editStage?.journal||[];
    editStage=null;editOn=false;rows=await realApi.list().catch(()=>rows);if(removed)bumpTrash();
    for(const[e,a,x]of jr)try{journalNow(e!=null&&map.has(String(e))?map.get(String(e)):e,a,x)}catch(err){}
@@ -2577,7 +2577,7 @@ window.irSchemePage=async function(objectId,opts){
    const warnings=(audit.unrecognizedIds?.length?" В отчётах найдены отсутствующие в ведомости ID марок: "+audit.unrecognizedIds.length+".":"")+(audit.withoutMarkId?" Строк с названием марки, но без ID: "+audit.withoutMarkId+".":"");
    syncNotice={ok:true,text:"✓ Проверено в "+new Date().toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit",second:"2-digit"})+". "+verified+details+" Смонтировано "+fmt(summary.mounted)+" из "+fmt(summary.total)+" шт., осталось "+fmt(summary.left)+" шт."+warnings};
   }catch(e){
-   syncNotice={ok:false,text:"Не удалось обновить ведомость: "+String(e?.message||e)}
+   syncNotice={ok:false,text:"Не удалось обновить ведомость: "+(typeof irErrText==="function"?irErrText(e):String(e?.message||e))}
   }finally{
    updatingMarkProgress=false;draw();
    const ready=document.getElementById("schemeRefreshMarkProgress");if(ready){ready.disabled=false;ready.textContent="↻ Обновить по ведомости"}
@@ -3178,7 +3178,7 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
     await schemeApi.remove(id);bumpTrash();
     rows=await schemeApi.list().catch(()=>rows.filter(r=>String(r.id)!==String(id)));
     selectedId="";refreshAfterMemberChange();restoreKeyboardAfterConfirm()
-   }catch(error){alert("Не удалось удалить элемент: "+String(error?.message||error))}
+   }catch(error){alert("Не удалось удалить элемент: "+(typeof irErrText==="function"?irErrText(error):String(error?.message||error)))}
   };
   // Несколько выбранных сразу (Ctrl+щелчок, затем Delete или 🗑): один вопрос, каждый — как удалённый по одному (в журнал,
   // в «Удалённые» на 7 дней, при «Расставить» не возвращается), 3D убирает их на месте без перестройки (до 50 сразу).
@@ -3191,7 +3191,7 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
    try{for(const r of list){await journalAuto(r.id,"deleted");if(isTrimRow(r))removedTrimsList.push(goneTrimOf(r));await schemeApi.remove(r.id)}bumpTrash();
     rows=await schemeApi.list().catch(()=>rows.filter(r=>!list.some(q=>String(q.id)===String(r.id))));
     selectedId="";try{window.irThreeSchemeView?.multiClear?.()}catch(e){}refreshAfterMemberChange();restoreKeyboardAfterConfirm()
-   }catch(error){alert("Не удалось удалить: "+String(error?.message||error))}
+   }catch(error){alert("Не удалось удалить: "+(typeof irErrText==="function"?irErrText(error):String(error?.message||error)))}
   };
   removeManyNow=removeMany;
   // (the specifications of the КМ for the page «Ведомость металла» — once; the 3D drawn again when they come)
@@ -3304,7 +3304,7 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
    if(!data){alert("На схеме нет элементов для выгрузки.");return}
    const saved=await window.irSchemeHtmlExport.save(data);
    if(saved)alert("Монтажная схема сохранена:\n"+saved)
-  }catch(error){alert("Не удалось выгрузить схему: "+String(error?.message||error))}
+  }catch(error){alert("Не удалось выгрузить схему: "+(typeof irErrText==="function"?irErrText(error):String(error?.message||error)))}
   finally{if(btn){btn.disabled=false;btn.textContent=old}}
  }
  // The montage scheme by a link (the engineer, 11.11.2026 «как получить ссылку на монтажную схему?» — «добавь»): the page
@@ -3322,7 +3322,7 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
    if(typeof window.irReportLinkDialog!=="function"&&typeof window.irLazy==="function")await window.irLazy("export").catch(()=>null);
    if(typeof window.irReportLinkDialog==="function")window.irReportLinkDialog(data.objectId,r,"scheme");
    else if(r?.link?.url){try{await navigator.clipboard.writeText(r.link.url)}catch(_e){}alert("Ссылка на монтажную схему скопирована:\n"+r.link.url)}
-  }catch(error){alert("Не удалось сделать ссылку: "+String(error?.message||error).replace(/^Error invoking remote method '[^']+': (Error: )?/,""))}
+  }catch(error){alert("Не удалось сделать ссылку: "+(typeof irErrText==="function"?irErrText(error?.message||error):String(error?.message||error)))}
   finally{if(btn){btn.disabled=false;btn.textContent=old}}
  }
  // The scheme link keeps itself fresh (the engineer, 18.11.2026 «как нам сделать так чтобы я тебе постоянно не загружал схему»
@@ -3368,7 +3368,7 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
    autoLinkMark("✓","Схема по ссылке обновлена сама"+autoLinkWhen(data.objectId))
   }catch(error){
    // (the engineer sees why it did not go — on the button and in the log of the window; 18.11.2026 the link stayed old with no word why)
-   const why=String(error?.message||error).replace(/^Error invoking remote method '[^']+': (Error: )?/,"");
+   const why=(typeof irErrText==="function"?irErrText(error?.message||error):String(error?.message||error));
    autoLinkMark("⚠","Ссылка не обновилась сама: "+why);try{console.warn("autoLink",error)}catch(_e){}
   }finally{autoLinkBusy=false}
  }
@@ -3535,7 +3535,7 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
   if(markCards.has(key)){show(markCards.get(key));return}
   box.innerHTML='<div class="scheme-mark-card"><small>Читаю чертёж марки…</small></div>';
   try{const card=await irProject.ai.invoke("ai-montage:element-card",{objectId:oid,key:c.source_import_key,mark:c.mark,volume});markCards.set(key,card);if(box.isConnected)show(card)}
-  catch(error){if(box.isConnected)box.innerHTML=`<div class="scheme-mark-card"><small class="scheme-mark-card-error">Чертёж марки не прочитан: ${esc(String(error?.message||error).replace(/^Error invoking remote method[^:]*: (Error: )?/,""))}</small></div>`}
+  catch(error){if(box.isConnected)box.innerHTML=`<div class="scheme-mark-card"><small class="scheme-mark-card-error">Чертёж марки не прочитан: ${esc((typeof irErrText==="function"?irErrText(error?.message||error):String(error?.message||error)))}</small></div>`}
  }
  // In the card: how the drawings determined the element and why it is preliminary; for an element the engineer changed,
  // what the latest reading of the drawings gives instead (his values stay).
@@ -3633,7 +3633,7 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
   if(lo&&hi&&len){lo.oninput=()=>{len.value=String(Math.round(num(hi.value)-num(lo.value)))};hi.oninput=lo.oninput;len.oninput=()=>{hi.value=String(Math.round(num(lo.value)+num(len.value)))}}
   const save=async(data,btn)=>{if(btn)btn.disabled=true;if(st)st.textContent="Сохраняется…";
    try{const ok=await trimFixSave(c,data);if(st)st.textContent=ok===false?"Сохранено; кусок не найден на модели — правка придёт при следующей перестройке.":ok?.stop?"Готово, конец упёрся в «"+ok.stop+"» — сквозь нельзя.":"Готово — на модели и в выгрузке.";setTimeout(()=>{if(String(selectedId)===String(c.id))renderDetails()},400)}
-   catch(error){if(st)st.textContent="Не сохранено: "+String(error?.message||error)}finally{if(btn)btn.disabled=false}};
+   catch(error){if(st)st.textContent="Не сохранено: "+(typeof irErrText==="function"?irErrText(error):String(error?.message||error))}finally{if(btn)btn.disabled=false}};
   panel.querySelector("[data-trim-apply]")?.addEventListener("click",e=>{const a=num(lo.value),b=num(hi.value);if(!(b-a>5)){if(st)st.textContent="Конец должен быть дальше начала больше чем на 5 мм.";return}save({x:pk.x,y:pk.y,z:pk.z,action:"ends",ax:pk.ax,lo:Math.round(a),hi:Math.round(b)},e.currentTarget)});
   panel.querySelectorAll("[data-trim-mode]").forEach(btn=>btn.addEventListener("click",()=>{V?.setDragWhole?.(btn.dataset.trimMode==="whole");renderDetails()}));
   // (the modes of editing — nothing changes by the mouse before one is chosen; the bar «Сохранить · Отмена» on the scheme)
@@ -3652,7 +3652,7 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
    if(!fs.length){if(st)st.textContent="Размеры не изменились.";return}
    for(const f of fs)await save({x:pk.x,y:pk.y,z:pk.z,action:"ends",...f},e.currentTarget)});
   // (back: the fixes of this element marked undone — kept for the journal —, the model built again by steps)
-  const undo=async(list,btn)=>{if(btn)btn.disabled=true;try{for(const r of list){await schemeApi.update(r.id,{record_type:"scheme_trim_fix",title:r.title,data:{...r.data,undone:new Date().toISOString()}});r.data={...r.data,undone:true}}refreshAfterMemberChange()}catch(error){if(st)st.textContent="Не вернулось: "+String(error?.message||error)}finally{if(btn)btn.disabled=false}};
+  const undo=async(list,btn)=>{if(btn)btn.disabled=true;try{for(const r of list){await schemeApi.update(r.id,{record_type:"scheme_trim_fix",title:r.title,data:{...r.data,undone:new Date().toISOString()}});r.data={...r.data,undone:true}}refreshAfterMemberChange()}catch(error){if(st)st.textContent="Не вернулось: "+(typeof irErrText==="function"?irErrText(error):String(error?.message||error))}finally{if(btn)btn.disabled=false}};
   panel.querySelector("[data-trim-undo-last]")?.addEventListener("click",e=>undo(fixedHere.slice(-1),e.currentTarget));
   panel.querySelector("[data-trim-undo]")?.addEventListener("click",e=>undo(fixedHere,e.currentTarget))
  }
@@ -3754,20 +3754,20 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
     if(lf?.mm<0&&stEl)stEl.textContent=`Пересекает ${(lf.who||[]).slice(0,3).join(", ")||"металл или панель"}: ${lf.stuck?"одним сдвигом не выйти":`выйти можно сдвигом на ${-lf.mm} мм — больше 30 мм`}, не двигаю. Изменена только очерёдность показа — сдвиньте вручную («Двигать»).`}
    const next=Math.max(-2,Math.min(2,orderOf(c)+Number(b.dataset.orderStep))),d=row.data||{},data={...d,layout:{...(d.layout||{}),order:next}};b.disabled=true;
    try{const saved=await schemeApi.update(row.id,{record_type:row.record_type||"scheme_column",parent_id:row.parent_id,title:row.title,data});if(!rememberSavedSchemeRecord(saved))rows=arr(rows).map(r=>String(r.id)===String(row.id)?{...r,data}:r);refreshAfterMemberChange()}
-   catch(error){alert(String(error?.message||error));b.disabled=false}}));
+   catch(error){alert((typeof irErrText==="function"?irErrText(error):String(error?.message||error)));b.disabled=false}}));
   bindTrimFix(panel,c,pk,fixedHere);
   // The journal of edits: the element as it is now, what the program placed and the comment (src/ai-training.js).
   panel.querySelector("[data-scheme-journal]")?.addEventListener("click",async e=>{
    const btn=e.currentTarget,state=panel.querySelector("[data-scheme-journal-state]"),note=panel.querySelector("[data-scheme-journal-note]");btn.disabled=true;
    try{const r=await irProject.ai.invoke("ai-montage:journal-add",{objectId:oid,elementId:String(c.id),comment:note?.value||""});
     const t=journalStamp(r.entry.text);journalSent.set(String(c.id),t);if(state)state.textContent="В журнале: "+t;if(note)note.value=""}
-   catch(error){if(state)state.textContent="Не записано: "+String(error?.message||error).replace(/^Error invoking remote method[^:]*: (Error: )?/,"")}
+   catch(error){if(state)state.textContent="Не записано: "+(typeof irErrText==="function"?irErrText(error?.message||error):String(error?.message||error))}
    finally{btn.disabled=false}
   });
   const confirmBy=async(ids,btn)=>{
    if(btn)btn.disabled=true;
    try{const n=await confirmElements(ids);if(!n)alert("Нечего подтверждать: элементы уже подтверждены или удалены.")}
-   catch(error){alert("Не подтверждено: "+String(error?.message||error))}
+   catch(error){alert("Не подтверждено: "+(typeof irErrText==="function"?irErrText(error):String(error?.message||error)))}
    finally{if(btn)btn.disabled=false}
   };
   panel.querySelector("[data-scheme-confirm]")?.addEventListener("click",e=>confirmBy([String(c.id)],e.currentTarget));
@@ -3791,7 +3791,7 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
     // (one line in the journal for the whole mark: the journal is read whole for each line)
     await journalAuto(c.id,"deleted",{comment:`Удалены все элементы марки ${c.mark}: ${ids.length}`});
     for(const id of ids){btn.textContent=`Удаляется… ${n}/${ids.length}`;await schemeApi.remove(id);n++}
-   }catch(error){alert(`Удалено ${n} из ${ids.length}: `+String(error?.message||error))}
+   }catch(error){alert(`Удалено ${n} из ${ids.length}: `+(typeof irErrText==="function"?irErrText(error):String(error?.message||error)))}
    bumpTrash();
    rows=await schemeApi.list().catch(()=>rows);selectedId="";refreshAfterMemberChange();restoreKeyboardAfterConfirm()
   });
@@ -3863,7 +3863,7 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
      if(existing)await schemeApi.update(existing.id,payload);else await schemeApi.create(payload);
     }
     rows=await schemeApi.list();refreshGridModel();d.close();gridDraft=null;draw();journalAuto(null,"grid",{grid:{before:gridBefore,after:nextGrid}})
-   }catch(error){showGridError("Не удалось сохранить сетку: "+String(error?.message||error))}
+   }catch(error){showGridError("Не удалось сохранить сетку: "+(typeof irErrText==="function"?irErrText(error):String(error?.message||error)))}
   }
  }
  function editorHtml(){
@@ -4106,13 +4106,13 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
    try{
     if(id&&typeof schemeApi.get==="function"){const fresh=await schemeApi.get(id);if(fresh?.id!=null)rememberSavedSchemeRecord(fresh);else rows=await schemeApi.list()}
     else if(!Array.isArray(rows)||!rows.length)rows=await schemeApi.list()
-   }catch(error){err.textContent="Не удалось проверить остатки по схеме: "+String(error?.message||error);err.hidden=false;return}
+   }catch(error){err.textContent="Не удалось проверить остатки по схеме: "+(typeof irErrText==="function"?irErrText(error):String(error?.message||error));err.hidden=false;return}
    if(!id&&isTrimMark(m)){
     const tpl=trimTemplateOf(m.id)||allRecords().find(r=>trimLay(r));
     if(tpl){const ax=String(fd.get("axis_x")||""),ay=String(fd.get("axis_y")||""),ex=String(fd.get("end_axis_x")||""),ey=String(fd.get("end_axis_y")||"");
      try{await createTrimPiece({template:tpl.id,markId:m.id,start:{ax,ay,dx:num(fd.get("offset_x_mm")),dy:num(fd.get("offset_y_mm")),z:String(fd.get("z0_mm")??"")},
       end:{ax:ex,ay:ey,dx:num(fd.get("end_offset_x_mm")),dy:num(fd.get("end_offset_y_mm")),z:String(fd.get("z1_mm")??"")}})}
-     catch(error){err.textContent=String(error?.message||error);err.hidden=false;return}
+     catch(error){err.textContent=(typeof irErrText==="function"?irErrText(error):String(error?.message||error));err.hidden=false;return}
      d.close();refreshAfterMemberChange();return}}
    if(!markAvailable(m,id)&&!isPanelMark(m)){const quota=markPlacement(m);err.textContent="Марка "+(m.mark||m.title)+" полностью размещена: "+quota.placed+" из "+quota.total+" шт. Добавление невозможно.";err.hidden=false;return}
    const axisX=String(fd.get("axis_x")||targetGrid.axesX[0]),axisY=String(fd.get("axis_y")||targetGrid.axesY[0]),dx=num(fd.get("offset_x_mm")),dy=num(fd.get("offset_y_mm")),x=num(targetGrid.xPos.get(axisX))+dx,y=num(targetGrid.yPos.get(axisY))+dy;
@@ -4181,7 +4181,7 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
     selectedId=String(saved?.id||id||"");d.close();
     journalAuto(saved?.id||id,id?"edited":"placed").then(r=>{if(r?.entry&&String(selectedId)===String(saved?.id||id))renderDetails()});
     refreshAfterMemberChange()
-   }catch(error){err.textContent="Не удалось сохранить элемент: "+String(error?.message||error);err.hidden=false}
+   }catch(error){err.textContent="Не удалось сохранить элемент: "+(typeof irErrText==="function"?irErrText(error):String(error?.message||error));err.hidden=false}
   }
  }
 
@@ -4231,7 +4231,7 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
     const gridNote=(JSON.stringify(info.axes_x||[])!==JSON.stringify(axesX)||JSON.stringify(info.axes_y||[])!==JSON.stringify(axesY))?" Названия осей отличаются от активной сетки — применены абсолютные координаты в миллиметрах.":"";
     message.innerHTML=`<b>${esc(info.project||file.name)}</b><div>В файле: ${info.placements.length}; можно добавить: <strong>${batch.length}</strong>; уже размещены: ${duplicates.length}; не найдены в ведомости: ${unmatched.length}; неоднозначные марки: ${ambiguous.length}; ошибки: ${invalid.length}.</div><small>${esc(gridNote)}${unmatched.length?" Не найдены: "+esc([...new Set(unmatched)].slice(0,16).join(", ")):""}${ambiguous.length?" Неоднозначные: "+esc([...new Set(ambiguous)].slice(0,12).join(", ")):""}</small><p><b>Внимание:</b> координаты и отметки в демо-файле предварительные. Никакие существующие записи не изменяются.</p>`;
     updateApply()
-   }catch(e){reportError("Не удалось прочитать пример: "+String(e?.message||e))}
+   }catch(e){reportError("Не удалось прочитать пример: "+(typeof irErrText==="function"?irErrText(e):String(e?.message||e)))}
   };
   apply.onclick=async()=>{
    if(!canEdit()||!batch.length||!consent.checked)return;
@@ -4245,7 +4245,7 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
     try{await schemeApi.create(payload);created++}catch(e){failed++;console.error("Ошибка импорта КМД",key,e)}
    }
    fileInput.disabled=false;
-   try{rows=await schemeApi.list()}catch(e){reportError("Элементы добавлены, но перечитать базу не удалось: "+String(e?.message||e));return}
+   try{rows=await schemeApi.list()}catch(e){reportError("Элементы добавлены, но перечитать базу не удалось: "+(typeof irErrText==="function"?irErrText(e):String(e?.message||e)));return}
    activeScheme="all";selectedId="";hiddenGroups.clear();hiddenSections.clear();confFilter="all";statusFilter="all";levelMin="";levelMax="";
    dialog.close();draw();
    alert(`Импорт чернового размещения завершён. Добавлено: ${created}. Ошибок: ${failed}. Проверьте координаты и высоты по КМД.`)
@@ -4269,14 +4269,14 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
   document.getElementById("schemeNewView")?.addEventListener("click",()=>open());
   document.getElementById("schemeEditView")?.addEventListener("click",()=>open(activeView()));
   document.getElementById("schemeViewCancel").onclick=()=>dlg.close();document.getElementById("schemeViewClose").onclick=()=>dlg.close();
-  document.getElementById("schemeDeleteView")?.addEventListener("click",async()=>{const v=activeView();if(!v||!confirm(`Удалить сетку «${v.data?.name||v.title}»? Все элементы останутся на Общей схеме.`))return;try{await schemeApi.remove(v.id);rows=await schemeApi.list();activeScheme="all";selectedId="";refreshGridModel();draw()}catch(e){alert("Ошибка удаления сетки: "+String(e?.message||e))}});
+  document.getElementById("schemeDeleteView")?.addEventListener("click",async()=>{const v=activeView();if(!v||!confirm(`Удалить сетку «${v.data?.name||v.title}»? Все элементы останутся на Общей схеме.`))return;try{await schemeApi.remove(v.id);rows=await schemeApi.list();activeScheme="all";selectedId="";refreshGridModel();draw()}catch(e){alert("Ошибка удаления сетки: "+(typeof irErrText==="function"?irErrText(e):String(e?.message||e)))}});
   form.onsubmit=async e=>{e.preventDefault();err.hidden=true;const id=String(form.elements.view_id.value||""),name=String(form.elements.view_name.value||"").trim(),groups=[...form.querySelectorAll('input[name="mark_group"]:checked')].map(el=>el.value);
    if(!name||!groups.length){err.textContent="Введите название сетки и выберите минимум один вид марок.";err.hidden=false;return}
    if(customViews().some(v=>String(v.id)!==id&&norm(v.data?.name||v.title)===norm(name))){err.textContent="Такая сетка уже существует.";err.hidden=false;return}
    const old=customViews().find(v=>String(v.id)===id),data={...old?.data,entity_type:"scheme_view",work_type_id:activeWorkId,name,mark_groups:groups,grid:old?.data?.grid||JSON.parse(JSON.stringify(baseGrid()))};
    try{const saved=id?await schemeApi.update(id,{record_type:"scheme_view",title:name,data}):await schemeApi.create({record_type:"scheme_view",title:name,data});rows=await schemeApi.list();const v=customViews().find(v=>String(v.id)===String(saved?.id||id))||customViews().find(v=>v.data?.name===name);
     activeScheme=v?"view:"+v.id:"all";selectedId="";refreshGridModel();dlg.close();draw()
-   }catch(e){err.textContent="Ошибка сохранения сетки: "+String(e?.message||e);err.hidden=false}
+   }catch(e){err.textContent="Ошибка сохранения сетки: "+(typeof irErrText==="function"?irErrText(e):String(e?.message||e));err.hidden=false}
   }
  }
 
@@ -4336,7 +4336,7 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
   try{
    const r=await irProject.ai.invoke("ai-montage:clear-scheme",{objectId:oid});
    schemeSnapshot=r.snapshot;await loadTrashCount();rows=await schemeApi.list().catch(()=>[]);selectedId="";draw()
-  }catch(error){alert("Не удалось очистить схему: "+String(error?.message||error).replace(/^Error invoking remote method '[^']+': (Error: )?/,""))}
+  }catch(error){alert("Не удалось очистить схему: "+(typeof irErrText==="function"?irErrText(error?.message||error):String(error?.message||error)))}
  }
  // Elements a later placement no longer found («нет в новом анализе»): leftovers of an older reading (the engineer,
  // 31.10.2026, mast ПМС-18,4: «это что за лестница?», «стойки нет по чертежам»). Mounted ones and those he changed stay.
@@ -4360,7 +4360,7 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
    }
    try{irProject.dataCache?.forget?.()}catch{}
    draw()
-  }catch(error){if(btn)btn.disabled=false;alert("Не удалось изменить запрет: "+String(error?.message||error).replace(/^Error invoking remote method '[^']+': (Error: )?/,""))}
+  }catch(error){if(btn)btn.disabled=false;alert("Не удалось изменить запрет: "+(typeof irErrText==="function"?irErrText(error?.message||error):String(error?.message||error)))}
  }
  async function clearMissing(){
   if(!canEdit())return;
@@ -4370,7 +4370,7 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
   try{
    const r=await irProject.ai.invoke("ai-montage:clear-scheme",{objectId:oid,missing:true});
    schemeSnapshot=r.snapshot;await loadTrashCount();rows=await schemeApi.list().catch(()=>rows);if(selectedId&&!allRecords().some(x=>x.id===selectedId))selectedId="";draw()
-  }catch(error){alert("Не удалось убрать элементы: "+String(error?.message||error).replace(/^Error invoking remote method '[^']+': (Error: )?/,""))}
+  }catch(error){alert("Не удалось убрать элементы: "+(typeof irErrText==="function"?irErrText(error?.message||error):String(error?.message||error)))}
  }
  // All the preliminary elements at once (the engineer, 04.11.2026: «сделай функцию Удалить все предварительное»): the
  // pale ones the drawings did not determine fully; mounted ones stay. Their ids go with the request, so a program whose
@@ -4386,7 +4386,7 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
   try{
    const r=await irProject.ai.invoke("ai-montage:clear-scheme",{objectId:oid,preliminary:true,ids:live.map(x=>String(x.id))});
    schemeSnapshot=r.snapshot;await loadTrashCount();rows=await schemeApi.list().catch(()=>rows);if(selectedId&&!allRecords().some(x=>x.id===selectedId))selectedId="";draw()
-  }catch(error){alert("Не удалось удалить предварительные элементы: "+String(error?.message||error).replace(/^Error invoking remote method '[^']+': (Error: )?/,""))}
+  }catch(error){alert("Не удалось удалить предварительные элементы: "+(typeof irErrText==="function"?irErrText(error?.message||error):String(error?.message||error)))}
  }
  // A button of Claude's answer in the chat (the engineer, 31.10.2026: «перепроверь этот прогон, если его нет удали»):
  // the elements it names — by their ids or by the mark and words of the name — leave the scheme when he presses it and
@@ -4413,7 +4413,7 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
   try{
    const r=await irProject.ai.invoke("ai-montage:restore-scheme",{objectId:oid});
    schemeSnapshot=r.snapshot;await loadTrashCount();rows=await schemeApi.list().catch(()=>rows);refreshGridModel();draw()
-  }catch(error){alert("Не удалось вернуть схему: "+String(error?.message||error).replace(/^Error invoking remote method '[^']+': (Error: )?/,""))}
+  }catch(error){alert("Не удалось вернуть схему: "+(typeof irErrText==="function"?irErrText(error?.message||error):String(error?.message||error)))}
  }
  function draw(){
   if(activeScheme!=="all"&&!frameMode&&!activeView()){activeScheme="all";refreshGridModel()}
@@ -4701,8 +4701,8 @@ function go(path){location.hash=path}function mb(v){return(Number(v||0)/1048576)
 function updateDialogHtml(){return `<dialog id="updateDialog" class="update-dialog"><h2 id="updateTitle">Проверка обновления</h2><p id="updateText">Проверяем наличие новой версии...</p><div id="updateProgress" class="update-progress" hidden><div id="updateBar"></div></div><div id="updateActions" class="actions"></div></dialog>`}
 function updateRefs(){return{d:el("updateDialog"),title:el("updateTitle"),text:el("updateText"),progress:el("updateProgress"),bar:el("updateBar"),actions:el("updateActions")}}
 function showUpdate(){if(window!==window.top){try{if(window.parent?.irTabUpdates?.open)return window.parent.irTabUpdates.open()}catch(e){}}const u=updateRefs();if(!u.d)return;u.d.showModal();u.title.textContent="Проверка обновления";u.text.textContent="Проверяем наличие новой версии...";u.progress.hidden=true;u.actions.innerHTML="";irProject.updater.check().catch(e=>showUpdateError(e.message))}
-function showUpdateError(message){const u=updateRefs();if(!u.d)return;if(!u.d.open)u.d.showModal();u.title.textContent="Ошибка обновления";u.text.textContent=message||"Не удалось проверить обновление.";u.progress.hidden=true;u.actions.innerHTML='<button id="updateClose">Закрыть</button>';el("updateClose").onclick=()=>u.d.close()}
-if(window===window.top)irProject.updater.onStatus(status=>{const u=updateRefs();if(!u.d)return;if(!u.d.open)u.d.showModal();if(status.type==="available"){u.title.textContent="Доступно обновление";u.text.textContent=`Доступна версия ${status.version}. Обновить IR Project?`;u.progress.hidden=true;u.actions.innerHTML='<button id="updateNo">Нет</button><button id="updateYes" class="primary">Да, обновить</button>';el("updateNo").onclick=()=>u.d.close();el("updateYes").onclick=()=>{u.title.textContent="Скачивание обновления";u.text.textContent="Подготовка к загрузке...";u.progress.hidden=false;u.bar.style.width="0%";u.actions.innerHTML="";irProject.updater.download().catch(e=>showUpdateError(e.message))}}else if(status.type==="current"){displayedVersion=status.version||displayedVersion;refreshVersion();u.title.textContent="Обновление не требуется";u.text.textContent=`У вас установлена последняя версия IR Project ${displayedVersion}.`;u.progress.hidden=true;u.actions.innerHTML='<button id="updateClose">Закрыть</button>';el("updateClose").onclick=()=>u.d.close()}else if(status.type==="progress"){u.title.textContent="Скачивание обновления";u.text.textContent=`Загружено ${status.total?`${mb(status.transferred)} МБ из ${mb(status.total)} МБ`:mb(status.transferred)+" МБ"} — ${status.percent}%`;u.progress.hidden=false;u.bar.style.width=`${status.percent}%`}else if(status.type==="downloaded"){u.title.textContent="Обновление готово";u.text.textContent=`Версия ${status.version} скачана.`;u.progress.hidden=true;u.actions.innerHTML='<button id="installUpdate" class="primary">Установить и перезапустить</button>';el("installUpdate").onclick=()=>irProject.updater.install()}else if(status.type==="error")showUpdateError(status.message)});
+function showUpdateError(message){const u=updateRefs();if(!u.d)return;if(!u.d.open)u.d.showModal();const ex=message&&window.irErrorExplain?window.irErrorExplain(message,{what:"update"}):{text:message||"Не удалось проверить обновление.",detail:""};u.title.textContent="Не удалось обновить программу";u.text.textContent=ex.text;u.text.parentNode?.querySelectorAll?.(".ir-err-more").forEach(x=>x.remove());const more=ex.detail&&window.irErrorMore?.(ex.detail);if(more)u.text.after(more);u.progress.hidden=true;u.actions.innerHTML='<button id="updateClose">Закрыть</button>';el("updateClose").onclick=()=>u.d.close()}
+if(window===window.top)irProject.updater.onStatus(status=>{const u=updateRefs();if(!u.d)return;u.d.querySelectorAll(".ir-err-more").forEach(x=>x.remove());if(!u.d.open)u.d.showModal();if(status.type==="available"){u.title.textContent="Доступно обновление";u.text.textContent=`Доступна версия ${status.version}. Обновить IR Project?`;u.progress.hidden=true;u.actions.innerHTML='<button id="updateNo">Нет</button><button id="updateYes" class="primary">Да, обновить</button>';el("updateNo").onclick=()=>u.d.close();el("updateYes").onclick=()=>{u.title.textContent="Скачивание обновления";u.text.textContent="Подготовка к загрузке...";u.progress.hidden=false;u.bar.style.width="0%";u.actions.innerHTML="";irProject.updater.download().catch(e=>showUpdateError(e.message))}}else if(status.type==="current"){displayedVersion=status.version||displayedVersion;refreshVersion();u.title.textContent="Обновление не требуется";u.text.textContent=`У вас установлена последняя версия IR Project ${displayedVersion}.`;u.progress.hidden=true;u.actions.innerHTML='<button id="updateClose">Закрыть</button>';el("updateClose").onclick=()=>u.d.close()}else if(status.type==="progress"){u.title.textContent="Скачивание обновления";u.text.textContent=`Загружено ${status.total?`${mb(status.transferred)} МБ из ${mb(status.total)} МБ`:mb(status.transferred)+" МБ"} — ${status.percent}%`;u.progress.hidden=false;u.bar.style.width=`${status.percent}%`}else if(status.type==="downloaded"){u.title.textContent="Обновление готово";u.text.textContent=`Версия ${status.version} скачана.`;u.progress.hidden=true;u.actions.innerHTML='<button id="installUpdate" class="primary">Установить и перезапустить</button>';el("installUpdate").onclick=()=>irProject.updater.install()}else if(status.type==="error")showUpdateError(status.message)});
 // Список объектов строками (инженер 03.12.2026 «добавь фильтр списком»): переключатель «Плитки / Список» запоминается
 function objectRow(o){const active=o.status!=="Завершен";return `<div class="object-row" data-object="${o.id}" role="button" tabindex="0"><b>${esc(o.name)}</b><span>${esc(o.address||"—")}</span><span>${esc(o.customer||"—")}</span><span class="status ${o.status==="Подготовка"?"prep":active?"active":"done"}"><i></i>${esc(o.status||"В работе")}</span></div>`}
 function homeView(){const KEY="ir-home-view",get=()=>{try{return localStorage.getItem(KEY)==="list"?"list":"cards"}catch{return"cards"}},set=v=>{try{localStorage.setItem(KEY,v)}catch{}},apply=v=>{const sec=document.querySelector(".objects-section");if(!sec)return;sec.classList.toggle("view-list",v==="list");sec.querySelectorAll("[data-home-view]").forEach(b=>b.classList.toggle("on",b.dataset.homeView===v))};document.querySelectorAll("[data-home-view]").forEach(b=>b.onclick=()=>{set(b.dataset.homeView);apply(b.dataset.homeView)});apply(get())}
@@ -6537,7 +6537,7 @@ const m=location.hash.match(/^#\/objects\/object\/(\d+)\/?$/);if(m)setTimeout(()
     }
     // false means the user cancelled the Save dialog; no message needed.
    }catch(error){
-    alert("Не удалось выгрузить базу данных: "+String(error?.message||error))
+    alert("Не удалось выгрузить базу данных: "+(typeof irErrText==="function"?irErrText(error):String(error?.message||error)))
    }finally{
     exportingDatabase=false;backupButton.disabled=false
    }
@@ -6567,13 +6567,13 @@ const m=location.hash.match(/^#\/objects\/object\/(\d+)\/?$/);if(m)setTimeout(()
      const s=await ai.invoke("ai-engine:status");
      const on=Boolean(s?.installed)&&s.state!=="missing"&&s.state!=="failed";
      mark("claude",on?"on":"off",on?"Claude: подключено"+(s.model?" · "+s.model:""):"Claude: не подключено"+(s?.reason?" — "+s.reason:""))
-    }catch(e){mark("claude","off","Claude: не удалось проверить — "+String(e?.message||e))}
+    }catch(e){mark("claude","off","Claude: не удалось проверить — "+(typeof irErrText==="function"?irErrText(e):String(e?.message||e)))}
     try{
      const g=await ai.invoke("ai-settings:github-info"),error=g?.lastError||g?.data?.error||"";
      if(!g?.hasToken)mark("github","off","GitHub: не подключено — нет ключа доступа");
      else if(error)mark("github","off","GitHub: ошибка — "+error);
      else mark("github","on","GitHub: подключено"+(g.data?.pulled?.at?" · данные получены "+when(g.data.pulled.at):"")+(g.last?.at?" · отправлено "+when(g.last.at):"")+(g.pending?" · ждёт отправки: "+g.pending:""))
-    }catch(e){mark("github","off","GitHub: не удалось проверить — "+String(e?.message||e))}
+    }catch(e){mark("github","off","GitHub: не удалось проверить — "+(typeof irErrText==="function"?irErrText(e):String(e?.message||e)))}
    }finally{checking=false}
   };
   // The sync with the company's server (the engineer, 10.11.2026 «где-нибудь иконку автосинхронизации выведи, работает
@@ -6591,7 +6591,7 @@ const m=location.hash.match(/^#\/objects\/object\/(\d+)\/?$/);if(m)setTimeout(()
     else if(y.state==="error")mark("sync","off","Синхронизация: сервер не принял — "+(y.error||"ошибка")+last);
     else if(y.pending||y.progress||y.state==="sending")mark("sync","busy","Синхронизация: идёт обмен"+(y.pending?" · ждут отправки: "+n(y.pending):""));
     else mark("sync","on","Синхронизация: работает, всё отправлено"+last)
-   }catch(e){mark("sync","unknown","Синхронизация недоступна — "+String(e?.message||e).replace(/^Error invoking remote method '[^']+': (Error: )?/,""))}
+   }catch(e){mark("sync","unknown","Синхронизация недоступна — "+(typeof irErrText==="function"?irErrText(e?.message||e):String(e?.message||e)))}
   };
   links.onclick=e=>{
    // the shared chat of the company (src/team-chat-page.js, the engineer 12.11.2026)
@@ -7170,7 +7170,7 @@ const issOf=list=>[...new Set([...savedIss,...list.flatMap(w=>(w.certs||[]).map(
     const order=rows.filter(r=>!r.dataset.off).map(r=>r.querySelector("input").value.replace(/\s+/g," ").trim()).filter((k,i,a)=>a.findIndex(x=>kkey(x)===kkey(k))===i);
     try{const prev=[all,kindNames,kindsOff,savedTerms,kindsOrder];all=lst;kindNames=names;kindsOff=[...new Set(off)];savedTerms=terms;kindsOrder=order;
      try{await store()}catch(x){[all,kindNames,kindsOff,savedTerms,kindsOrder]=prev;throw x}
-     savedKinds=savedKinds.filter(k=>!kindsOff.some(o=>kkey(o)===kkey(k)));d.close();draw()}catch(x){err.textContent=String(x?.message||x);err.hidden=false}};
+     savedKinds=savedKinds.filter(k=>!kindsOff.some(o=>kkey(o)===kkey(k)));d.close();draw()}catch(x){err.textContent=(typeof irErrText==="function"?irErrText(x):String(x?.message||x));err.hidden=false}};
    d.showModal()
   }
   const pickHtml=()=>`<dialog id="workerPick" class="finance-dialog workers-dialog"><div class="finance-form-head"><div><h2>Добавить работника на объект</h2><p>Найдите в общем списке компании или создайте нового</p></div><button type="button" class="finance-x" id="pickX">×</button></div><input id="pickSearch" class="workers-pick-search" placeholder="Поиск: ФИО, должность, удостоверение"><div id="pickList" class="workers-pick-list"></div><div class="actions"><button type="button" id="pickNew">＋ Новый работник</button><button type="button" class="primary" id="pickDone">Готово</button></div></dialog>`;
@@ -7203,7 +7203,7 @@ const issOf=list=>[...new Set([...savedIss,...list.flatMap(w=>(w.certs||[]).map(
     const bad=certs.find(c=>!c.kind);if(bad){err.textContent="Укажите вид каждого удостоверения.";err.hidden=false;return}
     const seenK=new Set,dup=certs.find(c=>{const q=kkey(kindFix(c.kind));if(seenK.has(q))return true;seenK.add(q)});if(dup){err.textContent=`Удостоверение «${kindFix(dup.kind)}» уже есть у работника — у каждого вида только одно. Измените существующее (для нового срока — «Продлить»), а лишнюю строку удалите.`;err.hidden=false;return}
     const rec={id:w?.id||uid(),objects:w?(w.objects||[]):oid?[oid]:[],name,position:String(f.elements.position.value||"").trim(),iin:w?.iin||"",phone:w?.phone||"",certs,ppe:w?.ppe||[]};
-    try{all=w?all.map(x=>x===w?rec:x):[...all,rec];await store();d.close();draw()}catch(x){err.textContent=String(x?.message||x);err.hidden=false}};
+    try{all=w?all.map(x=>x===w?rec:x):[...all,rec];await store();d.close();draw()}catch(x){err.textContent=(typeof irErrText==="function"?irErrText(x):String(x?.message||x));err.hidden=false}};
    d.showModal()
   }
   draw()

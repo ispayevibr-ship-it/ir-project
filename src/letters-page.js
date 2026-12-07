@@ -13,7 +13,7 @@
  const arr=v=>Array.isArray(v)?v:[];
  const canEdit=()=>window.irAccess?window.irAccess.canEdit("letters"):false;
  const call=(channel,payload)=>window.irProject?.ai?.invoke?irProject.ai.invoke(channel,payload):Promise.reject(Error("Нет связи с программой"));
- const errText=e=>/No handler|не зарегистр/i.test(String(e?.message||e))?"Почта и выгрузка писем заработают после перезапуска программы (обновление уже установлено): закройте IR Project и откройте снова.":String(e?.message||e).replace(/^Error invoking remote method '[^']+': (Error: )?/,"");
+ const errText=e=>/No handler|не зарегистр/i.test(String(e?.message||e))?"Почта и выгрузка писем заработают после перезапуска программы (обновление уже установлено): закройте IR Project и откройте снова.":(typeof irErrText==="function"?irErrText(e?.message||e):String(e?.message||e));
  const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
  const when=iso=>{const d=new Date(iso);return isNaN(d)?"":d.toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"})};
  const icon=p=>`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;

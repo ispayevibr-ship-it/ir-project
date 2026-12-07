@@ -464,7 +464,8 @@
    "Скачано: "+bytesText(updateTransferredBytes)+" из "+bytesText(updateTotalBytes)+" · Осталось: "+bytesText(Math.max(0,updateTotalBytes-updateTransferredBytes)):
    "Скачано: "+bytesText(updateTransferredBytes)+" · Общий размер уточняется"
  }
- const setUpdate=(title,message)=>{updateTitle.textContent=title;updateText.textContent=message};
+ const setUpdate=(title,message)=>{updateTitle.textContent=title;updateText.textContent=message;updateMore?.remove();updateMore=null};
+ let updateMore=null;
  function showUpdateDialog(){
   if(!updateDialog.open)updateDialog.showModal();
  }
@@ -482,7 +483,10 @@
  updateDialog.addEventListener("cancel",event=>{if(updateBusy)event.preventDefault()});
  function updateError(error){
   updateBusy=false;updateProgress.hidden=true;updateTransfer.hidden=true;
-  setUpdate("Ошибка обновления","Не удалось завершить обновление: "+String(error?.message||error));
+  // 1.12.565: понятное пояснение вместо «Error invoking remote method … ENOTFOUND api.github.com»; сам текст — «Подробнее».
+  const ex=typeof window.irErrorExplain==="function"?window.irErrorExplain(error,{what:"update"}):{text:String(error?.message||error),detail:""};
+  setUpdate("Не удалось обновить программу",ex.text);
+  if(ex.detail&&typeof window.irErrorMore==="function"){updateMore=window.irErrorMore(ex.detail);if(updateMore)updateText.after(updateMore)}
   updateButtons([["Закрыть",false,closeUpdate],["Повторить",true,checkAppUpdate]])
  }
  // Check what actually runs in the active Electron iframe. The installed

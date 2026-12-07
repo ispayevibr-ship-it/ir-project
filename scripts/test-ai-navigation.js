@@ -15,9 +15,9 @@ for(const f of ["src/app.js","src/ir-runtime.js"])assert(files[f].includes('if(k
 assert(files["src/object-shell.js"].includes('makeButton("ИИ-распознавание","ai-recognition"'),"sidebar route");
 assert(files["src/tabs-shell.js"].includes('"ai-recognition":"ИИ-распознавание"'),"tab naming");
 assert(files["src/access.js"].includes('"ai-recognition"'),"role configuration");
-assert(files["src/index.html"].includes('ai-recognition-page.js?v=1205640'),"UI script loads");
+assert(files["src/index.html"].includes('ai-recognition-page.js?v=1256500'),"UI script loads");
 assert(files["src/index.html"].includes('ai-recognition-page.css?v=1205640'),"module css loads");
-assert(files["src/index.html"].includes('ai-model-settings.js?v=1253900'),"Claude settings loaded");
+assert(files["src/index.html"].includes('ai-model-settings.js?v=1256500'),"Claude settings loaded");
 // Sub-pages: drawings, analysis, Claude, placement, journal.
 for(const step of ["Чертежи","Анализ","Обработка Claude","Монтажная схема","Журнал"])assert(files["src/ai-recognition-page.js"].includes('"'+step+'"'),"step: "+step);
 for(const call of ["montage.analyze(id,","montage.process(id,","montage.place(id,","montage.undo(id,","montage.skipAI(id,"])
@@ -67,7 +67,7 @@ console.log("AI: drawings → analysis → Claude → montage scheme sub-pages, 
 // The chat with Claude: loaded in the window, its channels pass the old preload and are served by the main process.
 {const panel=fs.readFileSync("src/ai-chat-panel.js","utf8"),OLD=/^ai-(documents|engine|settings|montage):[a-z-]{1,40}$/;
  new vm.Script(panel,{filename:"src/ai-chat-panel.js"});
- assert(files["src/index.html"].includes('ai-chat-panel.js?v=11214400'),"chat panel loads");
+ assert(files["src/index.html"].includes('ai-chat-panel.js?v=1256500'),"chat panel loads");
  const chs=[...new Set(panel.match(/"ai-[a-z-]+:[a-z-]+"/g).map(x=>x.slice(1,-1)))];
  assert(chs.length>=6,"chat channels");
  // Above each answer — its question in another colour, a click shows the question in the list (the engineer, 27.10.2026).

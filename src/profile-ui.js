@@ -196,7 +196,7 @@
     }
     // false means the user cancelled the Save dialog; no message needed.
    }catch(error){
-    alert("Не удалось выгрузить базу данных: "+String(error?.message||error))
+    alert("Не удалось выгрузить базу данных: "+(typeof irErrText==="function"?irErrText(error):String(error?.message||error)))
    }finally{
     exportingDatabase=false;backupButton.disabled=false
    }
@@ -226,13 +226,13 @@
      const s=await ai.invoke("ai-engine:status");
      const on=Boolean(s?.installed)&&s.state!=="missing"&&s.state!=="failed";
      mark("claude",on?"on":"off",on?"Claude: подключено"+(s.model?" · "+s.model:""):"Claude: не подключено"+(s?.reason?" — "+s.reason:""))
-    }catch(e){mark("claude","off","Claude: не удалось проверить — "+String(e?.message||e))}
+    }catch(e){mark("claude","off","Claude: не удалось проверить — "+(typeof irErrText==="function"?irErrText(e):String(e?.message||e)))}
     try{
      const g=await ai.invoke("ai-settings:github-info"),error=g?.lastError||g?.data?.error||"";
      if(!g?.hasToken)mark("github","off","GitHub: не подключено — нет ключа доступа");
      else if(error)mark("github","off","GitHub: ошибка — "+error);
      else mark("github","on","GitHub: подключено"+(g.data?.pulled?.at?" · данные получены "+when(g.data.pulled.at):"")+(g.last?.at?" · отправлено "+when(g.last.at):"")+(g.pending?" · ждёт отправки: "+g.pending:""))
-    }catch(e){mark("github","off","GitHub: не удалось проверить — "+String(e?.message||e))}
+    }catch(e){mark("github","off","GitHub: не удалось проверить — "+(typeof irErrText==="function"?irErrText(e):String(e?.message||e)))}
    }finally{checking=false}
   };
   // The sync with the company's server (the engineer, 10.11.2026 «где-нибудь иконку автосинхронизации выведи, работает
@@ -250,7 +250,7 @@
     else if(y.state==="error")mark("sync","off","Синхронизация: сервер не принял — "+(y.error||"ошибка")+last);
     else if(y.pending||y.progress||y.state==="sending")mark("sync","busy","Синхронизация: идёт обмен"+(y.pending?" · ждут отправки: "+n(y.pending):""));
     else mark("sync","on","Синхронизация: работает, всё отправлено"+last)
-   }catch(e){mark("sync","unknown","Синхронизация недоступна — "+String(e?.message||e).replace(/^Error invoking remote method '[^']+': (Error: )?/,""))}
+   }catch(e){mark("sync","unknown","Синхронизация недоступна — "+(typeof irErrText==="function"?irErrText(e?.message||e):String(e?.message||e)))}
   };
   links.onclick=e=>{
    // the shared chat of the company (src/team-chat-page.js, the engineer 12.11.2026)

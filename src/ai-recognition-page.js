@@ -35,7 +35,7 @@ window.irAiRecognitionPage=async function(objectId){
  }
  let tab=(()=>{try{const t=localStorage.getItem(tabKey);return TABS.some(x=>x[0]===t)?t:"drawings"}catch{return"drawings"}})();
  let selected=null,sheetFilter="";const sheetCache=new Map(),openJournal=new Set();
- try{object=await irProject.data.objects.get(id)}catch(e){app.textContent="Не удалось прочитать объект: "+String(e.message||e);return}
+ try{object=await irProject.data.objects.get(id)}catch(e){app.textContent="Не удалось прочитать объект: "+(typeof irErrText==="function"?irErrText(e):String(e.message||e));return}
  if(!object){location.hash="/objects";return}
  if(!montage||!bridge){
   app.innerHTML='<div class="ir-ms"><div class="ir-ms-error">Эта установка IR Project не содержит модуля «Монтажная схема из PDF». Установите новую версию программы.</div></div>';return
@@ -44,7 +44,7 @@ window.irAiRecognitionPage=async function(objectId){
  const setPdfs=list=>{pdfs=list.filter(x=>x.ext===".pdf"&&x.exists);coming=list.filter(x=>x.ext===".pdf"&&!x.exists).length;if(!pdfs.some(d=>String(d.id)===String(selected)))selected=pdfs[0]?.id??null};
  async function load(){
   const jobs=[bridge.list(id).then(setPdfs).catch(()=>{pdfs=[]}),
-   montage.latest(id).then(v=>{view=v}).catch(e=>{error=String(e.message||e)})];
+   montage.latest(id).then(v=>{view=v}).catch(e=>{error=(typeof irErrText==="function"?irErrText(e):String(e.message||e))})];
   if(runtime)jobs.push(runtime.status().then(v=>{engine=v}).catch(()=>{engine=null}));
   jobs.push(readLock(),loadKnowledge(),loadWorks(),invoke("ai-montage:control",{objectId:id,action:"status"}).then(r=>{ctl=r||ctl}).catch(()=>{}));
   await Promise.all(jobs);
@@ -60,7 +60,7 @@ window.irAiRecognitionPage=async function(objectId){
  const aiDone=()=>["done","skipped"].includes(view?.ai?.status);
  async function run(step,job){
   if(busy)return;busy=step;error="";render();
-  try{await job()}catch(e){error=String(e.message||e)}
+  try{await job()}catch(e){error=(typeof irErrText==="function"?irErrText(e):String(e.message||e))}
   finally{busy="";progress="";since=0;if(alive())render()}
  }
  function go(next){tab=next;try{localStorage.setItem(tabKey,next)}catch{}render();if(next==="drawings")loadSheets(selected)}
@@ -75,7 +75,7 @@ window.irAiRecognitionPage=async function(objectId){
  async function setKinds(items){
   const valid=items.filter(x=>KINDS.includes(x.kind));
   if(!valid.length||!bridge.setKinds)return;
-  try{setPdfs((await bridge.setKinds(id,valid)).documents)}catch(e){error=String(e.message||e)}
+  try{setPdfs((await bridge.setKinds(id,valid)).documents)}catch(e){error=(typeof irErrText==="function"?irErrText(e):String(e.message||e))}
   render()
  }
  // The work types of the object (section «Виды работ»): each drawing goes under one; the montage scheme shows them
@@ -101,21 +101,21 @@ window.irAiRecognitionPage=async function(objectId){
   '<option value="">'+esc(placeholder)+'</option>'+works.map(w=>'<option value="'+esc(w.id)+'" '+(w.id===value?'selected':'')+'>'+esc(w.name)+(w.code?' · '+esc(w.code):'')+'</option>').join("")+'</select>';
  async function setWorkTypes(items){
   if(!items.length)return;
-  try{setPdfs((await invoke("ai-documents:set-work-types",{objectId:id,items})).documents)}catch(e){error=String(e.message||e)}
+  try{setPdfs((await invoke("ai-documents:set-work-types",{objectId:id,items})).documents)}catch(e){error=(typeof irErrText==="function"?irErrText(e):String(e.message||e))}
   render()
  }
  async function loadSheets(docId,force=false){
   if(docId==null||!bridge.sheets||(!force&&sheetCache.has(String(docId))))return;
   sheetCache.set(String(docId),{loading:true});render();
   try{const r=await bridge.sheets(id,docId);sheetCache.set(String(docId),{sheets:r.sheets,excluded:new Set(r.excluded||[])})}
-  catch(e){sheetCache.set(String(docId),{error:String(e.message||e)})}
+  catch(e){sheetCache.set(String(docId),{error:(typeof irErrText==="function"?irErrText(e):String(e.message||e))})}
   if(alive())render()
  }
  async function setExcluded(docId,excluded){
   const entry=sheetCache.get(String(docId));if(!entry?.sheets)return;
   entry.excluded=new Set(excluded);render();
   try{const doc=await bridge.setExcluded(id,docId,[...entry.excluded]);setPdfs(pdfs.map(d=>String(d.id)===String(docId)?doc:d))}
-  catch(e){error=String(e.message||e)}
+  catch(e){error=(typeof irErrText==="function"?irErrText(e):String(e.message||e))}
   render()
  }
  const sheetCount=d=>{const c=sheetCache.get(String(d.id));const total=c?.sheets?.length||d.pages;
@@ -123,7 +123,7 @@ window.irAiRecognitionPage=async function(objectId){
  async function upload(){
   if(busy||!canEdit)return;
   let imported=null;
-  try{imported=await bridge.select(id,"")}catch(e){error=String(e.message||e);render();return}
+  try{imported=await bridge.select(id,"")}catch(e){error=(typeof irErrText==="function"?irErrText(e):String(e.message||e));render();return}
   if(!imported||imported.canceled)return;
   const dup=(imported.duplicates||[]).map(x=>"«"+x.name+"» уже загружен"+(x.as&&x.as!==x.name?" (как «"+x.as+"»)":"")+" — повтор не добавлен");
   if(imported.errors?.length||dup.length)error=[...dup,...(imported.errors||[]).map(x=>x.name+": "+x.error)].join("; ");
@@ -135,7 +135,7 @@ window.irAiRecognitionPage=async function(objectId){
   if(!list.length)return;
   if(!await irConfirm((list.length===1?"Удалить «"+list[0].name+"»":"Удалить файлов: "+list.length)+" из IR Project AI? Исходные файлы на диске не затрагиваются."))return;
   busy="remove";render();
-  for(const doc of list){try{await bridge.remove(id,doc.id);sheetCache.delete(String(doc.id));picked.delete(String(doc.id))}catch(e){error=String(e.message||e)}}
+  for(const doc of list){try{await bridge.remove(id,doc.id);sheetCache.delete(String(doc.id));picked.delete(String(doc.id))}catch(e){error=(typeof irErrText==="function"?irErrText(e):String(e.message||e))}}
   busy="";await load()
  }
  async function previewSheet(docId,page){
@@ -254,7 +254,7 @@ window.irAiRecognitionPage=async function(objectId){
  // который есть) и продолжить с момента остановки»): «Стоп» pauses; then «Продолжить» or «Остановить полностью».
  const running=step=>busy===step||ctl.step===step&&ctl.state!=="idle";
  async function control(action){
-  try{ctl=await invoke("ai-montage:control",{objectId:id,action})||ctl}catch(e){error=String(e.message||e)}
+  try{ctl=await invoke("ai-montage:control",{objectId:id,action})||ctl}catch(e){error=(typeof irErrText==="function"?irErrText(e):String(e.message||e))}
   render()
  }
  function stopBar(step){
@@ -345,7 +345,7 @@ window.irAiRecognitionPage=async function(objectId){
   on("[data-sv-cancel]",e=>{e.stopPropagation();SV.card=null;render()});
   box.querySelector(".ir-sv-card")?.addEventListener("click",e=>e.stopPropagation());
   const save=async remove=>{const s=cur(),c=SV.card,text=box.querySelector("[data-sv-text]")?.value||"";
-   try{SV.comments=(await invoke("ai-montage:sheet-comment-save",{objectId:id,id:c.id,doc:s.doc,pdf:s.pdf,page:s.page,x:c.x,y:c.y,mark:c.t||"",state:c.s,text,remove})).list||[];SV.card=null}catch(err){error=String(err.message||err)}render()};
+   try{SV.comments=(await invoke("ai-montage:sheet-comment-save",{objectId:id,id:c.id,doc:s.doc,pdf:s.pdf,page:s.page,x:c.x,y:c.y,mark:c.t||"",state:c.s,text,remove})).list||[];SV.card=null}catch(err){error=(typeof irErrText==="function"?irErrText(err):String(err.message||err))}render()};
   on("[data-sv-save]",e=>{e.stopPropagation();save(false)});on("[data-sv-del]",e=>{e.stopPropagation();save(true)});
   on("[data-sv-redo]",svRedo);
   for(const [sel,k] of [[".ir-sv-items","li"],[".ir-sv-rows","ri"]]){const el=box.querySelector(sel);if(!el)continue;if(SV[k])el.scrollTop=SV[k];el.addEventListener("scroll",()=>{SV[k]=el.scrollTop})}
@@ -421,7 +421,7 @@ window.irAiRecognitionPage=async function(objectId){
 
  // ---- Placement.
  async function preview(){
-  try{view=await montage.preview(id,view.draftId,heights);syncHeights()}catch(e){error=String(e.message||e)}
+  try{view=await montage.preview(id,view.draftId,heights);syncHeights()}catch(e){error=(typeof irErrText==="function"?irErrText(e):String(e.message||e))}
   render()
  }
  function skippedHtml(list,count){
@@ -441,7 +441,7 @@ window.irAiRecognitionPage=async function(objectId){
  async function loadEdits(){
   if(!irProject.ai?.invoke||edits?.loading)return;
   edits={loading:true};
-  try{edits=await irProject.ai.invoke("ai-montage:journal-list",{objectId:id,limit:300})}catch(e){edits={error:String(e.message||e)}}
+  try{edits=await irProject.ai.invoke("ai-montage:journal-list",{objectId:id,limit:300})}catch(e){edits={error:(typeof irErrText==="function"?irErrText(e):String(e.message||e))}}
   if(alive())render()
  }
  async function sendEdits(){
@@ -465,7 +465,7 @@ window.irAiRecognitionPage=async function(objectId){
  async function loadFixes(){
   if(!irProject.ai?.invoke||fixes?.loading)return;
   fixes={loading:true};
-  try{fixes=await irProject.ai.invoke("ai-montage:chat-journal",{})}catch(e){fixes={entries:[],error:String(e.message||e)}}
+  try{fixes=await irProject.ai.invoke("ai-montage:chat-journal",{})}catch(e){fixes={entries:[],error:(typeof irErrText==="function"?irErrText(e):String(e.message||e))}}
   if(alive())render()
  }
  function fixesCard(){
@@ -491,7 +491,7 @@ window.irAiRecognitionPage=async function(objectId){
  const cropKey=(r,whole)=>r.doc+"|"+r.pdf+"|"+(whole||!r.at?"w":r.at.x0+","+r.at.y0+","+r.at.x1+","+r.at.y1);
  function wantCrops(refs){
   for(const r of(refs||[]).slice(0,1))for(const whole of r.at?[false,true]:[true]){const k=cropKey(r,whole);if(crops.has(k))continue;crops.set(k,{loading:true});
-   invoke("ai-montage:sheet-crop",{objectId:Number(id),documentId:r.doc,page:r.pdf,at:whole?null:r.at,w:r.w,h:r.h,whole:whole&&!r.at?true:whole}).then(v=>{crops.set(k,v);if(alive())render()},e=>{crops.set(k,{error:String(e.message||e)});if(alive())render()})}
+   invoke("ai-montage:sheet-crop",{objectId:Number(id),documentId:r.doc,page:r.pdf,at:whole?null:r.at,w:r.w,h:r.h,whole:whole&&!r.at?true:whole}).then(v=>{crops.set(k,v);if(alive())render()},e=>{crops.set(k,{error:(typeof irErrText==="function"?irErrText(e):String(e.message||e))});if(alive())render()})}
  }
  function shot(r,whole,cap){
   const c=crops.get(cropKey(r,whole))||{loading:true},ring=whole&&r.at&&r.w&&r.h?{left:r.at.x0/r.w,top:r.at.y0/r.h,width:(r.at.x1-r.at.x0)/r.w,height:(r.at.y1-r.at.y0)/r.h}:c.ring;
@@ -740,7 +740,7 @@ window.irAiRecognitionPage=async function(objectId){
   on("[data-set-pick]",e=>{const k=e.target.dataset.setPick;for(const d of pdfs)if(setKey(d)===k){if(e.target.checked)picked.add(String(d.id));else picked.delete(String(d.id))}render()});
   on("[data-set-kind]",e=>{const k=e.target.dataset.setKind,v=e.target.value;if(v){const l=pdfs.filter(d=>setKey(d)===k);openSets.add(v+"|"+k.split("|")[1]);setKinds(l.map(d=>({id:d.id,kind:v})))}});
   on("[data-set-work]",e=>{const k=e.target.dataset.setWork,v=e.target.value;const l=pdfs.filter(d=>setKey(d)===k);openSets.add(k.split("|")[0]+"|"+v);setWorkTypes(l.map(d=>({id:d.id,workTypeIds:v?[v]:[]})))});
-  on("[data-ms-open-pdf]",e=>invoke("ai-documents:open",{objectId:Number(id),id:Number(e.currentTarget.dataset.msOpenPdf)}).catch(err=>{error=String(err.message||err);render()}));
+  on("[data-ms-open-pdf]",e=>invoke("ai-documents:open",{objectId:Number(id),id:Number(e.currentTarget.dataset.msOpenPdf)}).catch(err=>{error=(typeof irErrText==="function"?irErrText(err):String(err.message||err));render()}));
   on("[data-ms-upload]",upload);
   const sheetsOf=()=>sheetCache.get(String(selected));
   const filtered=()=>(sheetsOf()?.sheets||[]).filter(s=>!sheetFilter||(s.page+" "+s.name+" "+s.code).toLowerCase().includes(sheetFilter.toLowerCase())).map(s=>s.page);
@@ -792,7 +792,7 @@ window.irAiRecognitionPage=async function(objectId){
   on("[data-ms-clear]",clearScheme);
   on("[data-res-tab]",e=>{resTab=e.currentTarget.dataset.resTab;resOpen="";render()});
   on("[data-res-row]",e=>{const k=e.currentTarget.dataset.resRow;resOpen=resOpen===k?"":k;render()});
-  on("[data-res-sheet]",e=>invoke("ai-documents:open",{objectId:Number(id),id:Number(e.currentTarget.dataset.resSheet)}).catch(err=>{error=String(err.message||err);render()}));
+  on("[data-res-sheet]",e=>invoke("ai-documents:open",{objectId:Number(id),id:Number(e.currentTarget.dataset.resSheet)}).catch(err=>{error=(typeof irErrText==="function"?irErrText(err):String(err.message||err));render()}));
   on("[data-ms-edits-send]",sendEdits);
   on("[data-ms-open]",()=>{location.hash="#/objects/object/"+id+"/scheme"});
   on("[data-ms-back]",()=>{location.hash="#/objects/object/"+id+"/scheme"})

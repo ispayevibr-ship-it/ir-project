@@ -26,7 +26,7 @@
  window.irFastenersPage=async oid=>{
   const app=document.getElementById("app"),root=irProject.data.forObject(oid),api=root.section("fasteners"),object=await irProject.data.objects.get(oid);
   let view="active",query="",editing=null,checkFilter="all";const open=new Set();
-  const excelError=e=>/No handler|не зарегистр/i.test(String(e?.message||e))?"Загрузка Excel заработает после перезапуска программы (обновление уже установлено).":String(e?.message||e).replace(/^Error invoking remote method '[^']+': (Error: )?/,"");
+  const excelError=e=>/No handler|не зарегистр/i.test(String(e?.message||e))?"Загрузка Excel заработает после перезапуска программы (обновление уже установлено).":(typeof irErrText==="function"?irErrText(e?.message||e):String(e?.message||e));
   // A list from Excel (Наименование, ГОСТ, Кол-во, к.п.): it becomes the register, in place of the one filled before.
   async function load(data){
    let res;try{res=await irProject.ai.invoke("ai-settings:fasteners-excel")}catch(e){alert(excelError(e));return}

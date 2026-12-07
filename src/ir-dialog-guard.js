@@ -42,7 +42,9 @@
  };
  function showMessage(message,type="error"){
   const tone=["success","error","warning","info"].includes(type)?type:"error";
-  const value=String(message??"");
+  // 1.12.565: технический текст ошибки → понятное пояснение, сам текст — под «Подробнее» (src/ir-errors.js).
+  const plain=String(message??""),f=typeof window.irErrorFriendly==="function"?window.irErrorFriendly(plain):null;
+  const value=f?.raw?f.text:plain;
   const focused=document.activeElement;
   // Reuse the same message area instead of creating an invisible modal.
   const root=rootForNotice();
@@ -64,7 +66,10 @@
    }
   };
   close.addEventListener("click",dismiss);
-  content.append(title,text);note.append(content,close);stack.append(note);
+  content.append(title,text);
+  const more=f?.raw&&f.detail&&typeof window.irErrorMore==="function"?window.irErrorMore(f.detail):null;
+  if(more)content.append(more);
+  note.append(content,close);stack.append(note);
   while(stack.childElementCount>3)stack.firstElementChild?.remove();
   if(tone==="success")window.setTimeout(dismiss,6500);
   // Do not call focus() here: the user must retain focus in the edited field.

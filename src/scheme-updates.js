@@ -16,7 +16,7 @@
  if(window.irSchemeUpdates)return;
  const ROUTE=/^#\/objects\/object\/(\d+)\/(?:[^#]*\/)?scheme$/;
  const ask=(objectId,action)=>window.irProject?.ai?.invoke?window.irProject.ai.invoke("ai-montage:scheme-pack",{objectId:Number(objectId),action}):Promise.resolve(null);
- const clean=e=>String(e?.message||e||"").replace(/^Error invoking remote method '[^']+': (Error: )?/,"");
+ const clean=e=>(typeof irErrText==="function"?irErrText(e?.message||e||""):String(e?.message||e||""));
  let loaded=null,timer=null,bar=null,busy=false;
  let btn=null;
  function hide(){bar?.remove();bar=null;if(btn)btn.style.display=""}

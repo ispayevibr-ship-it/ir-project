@@ -652,7 +652,7 @@ document.getElementById("f").onsubmit=async ev=>{ev.preventDefault();const e=doc
    const f=document.getElementById("financeLock"),err=document.getElementById("financeLockError");f.elements.pw.focus();
    f.onsubmit=async e=>{e.preventDefault();err.hidden=true;const b=f.querySelector("button[type=submit]");b.disabled=true;
     try{await fc.unlock(f.elements.pw.value,f.elements.again?.value);await fc.sealAll().catch(e=>console.warn("Finance encryption:",e));window.irFinancePage(oid)}
-    catch(x){err.textContent=String(x?.message||x);err.hidden=false;b.disabled=false}}
+    catch(x){err.textContent=(typeof irErrText==="function"?irErrText(x):String(x?.message||x));err.hidden=false;b.disabled=false}}
   })
  }
  draw();

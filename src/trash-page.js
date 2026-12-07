@@ -11,7 +11,7 @@
  const esc=v=>String(v??"").replace(/[&<>\"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
  const api=()=>window.irProjectFast||window.irProject;
  const call=(channel,payload)=>api()?.ai?.invoke?api().ai.invoke(channel,payload):Promise.reject(Error("Нет связи с программой"));
- const errText=e=>/No handler|не зарегистр/i.test(String(e?.message||e))?"Корзина заработает после перезапуска программы (обновление уже установлено): закройте IR Project и откройте снова.":String(e?.message||e).replace(/^Error invoking remote method '[^']+': (Error: )?/,"");
+ const errText=e=>/No handler|не зарегистр/i.test(String(e?.message||e))?"Корзина заработает после перезапуска программы (обновление уже установлено): закройте IR Project и откройте снова.":(typeof irErrText==="function"?irErrText(e?.message||e):String(e?.message||e));
  const when=iso=>{const d=new Date(iso);return isNaN(d)?"":d.toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"})};
  const left=iso=>{const ms=Date.parse(iso)-Date.now();if(!(ms>0))return"сегодня стирается";const d=Math.floor(ms/864e5),h=Math.floor(ms%864e5/36e5);return d?`ещё ${d} дн.`:`ещё ${h} ч`};
  // Право «менять раздел» — как у страницы раздела (письма и доп. работы — как отчёты, метизы — как марки).

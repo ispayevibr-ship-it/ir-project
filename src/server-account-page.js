@@ -10,7 +10,7 @@
  const STYLE_ID="ir-account-style";
  const esc=v=>String(v??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
  const call=(channel,payload)=>window.irProject?.ai?.invoke?irProject.ai.invoke(channel,payload):Promise.reject(Error("Нет связи с программой"));
- const errText=e=>{const m=String(e?.message||e).replace(/^Error invoking remote method '[^']+': (Error: )?/,"");
+ const errText=e=>{const m=(typeof irErrText==="function"?irErrText(e?.message||e):String(e?.message||e));
   return/No handler|не зарегистр/i.test(m)?"Вход заработает после перезапуска программы (обновление уже установлено): закройте IR Project и откройте снова.":m};
  const LOCAL_ROLE={admin:"admin",pto:"engineer",foreman:"engineer",guest:"guest"};
  let state=null;

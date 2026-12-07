@@ -130,11 +130,11 @@
    });
    if(!pw)return false;
    try{const ok=await api.authorize(pw);pw="";if(!ok){status("Неверный пароль администратора.","err");render();return false}return true}
-   catch(e){status("Ошибка авторизации: "+String(e.message||e),"err");render();return false}
+   catch(e){status("Ошибка авторизации: "+(typeof irErrText==="function"?irErrText(e):String(e.message||e)),"err");render();return false}
   }
   async function action(job){
    if(busy)return;busy=true;render();
-   try{await job()}catch(e){status(String(e.message||e),"err")}
+   try{await job()}catch(e){status((typeof irErrText==="function"?irErrText(e):String(e.message||e)),"err")}
    finally{busy=false;render()}
   }
   const dis=c=>busy||c?" disabled":"";
@@ -212,7 +212,7 @@
   }
   render();
   if(api){
-   try{data=await api.info()}catch(e){status("Не удалось прочитать настройки: "+String(e.message||e),"err");data={models:[],hasKey:false}}
+   try{data=await api.info()}catch(e){status("Не удалось прочитать настройки: "+(typeof irErrText==="function"?irErrText(e):String(e.message||e)),"err");data={models:[],hasKey:false}}
    // Which AI modules the main process runs: those of the update, or the installed ones when the update failed to start.
    let d=null;try{d=await aiInvoke("ai-diag:info")}catch(_e){}
    diag=d?("обновление "+(d.version||"?")+", запущены "+when(d.startedAt)):"установленные (обновление ИИ не запущено)";
