@@ -194,6 +194,11 @@
   // How fully the drawings determined an element and its section, as in the program: the preliminary ones are pale.
   var instText={confirmed:"подтверждено",computed:"вычислено",partial:"определено частично",ambiguous:"неоднозначно",conflict:"конфликт данных",not_found:"нет в новом анализе"};
   var confOk=function(c){return S.conf==="all"||(S.conf==="prelim")===Boolean(c.preliminary)};
+  // (layers КМ / КМД / АР switched off on the 3D bar — not counted in the groups, sections, list and summary; the 3D still gets
+  // every member, it hides the layer itself — irSchemeSecOf, «ir-sec-off»)
+  var layOff=new Set(Array.isArray(D.secOff)?D.secOff.map(String):[]);
+  var inLay=function(c){var f=window.irSchemeSecOf;if(!f||!layOff.size)return true;var k=f(c);return!((k==="КМ"||k==="КМД"||k==="АР")&&layOff.has(k))};
+  var layEls=function(){return layOff.size?D.elements.filter(inLay):D.elements};
   var shown=function(){return D.elements.filter(function(c){return!S.hidden.has(c.scheme_group)&&!S.sec.has(c.source_section||"")&&confOk(c)&&(S.work==="all"||String(c.work||"")===S.work)&&(S.status==="all"||c.status===S.status)&&levelOk(c)})};
   var match=function(c){var q=S.q.trim().toLowerCase();return!q||[c.mark,c.mark_name,c.type_name,c.axisX,c.axisY].join(" ").toLowerCase().indexOf(q)>=0};
   function draw3d(){
@@ -202,7 +207,7 @@
     gridX:D.gridX,gridY:D.gridY,elements:els,selected:S.sel,maxZ:els.reduce(function(m,c){return Math.max(m,c.z0,c.z2,c.mz||0)},0),
     colorMode:S.color,showLabels:S.labels,showDimensions:S.dims,background:S.bg,canEdit:false,marks:[],report:true,company:D.company||null,nodeCrops:D.nodeCrops||null,specs:D.specs||[],trimFixes:Array.isArray(D.trimFixes)?D.trimFixes:[],works:D.works||[],work:D.work||"",secOff:Array.isArray(D.secOff)?D.secOff:[],
     onColorModeChange:function(m){S.color=m;draw3d()},onSelect:function(id){S.sel=String(id||"");details();list()},onFirstPaint:firstPaint,onProgress:building});
-   $("cnt").textContent=els.length+" из "+D.elements.length
+   $("cnt").textContent=els.filter(inLay).length+" из "+layEls().length
   }
   // The 3D drew (or showed its own error): an error, a field without height or the graphics taken away by the phone go
   // to the pictures with the reason (window.__irFail in the page head).
@@ -236,12 +241,13 @@
   },2000);
   function groups(){
    var box=$("groups");
-   box.innerHTML=D.groups.map(function(g){return'<label><input type="checkbox" data-g="'+esc(g.key)+'"'+(S.hidden.has(g.key)?"":" checked")+'> '+esc(g.label)+'<small>'+g.count+'</small></label>'}).join("");
+   var n=new Map();layEls().forEach(function(c){n.set(c.scheme_group,(n.get(c.scheme_group)||0)+1)});
+   box.innerHTML=D.groups.filter(function(g){return!layOff.size||n.get(g.key)}).map(function(g){return'<label><input type="checkbox" data-g="'+esc(g.key)+'"'+(S.hidden.has(g.key)?"":" checked")+'> '+esc(g.label)+'<small>'+(layOff.size?n.get(g.key):g.count)+'</small></label>'}).join("");
    box.querySelectorAll("[data-g]").forEach(function(i){i.onchange=function(){if(i.checked)S.hidden.delete(i.dataset.g);else S.hidden.add(i.dataset.g);draw3d();list()}})
   }
   function sections(){
    var box=$("sections");if(!box)return;var m=new Map();
-   D.elements.forEach(function(c){var k=c.source_section||"";m.set(k,(m.get(k)||0)+1)});
+   layEls().forEach(function(c){var k=c.source_section||"";m.set(k,(m.get(k)||0)+1)});
    box.innerHTML=[...m].map(function(e){return'<label><input type="checkbox" data-sec="'+esc(e[0])+'"'+(S.sec.has(e[0])?"":" checked")+'> '+esc(e[0]||"Без раздела")+'<small>'+e[1]+'</small></label>'}).join("");
    box.querySelectorAll("[data-sec]").forEach(function(i){i.onchange=function(){if(i.checked)S.sec.delete(i.dataset.sec);else S.sec.add(i.dataset.sec);draw3d();list()}})
   }
@@ -304,7 +310,7 @@
   var lvls=function(c){var a=Number(c.z0)||0,b=Number(c.z2);return!Number.isFinite(b)||Math.abs(b-a)<1?lvl(a):lvl(Math.min(a,b))+" … "+lvl(Math.max(a,b))};
   var axShort=function(t){return String(t||"").replace(/\s*мм/g,"").replace(/\s+([−+–-])\s+/g," $1")};
   function list(){
-   var found=shown().filter(match),by=new Map();
+   var found=shown().filter(function(c){return inLay(c)&&match(c)}),by=new Map();
    found.forEach(function(c){var k=String(c.mark||"");if(!by.has(k))by.set(k,[]);by.get(k).push(c)});
    var keys=Array.from(by.keys()).sort(function(a,b){return!a?1:!b?-1:a.localeCompare(b,"ru",{numeric:true})}),auto=found.length<=40;
    $("found").innerHTML=found.length?"<b>"+found.length.toLocaleString("ru-RU")+"</b> "+plural(found.length,"элемент","элемента","элементов")+" · <b>"+keys.length.toLocaleString("ru-RU")+"</b> "+plural(keys.length,"марка","марки","марок"):"Ничего не найдено — измените поиск или фильтр";
@@ -387,7 +393,16 @@
   // «Инструкция» (was «? Помощь по 3D»; the engineer, 03.11.2026: «нормальную иконку поставь, переименуй Инструкция»): how to move through the scheme (the hints that stood under it).
   $("helpBtn").onclick=function(){$("help").hidden=!$("help").hidden};
   $("full").onclick=function(){var st=$("stage");if(document.fullscreenElement)document.exitFullscreen();else if(st.requestFullscreen)st.requestFullscreen()};
-  groups();sections();list();details();draw3d()
+  function paintSum(){
+   var b=document.querySelectorAll(".sum b");if(b.length<4)return;var e=layEls(),mo=0,pa=0;
+   e.forEach(function(c){if(c.status==="mounted")mo++;else if(c.status==="partial")pa++});
+   if(!layOff.size&&b[0].dataset.v==null)return;["v0","v1","v2","v3"].forEach(function(_,i){if(b[i].dataset.v==null)b[i].dataset.v=b[i].textContent});
+   var v=layOff.size?[e.length,mo,pa,e.length-mo-pa]:[0,1,2,3].map(function(i){return b[i].dataset.v});
+   for(var i=0;i<4;i++)b[i].textContent=String(v[i])}
+  window.addEventListener("ir-sec-off",function(ev){var d=ev.detail||{};if(String(d.objectId)!=="export:"+D.objectId)return;
+   layOff=new Set((d.off||[]).map(String));
+   groups();sections();list();paintSum();var c=$("cnt");if(c)c.textContent=shown().filter(inLay).length+" из "+layEls().length});
+  groups();sections();list();paintSum();details();draw3d()
  }
 
  // What the page shows where its scripts do not run (files, mail and messengers on the iPhone and iPad open an HTML file

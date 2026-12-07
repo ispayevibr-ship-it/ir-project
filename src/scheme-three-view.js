@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=128;
+ var MODEL_BUILD=130;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -116,6 +116,9 @@ function secKeep(oid,set){try{if(/^export:/.test(String(oid||"")))return;localSt
   var s=String(c&&(c.source_section||c.src_section)||"");if(!s)return c&&c.import_batch?"КМД":"Вручную";
   return s==="КМД"&&/^\s*КМ\d*(?![\dД])/.test(String(c.source_sheet||c.src_sheet||""))?"КМ":s
  }
+ // (the page round the 3D — the export's «Виды конструкций», list and summary — counts only the layers switched on: the
+ // engineer, 07.12.2026 «включено только кмд, там явно столько элементов нет, пусть перестраивается под выборку»)
+ try{window.irSchemeSecOf=secOf}catch(e){}
  var backgrounds={standard:0xdfe8f3,white:0xffffff,gray:0xd9dde2,blue:0xd6e6f6,sand:0xefe6d6,dark:0x1d2733};
  var kindNames={column:"колонна",beam:"балка",bent:"ломаная балка",brace:"связь",truss:"ферма",shell:"стенка резервуара",plate:"днище / площадка",trim:"фасонный элемент"};
  function kind(member){
@@ -811,7 +814,11 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
   // (the АР too, 07.12.2026: «ар выключен но все равно режет фасонки и сэндвич когда грузится схема» — hidden, it was still
   // built, cut round the steel and its trims seated, minutes of «Обрезка сэндвича и фасонок» for nothing on the screen;
   // off, it is not built at all, the steel stands as without the АР; on — built again)
-  function layerOff(c){var k=secOf(c);return(k==="КМ"||k==="КМД"||k==="АР")&&secOff.has(k)}
+  // (КМ off with the АР on — the КМ is built and hidden, not left out: the АР stands on the КМ girts, purlins, columns and is
+  // cut round them; built on the КМД steel only, its panels moved, the roofs got conditional masonry — the engineer,
+  // 07.12.2026 «что за стены в ар если кмд включен?», «такое чувство что часть АР ушло в КМ»; КМ and АР both off — only
+  // the КМД is built, as decided 05.12.2026)
+  function layerOff(c){var k=secOf(c);return(k==="КМД"||k==="АР"||k==="КМ"&&(secOff.has("АР")||P.kmOut))&&secOff.has(k)}
   function secFilter(){P.elements=secOff.has("КМ")||secOff.has("КМД")||secOff.has("АР")?allElems.filter(function(c){return!c||!layerOff(c)}):allElems;secHid=new Set();if(secOff.size)allElems.forEach(function(c){if(c&&c.id!=null&&secOff.has(secOf(c)))secHid.add(String(c.id))});userHid.forEach(function(id){secHid.add(id)})}
   function secHidden(id){return secHid.size>0&&id!=null&&secHid.has(String(id))}
   function secShow(){allMeshes.forEach(function(m){var h=secHidden(m.userData.memberId);if(h){if(m.visible){m.visible=false;m.userData.secHid=true}}else if(m.userData.secHid){m.visible=true;delete m.userData.secHid}})}
@@ -6831,6 +6838,7 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
    // lies on: along it every metre by the panel moved under it there, the ridge by the higher of its two; straight through
    // them as they go, touching the highest — by its ends only the ridge of 48 m stood 135 mm over the panels between)
    masonryWalls(loose.filter(function(c){return!roofShift.has(String(c.id))}));
+   try{root.setAttribute("data-masonry-walls",String(allMeshes.filter(function(m){return m.userData&&m.userData.masonry}).length))}catch(e){}
    var moved=list.filter(function(c){return c.ft==="panel"&&c.id&&roofShift.has(String(c.id))});if(!moved.length)return;
    list.forEach(function(c){
     var k=c.ft==="trim"&&c.id&&c.lay&&c.lay.trim;if(k!=="ridge"&&k!=="gable"&&k!=="abutment")return;
@@ -11790,6 +11798,7 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
    var box=root&&root.querySelector("#irThreeSecs");if(!box)return;
    var m={};allElems.forEach(function(c){var k=secOf(c);m[k]=(m[k]||0)+1});
    var keys=Object.keys(m).sort(function(a,b){var i=SEC_ORDER.indexOf(a),j=SEC_ORDER.indexOf(b);return(i<0?99:i)-(j<0?99:j)||(a<b?-1:1)});
+   try{window.dispatchEvent(new CustomEvent("ir-sec-off",{detail:{objectId:String(P.objectId||""),off:Array.from(secOff)}}))}catch(e){}
    box.hidden=keys.length<2;if(keys.length<2){box.innerHTML="";return}
    box.innerHTML=keys.map(function(k){var off=secOff.has(k);return'<button type="button" data-sec="'+escapeHtml(k)+'" class="'+(off?"off":"on")+'" aria-pressed="'+(!off)+'" title="'+(off?"Показать":"Скрыть")+" раздел "+escapeHtml(k)+'">'+escapeHtml(k)+'<small>'+m[k]+'</small></button>'}).join("");
    [].forEach.call(box.querySelectorAll("[data-sec]"),function(b){b.onclick=function(e){e.stopPropagation();var k=b.getAttribute("data-sec");if(secOff.has(k))secOff.delete(k);else secOff.add(k);secKeep(P.objectId,secOff);

@@ -2074,9 +2074,14 @@ window.irSchemePage=async function(objectId,opts){
  const stageOps=list=>{const dropped=new Set(list.filter(o=>o.op==="remove"&&/^edit\d+$/.test(String(o.id))).map(o=>String(o.id)));
   return list.filter(o=>!dropped.has(String(o.id))&&!(o.p&&dropped.size&&[...dropped].some(k=>JSON.stringify(o.p).includes('"'+k+'"'))))};
  const mapIds=(p,map)=>p==null?p:JSON.parse(JSON.stringify(p).replace(/"(edit\d+)"/g,(m,k)=>map.has(k)?JSON.stringify(map.get(k)):m));
+ let directNote="";
  function paintEditState(){const info=editInfo3d(),n=(editStage?stageOps(editStage.ops).length:0)+info.n;
   const b=document.getElementById("schemeEditSave");if(b){b.textContent=n?`Сохранить (${n})`:"Сохранить";b.disabled=!n}
-  const w=document.getElementById("schemeEditWord");if(w)w.textContent=n?`Правок: ${n}`:"Правок нет";
+  // (with no edits of the mode the exit button says only «Выйти»: «Убрать «нет в анализе»», «Удалить все предварительные»
+  // write to the base at once, past the mode — after them «Выйти без сохранения» read as if the removal were undone; the
+  // engineer, 07.12.2026 «удалил нет в анализе и получается надо выходить без сохранения»)
+  const w=document.getElementById("schemeEditWord");if(w)w.textContent=n?`Правок: ${n}`:directNote||"Правок нет";
+  const c=document.getElementById("schemeEditCancel");if(c)c.textContent=n?"Выйти без сохранения":"Выйти";
   const u=document.getElementById("schemeEditUndo");if(u)u.disabled=!(info.undo||editStage?.ops.length);
   const r=document.getElementById("schemeEditRedo");if(r)r.disabled=!(info.redo||editStage?.redo?.length);
   document.body?.classList.toggle("scheme-editing",editOn)}
@@ -2310,7 +2315,7 @@ window.irSchemePage=async function(objectId,opts){
    else if((e.ctrlKey||e.metaKey)&&e.code==="KeyC"){const ids=window.irThreeSchemeView?.selection?.()||[];if(ids.length){e.preventDefault();copyBuf=ids.slice()}}
    else if((e.ctrlKey||e.metaKey)&&e.code==="KeyV"&&copyBuf.length){e.preventDefault();openCopy(true)}
    else if(e.key==="Delete"&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!document.querySelector("dialog[open]")){const sel=window.irThreeSchemeView?.selection?.()||[];if(sel.length||selectedId){e.preventDefault();editTool("delete")}}})}}
- function editEnter(){if(!canWrite()||editOn)return;editOn=true;editStage=newStage();draw()}
+ function editEnter(){if(!canWrite()||editOn)return;editOn=true;directNote="";editStage=newStage();draw()}
  async function editLeave(save){
   if(!editOn)return;const V=window.irThreeSchemeView;
   if(save){
@@ -2338,7 +2343,7 @@ window.irSchemePage=async function(objectId,opts){
   draw()}
  // (clearing, «Вернуть», «Удалённые» go through the main program straight to the base: only without unsaved edits)
  const direct=async fn=>{if(editStage&&stageOps(editStage.ops).length){alert("Сначала нажмите «Сохранить» или «Отмена» в режиме редактирования.");return}
-  const keep=!!editStage;editStage=null;try{return await fn()}finally{if(keep&&editOn)editStage=newStage()}};
+  const keep=!!editStage,was=allRecords().length;editStage=null;try{return await fn()}finally{if(keep&&editOn)editStage=newStage();const gone=was-allRecords().length;if(gone>0){directNote=`Удалено ${gone}, записано`;paintEditState()}}};
  await readLock();
  const num=v=>{const n=Number(String(v??"").trim().replace(/\s/g,"").replace(",","."));return Number.isFinite(n)?n:0};
  // (one number format for the page: toLocaleString with options builds a new one at each call — several thousand
