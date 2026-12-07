@@ -1041,6 +1041,68 @@ function columnSymbol(target,segments,index,outline){
  }
 }
 
+// The section symbols of the columns of a plan, each with its turn (the engineer, 07.12.2026, 055-2026 КМД М1.3: «а вот
+// такие моменты распознает программа?» — the columns drawn as small I's, some with the web along the row, some across it,
+// one as a cross of two I's by the ladder at axis Е; the program took only the place, the middle of the web): an I —
+// two equal parallel flanges (3…30 pt) centred on each other, 4…45 pt apart, a web square to them from the middle of
+// one to the middle of the other —, its web along x or y of the sheet (`web`); a cross — two I's on one middle with
+// their webs square to each other (`cross`). Strokes or thin outlined rectangles (each part of the symbol drawn as a
+// box 0,3…0,5 pt thick: its two long sides are one stroke along its middle).
+function planSymbols(segments,box){
+ const inBox=p=>!box||p.x>=box.x0-60&&p.x<=box.x1+60&&p.y>=box.y0-60&&p.y<=box.y1+60;
+ const raw=[];
+ for(const s of segments){
+  const dx=Math.abs(s.a.x-s.b.x),dy=Math.abs(s.a.y-s.b.y);if(dx>0.3&&dy>0.3)continue;
+  const v=dx<=0.3,len=v?dy:dx;if(len<1.5||len>46||!inBox(s.a))continue;
+  raw.push({v,c:v?(s.a.x+s.b.x)/2:(s.a.y+s.b.y)/2,lo:v?Math.min(s.a.y,s.b.y):Math.min(s.a.x,s.b.x),hi:v?Math.max(s.a.y,s.b.y):Math.max(s.a.x,s.b.x)});
+  if(raw.length>60000)break;
+ }
+ // (the long sides of a thin box — one bar along its middle)
+ const buckets=new Map();
+ for(const r of raw){const k=(r.v?"V":"H")+Math.round(r.lo)+":"+Math.round(r.hi);if(!buckets.has(k))buckets.set(k,[]);buckets.get(k).push(r)}
+ const bars=[];
+ for(const list of buckets.values()){list.sort((a,b)=>a.c-b.c);
+  for(let i=0;i<list.length;i++){const r=list[i],n=list[i+1];
+   if(n&&n.c-r.c<=1.2&&Math.abs(n.lo-r.lo)<=0.4&&Math.abs(n.hi-r.hi)<=0.4){bars.push({v:r.v,c:(r.c+n.c)/2,lo:(r.lo+n.lo)/2,hi:(r.hi+n.hi)/2});i++}
+   else bars.push(r)}}
+ const cell=24,grid=new Map(),key=(x,y)=>Math.floor(x/cell)+":"+Math.floor(y/cell);
+ const midOf=b=>b.v?{x:b.c,y:(b.lo+b.hi)/2}:{x:(b.lo+b.hi)/2,y:b.c};
+ bars.forEach((b,i)=>{const m=midOf(b),k=key(m.x,m.y);if(!grid.has(k))grid.set(k,[]);grid.get(k).push(i)});
+ const near=(p,r)=>{const out=[];for(let gx=Math.floor((p.x-r)/cell);gx<=Math.floor((p.x+r)/cell);gx++)for(let gy=Math.floor((p.y-r)/cell);gy<=Math.floor((p.y+r)/cell);gy++)for(const i of grid.get(gx+":"+gy)||[])out.push(i);return out};
+ const found=[];
+ bars.forEach((f,i)=>{
+  const L=f.hi-f.lo;if(L<3||L>30)return;const fm=(f.lo+f.hi)/2;
+  for(const j of near(midOf(f),46)){
+   if(j<=i)continue;const g=bars[j];if(g.v!==f.v)continue;
+   const gL=g.hi-g.lo,gap=Math.abs(g.c-f.c);if(Math.abs(gL-L)>1.5||gap<4||gap>45||Math.abs((g.lo+g.hi)/2-fm)>1.5)continue;
+   const m=(fm+(g.lo+g.hi)/2)/2,c0=Math.min(f.c,g.c),c1=Math.max(f.c,g.c);
+   // (the web: across them on their middle line, from one to the other)
+   const at=f.v?{x:(c0+c1)/2,y:m}:{x:m,y:(c0+c1)/2};
+   // (in pieces too: the web of the other I of a cross breaks it at the middle)
+   const ws=near(at,30).map(k=>bars[k]).filter(w=>w.v!==f.v&&Math.abs(w.c-m)<=1&&w.lo>=c0-2&&w.hi<=c1+2).sort((a,b)=>a.lo-b.lo);
+   let reach=c0+2;for(const w of ws)if(w.lo<=reach+1)reach=Math.max(reach,w.hi);
+   if(!ws.length||ws[0].lo>c0+2||reach<c1-2)continue;
+   // (the tips of the flanges free: a plate with its ribs on a plan of the bases — the sides of the plate meeting the
+   // tips — is no symbol)
+   const tips=[f,g].flatMap(q=>q.v?[{x:q.c,y:q.lo},{x:q.c,y:q.hi}]:[{x:q.lo,y:q.c},{x:q.hi,y:q.c}]);
+   const touches=p=>near(p,24).some(k=>{const w=bars[k];if(w.v===f.v)return false;
+    const a=w.v?{x:w.c,y:w.lo}:{x:w.lo,y:w.c},b=w.v?{x:w.c,y:w.hi}:{x:w.hi,y:w.c};
+    return w.v?Math.abs(w.c-p.x)<=0.8&&p.y>=w.lo-0.8&&p.y<=w.hi+0.8:Math.abs(w.c-p.y)<=0.8&&p.x>=w.lo-0.8&&p.x<=w.hi+0.8});
+   if(tips.some(touches))continue;
+   // flanges upright (along y) — the web along x, and the other way round
+   found.push({x:at.x,y:at.y,web:f.v?"x":"y",depth:gap,width:L});
+  }
+ });
+ // (one symbol found once; two on one middle with their webs square — a cross)
+ const out=[];
+ for(const s of found.sort((a,b)=>b.depth-a.depth)){
+  const o=out.find(q=>Math.hypot(q.x-s.x,q.y-s.y)<=2);
+  if(!o){out.push({...s});continue}
+  if(o.web!==s.web&&!o.cross){o.cross=true;o.depth2=s.depth;o.width2=s.width}
+ }
+ return out.map(s=>({x:Math.round(s.x*10)/10,y:Math.round(s.y*10)/10,web:s.web,depth_pt:Math.round(s.depth*10)/10,width_pt:Math.round(s.width*10)/10,...(s.cross?{cross:true}:{})}))
+}
+
 // An I section symbol of a column: two equal parallel flanges with a web between their middles, one of them under the
 // end of the leader. Returns the middle of the web.
 function iSymbol(target,strokes){
@@ -2111,7 +2173,19 @@ function extractScheme({segments=[],texts=[],glyphs=[],page=1,kinds=DEFAULT_KIND
   let roof=null;
   if(!group.local&&/^План\s+кровли/iu.test(title||"")){try{roof=roofPlan({texts,segments,bbox,toX,toY,target:t=>leaderTarget(t,segments,index,axisSegs,lines)})}catch(e){warnings.push("План кровли: "+e.message)}}
   try{flagSections(placements,sectionFlags(glyphs,local),toX,toY,scale)}catch(e){warnings.push("Знаки разрезов: "+e.message)}
-  schemes.push({title,bbox,scaleMmPerPt:Math.round(scale*1000)/1000,...(calibration?{calibration}:{}),...(otherAxes?{otherAxes}:{}),...(roof?{roof}:{}),
+  // The turn of a column by its section symbol on the plan (planSymbols): its web along x or y of the scheme (`web_dir`),
+  // a cross of two I's — the cross section (`section_cross`); the symbols with no mark of their own (the columns of
+  // another set drawn for reference) go with the scheme (`column_symbols`) for the columns standing there.
+  let columnSymbols=[];
+  try{
+   const syms=planSymbols(segments,bbox),used=new Set();
+   for(const p of placements){if(p.geometry_type!=="column"||!p.sheet_point_pt||p.fitting_type)continue;
+    let best=null;for(const q of syms){const d=Math.hypot(q.x-p.sheet_point_pt.x,q.y-p.sheet_point_pt.y);if(d<=Math.max(8,q.depth_pt*0.6)&&(!best||d<best.d))best={d,q}}
+    if(!best)continue;used.add(best.q);p.web_dir=best.q.web;if(best.q.cross)p.section_cross=true}
+   columnSymbols=syms.filter(q=>!used.has(q)&&q.x>=bbox.x0-2&&q.x<=bbox.x1+2&&q.y>=bbox.y0-2&&q.y<=bbox.y1+2).slice(0,600)
+    .map(q=>({x_mm:Math.round(toX(q.x)),y_mm:Math.round(toY(q.y)),web:q.web,...(q.cross?{cross:true}:{}),sheet_point_pt:{x:q.x,y:q.y}}))
+  }catch(e){warnings.push("Значки колонн: "+e.message)}
+  schemes.push({...(columnSymbols.length?{column_symbols:columnSymbols}:{}),title,bbox,scaleMmPerPt:Math.round(scale*1000)/1000,...(calibration?{calibration}:{}),...(otherAxes?{otherAxes}:{}),...(roof?{roof}:{}),
    axesX:vAxes.map(a=>a.name),axesY:hAxes.map(a=>a.name),spansX:sx.spans,spansY:sy.spans,
    sizeX:xMm[xMm.length-1],sizeY:yMm[yMm.length-1],
    secondaryX:linesX.filter(l=>!l.name).map(l=>l.mm),secondaryY:linesY.filter(l=>!l.name).map(l=>l.mm),
@@ -2139,4 +2213,4 @@ function titleFor(titles,bbox){
  return best?.str||"Схема без названия"
 }
 
-module.exports={extractScheme,partIndexOf,joinSplitMarks,fixReadSizes,leaderTarget,buildIndex,findBubble,markIndexOf,axisFromBubble,dimensionScale,dimensionsOf,flightsOf,climbOf,levelMarksNear,nodeBoxes,titleLevels,columnSymbol,textBox,textFrame,memberLine,buildLineIndex,DEFAULT_KINDS,KIND_NAMES,notMark,aMarksOn};
+module.exports={extractScheme,planSymbols,partIndexOf,joinSplitMarks,fixReadSizes,leaderTarget,buildIndex,findBubble,markIndexOf,axisFromBubble,dimensionScale,dimensionsOf,flightsOf,climbOf,levelMarksNear,nodeBoxes,titleLevels,columnSymbol,textBox,textFrame,memberLine,buildLineIndex,DEFAULT_KINDS,KIND_NAMES,notMark,aMarksOn};

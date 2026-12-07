@@ -212,7 +212,7 @@
  // data-ec-steel), the fasteners, where it is; what a ring or a manhole is made of, by its sheet.
  function traits(e,g){
   var rows=[],t=String(e.type_name||"").trim(),sec=section(e),f=fasteners(e),st=String(e.steel||"").trim();
-  if(t)rows.push(["Вид",t]);if(sec)rows.push(["Сечение",sec]);rows.push(["Сталь",st,"steel"]);if(f.length)rows.push(["Метизы",f]);var jt=e.joint&&typeof e.joint==="object"&&e.joint.text?String(e.joint.text):"";if(jt)rows.push(["Узел",jt]);
+  if(t)rows.push(["Вид",t]);if(sec)rows.push(["Сечение",e.section_cross?sec+" — крестовое, из двух":sec]);rows.push(["Сталь",st,"steel"]);if(f.length)rows.push(["Метизы",f]);var jt=e.joint&&typeof e.joint==="object"&&e.joint.text?String(e.joint.text):"";if(jt)rows.push(["Узел",jt]);
   position(e,g).forEach(function(r){rows.push(r)});made(e).forEach(function(x){rows.push(["Устройство",x])});
   return'<div class="ec-block ec-traits"><b>Характеристика</b><dl>'+rows.map(function(r){
    return'<div'+(r[2]?' data-ec-'+r[2]+(r[1]?"":" hidden"):"")+'><dt>'+esc(r[0])+'</dt><dd>'+(Array.isArray(r[1])?r[1].map(esc).join("<br>"):esc(r[1]))+'</dd></div>'}).join("")+'</dl></div>'

@@ -648,8 +648,20 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
   shape.lineTo(-bh,h);shape.lineTo(-bh,h-hh);shape.lineTo(-w,h-hh);shape.lineTo(-w,-h+f);shape.lineTo(-bb,-h+e);shape.closePath();
   var geo=new T.ExtrudeGeometry(shape,{depth:1,steps:1,bevelEnabled:false,curveSegments:1});geo.computeVertexNormals();cache.set(key,geo);return geo
  }
+ // A column of the cross section of two I's (section_cross — its symbol on the plan a cross of two I's: 055-2026 КМД М1.3
+ // by the ladder at axis Е; the engineer 07.12.2026 «а вот такие моменты распознает программа?»): the I whole, the second
+ // turned a quarter and cut along its web into two tees welded to the web of the first — one body, its outline the
+ // union of the two; the flanges of the second no wider than leaves them clear of the flanges of the first.
+ function crossGeometry(T,cache,sec){
+  var key="cross:"+sec.h+":"+sec.b+":"+sec.s+":"+sec.t;if(cache.has(key))return cache.get(key);
+  var h=sec.h/2000,b=sec.b/2000,w=sec.s/2000,f=sec.t/1000,b2=Math.min(b,h-f-.001),shape=new T.Shape();
+  var pts=[[-b,-h],[b,-h],[b,-h+f],[w,-h+f],[w,-w],[h-f,-w],[h-f,-b2],[h,-b2],[h,b2],[h-f,b2],[h-f,w],[w,w],[w,h-f],[b,h-f],[b,h],[-b,h],[-b,h-f],[-w,h-f],[-w,w],[-h+f,w],[-h+f,b2],[-h,b2],[-h,-b2],[-h+f,-b2],[-h+f,-w],[-w,-w],[-w,-h+f],[-b,-h+f]];
+  shape.moveTo(pts[0][0],pts[0][1]);for(var i=1;i<pts.length;i++)shape.lineTo(pts[i][0],pts[i][1]);shape.closePath();
+  var geo=new T.ExtrudeGeometry(shape,{depth:1,steps:1,bevelEnabled:false,curveSegments:1});geo.computeVertexNormals();cache.set(key,geo);return geo
+ }
  function addGeometry(T,cache,member){
   var sec=sectionOf(member.profile_name||member.profileName,member.profile_standard);
+  if(sec&&member.section_cross&&member.geometryType==="column"&&sec.shape==="ibeam"&&sec.h>0&&sec.b>0&&sec.s>0&&sec.t>0)return crossGeometry(T,cache,sec);
   if(sec)return realGeometry(T,cache,sec);
   var rail=railRow(member);if(rail)return railGeometry(T,cache,rail);
   var section=String(member.section_type||"").toLowerCase(),category=role(member);
@@ -15632,7 +15644,7 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
      // a section not in the tables — by the volume of its body as drawn; the plates, gussets, ribs, decks — sheet by volume)
      // (a pair «2L125×10», «2[16»: twice the mass of a metre of one — sectionOf reads one profile of the pair; the bracing
      // Сгф1, Сгф2, Рпф1 of КМ1 were half of the specification — the engineer 15.11.2026 «не обманывай меня, должно быть идеально»)
-     var pn0=String(c.profile_name||c.profileName||""),sec=ft===""?sectionOf(pn0,c.profile_standard):null,kgm=sec&&number(sec.kgm)*(/^\s*2\s*[L∟\[]/.test(pn0)?2:1),bodyV=0,partV=0,hasBody=false;
+     var pn0=String(c.profile_name||c.profileName||""),sec=ft===""?sectionOf(pn0,c.profile_standard):null,kgm=sec&&number(sec.kgm)*(/^\s*2\s*[L∟\[]/.test(pn0)||c.section_cross&&sec.shape==="ibeam"?2:1),bodyV=0,partV=0,hasBody=false;
      list.forEach(function(m){if(skip(m))return;seen.add(m);var v=volumeOf(m);if(m.userData.body){bodyV+=v;hasBody=true}else partV+=v});
      if(!hasBody&&!(kgm>0)){sheet+=partV*7850;return}
      if(kgm>0&&!conventional.has(id)){var p=memberPoints(c),L=0;for(var k=1;k<p.length;k++)L+=p[k].distanceTo(p[k-1]);prof+=L>0?kgm*L:bodyV*7850}
@@ -22408,7 +22420,7 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
     var id=String(c.id),w=String(c.work||""),list=meshesById.get(id)||[],to=out[w]||(out[w]={}),add=function(k,kg){if(kg>0){to[k]=(to[k]||0)+kg;if(det)det.push([w,id,String(c.mark||c.name||""),k,kg])}};
     var pn=String(c.profile_name||c.profileName||"");
     if(ft==="deck"){list.forEach(function(m){if(!skip(m))seen.add(m)});var dp=memberPoints(c),dl=0;for(var dk=1;dk<dp.length;dk++)dl+=dp[dk].distanceTo(dp[dk-1]);add(pn?metalKey(pn):"настил",dl*deckWidth(c)*deckKgm2(c));return}
-    var sec=sectionOf(pn,c.profile_standard),kgm=sec&&number(sec.kgm)*(/^\s*2\s*[L∟\[]/.test(pn)?2:1),bodyV=0,hasBody=false,parts=[];
+    var sec=sectionOf(pn,c.profile_standard),kgm=sec&&number(sec.kgm)*(/^\s*2\s*[L∟\[]/.test(pn)||c.section_cross&&sec.shape==="ibeam"?2:1),bodyV=0,hasBody=false,parts=[];
     list.forEach(function(m){if(skip(m))return;seen.add(m);var v=volumeOf(m);if(m.userData.body){bodyV+=v;hasBody=true}else parts.push([m,v])});
     // (a part tagged with its section — a bar of a truss or a lattice, a strip — goes to that section; a plate by its thickness)
     var sheet=function(){parts.forEach(function(q){var ps=q[0].userData.part&&q[0].userData.part.s,pk=ps?metalKey(ps):"";if(pk&&metalKind(pk)!=="Прочее"){add(pk,q[1]*7850);return}

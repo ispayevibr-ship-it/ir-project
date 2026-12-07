@@ -77,6 +77,9 @@ function groupFor(mark,geometry){
 
 // A point of a scheme in the common frame: its offset, and for a turned scheme the swap and the reversed direction.
 const frameOf=(o,x,y)=>{const u=o.swap?y:x,v=o.swap?x:y;return[(o.fx||1)*u+o.dx,(o.fy||1)*v+o.dy]};
+// A column whose section symbol on the plan has its web along x of the common frame (the scheme turned — its x is y):
+// turned a quarter (unturned, the 3D stands a column's web along y) — planSymbols, the engineer 07.12.2026.
+const symbolTurn=(web,o)=>web==="x"||web==="y"?((o&&o.swap)?(web==="x"?"y":"x"):web)==="x":false;
 // Axis positions of every scheme are local (first axis = 0). Shared axis names put
 // all schemes into one frame; a scheme without a shared axis cannot be aligned.
 function mergeGrids(schemes){
@@ -2303,7 +2306,7 @@ function buildPlan(draft,ai=null,heights={},opts={}){
     x_mm:x,y_mm:y,x2_mm:point?undefined:x2,y2_mm:point?undefined:y2,...(geometry==="shell"||geometry==="plate"?{radius_mm:pl.radius_mm,inner_radius_mm:pl.inner_radius_mm,shell_open:pl.shell_open,...(pl.cone_rise_mm?{cone_rise_mm:pl.cone_rise_mm}:{}),...(pl.sector_deg>0?{sector_start_deg:pl.sector_start_deg,sector_deg:pl.sector_deg}:{})}:{}),...(pl.fitting_type?{fitting_type:pl.fitting_type,diameter_mm:pl.diameter_mm}:{}),...(pl.layout&&typeof pl.layout==="object"?{layout:pl.layout}:{}),
     z0_mm:geometry==="beam"&&!drawn&&!flightLevel?z1:z0,z1_mm:z1,group,group_label:GROUPS[group],
     // A verified scheme carries its own profiles and truss lattices.
-    profile:pl.profile||cat?.profile||"",profile_standard:pl.profile?"":cat?.profile_standard||"",...(pl.steel||cat?.steel?{steel:pl.steel||cat.steel}:{}),...(pl.truss?{truss:pl.truss.kind==="frame"&&(cat?.profile||cat?.parts?.rows?.length)?{...pl.truss,members:frameProfiles(pl.truss.members,cat)}:pl.truss}:{}),...(pl.nodes?{nodes:pl.nodes}:{}),...(pl.base&&typeof pl.base==="object"?{base:pl.base}:{}),...(Number(pl.rotation_deg)?{rotation_deg:Number(pl.rotation_deg)}:{}),...(pl.flat?{flat:true}:{}),...(pl.register_add?{register_add:String(pl.register_add).slice(0,300)}:{}),...(pl.register_kg>0?{register_kg:Number(pl.register_kg)}:{}),...(pl.deck?{deck:String(pl.deck).slice(0,80)}:{}),...(()=>{const j=withCut(pl.joint||joints(c.info),c.info.page,pl.mark,point?0:Math.hypot(x2-x,y2-y),pl.section_view);return j||cat?.fasteners?{joint:withFasteners(j,cat?.fasteners)}:{}})(),...(cat?.drill?{drill:cat.drill}:{}),...(cat?.cuts?{cuts:cat.cuts}:{}),...(cat?.parts?{parts:cat.parts}:{}),...(cat?.plates?{plates:cat.plates}:{}),...(cat?.place?{place:cat.place}:{}),...(cat?.bevels?{bevels:cat.bevels}:{}),doc:scopeOf(c.info.docType,catalog.multi?c.info.volume:""),length_mm:cat?.length_mm??null,levels:own?"Claude":local?local.from:"схема",...(!own&&local?.zeroBase?{z0_assumed:true}:{}),
+    profile:pl.profile||cat?.profile||"",profile_standard:pl.profile?"":cat?.profile_standard||"",...(pl.steel||cat?.steel?{steel:pl.steel||cat.steel}:{}),...(pl.truss?{truss:pl.truss.kind==="frame"&&(cat?.profile||cat?.parts?.rows?.length)?{...pl.truss,members:frameProfiles(pl.truss.members,cat)}:pl.truss}:{}),...(pl.nodes?{nodes:pl.nodes}:{}),...(pl.base&&typeof pl.base==="object"?{base:pl.base}:{}),...(Number(pl.rotation_deg)?{rotation_deg:Number(pl.rotation_deg)}:geometry==="column"&&symbolTurn(pl.web_dir,off)?{rotation_deg:90}:{}),...(geometry==="column"&&pl.section_cross?{section_cross:true}:{}),...(pl.flat?{flat:true}:{}),...(pl.register_add?{register_add:String(pl.register_add).slice(0,300)}:{}),...(pl.register_kg>0?{register_kg:Number(pl.register_kg)}:{}),...(pl.deck?{deck:String(pl.deck).slice(0,80)}:{}),...(()=>{const j=withCut(pl.joint||joints(c.info),c.info.page,pl.mark,point?0:Math.hypot(x2-x,y2-y),pl.section_view);return j||cat?.fasteners?{joint:withFasteners(j,cat?.fasteners)}:{}})(),...(cat?.drill?{drill:cat.drill}:{}),...(cat?.cuts?{cuts:cat.cuts}:{}),...(cat?.parts?{parts:cat.parts}:{}),...(cat?.plates?{plates:cat.plates}:{}),...(cat?.place?{place:cat.place}:{}),...(cat?.bevels?{bevels:cat.bevels}:{}),doc:scopeOf(c.info.docType,catalog.multi?c.info.volume:""),length_mm:cat?.length_mm??null,levels:own?"Claude":local?local.from:"схема",...(!own&&local?.zeroBase?{z0_assumed:true}:{}),
     ...fromDrawing(c,pl),...(!c.info.page&&pl.sheet?{source_sheet:String(pl.sheet)}:{}),...(pl.section?{section:pl.section}:{}),scheme:c.info.title,confidence:pl.confidence,note:[...(pl.notes||[]),change?.note,...guess].filter(Boolean).join("; ")})
   });
   // Bracing and secondary members meet the beams of the same plan: their ends take those beams' levels.
@@ -2466,6 +2469,16 @@ function buildPlan(draft,ai=null,heights={},opts={}){
    const gone=new Set(unique.filter(e=>e.geometry_type==="column"&&tm.has(normMark(e.mark))&&kmCols.some(c=>Math.hypot(c.x_mm-e.x_mm,c.y_mm-e.y_mm)<=1600)));
    for(const e of gone)skipped.push({mark:e.mark,page:e.page,reason:"Ярусы колонны КМ на этом месте — листы КМД ярусов на колонне КМ"});
    if(gone.size)unique.splice(0,unique.length,...unique.filter(e=>!gone.has(e)))}}
+ // A column of the plan standing on a section symbol of another plan of the set with no mark (the columns drawn for
+ // reference — 055-2026 КМД М1.3, the I's along the rows and the cross by the ladder at Е): turned and of the cross section
+ // as the symbol is drawn, unless its own sheet or the engineer gave it a turn (planSymbols, the engineer 07.12.2026).
+ {const syms=[];for(const c of placed){if(c.scheme.kind==="verified")continue;const off=merged.offsets.get(c.scheme);if(!off)continue;
+   for(const q of c.scheme.column_symbols||[]){const [x,y]=frameOf(off,q.x_mm,q.y_mm);syms.push({x,y,turn:symbolTurn(q.web,off),cross:Boolean(q.cross)})}}
+  const ver=new Set(placed.filter(c=>c.scheme.kind==="verified").map(c=>"p"+c.info.page+"s"+c.info.index+"e"));
+  if(syms.length)for(const e of unique){
+   if(e.geometry_type!=="column"||e.fitting_type||e.column||Number(e.rotation_deg)||e.section_cross||[...ver].some(k=>String(e.key||"").startsWith(k)))continue;
+   let best=null;for(const q of syms){const d=Math.hypot(q.x-e.x_mm,q.y-e.y_mm);if(d<=250&&(!best||d<best.d))best={d,q}}
+   if(!best)continue;if(best.q.turn)e.rotation_deg=90;if(best.q.cross)e.section_cross=true}}
  const byPlace=kmdByPlace(unique,draft,merged);
  // КМ и КМД — два отдельных слоя схемы (решение инженера 05.12.2026: «разделим и сделаем отдельно КМ и КМД», «не только
  // в ведомости, а всю схему саму», «отключаю АР и КМ, показывается только КМД»): лист КМД, найденный по месту на элементе
@@ -3311,4 +3324,4 @@ function seatTrusses(elements,catalog){
   e.note=[e.note,"Ферма по геометрической схеме"+(moved?", отметка низа — как у соседних ферм":"")+" — проверьте"].filter(Boolean).join("; ")
  }
 }
-module.exports={kmdApart,bareMarkOf,bareLetters,withBareMarks,kmdByPlace,tierParts,stampMarks,arScheme,snapBand,overRun,arTrims,frameProfiles,depthOf,instanceStatus,sheetNodes,jointNote,platesBySpec,gussetsBySpec,gussetHoles,typeFor,deckFrames,sectionHeight,seatFramed,seatColumnLattices,seatWallRails,buildPlan,buildCatalog,markKey,scopeOf,volumeOf,mergeGrids,groupFor,normMark,GROUPS,cumulative,seatBases,seatOnChords,raiseVerticalBraces,trimGuardPosts,sectionOutliers,roofProfiles,roofLine,roofOnColumns,purlinsOnBeams,hangTracks,relevelNeighbours,oneLadder};
+module.exports={symbolTurn,kmdApart,bareMarkOf,bareLetters,withBareMarks,kmdByPlace,tierParts,stampMarks,arScheme,snapBand,overRun,arTrims,frameProfiles,depthOf,instanceStatus,sheetNodes,jointNote,platesBySpec,gussetsBySpec,gussetHoles,typeFor,deckFrames,sectionHeight,seatFramed,seatColumnLattices,seatWallRails,buildPlan,buildCatalog,markKey,scopeOf,volumeOf,mergeGrids,groupFor,normMark,GROUPS,cumulative,seatBases,seatOnChords,raiseVerticalBraces,trimGuardPosts,sectionOutliers,roofProfiles,roofLine,roofOnColumns,purlinsOnBeams,hangTracks,relevelNeighbours,oneLadder};
