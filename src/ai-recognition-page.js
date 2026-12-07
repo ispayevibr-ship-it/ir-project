@@ -513,9 +513,23 @@ window.irAiRecognitionPage=async function(objectId){
    skAll=(placed.skipped||[]).filter(x=>!x.register),sk=[...new Map(skAll.map(x=>[x.mark+"|"+x.reason,x])).values()],
    works=placed.byWork||[],onScheme=works.reduce((a,w)=>a+(w.count||0),0);
   const ra=placed.registerAll||[],raLeft=ra.filter(x=>x.qty>x.on||!x.qty&&!x.on);
-  const T=[["a","По ведомости",ra.length],["w","Виды работ",works.length,null],["q","Количество",qd.length],["r","Нет в ведомости",nr.length],["d","Нет на чертежах",rm.length],["s","Не расставлено",sk.length]];
-  if(!resTab||!T.some(t=>t[0]===resTab))resTab=(T.find(t=>t[0]!=="w"&&t[2])||T[0])[0];
-  const check=(placed.qtyDiffs||[]).length+(placed.missing||0);
+  // Cards of reasons (the engineer, 07.12.2026, of the tabs: «в этом бардаке тоже ничего не понятно», he chose «3 вариант»
+  // — cards): only what needs attention, one card per reason, the biggest open with its marks, the rest small with a figure;
+  // a click on a card opens its list below. The same reason on many sheets is one card (the sheet in brackets is cut off,
+  // the nested «(по ИР-… КМ1) л.42)» once broke the grouping). Hidden work types are folded out of the cards.
+  const reasonOf=w=>String(w||"").replace(/\s*\(.*\)/u,"").trim();
+  const C=[],gBy=new Map();
+  for(const x of ra){if(x.hid||!x.why)continue;const left=Math.max(0,x.qty-x.on);const byKm=/ждёт монтажную схему/u.test(x.why)&&x.on>0;if(!left&&!byKm)continue;const k=reasonOf(x.why);
+   if(!gBy.has(k))gBy.set(k,{key:"g:"+k,title:k,marks:[],q:0,tone:/вид работ не в этом анализе/u.test(k)?"mute":byKm&&!left?"warn":"bad"});const g=gBy.get(k);g.marks.push(x);g.q+=left}
+  for(const g of gBy.values())C.push({...g,n:g.marks.length,chips:g.marks.map(x=>x.mark),hint:g.q?g.q+" шт. не на схеме":"на схеме по КМ, проверить"});
+  if(qd.length)C.push({key:"q",title:"Штук не столько, сколько в ведомости",n:qd.length,tone:"warn",chips:qd.map(d=>d.label),hint:"больше или меньше, чем в вашей ведомости"});
+  if(nr.length)C.push({key:"r",title:"Нет в ведомости",n:nr.length,tone:"warn",chips:nr.map(d=>d.label),hint:"марка на листе есть, в ведомости нет — не поставлено"});
+  const sBy=new Map();for(const x of sk){const k=reasonOf(x.reason)||"без причины";if(!sBy.has(k))sBy.set(k,[]);sBy.get(k).push(x)}
+  for(const[k,l]of sBy)C.push({key:"s:"+k,title:"Не расставлено: "+k,n:l.length,tone:"bad",chips:l.map(x=>x.mark),hint:"с листа прочитано, на схему не поставлено",list:l});
+  const rank={bad:0,warn:1,mute:2};C.sort((x,y)=>rank[x.tone]-rank[y.tone]||y.n-x.n);
+  const T=[["a"],["w"],...C.map(c=>[c.key])];
+  if(!resTab||!T.some(t=>t[0]===resTab))resTab=(C[0]||{key:"a"}).key;
+  const check=(placed.qtyDiffs||[]).length+(placed.missing||0),hidN=ra.filter(x=>x.hid).length;
   let pane="";
   if(resTab==="w")pane=works.map(w=>'<div class="ir-res-row"><div class="ir-res-head plain"><b>'+esc(w.name)+'</b>'+(w.code?'<small class="muted"> '+esc(w.code)+'</small>':'')+'<span></span><span class="ir-res-sheet">'+w.count+' на схеме</span><span></span></div></div>').join("")||'<p class="muted">Нет данных</p>';
   // His whole register (the engineer, 04.12.2026, «В ведомости 1000+ марок»): figures, then by work type each mark —
@@ -523,7 +537,7 @@ window.irAiRecognitionPage=async function(objectId){
   if(resTab==="a"){const fmtN=n=>String(n).replace(/\B(?=(\d{3})+(?!\d))/gu," "),sum=(l,f)=>l.reduce((a,x)=>a+f(x),0),
     mk=n=>n+" "+(n%10===1&&n%100!==11?"марка":n%10>=2&&n%10<=4&&(n%100<12||n%100>14)?"марки":"марок");
    const byW=new Map();for(const x of ra){if(!byW.has(x.work))byW.set(x.work,[]);byW.get(x.work).push(x)}
-   const why=new Map();for(const x of ra){const left=Math.max(0,x.qty-x.on);if(!left||!x.why)continue;const k=x.why.replace(/ \(.*?\)/u,"");if(!why.has(k))why.set(k,{n:0,q:0});const w=why.get(k);w.n++;w.q+=left}
+   const why=new Map();for(const x of ra){const left=Math.max(0,x.qty-x.on);if(!left||!x.why)continue;const k=reasonOf(x.why);if(!why.has(k))why.set(k,{n:0,q:0});const w=why.get(k);w.n++;w.q+=left}
    const raVis=ra.filter(x=>!x.hid),raHid=ra.length-raVis.length,pos=n=>n+" "+(n%10===1&&n%100!==11?"позиция":n%10>=2&&n%10<=4&&(n%100<12||n%100>14)?"позиции":"позиций");
    // (the figures as «Ведомость марок» counts them — positions and pieces, the hidden work types apart: the engineer,
    // 05.12.2026, «почему в распознование пишет 1488, а в ведомости марок 1513» — 1488 were the positions not all on the
@@ -540,11 +554,19 @@ window.irAiRecognitionPage=async function(objectId){
   if(resTab==="r")pane=nr.map((d,i)=>resRow("r"+i,d.label,"есть на листе, нет в вашей ведомости — не расставлено",d.refs,[["Что не так","Марки нет в вашей ведомости марок. Ведомость задана вами и не меняется, поэтому элемент не поставлен."],["Что сделать","Добавьте строку марки в ведомость, и при следующей расстановке он встанет."]])).join("");
   if(resTab==="d")pane=rm.map((m,i)=>resRow("d"+i,m.label,"в ведомости "+(m.qty?m.qty+" шт.":"есть")+", на чертежах не найдено",[],[["Что не так","В вашей ведомости марка есть, а на разобранных листах её не нашли: лист ещё не выпущен или не загружен в «Чертежи»."],...(m.work?[["Вид работ",m.work]]:[])])).join("");
   if(resTab==="s")pane=sk.map((x,i)=>resRow("s"+i,x.mark,x.reason,x.ref?[x.ref]:[],[["Почему",x.reason]])).join("");
+  const cur=C.find(c=>c.key===resTab);
+  if(cur&&cur.key.startsWith("g:"))pane='<table class="ir-res-reg"><tr><th>Марка</th><th>Вид работ</th><th>Ведомость</th><th>На схеме</th><th>Примечание</th></tr>'+cur.marks.map(x=>'<tr'+(x.qty>x.on?' class="left"':'')+'><td>'+esc(x.mark)+'</td><td>'+esc(x.work)+'</td><td>'+x.qty+'</td><td>'+x.on+'</td><td>'+esc(x.why)+'</td></tr>').join("")+'</table>';
+  if(cur&&cur.key.startsWith("s:"))pane=cur.list.map((x,i)=>resRow("s"+i,x.mark,x.reason,x.ref?[x.ref]:[],[["Почему",x.reason]])).join("");
   if(!pane)pane='<p class="muted">Замечаний нет.</p>';
-  return'<div class="ir-res"><div class="ir-res-sum"><span><b>'+onScheme+'</b> на схеме</span>'+(check?'<span class="warn"><b>'+check+'</b> проверить</span>':'')+((placed.registerMissing||[]).length?'<span class="bad"><b>'+placed.registerMissing.length+'</b> нет на чертежах</span>':'')+
+  const chipsOf=c=>{const l=[...new Set(c.chips)];return l.slice(0,14).map(m=>'<span class="ir-rc-chip">'+esc(m)+'</span>').join("")+(l.length>14?'<span class="ir-rc-chip more">ещё '+(l.length-14)+'</span>':'')};
+  const big=C.find(c=>c.key===resTab),rest=C.filter(c=>c!==big);
+  const card=c=>'<button class="ir-rc-card '+c.tone+'" data-res-tab="'+esc(c.key)+'"><b>'+c.n+'</b><span class="t">'+esc(c.title)+'</span><span class="h">'+esc(c.hint)+'</span><span class="a">Все '+c.n+' ▸</span></button>';
+  return'<div class="ir-res"><div class="ir-res-sum"><span><b>'+onScheme+'</b> на схеме</span>'+(check?'<span class="warn"><b>'+check+'</b> проверить</span>':'')+
    '<small>новых '+placed.created+' · обновлено '+(placed.updated||0)+(placed.same!=null?' · без изменений '+placed.same:'')+(placed.keptEdited?' · ваших правок сохранено '+placed.keptEdited:'')+(placed.removed?' · удалено прежних '+placed.removed:'')+'</small></div>'+
-   '<div class="ir-res-tabs">'+T.map(([k,t,n])=>'<button class="ir-res-tab'+(k===resTab?' on':'')+'" data-res-tab="'+k+'">'+esc(t)+(k!=="w"?' · '+n:'')+'</button>').join("")+'</div>'+
-   '<div class="ir-res-pane">'+pane+'</div>'+(placed.missing?'<p class="muted">Нет в новом анализе: <b>'+placed.missing+'</b> — оставлены на схеме бледными. Если такой конструкции нет, уберите их на схеме кнопкой «Убрать «нет в анализе»».</p>':'')+'</div>'
+   '<div class="ir-rc-grid">'+(big?'<div class="ir-rc-big '+big.tone+'"><div class="ir-rc-top"><span class="t">'+esc(big.title)+'</span><b>'+big.n+'</b></div><p>'+esc(big.hint)+'</p><div class="ir-rc-chips">'+chipsOf(big)+'</div></div>':'')+rest.map(card).join("")+'</div>'+
+   (C.length?'':'<p class="muted">Замечаний нет — всё по ведомости на схеме.</p>')+
+   '<div class="ir-rc-links"><button class="ir-res-tab'+(resTab==="a"?' on':'')+'" data-res-tab="a">Вся ведомость · '+ra.length+'</button><button class="ir-res-tab'+(resTab==="w"?' on':'')+'" data-res-tab="w">Виды работ · '+works.length+'</button>'+(hidN?'<span class="muted">скрытые виды работ ('+hidN+' '+(hidN%10===1&&hidN%100!==11?'позиция':hidN%10>=2&&hidN%10<=4&&(hidN%100<12||hidN%100>14)?'позиции':'позиций')+') свёрнуты — в карточках их нет</span>':'')+'</div>'+
+   '<div class="ir-res-pane">'+(big||resTab==="a"||resTab==="w"?pane:'')+'</div>'+(placed.missing?'<p class="muted">Нет в новом анализе: <b>'+placed.missing+'</b> — оставлены на схеме бледными. Если такой конструкции нет, уберите их на схеме кнопкой «Убрать «нет в анализе»».</p>':'')+'</div>'
  }
  function placePage(){
   const placed=view?.placed,plan=view?.plan;let body="";
