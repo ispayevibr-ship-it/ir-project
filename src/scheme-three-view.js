@@ -808,8 +808,11 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
   // «отключаю КМ все, показываются КМД и АР», «отключаю АР и КМ, показывается только КМД»: выключенный слой стали не
   // скрывается, а не строится — модель собирается из одного слоя, узлы, обрезка, опирание и сэндвич по его стали, а не по
   // стали другого слоя на том же месте; оба включены — оба строятся, как они есть; АР и прочее — скрываются, как раньше)
-  function layerOff(c){var k=secOf(c);return(k==="КМ"||k==="КМД")&&secOff.has(k)}
-  function secFilter(){P.elements=secOff.has("КМ")||secOff.has("КМД")?allElems.filter(function(c){return!c||!layerOff(c)}):allElems;secHid=new Set();if(secOff.size)allElems.forEach(function(c){if(c&&c.id!=null&&secOff.has(secOf(c)))secHid.add(String(c.id))});userHid.forEach(function(id){secHid.add(id)})}
+  // (the АР too, 07.12.2026: «ар выключен но все равно режет фасонки и сэндвич когда грузится схема» — hidden, it was still
+  // built, cut round the steel and its trims seated, minutes of «Обрезка сэндвича и фасонок» for nothing on the screen;
+  // off, it is not built at all, the steel stands as without the АР; on — built again)
+  function layerOff(c){var k=secOf(c);return(k==="КМ"||k==="КМД"||k==="АР")&&secOff.has(k)}
+  function secFilter(){P.elements=secOff.has("КМ")||secOff.has("КМД")||secOff.has("АР")?allElems.filter(function(c){return!c||!layerOff(c)}):allElems;secHid=new Set();if(secOff.size)allElems.forEach(function(c){if(c&&c.id!=null&&secOff.has(secOf(c)))secHid.add(String(c.id))});userHid.forEach(function(id){secHid.add(id)})}
   function secHidden(id){return secHid.size>0&&id!=null&&secHid.has(String(id))}
   function secShow(){allMeshes.forEach(function(m){var h=secHidden(m.userData.memberId);if(h){if(m.visible){m.visible=false;m.userData.secHid=true}}else if(m.userData.secHid){m.visible=true;delete m.userData.secHid}})}
   secFilter();
@@ -11790,7 +11793,7 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
    box.hidden=keys.length<2;if(keys.length<2){box.innerHTML="";return}
    box.innerHTML=keys.map(function(k){var off=secOff.has(k);return'<button type="button" data-sec="'+escapeHtml(k)+'" class="'+(off?"off":"on")+'" aria-pressed="'+(!off)+'" title="'+(off?"Показать":"Скрыть")+" раздел "+escapeHtml(k)+'">'+escapeHtml(k)+'<small>'+m[k]+'</small></button>'}).join("");
    [].forEach.call(box.querySelectorAll("[data-sec]"),function(b){b.onclick=function(e){e.stopPropagation();var k=b.getAttribute("data-sec");if(secOff.has(k))secOff.delete(k);else secOff.add(k);secKeep(P.objectId,secOff);
-    if(k==="КМ"||k==="КМД"){paintSecs();update(Object.assign({},P,{elements:rawElems}));paintSum();return}
+    if(k==="КМ"||k==="КМД"||k==="АР"){paintSecs();update(Object.assign({},P,{elements:rawElems}));paintSum();return}
     secFilter();paintSecs();rebatch();lit=null;paintHighlight();paintSum();invalidate()}})
   }
   (function(){if(document.getElementById("irThreeSecsCss"))return;var st=document.createElement("style");st.id="irThreeSecsCss";
