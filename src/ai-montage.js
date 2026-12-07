@@ -149,7 +149,11 @@ function kmdOffFrame(payloads,imported,skip=()=>false,far=1500){
    !ends.every(([ex,ey,ez])=>kc.some(k=>Math.hypot(k.x-ex,k.y-ey)<=1000&&ez>=k.lo-500&&ez<=k.hi+500))){out.add(i);return}
   // A guess of Claude of a mark the scheme has already from the sheets (the columns У102-2…У105-2 of the 055 on the KM
   // columns of the annex at 02, 03 − 1 050; Claude wrote them again at 08 and 04/1 + 3 050): not a second one.
-  if(p.claude&&onScheme.has(normMark(d.mark)))out.add(i)});
+  if(p.claude&&onScheme.has(normMark(d.mark)))out.add(i);
+  // A horizontal member Claude gave on the ground (both ends at ±0,000), while the same mark stands elsewhere at its level
+  // up in the frame: its level read wrong — the struts П50 L140×10 of the 053 (л.30-32) lay on the floor at the row Л
+  // between 04–05 and 06/2–07, their pair at the row Б at +6,700 (ИР-71535, the engineer 07.12.2026 снимок схемы КМД).
+  else if(p.claude&&!col&&Math.abs(z0)<=100&&Math.abs(z1)<=100&&payloads.some((q,j)=>j!==i&&q.data?.source_section==="КМД"&&normMark(q.data.mark)===normMark(d.mark)&&Math.min(Number(q.data.z0_mm)||0,Number(q.data.end_z_mm??q.data.z1_mm??q.data.z0_mm)||0)>1000))out.add(i)});
  return out
 }
 // A horizontal member of the КМД the КМ has nothing for at its level, given on the axis, where the members of its kind in
