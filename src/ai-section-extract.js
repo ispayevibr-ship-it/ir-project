@@ -21,7 +21,7 @@ const LEVEL_MARK=/^([+\-−±]?\d{1,2}[,.]\d{3})(?:\s*[а-яё][а-яё.\s]{0,30
 const LEVEL_NOCOMMA=/^\+(\d{4,5})$/u;
 const levelOf=str=>{const t=String(str).trim(),m=LEVEL_MARK.exec(t);if(m)return levelMm(m[1].replace("−","-").replace("±",""));const n=LEVEL_NOCOMMA.exec(t);return n?Number(n[1]):null};
 const LEVEL_IN=/([+\-−]?\d{1,2}[,.]\d{3})/u;
-const SNAP=150,ROUND=10;
+const SNAP=150,ROUND=10,GIRT_SNAP=260;
 
 // Least squares mm = a + b·y over the level marks of one view.
 function lsq(points){
@@ -637,7 +637,20 @@ function extractElevations({segments=[],texts=[]}={},page=1){
   if(!f){f=floorFit(title,row,region);if(!f)continue;levels=[{mm:f.floor,y:f.y}]}
   else{floors.push(Math.min(...levels.map(l=>l.mm)));scales.push(Math.abs(f.b))}
   const scale=Math.abs(f.b),values=[...new Set(levels.map(l=>l.mm))];
-  const toZ=y=>{const v=f.a+f.b*y,near=values.reduce((p,c)=>Math.abs(c-v)<Math.abs(p-v)?c:p);return Math.abs(near-v)<=SNAP?near:Math.round(v/ROUND)*ROUND};
+  // (at a level mark's line — within 3 pt — that level; between two marks drawn in order, by them: a view drawn with a break,
+  //  055 КМД М1.5 row В «6500» from −0,100 to +8,400 drawn short, put the girts У110 +8,400 and У109 +9,710 at +8,640 and
+  //  +10,040 by the fit, 07.12.2026)
+  // (the marks in order — down the sheet, lower —, the longest such run: a mark placed on another line, «+19,780» of row В
+  //  dropped to the floor, is not one of them)
+  const byY=(()=>{const l=[...new Map(levels.filter(l=>Number.isFinite(l.y)).map(l=>[l.mm,l])).values()].sort((p,q)=>p.y-q.y),n=l.map(()=>1),pr=l.map(()=>-1);
+   for(let i=0;i<l.length;i++)for(let j=0;j<i;j++)if(l[j].mm>l[i].mm&&l[i].y-l[j].y>2&&n[j]+1>n[i]){n[i]=n[j]+1;pr[i]=j}
+   let k=n.indexOf(Math.max(0,...n)),out=[];while(k>=0){out.unshift(l[k]);k=pr[k]}return out})(),inOrder=byY.length>=Math.max(3,levels.length-2);
+  const toZ=y=>{const at=byY.find(l=>Math.abs(l.y-y)<3);if(at)return at.mm;
+   if(inOrder&&byY.length>=3){const i=byY.findIndex(l=>l.y>y);if(i>0){const p=byY[i-1],q=byY[i],v=p.mm+(q.mm-p.mm)*(y-p.y)/(q.y-p.y),lin=f.a+f.b*y;if(Math.abs(v-lin)>SNAP)return Math.round(v/ROUND)*ROUND}}
+   const v=f.a+f.b*y,near=values.reduce((p,c)=>Math.abs(c-v)<Math.abs(p-v)?c:p);if(Math.abs(near-v)<=SNAP)return near;
+   // (a girt drawn by its top line, its level mark by the bottom — 055 КМД М1.5: the line of У110 +8,400 a girt's height
+   //  over the arrow — that level, when no other mark is nearer)
+   if(near<v&&v-near<=GIRT_SNAP)return near;return Math.round(v/ROUND)*ROUND};
   // Axis positions: bubble centres, spans corrected to the dimensions written under them.
   let bubbles=row.items.map(t=>({name:String(t.str).trim().toUpperCase(),pt:t.x+(t.width||0)/2})).sort((a,b)=>a.pt-b.pt),alien=[];
   // (a facade: its own axes — of the family of the ends of its title, between them; the rest of the row is the building

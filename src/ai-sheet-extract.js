@@ -552,7 +552,7 @@ const sizeDigits=v=>v.replace(/[0-9&ОобЗ]{1,4}(?:[хx×][0-9&ОобЗ]{1,4})
 // «Трубаr140х4» is «Тр.□140х4» too — a square tube 140×140×4 (ГПЭС К96, the engineer, 27.10.2026: «это профильная труба 140х140х4»).
 // A monorail beam «балка 24М» is the I-beam 24М (ГОСТ 19425). A welded I-beam «Св I50 ШС2» is «Св.I50ШС2»; OCR digits of a designation: «IЗОК1» is I30К1, its italic «1» read as
 // «Т» («Сборной двутавр &5ШСТ» is Св.I45ШС1); «Дбутодр» is «двутавр».
-const PROFILE_WORDS=[[/^(?:\S*рной\s*[дО0о]?[вбё]\s?ут[ао][вбёд]р|двутавр\s*сварной|С[вбё]\.?\s*[дО0оа]?[вбё]\s?ут[ао][вбёд]р)\s*(?=[0-9&ОЗ])/iu,"Св.I"],[/^Св\.?\s*I?\s*([0-9&ОЗ]{2})\s*([БКШ]С?)([\dТ])$/iu,(m,a,b,c)=>"Св.I"+ocrDigits(a)+b+(c==="Т"?"1":c)],[/^I\s*([0-9ЗОо]{2,3})\s*([БКШМ]С?)([\dТ])$/u,(m,a,b,c)=>"I"+a.replace(/З/g,"3").replace(/[Оо]/g,"0")+b+(c==="Т"?"1":c)],[/^[дО0оа][вбё]\s?ут[ао][вбёд]р/iu,"двутавр"],[/^[бБ6]ал[кх][аи]\s*(?=\d{2}\s*М)/u,"двутавр "],[/^ш[вб]ел+ер/iu,"швеллер"],[/^(?:[ПГLШ∟]?\s*угол[оа]к|Чгол[оа]к)/iu,"уголок"],[/^Труба\s*(?:профильная\s*)?(?:[rгзо0□▢](?=\s*\d{2,3}\s*[хx×])|3(?=\d{3}\s*[хx×]))/iu,"Тр.□"],[/^(Тр\.?|Гн\.?)\s*(?:[rгзо0](?=\s*\d{2,3}\s*[хx×])|3(?=\d{3}\s*[хx×]))/u,"$1□"]];
+const PROFILE_WORDS=[[/^(?:С[вб]арно[йо]?|[Сс][вбё]\.)\s*К([\dбБ]{1,2})$/u,(m,a)=>"Св.двутавр К"+a.replace(/[бБ]/gu,"6")],[/^(?:\S*рной\s*|[СсCc6][вбёВ]?\.?\s*)?[дДО0оа][вбё]\s?ут[ао][вбёд]р\s*\.?\s*(К\d{1,2})$/iu,"Св.двутавр $1"],[/^(?:\S*рной\s*[дО0о]?[вбё]\s?ут[ао][вбёд]р|двутавр\s*сварной|(?:С[вбё]|6)\.?\s*[дДО0оа]?[вбё]\s?ут[ао][вбёд]р)\s*(?=[0-9&ОЗ])/iu,"Св.I"],[/^Св\.?\s*I?\s*([0-9&ОЗ]{2})\s*([БКШ]С?)([\dТЗ])(?:\s+\d)?$/iu,(m,a,b,c)=>"Св.I"+ocrDigits(a)+b+(c==="Т"?"1":c==="З"?"3":c)],[/^I\s*([0-9ЗОо]{2,3})\s*([БКШМ]С?)([\dТ])$/u,(m,a,b,c)=>"I"+a.replace(/З/g,"3").replace(/[Оо]/g,"0")+b+(c==="Т"?"1":c)],[/^[дО0оа][вбё]\s?ут[ао][вбёд]р/iu,"двутавр"],[/^[бБ6]ал[кх][аи]\s*(?=\d{2}\s*М)/u,"двутавр "],[/^ш[вб]ел+ер/iu,"швеллер"],[/^(?:[ПГLШ∟]?\s*угол[оа]к|Чгол[оа]к)/iu,"уголок"],[/^Труба\s*(?:профильная\s*)?(?:[rгзо0□▢](?=\s*\d{2,3}\s*[хx×])|3(?=\d{3}\s*[хx×]))/iu,"Тр.□"],[/^(Тр\.?|Гн\.?)\s*(?:[rгзо0](?=\s*\d{2,3}\s*[хx×])|3(?=\d{3}\s*[хx×]))/u,"$1□"]];
 const profileWords=str=>{const v=PROFILE_WORDS.reduce((v,[re,w])=>v.replace(re,w),String(str).trim());return/^(?:Тр|Гн|I|L|\[|[−–—-]|Св\.I)|двутавр|швеллер|уголок|труба/iu.test(v)?sizeDigits(v):v};
 function normProfile(str){
  let s=profileWords(cyr(str)).replace(/\s*(?:\([^)]*\)?|С\d{3}(?:-\d)?\))\s*$/u,"").replace(/^Сб\.?\s*/iu,"").trim();
@@ -1237,12 +1237,17 @@ function stampNames(str){
 // Marks read by OCR from a pasted table («ВИ3», «В1390», «В0» for В143, В139, В40) are checked against the marks the
 // sheet's text layer names (view titles, notes): a mark it does not know is the one mark of the sheet left over when
 // only one is left (or the known mark it begins with); otherwise it is not taken, and the sheet keeps what was not read.
-function checkOcrMarks(list,known,unread,table){
+function checkOcrMarks(list,known,unread,table,prefer=[]){
  if(!known.size)return list;
  const ok=list.filter(e=>!e.ocr||known.has(e.mark)),bad=list.filter(e=>e.ocr&&!known.has(e.mark));
  const left=[...known].filter(m=>!ok.some(e=>e.mark===m));
  for(const e of bad){
-  const to=left.find(m=>e.mark.startsWith(m))||(bad.length===1&&left.length===1?left[0]:null);
+  // (the one mark of the stamp left unread when other marks of the notes are left too: «Т0» of П9-2, 053 КМД л.7-9)
+  const mine=left.filter(m=>prefer.includes(m));
+  // (digits read as letters, «ПЗ1-1» of П31-1 — the tier of the stamp's П31, 053 КМД л.26-29)
+  const fx=String(e.mark).replace(/^([А-ЯЁA-Z]{1,3}?)([\dЗзОоOoIl|][\dЗзОоOoIl|\-\/]*)$/u,(m,a,b)=>a+b.replace(/[Зз]/gu,"3").replace(/[ОOоo]/gu,"0").replace(/[Il|]/gu,"1"));
+  if(fx!==e.mark&&(known.has(fx)||prefer.some(m=>fx.startsWith(m+"-")))&&!ok.some(o=>o.mark===fx)){ok.push({...e,mark:fx,read_as:e.mark});if(left.includes(fx))left.splice(left.indexOf(fx),1);continue}
+  const to=left.find(m=>e.mark.startsWith(m))||(bad.length===1&&left.length===1?left[0]:bad.length===1&&mine.length===1?mine[0]:null);
   if(to){ok.push({...e,mark:to,read_as:e.mark});left.splice(left.indexOf(to),1)}else unread.push({table,text:e.mark})
  }
  return ok
@@ -1252,11 +1257,13 @@ function checkOcrMarks(list,known,unread,table){
 // profile stays unread rather than made up.
 function ibeamLetters(list,texts,unread){
  return list.map(e=>{
-  const m=/^(I|Св\.I)(\d{2})[10](\d)$/u.exec(e.profile||"");if(!m||!e.ocr)return e;
+  const m=/^(I|Св\.I)(\d{2})([106])(\d)$/u.exec(e.profile||"");if(!m||!e.ocr)return e;m.splice(3,1);const six=/^(?:I|Св\.I)\d{2}6/u.test(e.profile);
   const re=new RegExp("(?:^|[^\\d])"+m[2]+"\\s*(ДБ|ДШ|[БШКМ])(С?)\\s*"+m[3]+"(?!\\d)","u");
   // (its digits as OCR reads them too: «дбутоёр З5Ш2»)
   const found=[...new Set(texts.map(t=>re.exec(cyr(String(t.str)))||re.exec(profileWords(cyr(String(t.str))))).filter(Boolean).map(x=>x[1]+x[2]))];
   if(found.length===1)return{...e,profile:m[1]+m[2]+found[0]+m[3],read_as:e.profile};
+  // (a «Б» read as «6» — «I3562» of П121…П135, 053 КМД л.30-32: no I-beam has a 6 there)
+  if(six&&!found.length)return{...e,profile:m[1]+m[2]+"Б"+m[3],read_as:e.profile};
   unread.push({table:"Спецификация",text:e.mark+": "+e.profile});return{...e,profile:"",profile_read:e.profile}
  })
 }
@@ -1296,12 +1303,19 @@ function extractSheet({texts=[],widthPt=0,heightPt=0,segments=[]}={}){
  // (ranges of the stamp and the notes, «Ф26-Ф28», «В1 - В4», and the sheet's title «Колонна К77» count too)
  const range=str=>[...String(str).matchAll(/([А-ЯЁ]{1,3})(\d{1,4})\s*[-–]\s*\1?(\d{1,4})(?!\d)/gu)].flatMap(m=>+m[3]>+m[2]&&+m[3]-+m[2]<=60?Array.from({length:+m[3]-+m[2]+1},(_,i)=>m[1]+(+m[2]+i)):[]);
  const known=new Set(texts.filter(t=>!t.ocr).flatMap(t=>[...(titleMarks(t.str)||titleMarks(String(t.str).replace(/^[А-ЯЁ][а-яё]{3,}\s+/u,""))||[]),...range(t.str)]).filter(m=>!/^[A-Z]\d$/.test(m))),unread=[];
- const table=requiredTable(texts),required=checkOcrMarks([...table],known,unread,"Требуется"),elements=elementTable(texts);
+ const table=requiredTable(texts),required=checkOcrMarks([...table],known,unread,"Требуется",stampOrder(stamp?.name)),elements=elementTable(texts);
  // The groups of the specification go in the order of the stamp («Ф106-Ф117, Ф154-Ф157») when it names every mark of
  // «Требуется»: the marks made on the sheet that «Требуется» does not list (needed on another scheme) are places too.
  const need=required.map(r=>r.mark),titled=stampOrder(stamp?.name),order=titled.length&&need.every(m=>titled.includes(m))?titled:need;
- const spec=ibeamLetters(checkOcrMarks(specTable(texts,order),known,unread,"Спецификация"),texts,unread);
+ const spec=ibeamLetters(checkOcrMarks(specTable(texts,order),known,unread,"Спецификация",titled),texts,unread);
  {const whole=requiredByOrder(texts,required,spec,known,titled);if(whole!==required)required.splice(0,required.length,...whole)}
+ // A mark of a table the reading made into something no mark of the stamp is («R50», a radius beside the table; «Т0»
+ // of П9-2, 053 КМД л.7-9, л.10-16), when the stamp's marks the table lacks follow in its order: the first of them.
+ for(const list of [spec,required])if(titled.length){const pre=new Set(titled.map(m=>m.replace(/\d.*$/u,"")));
+  const odd=list.filter(e=>!titled.includes(e.mark)&&!pre.has(String(e.mark).replace(/\d.*$/u,""))),miss=titled.filter(m=>!list.some(e=>e.mark===m));
+  const fx=m=>String(m).replace(/^([А-ЯЁA-Z]{1,3}?)([\dЗзОоOoIl|][\dЗзОоOoIl|\-\/]*)$/u,(x,a,b)=>a+b.replace(/[Зз]/gu,"3").replace(/[ОOоo]/gu,"0").replace(/[Il|]/gu,"1"));
+  for(const e of odd){const f=fx(e.mark);if(f!==e.mark&&(titled.includes(f)||titled.some(m=>f.startsWith(m+"-")))&&!list.some(o=>o.mark===f)){Object.assign(e,{read_as:e.mark,mark:f});odd.splice(odd.indexOf(e),1);break}}
+  if(odd.length===1&&miss.length){unread.push({table:list===spec?"Спецификация":"Требуется",text:odd[0].mark});Object.assign(odd[0],{read_as:odd[0].mark,mark:miss[0]})}}
  // The one mark whose member row the reading could not make out takes the one rolled section of the «Выборка металла»
  // no other row of the sheet has (В146: «Тр.□140х4» beside the «Двутавр 25Ш1» of В142).
  {const lost=spec.filter(e=>e.lost&&!e.profile),free=metalProfiles(texts).filter(p=>!spec.some(e=>e.profile===p));
@@ -1313,6 +1327,21 @@ function extractSheet({texts=[],widthPt=0,heightPt=0,segments=[]}={}){
   for(const e of spec)if(e.from_sheet==="Выборка металла"){const p=(e.parts||[]).filter(p=>!p.section&&p.length_mm).sort((a,b)=>b.length_mm-a.length_mm)[0];
    if(p){p.section=e.profile;e.length_mm=e.length_mm||p.length_mm}
    for(const o of spec)if(o.same===e.mark&&!o.profile)Object.assign(o,{profile:e.profile,length_mm:o.length_mm||e.length_mm})}
+  // A pair of marks on a sheet that says «обратна» where only the first has its rows (the second mark's label lost by
+  // the reading, «П2-1 обратна П1-1» of 053 КМД л.1-6): the second is that mark mirrored.
+  {const has=e=>(e?.parts||[]).length>0,two=spec.filter(e=>!e.same);
+   // («Все позиции по …», «Все | по» without «обратна» — the same parts, not mirrored: П4-1 of П3-1, 053 КМД л.1-6)
+   const flip=texts.some(t=>/обратн/iu.test(String(t.str))),mass=m=>required.find(r=>r.mark===m)?.mass_kg,
+    // (or the two marks of «Требуется» weigh the same: П6-2 of П5-2, 1308 кг each, 053 КМД л.7-9)
+    twin=two.length===2&&mass(two[0].mark)>0&&mass(two[0].mark)===mass(two[1].mark),like=flip||twin||texts.some(t=>/^(?:Все|все)(?:\s+(?:позиции|детали))?(?:\s+по)?$/u.test(String(t.str).trim()));
+   if(two.length===2&&like&&has(two[0])!==has(two[1])){const[a,b]=has(two[0])?two:[two[1],two[0]];
+    Object.assign(b,{same:a.mark,...(flip?{mirror:true}:{}),parts_by:a.mark,profile:b.profile||a.profile,length_mm:b.length_mm||a.length_mm})}
+   // (a mark read «по» another without rows of its own — П10-2 «все позиции по П9-2» — has that mark's parts)
+   for(const e of spec)if(e.same&&!has(e)&&!e.parts_by){const a=spec.find(o=>o.mark===e.same);if(has(a))Object.assign(e,{parts_by:a.mark,...(flip&&spec.length===2?{mirror:true}:{})})}
+   // (the second mark of the stamp not read in the table at all, the first with its rows: П8-2 «обратна П4-2»)
+   const miss=titled.filter(m=>!spec.some(e=>e.mark===m));
+   if(spec.length===1&&titled.length===2&&miss.length===1&&has(spec[0])&&(flip||mass(titled[0])>0&&mass(titled[0])===mass(titled[1])))
+    spec.push({mark:miss[0],profile:spec[0].profile,mass_kg:mass(miss[0])||spec[0].mass_kg,length_mm:spec[0].length_mm,ocr:true,same:spec[0].mark,parts_by:spec[0].mark,...(flip?{mirror:true}:{})})}
   for(const o of spec)if(o.parts_by){const b=spec.find(e=>e.mark===o.parts_by);if(b?.parts)o.parts=b.parts.map(p=>({...p}))}}
  // A mark the specification gives no section (its rows on another sheet, or not read) takes the one rolled section
  // labelled in its own view.
@@ -1367,6 +1396,12 @@ function extractSheet({texts=[],widthPt=0,heightPt=0,segments=[]}={}){
  // up starts lower: ГПЭС В132 — the I's holes from +4,812 under its cap, the tube's from +6,800).
  const lv=seeded?require("./ai-parts-place").levelsOf(seeded,views):null;
  if(lv?.size)for(const v of [...drilled,...plates]){const f=v.frame,z=f&&f.u.y>0.99&&[...(v.marks||[]),v.mark].map(m=>lv.get(m)).find(Boolean);if(z)v.top_mm=z(f.s0)}
+ // The mass of a mark in the specification with digits the reading lost or misread where «Требуется» gives it whole:
+ // «59» / «5159» of У105-1, «1076» / «4076» of У105-2, «586» / «5860» of П32-2 (053, 055 КМД, the tables are pictures)
+ // — the mass of «Требуется» (its digits contain the other's, or differ only in the first).
+ for(const e of spec){const r=required.find(x=>x.mark===e.mark),a=String(Math.round(e.mass_kg||0)),b=String(Math.round(r?.mass_kg||0));
+  if(!r||!e.mass_kg||!r.mass_kg||a===b||!e.ocr)continue;
+  if(b.length>a.length&&a.length>=2&&(b.endsWith(a)||b.startsWith(a))||b.length===a.length&&b.length>=3&&a.slice(1)===b.slice(1))Object.assign(e,{mass_read:e.mass_kg,mass_kg:r.mass_kg})}
  return{stamp,views,required,elements,spec,fasteners:fastenerTable(texts),holes,...(drilled.length?{drill:{...(drill||{}),views:drilled}}:{}),...(plates.length?{plates}:{}),...(place.length?{place}:{}),...(bevels.length?{bevels}:{}),...(sections.length?{sections}:{}),standards,levelCount:levels.length,assemblyText,...(unread.length?{unread}:{})}
 }
 module.exports={extractSheet,requiredRows,requiredByOrder,sheetStamp,stampNames,partMarks,profileBefore,titleMarks,levelMm,rowsOf,specTable,specCells,cellAccept,specPictures,specGrid,regrid,gridTexts,pickRow,sectionLike,normProfile,fastenerTable,standardsCited};

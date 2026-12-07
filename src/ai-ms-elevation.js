@@ -53,7 +53,21 @@ function levelsIn(texts,segs,y0,y1,xMax){
   let sxy=0,sxx=0;for(const p of list){sxy+=(p.y-my)*(p.z-mz);sxx+=(p.y-my)**2}if(!sxx)return null;const k=sxy/sxx;return{k,b:mz-k*my}};
  let list=[...new Map(out.map(p=>[p.z,p])).values()],f=fit(list);
  for(let i=0;i<3&&f;i++){const keep=list.filter(p=>Math.abs(f.k*p.y+f.b-p.z)<150);if(keep.length===list.length||keep.length<2)break;list=keep;f=fit(list)}
- return{levels:list.sort((a,b)=>b.z-a.z),fit:f}}
+ return{levels:list.sort((a,b)=>b.z-a.z),fit:f,all:out}}
+
+// The level of a point of a view: at a level mark (within 3 pt of its line) that level, between two marks by them, else by
+// the fit of all. A view drawn with a break (the 055 М1.5 row В: «6500» from −0,100 to +8,400 drawn short) — its lower
+// marks are off the fit and dropped by it; they count here while they keep the order of the others (higher up the sheet —
+// higher): the girts У110 +8,400 and У109 +9,710 stood at +8,730 and +10,130 by the fit, 07.12.2026.
+function levelPts(lv){
+ const pts=[...lv.levels].sort((a,b)=>a.y-b.y);
+ for(const p of (lv.all||[]).sort((a,b)=>a.y-b.y)){if(pts.some(q=>q.z===p.z||Math.abs(q.y-p.y)<2))continue;
+  const up=pts.filter(q=>q.y<p.y),dn=pts.filter(q=>q.y>p.y);if(up.every(q=>q.z>p.z)&&dn.every(q=>q.z<p.z)&&up.length&&dn.length)pts.push(p)}
+ return pts.sort((a,b)=>a.y-b.y).map(p=>({y:p.y,z:p.z}))}
+function zAt(pts,fit,y){
+ const n=(pts||[]).find(p=>Math.abs(p.y-y)<3);if(n)return n.z;
+ const i=(pts||[]).findIndex(p=>p.y>y);if(i>0){const a=pts[i-1],b=pts[i];return Math.round(a.z+(b.z-a.z)*(y-a.y)/(b.y-a.y))}
+ return Math.round(fit.k*y+fit.b)}
 
 // A point on a circle drawn of short chords (the ring of a node's callout — «31», «35» of М1.5 lead to the ring round a
 // node, not to a member): the chain of short pieces through the point closes round a centre at one radius.
@@ -177,8 +191,8 @@ function extractMsElevations(geometry){
   // (a dimension under the lowest level — «350», «870» of М1.3 — and «000» are not marks)
   const marks=marksIn(texts,segs,{y0:top,y1:r.y-10,x0:x0-160,x1:x1+160},levelTexts).filter(m=>!/^0/u.test(m.mark)&&z0(m.at.y)>zMin-450);
   if(!marks.length)return;
-  const z=y=>Math.round(lvR.fit.k*y+lvR.fit.b);
-  views.push({axisY:r.y,axes:r.axes,levels:lvR.levels,zOf:{k:+lvR.fit.k.toFixed(4),b:Math.round(lvR.fit.b)},
+  const pts=levelPts(lvR),z=y=>zAt(pts,lvR.fit,y);
+  views.push({axisY:r.y,axes:r.axes,levels:lvR.levels,pts,zOf:{k:+lvR.fit.k.toFixed(4),b:Math.round(lvR.fit.b)},
    marks:marks.map(m=>({...m,z_at:z(m.at.y),...(m.line?{z1:z(m.line.y1),z2:z(m.line.y2)}:{})}))})});
  return views}
 
@@ -208,7 +222,7 @@ function msViews(geometry){
   const named=texts.find(t=>IN_AXES.test(String(t.str).replace(/\s+(?=\d)/gu,"")))||region.find(t=>BY_AXIS.test(String(t.str)));
   if(!cut&&named){const s=String(named.str).replace(/\s+(?=\d)/gu,""),m=IN_AXES.exec(s)||BY_AXIS.exec(s);fixed=axName(m[1].replace(/\s+/gu,"").replace(/^O/u,"О"));title=String(named.str).trim()}
   if(!cut&&!fixed)return;
-  const z=y=>Math.round(v.zOf.k*y+v.zOf.b),members=[];
+  const z=y=>zAt(v.pts,v.zOf,y),members=[];
   const kind=l=>Math.abs(l.x1-l.x2)<1.2?"column":Math.abs(l.y1-l.y2)<1.2?"beam":"brace";
   const asMember=l=>{const g=kind(l);let a={u:u(l.x1),z:z(l.y1)},b={u:u(l.x2),z:z(l.y2)};
    if(g==="column"){const lo=Math.min(a.z,b.z),hi=Math.max(a.z,b.z);return{geometry:g,u0:a.u,u1:a.u,z0:lo<zMin-300?zMin:lo,z1:hi>zMax+300?zMax:hi}}

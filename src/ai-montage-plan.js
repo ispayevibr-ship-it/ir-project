@@ -2815,7 +2815,9 @@ function roofProfiles(elements,draft,merged){
 function roofOnColumns(elements){
  const cols=elements.filter(e=>e.geometry_type==="column"&&!e.fitting_type&&Number.isFinite(e.z1_mm)&&firmLevels(e));
  for(const e of elements){
-  if(!beamLike(e)&&!(e.geometry_type==="brace"&&Number.isFinite(e.x2_mm))||SET_BY_HAND.has(e.levels)||e.levels==="по скату кровли"||!ROOF.test(String(e.scheme||""))||e.group==="purlins"||/прогон/iu.test(String(e.scheme||"")))continue;
+  if(!beamLike(e)&&!(e.geometry_type==="brace"&&Number.isFinite(e.x2_mm))||SET_BY_HAND.has(e.levels)||e.levels==="по скату кровли"||!ROOF.test(String(e.scheme||""))||e.group==="purlins"||/прогон/iu.test(String(e.scheme||""))||/стенов/iu.test(String(e.scheme||""))||e.levels==="развёртка")continue;
+  // (a wall's girt read off its elevation — its level by the mark of the sheet — is not a roof beam: У109 +9,710 of the 055
+  // КМД М1.5 row В took the top +10,130 of the column У102-1 at one end and sloped, 07.12.2026)
   const on=[];
   for(const [k,x,y] of [["z0_mm",e.x_mm,e.y_mm],["z1_mm",e.x2_mm,e.y2_mm]]){
    const z=e[k];let best=null;
