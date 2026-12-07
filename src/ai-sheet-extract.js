@@ -956,7 +956,12 @@ function specTable(texts,order=[]){
   const all=rowsOf(texts.filter(t=>t.y>top+4&&t.y<tableEnd(texts,top,markH,hdr)&&t.x>markH.x-60&&t.x<right));
   // The table ends where its rows stop or where the next table ("Требуется", "Выборка") begins.
   const rows=[];for(const r of all){if(rows.length&&r.y-rows[rows.length-1].y>80)break;rows.push(r)}
-  const isLabel=t=>Math.abs(t.x-markH.x)<45&&titleMarks(t.str);
+  // (a mark of the stamp whose letter the reading took for a «1» — «13-2» of П3-2, 053 КМД л.17.2 —: that mark, when the
+  // stamp or «Требуется» lists it)
+  const lostLetter=str=>{const m=/^[1Il|І](\d{1,3}(?:-\d{1,3})?)$/u.exec(String(str).trim());if(!m)return null;
+   const hit=order.filter(o=>o.replace(/^[А-ЯЁA-Z]{1,3}/u,"")===m[1]);return hit.length===1?hit:null};
+  const labelMarks=t=>titleMarks(t.str)||lostLetter(t.str);
+  const isLabel=t=>Math.abs(t.x-markH.x)<45&&labelMarks(t);
   const groups=specGroups(rows,{lenX:lenH.x-10,whole:r=>wholeRow(r,isLabel)});
   const byMark=new Map(),seq=[];let previous=null;
   // A bare size the table types by the mass of one of its rows is that section in the rows whose length or mass the
@@ -1002,10 +1007,10 @@ function specTable(texts,order=[]){
    // (the mass of one part, only under «дет.» of «Масса»: without that header the second number may be the mark's)
    const kg=partH?Number(partOf(r)?.str.replace(",",".")):0;
    return{pos:pos?Number(pos.str):null,section,length_mm:len?Number(len.str):null,count:kol?Number(kol.str):null,...(kg>0?{mass_kg:kg}:{}),...(note?{note}:{})}};
-  const names=markNames(groups.map(g=>g.flatMap(r=>r.items).filter(isLabel).flatMap(l=>titleMarks(l.str).map(mark=>({mark,l})))),order);
+  const names=markNames(groups.map(g=>g.flatMap(r=>r.items).filter(isLabel).flatMap(l=>labelMarks(l).map(mark=>({mark,l})))),order);
   groups.forEach((g,gi)=>{
    const labels=names[gi];
-   let best=null,mass=null,back="",derived=false,except=false,word=false;const parts=[];
+   let best=null,mass=null,back="",derived=false,except=false,word=false,mirror=false;const parts=[];
    for(const r of g){
     let sec=secOf(r);const len=lenOf(r);
     // A bare size: the mass of one part (the number after the count, right of the length) by its length; its comma may
@@ -1021,6 +1026,8 @@ function specTable(texts,order=[]){
     if(/ут[ао][вбёд]р|швел|труба|^Св\.I/iu.test(sec)&&!sectionLike(sec))word=true;
     const line=r.items.map(t=>t.str).join(" "),ref=/(?:обратн[ао]|(?:позиции|детали)\s+по|по)\s+(?:марке\s+)?([А-ЯЁA-Z]{1,3}\d{1,4}(?:[-.]\d{1,3})?)/iu.exec(line);
     if(ref&&/обратн|позици|детали\s+по|поз\.|по\s+марке/iu.test(line))back=ref[1];
+    // («П7-2 обратна П3-2» — the mirror of that mark, its parts the same: 053 КМД л.17.2)
+    if(ref&&/обратн/iu.test(line))mirror=true;
     // («Обратна В108» whose word the reading lost: a mark alone in «Сечение» of a row without a length is that mark.)
     else if(!lenOf(r)){const alone=r.items.find(t=>t.x>=secH.x-60&&t.x<lenH.x-10&&titleMarks(t.str)?.length===1&&!isLabel(t));if(alone){back=titleMarks(alone.str)[0];derived=true}}
     // "Все позиции по Ф3, кроме …", "обратно Ф4", «Обратна марке К105»: the mark is made like another; its own rows are
@@ -1051,7 +1058,7 @@ function specTable(texts,order=[]){
    // A group whose member row the reading could not make out (a length or masses, no section): the sheet's «Выборка
    // металла» may still name it.
    const lost=!best&&!base&&g.some(r=>(lenOf(r)||numsOf(r).length>=2)&&!sectionLike(secOf(r))&&!r.items.some(t=>WELD_ROW.test(t.str)||/позиц|детали\s+по|обратн|по[дб]о[дб]н/iu.test(t.str)));
-   if(!labels.length){if(best||base||lost||g.some(r=>lenOf(r)))seq.push({best,base,mass,back,like:like&&back,lost,guessed,parts:derived?null:parts});if(base||best)previous=base||{profile:normProfile(best.sec),length_mm:best.len||null};return}
+   if(!labels.length){if(best||base||lost||g.some(r=>lenOf(r)))seq.push({best,base,mass,back,like:like&&back,lost,guessed,mirror,parts:derived?null:parts,partsBy:derived&&back&&!except&&!parts.some(p=>p.section)?back:""});if(base||best)previous=base||{profile:normProfile(best.sec),length_mm:best.len||null};return}
    seq.push({marks:labels.map(x=>x.mark)});
    for(const {mark,l,fixed} of labels)if(!byMark.get(mark)?.profile){
     const e=base?{mark,profile:base.profile,length_mm:base.length_mm,mass_kg:mass,same:back,ocr:Boolean(l.ocr)}
@@ -1063,6 +1070,7 @@ function specTable(texts,order=[]){
     if(like&&back)e.like=back;
     if(lost)e.lost=true;
     if(guessed)e.guessed=true;
+    if(mirror)e.mirror=true;
     byMark.set(mark,e);previous=e
    }
   });
@@ -1085,7 +1093,8 @@ function specTable(texts,order=[]){
     :{mark,profile:u.best?normProfile(u.best.sec):"",length_mm:u.best?.len||null,mass_kg:u.mass,same:u.back,ocr:true,by_order:true,lost:u.lost};
    if(u.like)e.like=u.like;
    if(u.guessed)e.guessed=true;
-   if(u.parts?.length)e.parts=u.parts;
+   if(u.parts?.length)e.parts=u.parts;else if(u.partsBy)e.parts_by=u.partsBy;
+   if(u.mirror)e.mirror=true;
    byMark.set(mark,e)
   });
   for(const e of byMark.values()){const b=e.parts_by&&byMark.get(e.parts_by);if(b?.parts)e.parts=b.parts.map(p=>({...p}))}
@@ -1102,7 +1111,7 @@ function specTable(texts,order=[]){
   }
   for(const e of byMark.values()){
    if(!e.profile&&e.same&&byMark.get(e.same))e.profile=byMark.get(e.same).profile;
-   out.push({mark:e.mark,profile:e.profile,mass_kg:e.mass_kg,length_mm:e.length_mm,...(e.ocr?{ocr:true}:{}),...(e.by_order?{by_order:true}:{}),...(e.read?{read:e.read}:{}),...(e.by_mass?{by_mass:e.by_mass}:{}),...(e.lost&&!e.profile?{lost:true}:{}),...(e.parts?{parts:e.parts,...(e.parts_by?{parts_by:e.parts_by}:{})}:{})})
+   out.push({mark:e.mark,profile:e.profile,mass_kg:e.mass_kg,length_mm:e.length_mm,...(e.ocr?{ocr:true}:{}),...(e.by_order?{by_order:true}:{}),...(e.read?{read:e.read}:{}),...(e.by_mass?{by_mass:e.by_mass}:{}),...(e.lost&&!e.profile?{lost:true}:{}),...(e.parts?{parts:e.parts,...(e.parts_by?{parts_by:e.parts_by}:{})}:{}),...(e.same?{same:e.same}:{}),...(e.mirror?{mirror:true}:{})})
   }
  }
  return out
@@ -1271,7 +1280,9 @@ function metalProfiles(texts){
  for(const head of texts.filter(t=>/^Выборка/u.test(String(t.str)))){
   const end=Math.min(head.y+700,...texts.filter(t=>t.y>head.y&&t.y<head.y+700&&Math.abs(t.x-head.x)<300&&/^(Итого|Всего|Масса\s+стали)/u.test(String(t.str))).map(t=>t.y));
   for(const t of texts)if(t.y>head.y&&t.y<end&&t.x>head.x-200&&t.x<head.x+300){const v=profileWords(cyr(String(t.str)));
-   if(ROLLED.test(v)&&!/^(уголок|L|∟|\{)/iu.test(v)&&sectionLike(t.str))out.add(normProfile(t.str))}
+   if(ROLLED.test(v)&&!/^(уголок|L|∟|\{)/iu.test(v)&&sectionLike(t.str))out.add(normProfile(t.str));
+   // (an I-beam's size alone, its zero and three read as letters — «5ОШСЗ» of «Св. двутавр 50Ш3», 053 КМД л.17.2)
+   else{const m=/^(\d{2,3})(Ш|Б|К)[СC]?(\d)$/u.exec(String(t.str).trim().replace(/[ОOоo]/gu,"0").replace(/[Зз]/gu,"3"));if(m)out.add(m[1]+m[2]+m[3])}}
  }
  return[...out]
 }
@@ -1294,7 +1305,15 @@ function extractSheet({texts=[],widthPt=0,heightPt=0,segments=[]}={}){
  // The one mark whose member row the reading could not make out takes the one rolled section of the «Выборка металла»
  // no other row of the sheet has (В146: «Тр.□140х4» beside the «Двутавр 25Ш1» of В142).
  {const lost=spec.filter(e=>e.lost&&!e.profile),free=metalProfiles(texts).filter(p=>!spec.some(e=>e.profile===p));
-  if(lost.length===1&&free.length===1)Object.assign(lost[0],{profile:free[0],from_sheet:"Выборка металла"})}
+  if(lost.length===1&&free.length===1)Object.assign(lost[0],{profile:free[0],from_sheet:"Выборка металла"});
+  // (a member row of a word without its size — «СВ. Двутавр 5545» of П3-2 —: the one I-beam, channel or tube of the
+  // «Выборка металла» no other row has; the marks «обратна» that mark take it too)
+  const bare=spec.filter(e=>!e.profile&&!e.same&&(e.parts||[]).some(p=>!p.section&&p.length_mm));
+  if(!lost.length&&bare.length===1&&free.length===1)Object.assign(bare[0],{profile:free[0],from_sheet:"Выборка металла"});
+  for(const e of spec)if(e.from_sheet==="Выборка металла"){const p=(e.parts||[]).filter(p=>!p.section&&p.length_mm).sort((a,b)=>b.length_mm-a.length_mm)[0];
+   if(p){p.section=e.profile;e.length_mm=e.length_mm||p.length_mm}
+   for(const o of spec)if(o.same===e.mark&&!o.profile)Object.assign(o,{profile:e.profile,length_mm:o.length_mm||e.length_mm})}
+  for(const o of spec)if(o.parts_by){const b=spec.find(e=>e.mark===o.parts_by);if(b?.parts)o.parts=b.parts.map(p=>({...p}))}}
  // A mark the specification gives no section (its rows on another sheet, or not read) takes the one rolled section
  // labelled in its own view.
  for(const v of views)if(v.profile)for(const mark of v.marks){

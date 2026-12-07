@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=130;
+ var MODEL_BUILD=131;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -9694,6 +9694,8 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
    planHeadN=0;elems=planHeads(elems);try{root.setAttribute("data-plan-heads",String(planHeadN))}catch(e){}
    // (the bars of the lattices of two-plane braces — no pass of the braces sees them; drawn after the members, latticeBarPart)
    var latticeBars=elems.filter(latticeBar);if(latticeBars.length)elems=elems.filter(function(c){return!latticeBar(c)});
+   // (a brace of the КМД by its assembly sheet — a cross of lattice trusses or of paired angles: drawn whole after the members, braceAsmDraw)
+   var asmBraces=elems.filter(asmSpec);if(asmBraces.length)elems=elems.filter(function(c){return!asmSpec(c)});
    // (a narrow wall panel — up to 0,5 m — that a roof of another part crosses at its height: it ends at the edge of that
    // roof — Пс-110 of 325 mm on the wall of the shop ММА by О1 stood 144 mm into the roof Пк-17 of the brick annex
    // 01–01/1 and stuck out over it, the engineer, 14.11.2026, «кусок Пс-110 торчит сверху» — roofCrossed)
@@ -9936,7 +9938,7 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
     elems.forEach(function(c){if(c.geometryType==="column"&&dataById.has(String(c.id))&&footPlateSize(c.base)&&!postInWall.has(String(c.id)))footPlate(c)});
    },function(more){
     // (by steps of their own — the step stood 3 s: the window of the scheme frozen; the same order — the model the same)
-    var fs=[function(m){girderBrackets(host,m)},function(){sideBeamBrackets(host);try{root.setAttribute("data-girt-heads",String(headN))}catch(e){};postConsoles();chordFootPlates()},function(){webPlates(host)},function(){cleatRibsDraw(host);girderStiffeners(host)},function(){stringerNotches();deckRecut();try{root.setAttribute("data-deck-touch",String(deckTouch))}catch(e){};latticeBars.forEach(latticeBarPart);if(latticeBars.length)elems=elems.concat(latticeBars);elems.forEach(function(c){if(stopOf(c))stopParts(c)})}];
+    var fs=[function(m){girderBrackets(host,m)},function(){sideBeamBrackets(host);try{root.setAttribute("data-girt-heads",String(headN))}catch(e){};postConsoles();chordFootPlates()},function(){webPlates(host)},function(){cleatRibsDraw(host);girderStiffeners(host)},function(){stringerNotches();deckRecut();try{root.setAttribute("data-deck-touch",String(deckTouch))}catch(e){};latticeBars.forEach(latticeBarPart);if(latticeBars.length)elems=elems.concat(latticeBars);if(asmBraces.length){braceAsmDraw(asmBraces);elems=elems.concat(asmBraces)}elems.forEach(function(c){if(stopOf(c))stopParts(c)})}];
     if(more)fs.forEach(function(f){more.push({w:0,text:"Кронштейны и фасонки у стенок",run:f})});else fs.forEach(function(f){f()})}];
    memberBuilder=buildOne;
    if(!queue){memberOrder.forEach(buildOne);seatHost=host;seats.forEach(seatOne);afterSteps.forEach(function(f){f()});return}
@@ -12536,6 +12538,93 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
    // (the bolts of a batten — 2 М16-5.8 at each end, 40 apart along the chord, 50 from the chord's plane: разрез 12-12)
    if(bat){var lg=number(j.leg_mm)>0?number(j.leg_mm)/1000:.008,w=number(sec.s)/1000,A=Z.clone().cross(N).normalize(),off=(number(j.bolt_mm)>0?number(j.bolt_mm):35)/1000;
     [[p[0],1],[p[1],-1]].forEach(function(e){[-.02,.02].forEach(function(a){addBolt(c,e[0].clone().add(Z.clone().multiplyScalar(e[1]*off)).add(A.clone().multiplyScalar(a)).add(N.clone().multiplyScalar((w-lg)/2)),N,.016,w+lg,"lattice")})})}
+  }
+  // ---- A brace of the КМД drawn by its assembly sheet, not as one line of its section (the engineer, 07.12.2026: «как
+  // п19 в чертеже в сборочном и как в схеме», «также П18, П102, П103», «сборочные чертежи вообще смотрели?»). Its
+  // specification says what it is: an angle through the whole length (pos. 1) and the same angle in halves twice as many
+  // (pos. 7) — a cross, one diagonal whole, the other cut at the crossing on a plate (pos. 5); channels (pos. 2, [12) —
+  // posts between two planes: each diagonal a lattice truss of the depth post + gap — 053 КМД л.14 П19, л.13 П18: two
+  // planes 1 500 apart on the branches of the columns, chords 2L90×8 back to back on pads −80×16, posts [12 1 484 at the
+  // ends, a zigzag of L63×5 on plates −80×8 (разрезы 1-1, 2-2); without channels one plane — П102, П103 2L160×10 on pads
+  // −120×16. The members of the mark at one place (the halves of its diagonals by the mounting scheme, one diagonal of
+  // П19 only) give the box of the cross; all the parts are drawn on the first of them.
+  function asmSpec(c){
+   if(!c||c.geometryType!=="brace"||String(c.source_section||"")!=="КМД")return null;
+   var P=c.parts&&Array.isArray(c.parts.rows)?c.parts.rows:null;if(!P||!P.length)return null;
+   var rows=P.map(function(r){return{sec:String(r&&r.section||"").replace(/\s+/g,""),L:number(r&&r.length_mm),n:number(r&&r.count)}}).filter(function(r){return r.L>0&&r.n>0});
+   var ang=rows.filter(function(r){return/^L\d/i.test(r.sec)});if(!ang.length)return null;
+   var full=ang.reduce(function(a,r){return r.L>a.L?r:a},ang[0]),key=function(s){return s.toLowerCase().replace(/[хx×]/g,"x")},same=function(r){return key(r.sec)===key(full.sec)};
+   var nF=ang.filter(function(r){return same(r)&&r.L===full.L}).reduce(function(a,r){return a+r.n},0);
+   var halves=ang.filter(function(r){return same(r)&&r.L>=full.L*.3&&r.L<=full.L*.62}),nH=halves.reduce(function(a,r){return a+r.n},0);
+   if(!nF||!(nH>=nF*1.5&&nH<=nF*2.5))return null;
+   var posts=rows.filter(function(r){return/^\[\d/.test(r.sec)}),planes=posts.length?2:1,pair=Math.round(nF/planes);if(pair<1||pair>2)return null;
+   var plate=function(r){var m=/^[−-](\d+)[хx×](\d+)$/i.exec(r.sec);return m?{w:Math.max(+m[1],+m[2]),t:Math.min(+m[1],+m[2]),L:r.L,n:r.n}:null};
+   var pl=rows.map(plate).filter(Boolean),pads=pl.filter(function(p){return p.L<=300}),cross=pl.filter(function(p){return p.L>=500}).sort(function(a,b){return b.w*b.L-a.w*a.L})[0]||null;
+   var gap=pair===2?(pads.length?pads.reduce(function(a,p){return p.n>a.n?p:a},pads[0]).t:10):0;
+   var webs=ang.filter(function(r){return!same(r)}),web=webs.length?webs.reduce(function(a,r){return r.n>a.n?r:a},webs[0]).sec:"";
+   var hs=[];halves.forEach(function(r){hs.push(r.L)});if(hs.length===1)hs.push(hs[0]);
+   var node=pl.filter(function(p){return p.L>300&&p.L<500&&p!==cross})[0]||null;
+   return{chord:full.sec,L1:full.L,halves:hs.slice(0,2),pair:pair,planes:planes,gap:gap,post:posts.length?posts[0].sec:"",postL:posts.length?posts[0].L:0,web:web,cross:cross,node:node}
+  }
+  // (a prism of a section from origin along Zdir len m, local x along X, y along Y: drawn right-handed — from the other end
+  // when X × Y points back)
+  function asmPrism(sec,o,X,Y,Zdir,len,c,id,name,label){
+   if(!sec||!(len>.005))return null;var Z=X.clone().cross(Y),org=o.clone();if(Z.dot(Zdir)<0)org.add(Zdir.clone().multiplyScalar(len));
+   var m=new T.Mesh(realGeometry(T,meshGeo,sec),baseMaterial(c));m.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(X,Y,Z.normalize()));m.position.copy(org);m.scale.z=len;
+   m.userData.body=true;keepPart(partTag(m,name,label),id);return m}
+  var asmN=0,asmParts=0;
+  function braceAsmDraw(list){
+   var up=new T.Vector3(0,1,0),groups=new Map();
+   list.forEach(function(c){var k=String(c.mark||"")+"|"+String(c.parts&&c.parts.sheet||"");if(!groups.has(k))groups.set(k,[]);groups.get(k).push(c)});
+   groups.forEach(function(g){
+    g.sort(function(a,b){return Number(a.id)-Number(b.id)});
+    var p0=memberPoints(g[0]);if(p0.length!==2)return;var U=p0[1].clone().sub(p0[0]);U.y=0;if(U.length()<.2)return;U.normalize();var W=U.clone().cross(up).normalize(),O=p0[0].clone();O.y=0;
+    var cl=[];g.forEach(function(c){var q=memberPoints(c);if(q.length!==2)return;var e=q.map(function(p){var v=p.clone().sub(O);return{s:v.dot(U),w:v.dot(W),z:p.y}});
+     var s0=Math.min(e[0].s,e[1].s),s1=Math.max(e[0].s,e[1].s),z0=Math.min(e[0].z,e[1].z),z1=Math.max(e[0].z,e[1].z),w=(e[0].w+e[1].w)/2;
+     var k=cl.find(function(k){return Math.abs(k.w-w)<.4&&s0<=k.s1+.5&&s1>=k.s0-.5&&z0<=k.z1+.5&&z1>=k.z0-.5});
+     if(!k){k={w:w,s0:s0,s1:s1,z0:z0,z1:z1,c:[]};cl.push(k)}k.s0=Math.min(k.s0,s0);k.s1=Math.max(k.s1,s1);k.z0=Math.min(k.z0,z0);k.z1=Math.max(k.z1,z1);k.c.push(c)});
+    cl.forEach(function(k){
+     var own=k.c[0],id=String(own.id||""),S=asmSpec(own);if(!S||!id||k.s1-k.s0<1||k.z1-k.z0<1){failures++;return}
+     var at=function(s,w,z){return O.clone().add(U.clone().multiplyScalar(s)).add(W.clone().multiplyScalar(w)).setY(z)};
+     var A=at(k.s0,k.w,k.z0),B=at(k.s1,k.w,k.z1),C=at(k.s1,k.w,k.z0),D=at(k.s0,k.w,k.z1),M=A.clone().add(B).multiplyScalar(.5);
+     var cs=sectionOf(S.chord),ps=S.post?sectionOf(S.post):null,wsec=S.web?sectionOf(S.web):null;if(!cs||cs.shape!=="angle"){failures++;return}
+     var gap=S.gap/1000,tc=cs.t/1000,hc=cs.h/1000,bc=cs.b/1000,rc=Math.max(0,number(cs.r))/1000,depth=S.planes===2?(S.postL+S.gap)/1000:0,f=depth/2-gap/2-tc,tp=S.node?S.node.t/1000:.008,wp=Math.min(S.node?S.node.w/1000:.08,hc-tc-rc-.002);
+     var planes=S.planes===2?[-depth/2,depth/2]:[0],nm=String(own.mark||"");
+     var d1=B.clone().sub(A),L1d=d1.length();d1.normalize();var d2=D.clone().sub(C),L2d=d2.length();d2.normalize();
+     var sinA=Math.abs(d1.clone().cross(d2).length()),cosA=Math.abs(d1.dot(d2));if(sinA<.2){failures++;return}
+     var L1=Math.min(S.L1/1000,L1d-.1),t0=Math.max(.105,hc/2*(1+cosA)/sinA+.005);
+     // the trusses: [start point on the axis of the cross (w = k.w), unit direction, length]
+     var trusses=[[M.clone().sub(d1.clone().multiplyScalar(L1/2)),d1,L1]];
+     [[d2.clone().negate(),S.halves[0]],[d2,S.halves[1]]].forEach(function(h){var L=Math.min(h[1]/1000,L2d/2-t0-.05);if(L>.3)trusses.push([M.clone().add(h[0].clone().multiplyScalar(t0)),h[0],L])});
+     trusses.forEach(function(tr){
+      var P=tr[0],Dd=tr[1],len=tr[2],N=Dd.clone().cross(W).normalize();
+      planes.forEach(function(wc){
+       var inn=S.planes===2?W.clone().multiplyScalar(wc>0?-1:1):W.clone(),base=P.clone().add(W.clone().multiplyScalar(wc)).add(N.clone().multiplyScalar(-hc/2));
+       if(S.pair===2){
+        asmPrism(cs,base.clone().add(inn.clone().multiplyScalar(gap/2)),inn,N,Dd,len,own,id,"пояс связи","∟"+S.chord.replace(/^L/i,""));
+        asmPrism(cs,base.clone().sub(inn.clone().multiplyScalar(gap/2)),inn.clone().negate(),N,Dd,len,own,id,"пояс связи","∟"+S.chord.replace(/^L/i,""));asmParts+=2
+       }else{asmPrism(cs,base,inn,N,Dd,len,own,id,"пояс связи","∟"+S.chord.replace(/^L/i,""));asmParts++}});
+      if(S.planes!==2||!ps)return;
+      // posts [ at the ends (web along the chord, flanges across it, between the stems of the chords, clear of the root
+      // fillet of the angle) and the zigzag
+      var pc=-hc/2+tc+rc+.002+ps.b/2000,plen=2*f,pend=function(s){return P.clone().add(Dd.clone().multiplyScalar(s)).add(N.clone().multiplyScalar(pc)).sub(W.clone().multiplyScalar(f))};
+      var pa=.5,pb=len-.5;[pa,pb].forEach(function(s){if(s>0&&s<len){asmPrism(ps,pend(s),N,Dd,W,plen,own,id,"стойка связи","["+S.post.replace(/^\[/,""));asmParts++}});
+      if(!wsec||wsec.shape!=="angle")return;
+      var a=pa+ps.h/2000+.08,b=pb-ps.h/2000-.08;if(!(b-a>.3))return;var n=Math.max(1,Math.round((b-a)/1.55)),st=(b-a)/n,g=.06,hb=wsec.h/1000,n0=-hc/2+tc+rc+.002;
+      var nodeAt=function(s,side,wv){return P.clone().add(Dd.clone().multiplyScalar(s)).add(W.clone().multiplyScalar(side*wv))};
+      for(var j=0;j<=n;j++){var sj=a+j*st,side=j%2?1:-1,lo=j?sj-.18:sj-.07,hi=j<n?sj+.18:sj+.07;if(!j)hi=sj+.17;if(j===n)lo=sj-.17;
+       var org=nodeAt(lo,side,f-tp/2).add(N.clone().multiplyScalar(-hc/2+tc+rc+.001+wp/2)).sub(W.clone().multiplyScalar(side*tp/2));
+       asmPrism({shape:"plate",h:wp*1000,b:tp*1000,s:tp*1000,t:tp*1000},org.add(W.clone().multiplyScalar(side*tp/2)),W,N,Dd,hi-lo,own,id,"фасонка решётки","−"+Math.round(wp*1000)+"×"+Math.round(tp*1000));asmParts++}
+      for(var i=0;i<n;i++){var s0=a+i*st+(i?g:0),s1=a+(i+1)*st-(i+1<n?g:0),sd0=i%2?1:-1,e0=nodeAt(s0,sd0,f-tp),e1=nodeAt(s1,-sd0,f-tp);
+       var Db=e1.clone().sub(e0),lb=Db.length();if(lb<.2)continue;Db.normalize();var Yb=Db.clone().cross(N).normalize(),dw=Math.abs(Db.dot(W))||1;
+       // (pulled in from the plates by what its standing leg puts past its end)
+       var o0=Math.max(0,sd0*Yb.dot(W))*hb,o1=Math.max(0,-sd0*Yb.dot(W))*hb,r0=o0/dw+.001,r1=o1/dw+.001;if(lb-r0-r1<.2)continue;
+       asmPrism(wsec,e0.clone().add(Db.clone().multiplyScalar(r0)).add(N.clone().multiplyScalar(n0)),N,Yb,Db,lb-r0-r1,own,id,"раскос решётки","∟"+S.web.replace(/^L/i,""));asmParts++}});
+     // the plate at the crossing in the gap of each plane (pos. 5), its length up
+     if(S.cross&&S.pair===2)planes.forEach(function(wc){var L=S.cross.L/1000,w=S.cross.w/1000;
+      asmPrism({shape:"plate",h:w*1000,b:S.cross.t,s:S.cross.t,t:S.cross.t},M.clone().add(W.clone().multiplyScalar(wc)).sub(up.clone().multiplyScalar(L/2)),W,U,up,L,own,id,"фасонка пересечения","−"+S.cross.w+"×"+S.cross.t);asmParts++});
+     dataById.set(id,own);asmN++})});
+   try{root.setAttribute("data-brace-asm",asmN+"/"+asmParts)}catch(e){}
   }
   function branchLattice(c,id,L){
    var sec=sectionOf(c.profile_name||c.profileName,c.profile_standard);if(!sec||sec.shape!=="channel"&&sec.shape!=="angle"||sec.bent)return false;
