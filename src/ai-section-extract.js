@@ -427,6 +427,9 @@ function elevationTitles(texts){
  const out=[];
  for(const t of texts){
   let m=/по\s+(оси|ряду)\s*"?([0-9А-ЯЁ]{0,3})"?\s*$/iu.exec(String(t.str).trim());
+  // «… в рядах "К-В" по оси "02-03"» (055 КМД М1.5: the gable framing on the truss У125 between the axes, 03 − 1 050): a
+  // view between two axes — read on the second, its own line found at placement (kmdBetweenAxes)
+  let range=null;if(!m){const r=/по\s+оси\s*["«]?\s*([0-9]{1,2}|[А-ЯЁ])\s*[-–]\s*([0-9]{1,2}|[А-ЯЁ])\s*["»]?\s*$/iu.exec(String(t.str).trim());if(r){m=[r[0],"оси",r[2]];range=[r[1],r[2]]}}
   // «… в осях Б / О3-О8», «… в осях О3/Л-К, О3/В-Б»: one axis, then the range along it.
   const across=!m&&/в\s+осях\s+([А-ЯЁ]\s*\d{0,2}(?:\s*\/\s*\d)?|\d{1,3})\s*\/\s*[0-9А-ЯЁ]/iu.exec(String(t.str).trim());
   if(across&&!/[-–]/.test(across[1]))m=[across[0],"",across[1].replace(/\s+/g,"")];
@@ -436,7 +439,7 @@ function elevationTitles(texts){
    const next=texts.find(o=>o!==t&&Math.abs(o.y-t.y)<=2&&o.x>=t.x+t.width*.6&&o.x<=t.x+t.width+60&&/^["«]?[0-9А-ЯЁ]{1,3}["»]?$/u.test(String(o.str).trim()));
    if(next)name=String(next.str).replace(/["«»]/g,"").trim()
   }
-  if(name)out.push({str:String(t.str).trim()+" «"+name+"»",name:cyrAxis(name.toUpperCase()),x:t.x+t.width/2,y:t.y})
+  if(name)out.push({str:String(t.str).trim()+" «"+name+"»",name:cyrAxis(name.toUpperCase()),x:t.x+t.width/2,y:t.y,...(range?{between:range.map(n=>cyrAxis(n.toUpperCase()))}:{})})
  }
  return out
 }
@@ -818,9 +821,39 @@ function extractElevations({segments=[],texts=[]}={},page=1){
     placements.push({...base,geometry_type:geometry,kind_label:geometry==="column"?"Колонна/стойка":geometry==="brace"?"Связь":"Балка/ригель/прогон",
      x_mm:p0.x,y_mm:p0.y,...(vertical?{}:{x2_mm:p1.x,y2_mm:p1.y}),
      z0_mm:vertical?Math.min(a.z,b.z):a.z,z1_mm:vertical?Math.max(a.z,b.z):b.z,
-     notes:["Развёртка по оси "+title.name+": положение и отметки с чертежа"]})
+     notes:["Развёртка по оси "+title.name+": положение и отметки с чертежа"],...(vertical?{}:{_u:[a.u,b.u],_z:[a.z,b.z],_lu:along(textFrame(t).c.x)})})
    }
   }
+  // A column of the building beside named on the view — «Колонна сущ. цеха ММА» by its axis «К» at the end of the rows К
+  // and В of 055 КМД М1.5 ИР-71535 (the engineer 07.12.2026: «колонну существующего цеха покажи, но как бетонную, только
+  // в кмд, в расчет нигде не берешь, она только визуально»): the outline of two long lines round that axis — its width,
+  // from the floor of the view to their top. Placed as the building beside (not metal, no mark of the register, out of
+  // the weights and checks), drawn as concrete.
+  for(const t of region){const s0=String(t.str).trim();if(!/^колонн\S*\s+сущ/iu.test(s0)||Math.abs(Number(t.angle)||0)>=10)continue;
+   const b=bubbles.reduce((p,q)=>Math.abs(q.pt-t.x)<Math.abs(p.pt-t.x)?q:p);if(Math.abs(b.pt-t.x)>200)continue;
+   const tall=Math.abs(row.y-title.y)*.4,vl=segments.filter(q=>Math.abs(q.a.x-q.b.x)<=.3&&Math.abs(q.a.x-b.pt)>1.5&&Math.abs(q.a.x-b.pt)<=30&&Math.abs(q.a.y-q.b.y)>=tall);
+   const L=vl.filter(q=>q.a.x<b.pt),R=vl.filter(q=>q.a.x>b.pt);if(!L.length||!R.length)continue;
+   const xl=Math.min(...L.map(q=>q.a.x)),xr=Math.max(...R.map(q=>q.a.x)),top=Math.min(...vl.map(q=>Math.min(q.a.y,q.b.y)));
+   const w=Math.max(200,Math.round((xr-xl)*scale/50)*50),u=along((xl+xr)/2),z0=Math.min(...values),z1=Math.round(toZ(top)/10)*10;if(z1-z0<1000)continue;
+   const next=region.find(o=>o!==t&&Math.abs(o.x-t.x)<3&&o.y>t.y&&o.y-t.y<(Number(t.size)||10)*1.6),name=(s0+" "+String(next?.str||"").trim()).trim().replace(/\s+/gu," ");
+   const bld=(/[А-ЯЁA-Z]{2,}\S*$/u.exec(name)||[])[0]||"",p0=numbered(title.name)?{x:0,y:u}:{x:u,y:0};
+   if(placements.some(o=>o.type_key==="existing_column"&&o.x_mm===p0.x&&o.y_mm===p0.y))continue;
+   placements.push({mark:"Колонна"+(bld?" "+bld:""),name:name.replace(/сущ\./iu,"существующего")+" (условно, бетон)",type_key:"existing_column",fitting_type:"building",geometry_type:"column",
+    page,sheet_point_pt:{x:Math.round(t.x),y:Math.round(t.y)},axis_x:numbered(title.name)?title.name:b.name,axis_y:numbered(title.name)?b.name:title.name,confidence:"medium",
+    x_mm:p0.x,y_mm:p0.y,z0_mm:z0,z1_mm:z1,layout:{column:{w_mm:w,d_mm:w}},
+    notes:["Развёртка по оси "+title.name+": колонна соседнего здания по оси "+b.name+", "+w+" мм, "+z0+"…"+z1+" — условно, бетон, не металл, вне веса и проверок"]})}
+  // A girt drawn as one line through the posts of the view, a label in every bay (the gable «по оси "02-03"» of 055
+  // М1.5 ИР-71535: У133 under each of ten bays, У134 in the two at the ridge): the member is the bay of its label, from
+  // post to post — not the whole slope once for every label. (only the posts the view itself reads)
+  {const posts=placements.filter(o=>o.geometry_type==="column").map(o=>numbered(title.name)?o.y_mm:o.x_mm).sort((p,q)=>p-q),seen=new Set();
+   for(let i=placements.length-1;i>=0;i--){const o=placements[i];if(!o._u)continue;const [u0,u1]=o._u,lu=o._lu,lo=Math.min(u0,u1),hi=Math.max(u0,u1);
+    const inner=posts.filter(u=>u>lo+100&&u<hi-100);
+    if(inner.length&&Number.isFinite(lu)){const c0=Math.max(lo,...posts.filter(u=>u<=lu)),c1=Math.min(hi,...posts.filter(u=>u>lu));
+     if(c1-c0>=200&&(c0>lo+100||c1<hi-100)){const zAt=u=>Math.round(o._z[0]+(o._z[1]-o._z[0])*(u-u0)/((u1-u0)||1)),[a,b]=u0<=u1?[c0,c1]:[c1,c0];
+      const p0=numbered(title.name)?{x:0,y:a}:{x:a,y:0},p1=numbered(title.name)?{x:0,y:b}:{x:b,y:0};
+      Object.assign(o,{x_mm:p0.x,y_mm:p0.y,x2_mm:p1.x,y2_mm:p1.y,z0_mm:zAt(a),z1_mm:zAt(b)});o.notes=[...o.notes,"Ригель одной линией через стойки — пролёт своей надписи"]}}
+    const key=[o.mark,o.x_mm,o.y_mm,o.x2_mm,o.y2_mm,o.z0_mm,o.z1_mm].join("|");
+    delete o._u;delete o._z;delete o._lu;if(seen.has(key))placements.splice(i,1);else seen.add(key)}}
   if(!placements.length)continue;
   const names=axes.map(a=>a.name),spans=axes.slice(1).map((a,i)=>a.mm-axes[i].mm),byX=numbered(title.name);
   schemes.push({kind:"elevation",title:title.str,bbox:{x0:Math.max(row.x0-260,side.lo),x1:Math.min(row.x1+260,side.hi),y0:title.y,y1:row.y},scaleMmPerPt:Math.round(scale*1000)/1000,

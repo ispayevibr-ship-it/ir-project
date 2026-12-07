@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=131;
+ var MODEL_BUILD=132;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -10137,7 +10137,11 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
    var colTop=function(k){var h=headOver.get(k);return h?Math.max(number(topOf(k)),h.top):number(topOf(k))};
    var gbEach=function(g){
     var gid=String(g.id||"");
-    if(g.geometryType!=="beam"||!gid||g.ft||g.truss||!dataById.has(gid)||role(g)!=="fahwerk"&&!(g.joint&&g.joint.bracket)||Math.abs(number(g.z2)-number(g.z0))>30)return;
+    if((g.geometryType!=="beam"&&!(g.geometryType==="brace"&&g.type_key==="girder"))||!gid||g.ft||g.truss||!dataById.has(gid)||role(g)!=="fahwerk"&&!(g.joint&&g.joint.bracket))return;
+    // (a girder along a slope — the top girders Ро □180×5 of the gable О8 under the roof, КМ1 л.31, +20,833…+26,104 —
+    // got no bracket at all: 24 members of them hung in the air, «metal-not-in-air»; such a girder gets the brackets of its
+    // two ends, each at the level of its end, the plate under its lowest point over the plate, no bolts, no cap)
+    var sl=Math.abs(number(g.z2)-number(g.z0))>30;if(sl&&g.geometryType!=="brace")return;/* (a sloped girder drawn as a beam — Ро by 08 Н–Л, КМ2 л.13 — rests as before: its brackets went into К3) */if(sl&&Math.abs(number(g.z2)-number(g.z0))>.6*Math.hypot(number(g.x2)-number(g.x),number(g.y2)-number(g.y)))return;
     var z=number(g.z0),a=toWorld(g.x,g.y,z),b=toWorld(g.x2,g.y2,z),au=b.clone().sub(a),L=au.length();if(L<.5)return;au.divideScalar(L);
     // (as it lies: a wall girder гн.[160×80 laid flat is 80 high — of its section unturned, 160, the plate stood 40 mm
     // under it, its bolts in the gap, the nut in the girder's web: «метиз не может торчать в металле»)
@@ -10150,10 +10154,11 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
     // bracket but at their ends, past the columns: all of them in the air — the engineer, 18.11.2026, «эти ригеля тоже
     // висят в воздухе»)
     var ends=[[a,au],[b,au.clone().negate()]],usedK=new Set(),endsMade=0;
-    gcols.forEach(function(k){if(z<number(k.z0)||z-(gh+tP)*1000>colTop(k)+30)return;if(flatCh)return;/* (a girder laid flat frames into its columns: КМ3 л.27) */var C=toWorld(k.x,k.y,z),t=C.clone().sub(a).dot(au);if(t<.6||t>L-.6)return;/* (by an end: the bracket of the end) */
+    gcols.forEach(function(k){if(sl||z<number(k.z0)||z-(gh+tP)*1000>colTop(k)+30)return;if(flatCh)return;/* (a girder laid flat frames into its columns: КМ3 л.27) */var C=toWorld(k.x,k.y,z),t=C.clone().sub(a).dot(au);if(t<.6||t>L-.6)return;/* (by an end: the bracket of the end) */
      var ks=planHalf(k);if(Math.max(ks.x,ks.z)<.15)return;/* (a column of the frame, not a post □180 of another wall) */var P=a.clone().add(au.clone().multiplyScalar(t)),o=C.clone().sub(P);o.y=0;var hOut=Math.abs(au.z)*ks.x+Math.abs(au.x)*ks.z,gp=o.length()-gw-hOut;
      if(gp>.02&&gp<=1.2)ends.push([P,au,true])});
     ends.forEach(function(E){
+     var z=sl?(E===ends[0]?number(g.z0):number(g.z2)):number(g.z0);
      // A girder end in line with a column or into its body frames into that column, and one at the foot of the
      // column it ends at (the bottom girder of a wall at the floor) has no room for a bracket: neither gets one from
      // a column farther off (the bracket of the column К7 of the shop under the bottom girder of the frame КМ3 л.29
@@ -10163,6 +10168,9 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
       // (by its bottom and the plate under it, not its middle: Ро □180×5 by 08 Н–Л, КМ2 л.13, bottom +7,560 under the top of
       // Б2 I50Ш1 on К3 +7,542 — the plate 4 mm over it, its rib down the beam's end; no bracket, «по узлу 7» КМ2 л.15)
       if(z<number(k.z0)||z-(gh+tP)*1000>colTop(k)+30)return;
+      // (a sloped girder over the top of a column — Ро by 010 А–Б, КМ2 л.14, +3,992 over К4 +3,900 — gets no bracket of it:
+      // its rib went 10 mm into the column; it rests as before)
+      if(sl&&z>number(topOf(k))-20)return;
       // (a column farther than 4 m in plan is neither in line with the end nor within 1,2 m of it)
       var C=toWorld(k.x,k.y,z);if(Math.abs(C.x-E[0].x)>4||Math.abs(C.z-E[0].z)>4)return;
       var rel=E[0].clone().sub(C),along=rel.dot(au),ov=rel.clone().sub(au.clone().multiplyScalar(along));ov.y=0;
@@ -10187,6 +10195,7 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
      // bolt in its leg; Ро by 08 Н–Л at the end of Б2, КМ2 л.15 узел 7)
      var lowered=false,ab=angleUnder(g,z,gw,gh,best.C.clone().add(au.clone().multiplyScalar(Math.max(-best.hAlong,Math.min(best.hAlong,best.along)))).sub(a).dot(au)*1000);var drop=0;if(ab!=null&&ab<bot-.001&&ab>bot-.12){drop=bot-ab;bot=ab;lowered=true}
      var mid=best.C.clone().add(au.clone().multiplyScalar(Math.max(-best.hAlong,Math.min(best.hAlong,best.along)))),ext=best.dOut+gw-best.hOut;
+     if(sl){var zo=E===ends[0]?number(g.z2):number(g.z0),k1=(zo-z)/1000/L,sp=Math.max(0,mid.clone().sub(E[0]).dot(E[1])+wP/2);if(k1<0)bot+=k1*sp;/* (the corner of its tilted section at the end lies lower than its bottom line: 1,9 mm into the plate) */bot-=gh*(Math.sqrt(1+k1*k1)-1)+Math.abs(k1)*gh+.001}
      var key=cid+":"+Math.round(mid.x*20)+":"+Math.round(mid.z*20)+":"+Math.round(bot*20)+":"+Math.round(out.x*2)+":"+Math.round(out.z*2);
      if(!made.has(key)){
       made.add(key);
@@ -10243,10 +10252,10 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
      var at=E[0].clone();at.y=bot;
      if(tableW.get(key)===0)return;
      var hw=(tableW.get(key)||wP)/2,a0=mid.clone().sub(E[0]).dot(E[1]),rb=d?(boltSet(Math.round(d*1000))||{d2:d*2}).d2/2+.005:.03,sb=Math.max(Math.max(0,a0-hw)+rb,Math.min(.09,a0+hw-rb));
-     if(d&&!lowered)[-1,1].forEach(function(j){addBolt(g,at.clone().add(E[1].clone().multiplyScalar(sb)).add(out.clone().multiplyScalar(j*gw/3)).add(up.clone().multiplyScalar((tw-tP)/2)),up.clone().negate(),d,tw+tP)});
+     if(d&&!lowered&&!sl)[-1,1].forEach(function(j){addBolt(g,at.clone().add(E[1].clone().multiplyScalar(sb)).add(out.clone().multiplyScalar(j*gw/3)).add(up.clone().multiplyScalar((tw-tP)/2)),up.clone().negate(),d,tw+tP)});
      // (the end cap of a tube is set in its end, of its inner contour — as the outer size it went the cap's 6 mm into the
      // walls: 570 clashes of the girders Рр □180×5 of the shop, КМ1 л.29, л.30 узел 3, «торцы ригелей закрыты листом t6»)
-     if(cap>0&&cap<.03){var sdE=E[1].clone().cross(up).normalize(),cP=E[0].clone().add(E[1].clone().multiplyScalar(cap/2));
+     if(cap>0&&cap<.03&&!sl){var sdE=E[1].clone().cross(up).normalize(),cP=E[0].clone().add(E[1].clone().multiplyScalar(cap/2));
       var cS=gsec&&gsec.shape==="box"&&gsec.s>0?gsec.s/1000:0,cR=cS?Math.max(0,Math.min(number(gsec.r)/1000,gw,gh)-cS):0,cW=gw-cS-.0005,cH=gh-cS-.0005;
       if(cS&&cW>.005&&cH>.005){var cm=new T.Mesh(shared("cap:"+cW.toFixed(4)+":"+cH.toFixed(4)+":"+cR.toFixed(4)+":"+cap.toFixed(4),function(){
         var sh=new T.Shape(),r=Math.min(cR,cW,cH);sh.moveTo(-cW+r,-cH);sh.lineTo(cW-r,-cH);if(r>0)sh.absarc(cW-r,-cH+r,r,-Math.PI/2,0,false);
@@ -13946,6 +13955,17 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
     if(u0<lo&&u0>c0-1000)lo=u0-t/2;if(u0>hi&&u0<c1+1000)hi=u0+t/2});
    return [lo,hi]}
   function existingBuilding(c,id){
+   // A column of the building beside, read off a view of the КМД («Колонна сущ. цеха ММА» of 055 М1.5 at its axis «К»):
+   // a concrete box of its width on its place, from its foot to its top — only to see what the girts of the КМД meet,
+   // not metal, out of the weights, marks and checks (the engineer, 07.12.2026: «как бетонную, только в кмд … только
+   // визуально»).
+   var col=c.lay&&c.lay.column;
+   if(col){var w=Math.max(100,number(col.w_mm)||400),d=Math.max(100,number(col.d_mm)||w),z0=number(c.z0),z1=number(c.z1);if(!(z1>z0))return;
+    var cx=number(c.x),cy=number(c.y),p0=toWorld(cx,cy,z0),p1=toWorld(cx+w/2,cy+d/2,z1),p2=toWorld(cx-w/2,cy-d/2,z1);
+    var geo=new T.BoxGeometry(Math.abs(p1.x-p2.x)||w/1000,Math.abs(p1.y-p0.y),Math.abs(p1.z-p2.z)||d/1000),m=new T.Mesh(geo,stoneWallMat);
+    m.position.set((p1.x+p2.x)/2,(p0.y+p1.y)/2,(p1.z+p2.z)/2);m.userData.memberId=id;m.userData.fixed=true;m.userData.footing=true;m.userData.masonry=true;m.userData.concrete=true;
+    if(!meshesById.has(id))meshesById.set(id,[]);steel.add(m);allMeshes.push(m);meshesById.get(id).push(m);
+    if(root)root.setAttribute("data-concrete-columns",String((Number(root.getAttribute("data-concrete-columns"))||0)+1));return}
    var b=c.lay&&c.lay.building;if(!b||!b.parts||!b.across)return;
    var wallMat=buildingMat("wall"),roofMat=buildingMat("roof");
    var sp=buildingSpan(c),c0=sp[0],c1=sp[1],alongX=b.along!=="y";
