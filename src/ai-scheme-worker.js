@@ -17,6 +17,7 @@ const {extractColumnDetails}=require("./ai-column-extract");
 const {extractRailOffsets}=require("./ai-rail-extract");
 const {expandTexts}=require("./ai-text-aliases");
 const {extractArchitecture}=require("./ai-ar-extract");
+const {msViews,msCuts}=require("./ai-ms-elevation");
 const {rasterLines,readGlyphWords}=require("./ai-raster-lines");
 // The level marks written on the sheet («+4,700», «0,000»): the levels of a structure drawn on its own sheets.
 function levelMarksOf(geometry){
@@ -180,6 +181,9 @@ function sendMemo(){const keys=Object.keys(fresh);if(!keys.length)return;parentP
    const ctx=pageContext(geometry.texts);let details=null;try{details=sheetDetails(geometry,ctx.blocks)}catch(error){details={error:String(error?.message||error).slice(0,200)}}
    results.push({page:n,widthPt:geometry.widthPt,heightPt:geometry.heightPt,schemes:result.schemes,context:ctx,details,noText,ocr,...(ocrError?{ocrError}:{}),...(geometry.cut?{cut:geometry.cut}:{}),...(geometry.turn?{turn:geometry.turn}:{}),
     sheet:extractSheet(geometry),sections:extractSections(geometry,profiles),sectionProfiles:profiles.profiles||[],tank:extractTank(geometry),trusses:extractTrusses(geometry),baseDetails:extractBaseDetails(geometry),columnDetails:extractColumnDetails(geometry),railOffsets:extractRailOffsets(geometry),levelMarks:levelMarksOf(geometry),ar:extractArchitecture(geometry),ms:Date.now()-started});
+   // Mounting schemes of КМД (МС): sections and wall views with bare marks on shelves, and the cuts drawn on the plans
+   // (the engineer, 07.12.2026: «металл в воздухе висеть не может, где-то на монтажной схеме пропуск»).
+   {const p=results[results.length-1];if((geometry.texts||[]).some(t=>/монтажн|Разрез по каркасу|в\s*осях/i.test(t.text||t.str||""))){try{const v=msViews(geometry);if(v.length)p.msViews=v;const c=msCuts(geometry);if(c.length)p.msCuts=c}catch(error){p.msError=String(error?.message||error).slice(0,200)}}}
    // The check of the sheet (the engineer's hard rule of 02.11.2026): every label of it against what was taken from it.
    {const p=results[results.length-1];try{p.audit=auditSheet(geometry,p)}catch(error){p.audit={error:String(error?.message||error).slice(0,200)}}p.ms=Date.now()-started}
    // (each sheet sent as soon as it is read: a stopped analysis keeps it)

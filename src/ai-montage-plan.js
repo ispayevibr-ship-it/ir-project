@@ -1991,11 +1991,15 @@ function bareLetters(pages){
   mont.push(p);const t=String(p.sheet?.stamp?.name||"")+" "+String(p.context?.text||"").slice(0,4000),m=title.exec(t)||note.exec(t);
   const L=m?m[1].toUpperCase():(/^([А-ЯЁA-Z]{1,3})\d/u.exec(String((p.schemes||[]).flatMap(s=>s.parts||[])[0]?.mark||""))||[])[1];
   if(!L)continue;const f=String(p.sourceName||"");(byFile.get(f)||byFile.set(f,new Set()).get(f)).add(L);(byCode.get(code(p))||byCode.set(code(p),new Set()).get(code(p))).add(L)}
- const one=v=>v&&v.size===1?[...v][0]:null,bySheet=new Map();
+ const one=v=>v&&v.size===1?[...v][0]:null,bySheet=new Map(),clash=new Set();
  for(const p of mont){const L=one(byFile.get(String(p.sourceName||"")))||one(byCode.get(code(p)));if(!L)continue;
   const sh=(/(\d{1,2}[.,]\d{1,2})\s*$/u.exec(String(p.sheet?.stamp?.block?.sheet||""))||/(?:^|[^\d])(\d{1,2}[.,]\d{1,2})(?:[^\d]|$)/u.exec(String(p.sourceName||"").replace(/\.pdf$/iu,""))||[])[1];
-  if(sh)bySheet.set(sh.replace(",","."),L)}
- return{bySheet,stamps}
+  // (a sheet number two sets share with other letters — 053 МС л.1.2 «П», 055 М1.2 «У»: by it no letter)
+  if(sh){const k=sh.replace(",",".");if(bySheet.has(k)&&bySheet.get(k)!==L)clash.add(k);bySheet.set(k,L)}}
+ for(const k of clash)bySheet.delete(k);
+ // (the letter of a set code: the sheets of two sets share numbers — 053 МС л.1.2 «П», 055 М1.2 «У»)
+ const byCodeOne=new Map([...byCode].filter(([,v])=>v.size===1).map(([k,v])=>[k,[...v][0]]));
+ return{bySheet,stamps,byCode:byCodeOne}
 }
 function bareMarkOf(mark,sheet,letters){
  const m=String(mark||"").trim();if(!BARE_MARK.test(m))return m;
@@ -2007,6 +2011,122 @@ function withBareMarks(ai,pages){
  if(!ai||!(ai.elements||ai.marks))return ai;const letters=bareLetters(pages);if(!letters.bySheet.size)return ai;
  const fix=list=>Array.isArray(list)?list.map(e=>e&&e.mark&&BARE_MARK.test(String(e.mark).trim())&&(!e.doc||/КМД/u.test(e.doc))?{...e,mark:bareMarkOf(e.mark,e.sheet,letters),mark_read:e.mark}:e):list;
  return{...ai,elements:fix(ai.elements),marks:fix(ai.marks)}
+}
+// The views of the КМД mounting schemes (МС) — sections «Разрез 1-1» and the schemes of walls «в осях О3/Л-К» —
+// read by src/ai-ms-elevation.js (page fields msViews, msCuts): every bare shipping mark there on its member, placed by
+// the axes and the levels of its view. The fixed axis of a section is the axis (row) nearest its cut on a plan of the
+// same set; two near alike — the one at which the columns of the view stand in the other views. An end axis drawn closer
+// than half the next span (a break of the view) is no grid axis: members by it are measured from the next one. Tiers of one column
+// drawn on one line («25-1», «25-2» of 3-3) are parted by the length of the lower tier's assembly sheet. A number on a
+// ring (a node of members) takes the member through the ring of the kind its sheet names. A member seen in two views
+// (a column of 1-1 and of 4-4) once. (ИР-71535 053 КМД МС л.1.2–1.5: the sections were not read at all — the engineer
+// 07.12.2026: «металл в воздухе висеть не может, где-то на монтажной схеме пропуск», «эт что?» of П141, «тут ферм нет?»)
+const MS_LETTERS="АБВГДЕЖИКЛМНПРСТУФХЦШЭЮЯ";
+const msOrd=n=>{const m=/^[^\d]*(\d+)(?:\/(\d+))?/u.exec(n);if(m&&/\d/u.test(n.split("/")[0]))return Number(m[1])+(Number(m[2])||0)/10;const [a,b]=n.split("/");return MS_LETTERS.indexOf(a)+(Number(b)||0)/10};
+function msSchemes(pages,catalog,skipped){
+ const out=new Map(),letters=bareLetters(pages),code=p=>(/^\s*(\d{2,4}-\d{4})/u.exec(String(p.sourceName||""))||[])[1]||String(p.sourceName||"");
+ const ms=(pages||[]).filter(p=>p.docType==="КМД монтажные"&&((p.msViews||[]).length||(p.msCuts||[]).length));if(!ms.some(p=>(p.msViews||[]).length))return out;
+ const catOf=(p,m)=>catalog.get(markKey(scopeOf(p.docType,catalog.multi?volumeOf(p):""),m));
+ const sheetOf=p=>String(p.sheet?.stamp?.block?.sheet||"")||String(p.sourceName||"");
+ const isNum=n=>/\d/u.test(String(n).split("/")[0]);
+ // Every view: its axes in the grid's order, its marks with the letter of the set.
+ const views=[];
+ for(const p of ms)(p.msViews||[]).forEach((v,vi)=>{
+  if(!(v.axes||[]).length)return;
+  let axes=v.axes.map(a=>({...a})),flip=null;
+  if(msOrd(axes[0].name)>msOrd(axes[axes.length-1].name)){const top=axes[axes.length-1].mm;flip=u=>top-u;axes=axes.map(a=>({...a,mm:top-a.mm})).reverse()}
+  const f=u=>flip?flip(u):u;
+  const L=letters.byCode?.get(code(p));
+  const members=(v.members||[]).map(e=>{const mark=L&&/^\d/u.test(e.mark)?e.mark.split("/").map(x=>L+x).join("/"):bareMarkOf(e.mark,sheetOf(p),letters);
+   const g=e.geometry,ends=o=>{const a=f(o.u0),b=f(o.u1);return a<=b?{u0:a,u1:b,z0:o.z0,z1:o.z1}:{u0:b,u1:a,z0:o.z1,z1:o.z0}};
+   return{...e,mark,read:e.mark,...(g&&g!=="node"?ends(e):{}),at_u:f(e.at_u),through:(e.through||[]).map(t=>({...t,...ends(t)}))}});
+  views.push({p,vi,v,axes,members,fixed:v.fixed||null})});
+ // The fixed axis of a section by its cut on a plan of the set.
+ const cutsOf=new Map();
+ for(const p of ms)for(const c of p.msCuts||[]){const k=code(p)+"|"+c.name;if(!cutsOf.has(k))cutsOf.set(k,c)}
+ const nearAxis=(axes,u)=>axes.reduce((b,a)=>!b||Math.abs(a.mm-u)<Math.abs(b.mm-u)?a:b,null);
+ const pending=[];
+ for(const w of views){if(w.fixed||!w.v.cut)continue;const c=cutsOf.get(code(w.p)+"|"+w.v.cut);
+  if(!c||!c.near?.length){skipped.push({mark:"—",page:w.p.page,reason:"МС: место разреза "+w.v.cut+" на плане не найдено"});continue}
+  w.choices=c.near;if(c.near.length<2||c.near[1].d>c.near[0].d*1.3)w.fixed=c.near[0].name;else pending.push(w)}
+ // (two axes near the cut alike: where the columns of this view stand in the views already placed)
+ for(const w of pending){const score=new Map(w.choices.map(c=>[c.name,0]));
+  for(const e of w.members){if(e.geometry!=="column")continue;const across=nearAxis(w.axes,e.u0)?.name;
+   for(const o of views){if(o===w||!o.fixed)continue;for(const q of o.members)if(q.geometry==="column"&&q.mark===e.mark&&o.fixed===across){const at=nearAxis(o.axes,q.u0);if(at&&Math.abs(at.mm-q.u0)<=600&&score.has(at.name))score.set(at.name,score.get(at.name)+1)}}}
+  const best=[...score].sort((a,b)=>b[1]-a[1]);w.fixed=best[0][1]>best[1]?.[1]||!best[1]?best[0][0]:w.choices[0].name}
+ const seen=[];
+ for(const w of views){
+  if(!w.fixed){skipped.push({mark:"—",page:w.p.page,reason:"МС: у вида «"+(w.v.title||"")+"» не найдена ось"});continue}
+  // (end axes of a break: closer than half the next span)
+  let axes=w.axes;const dropped=[];
+  for(let k=0;k<2&&axes.length>=4;k++){const a=axes,s0=a[1].mm-a[0].mm,s1=a[2].mm-a[1].mm,e0=a[a.length-1].mm-a[a.length-2].mm,e1=a[a.length-2].mm-a[a.length-3].mm;
+   if(s0<s1*0.5){dropped.push(a[0]);axes=a.slice(1);continue}if(e0<e1*0.5){dropped.push(a[a.length-1]);axes=a.slice(0,-1);continue}break}
+  // (the view is to scale along it: a member by such an axis is measured from the next one)
+  const near=u=>nearAxis(axes,u);
+  const o0=axes[0].mm,numbered=isNum(w.fixed),title=(w.v.title||"")+" · "+(String(w.p.sourceName||"").replace(/\.pdf$/iu,""));
+  const placements=[];
+  const add=(e,m,half)=>{const cat=catOf(w.p,e.mark);
+   if(e.noTier){skipped.push({mark:e.mark,page:w.p.page,reason:"МС «"+title+"»: ярусы колонны нарисованы одной линией, сборочных листов ярусов в комплекте нет — граница ярусов неизвестна"});return}
+   // (a mark known only from the views of the scheme itself — no name, profile, length, count: the КМ column «К2» written on
+   // the section 2-2 of the 053 МС л.1.2 for reference — is not a member of the КМД)
+   if(!cat||!(cat.name||cat.length_mm>0||cat.profile||cat.count>0||cat.mass_kg>0)){skipped.push({mark:e.mark,page:w.p.page,reason:"МС «"+title+"»: марки нет на сборочных листах комплекта"});return}
+   const col=m.geometry==="column",a=m.u0-o0,b=m.u1-o0;
+   // (a member seen end-on — a brace in the plane across the view, two short strokes beside a column: П15 «Вертикальная
+   // связь» 7970 of the 053 МС л.1.3 at the top of the column on the axis 03, drawn 600 high — is placed by another view)
+   const drawnL=Math.hypot(m.u1-m.u0,m.z1-m.z0);
+   // (and a column line marked with a beam, a purlin, a brace — У94 «Прогон» of the 055 М1.2 cut across by the section)
+   const colName=/колонн|стойк|ветв/iu.test(String(cat.name||""))||col&&!cat.name;
+   if(cat.length_mm>1500&&!colName&&(drawnL<cat.length_mm*0.25||col)){skipped.push({mark:e.mark,page:w.p.page,reason:"МС «"+title+"»: элемент виден с торца ("+Math.round(drawnL)+" мм при длине "+cat.length_mm+" мм по сборочному листу) — место по другому виду"});return}
+   // (a line by the leader much longer or shorter than the mark — the chord of a truss under the leader of a purlin
+   // У96 I35Б2 6000 of the 055 М1.2, 19,4 m on the line — is not that mark's member)
+   // (a purlin runs along the building: in a section it is seen end-on, a sloped line by its leader is a chord)
+   if(!col&&m.geometry==="brace"&&/прогон/iu.test(String(cat.name||""))){skipped.push({mark:e.mark,page:w.p.page,reason:"МС «"+title+"»: прогон в разрезе виден с торца — место по плану прогонов"});return}
+   // (a line twice the mark: two pieces of it end to end — П124 5525 in a bay of 11 m, the halves of a cross П140 2775 —
+   // both halves; another mark on that line — the half of the leader)
+   if(!col&&!half&&cat.length_mm>1000&&drawnL>=cat.length_mm*1.6&&drawnL<=cat.length_mm*2.7){
+    const mid={u:(m.u0+m.u1)/2,z:(m.z0+m.z1)/2},h1={...m,u1:mid.u,z1:mid.z},h2={...m,u0:mid.u,z0:mid.z};
+    const other=w.members.some(o=>o!==e&&o.mark!==e.mark&&o.geometry===m.geometry&&Math.abs(o.u0-m.u0)<60&&Math.abs(o.u1-m.u1)<60&&Math.abs(o.z0-m.z0)<60&&Math.abs(o.z1-m.z1)<60);
+    if(other)add(e,e.at_u<=mid.u?h1:h2,true);else{add(e,h1,true);add(e,h2,true)}return}
+   // (a tier of a column alone on the column's line — «21-1» on the whole line of 1-1: the lower tier from the base by its
+   // length, an upper one from the top)
+   if(col&&!e.parted&&cat.length_mm>1500&&drawnL>cat.length_mm*1.3&&/-\d+$/u.test(e.mark)){const lo=Math.min(m.z0,m.z1),hi=Math.max(m.z0,m.z1);
+    m=/-1$/u.test(e.mark)?{...m,z0:lo,z1:lo+cat.length_mm}:{...m,z0:hi-cat.length_mm,z1:hi};e={...e,parted:true}}
+   if(cat.length_mm>1500&&!e.parted&&(drawnL>cat.length_mm*1.6||drawnL<cat.length_mm*0.5)){skipped.push({mark:e.mark,page:w.p.page,reason:"МС «"+title+"»: линия у выноски длиной "+Math.round(drawnL)+" мм, а марка по сборочному листу "+cat.length_mm+" мм — элемент не определён"});return}
+   const pl={mark:e.mark,page:w.p.page,geometry_type:m.geometry,...(numbered?{x_mm:0,y_mm:a,...(col?{}:{x2_mm:0,y2_mm:b})}:{x_mm:a,y_mm:0,...(col?{}:{x2_mm:b,y2_mm:0})}),
+    z0_mm:col?Math.min(m.z0,m.z1):m.z0,z1_mm:col?Math.max(m.z0,m.z1):m.z1,levels_from:"монтажная схема — "+(w.v.title||"вид"),
+    axis_x:numbered?w.fixed:near(m.u0).name,axis_y:numbered?near(m.u0).name:w.fixed,confidence:"medium",ms_view:true,
+    // (every end by the axis of the view it is measured from: the engineer's grid may part those axes otherwise)
+    tie:numbered?{y:near(m.u0).name,...(col?{}:{y2:near(m.u1).name})}:{x:near(m.u0).name,...(col?{}:{x2:near(m.u1).name})},
+    notes:["Монтажная схема КМД: "+title+(e.read!==e.mark?" · на листе «"+e.read+"»":"")]};
+   // (seen in another view: once — a column by the pair of its axes, the rest by their ends and levels)
+   const key=col?[w.fixed,near(m.u0).name].sort().join("|"):null,eq=(x,y)=>Math.abs(x-y)<=300;
+   if(seen.some(s=>s.mark===pl.mark&&(col?s.key===key&&eq(s.z0,pl.z0_mm)&&eq(s.z1,pl.z1_mm):s.fixed===w.fixed&&eq(s.u0,m.u0)&&eq(s.u1,m.u1)&&eq(s.z0,pl.z0_mm)&&eq(s.z1,pl.z1_mm))))return;
+   seen.push({mark:pl.mark,key,fixed:w.fixed,u0:m.u0,u1:m.u1,z0:pl.z0_mm,z1:pl.z1_mm});placements.push(pl)};
+  // tiers of one column on one line: parted by the lower tier's length (the line from the base to the top with all the
+  // tiers, «24-1», «24-2»; or the upper part of a column with its two upper tiers — «1-2», «1-3» on 053 МС л.1.2 1-1)
+  const cols=w.members.filter(e=>e.geometry==="column"&&/-\d+$/u.test(e.mark));
+  for(const e of cols){if(e.parted)continue;const base=e.mark.replace(/-\d+$/u,"");
+   const tier=cols.filter(o=>!o.parted&&o.mark.replace(/-\d+$/u,"")===base&&Math.abs(o.u0-e.u0)<=400&&Math.abs(o.z0-e.z0)<=60&&Math.abs(o.z1-e.z1)<=60).sort((a,b)=>Number(/-(\d+)$/u.exec(a.mark)[1])-Number(/-(\d+)$/u.exec(b.mark)[1]));
+   if(tier.length<2||new Set(tier.map(o=>o.mark)).size<2)continue;const lo=Math.min(...tier.map(o=>o.z0)),hi=Math.max(...tier.map(o=>o.z1));
+   const len=tier.map(o=>catOf(w.p,o.mark)?.length_mm),cuts=[];let z=lo;
+   // (no sheet of either tier: where one ends is not known — not placed, said)
+   if(!len.some(L=>L>300)){for(const o of tier){o.noTier=true;o.parted=true}continue}
+   for(let k=0;k<tier.length-1;k++){const L=len[k],L2=len[k+1];z=L>300&&z+L<hi-300?z+L:L2>300&&hi-L2>z+300&&k===tier.length-2?hi-L2:Math.round((tier[k].at_z+tier[k+1].at_z)/2);cuts.push(Math.round(z))}
+   tier.forEach((o,k)=>{o.z0=k?cuts[k-1]:lo;o.z1=k<cuts.length?cuts[k]:hi;o.parted=true})}
+  for(const e of w.members){
+   if(e.geometry==="node"){const cat=catOf(w.p,e.mark),n=String(cat?.name||""),want=/связ/iu.test(n)?"brace":/распор|балк|прогон|ригел|ферм/iu.test(n)?"beam":/колонн|стойк/iu.test(n)?"column":null;
+    // (a beam may lie on the slope — the rafter of a gable, 16 of 053 МС л.1.3: a line under 35°)
+    const sloped=t=>t.geometry==="brace"&&Math.abs(t.z1-t.z0)<Math.abs(t.u1-t.u0)*0.7;
+    const t0=want?(e.through||[]).filter(t=>t.geometry===want||want==="beam"&&sloped(t)).sort((a,b)=>a.d-b.d)[0]:null,t=t0&&want==="beam"&&t0.geometry==="brace"?{...t0,geometry:"beam"}:t0;
+    if(!t){skipped.push({mark:e.mark,page:w.p.page,reason:"МС «"+title+"»: номер в кружке узла — элемент не определён"+(cat?"":", марки нет на сборочных листах")});continue}
+    add(e,t);continue}
+   if(!e.geometry){skipped.push({mark:e.mark,page:w.p.page,reason:"МС «"+title+"»: линия элемента у выноски не найдена"});continue}
+   add(e,e)}
+  if(!placements.length)continue;
+  const ax=axes.map(a=>a.name),sp=axes.slice(1).map((a,i)=>a.mm-axes[i].mm);
+  const s={kind:"elevation",ms:true,title:"МС: "+title,axesX:numbered?[w.fixed]:ax,axesY:numbered?ax:[w.fixed],spansX:numbered?[]:sp,spansY:numbered?sp:[],sizeX:numbered?0:axes[axes.length-1].mm-o0,sizeY:numbered?axes[axes.length-1].mm-o0:0,placements,warnings:[]};
+  (out.get(w.p)||out.set(w.p,[]).get(w.p)).push(s)}
+ return out
 }
 function buildPlan(draft,ai=null,heights={},opts={}){
  ai=withBareMarks(ai,draft.pages);
@@ -2062,7 +2182,10 @@ function buildPlan(draft,ai=null,heights={},opts={}){
   schemeInfo.push(info);if(info.place)candidates.push({scheme:ver,info,decision:null})
  }
  // Assembly drawings never provide placements, even if a detail looks like a grid.
- if(!ver)for(const p of draft.pages||[])if(p.docType!=="КМД сборочные")(p.schemes||[]).forEach((s,index)=>{
+ // (a view of a mounting scheme read by msSchemes replaces the old reading of that sheet as a developed wall: it took the
+ // labels of the КМ on the 053 МС л.1.3 — Рр, Рц1 — for marks of the КМД)
+ const fromMs=ver?new Map():msSchemes(draft.pages,catalog,skipped);
+ if(!ver)for(const p of draft.pages||[])if(p.docType!=="КМД сборочные")[...(p.schemes||[]).filter(s=>!(fromMs.get(p)||[]).length||s.kind!=="elevation"),...(fromMs.get(p)||[])].forEach((s,index)=>{
   const key=p.page+":"+index,decision=decisions.get(key);
   const manual=Number.isFinite(Number(heights[key]?.z0_mm))&&Number.isFinite(Number(heights[key]?.z1_mm))&&heights[key].z0_mm!==""&&heights[key].z1_mm!=="";
   const info={key,page:p.page,index,title:s.title,file:p.sourceName||"",volume:volumeOf(p),sheet:p.pdfPage||p.page,count:(s.placements||[]).length,
@@ -2306,7 +2429,7 @@ function buildPlan(draft,ai=null,heights={},opts={}){
     x_mm:x,y_mm:y,x2_mm:point?undefined:x2,y2_mm:point?undefined:y2,...(geometry==="shell"||geometry==="plate"?{radius_mm:pl.radius_mm,inner_radius_mm:pl.inner_radius_mm,shell_open:pl.shell_open,...(pl.cone_rise_mm?{cone_rise_mm:pl.cone_rise_mm}:{}),...(pl.sector_deg>0?{sector_start_deg:pl.sector_start_deg,sector_deg:pl.sector_deg}:{})}:{}),...(pl.fitting_type?{fitting_type:pl.fitting_type,diameter_mm:pl.diameter_mm}:{}),...(pl.layout&&typeof pl.layout==="object"?{layout:pl.layout}:{}),
     z0_mm:geometry==="beam"&&!drawn&&!flightLevel?z1:z0,z1_mm:z1,group,group_label:GROUPS[group],
     // A verified scheme carries its own profiles and truss lattices.
-    profile:pl.profile||cat?.profile||"",profile_standard:pl.profile?"":cat?.profile_standard||"",...(pl.steel||cat?.steel?{steel:pl.steel||cat.steel}:{}),...(pl.truss?{truss:pl.truss.kind==="frame"&&(cat?.profile||cat?.parts?.rows?.length)?{...pl.truss,members:frameProfiles(pl.truss.members,cat)}:pl.truss}:{}),...(pl.nodes?{nodes:pl.nodes}:{}),...(pl.base&&typeof pl.base==="object"?{base:pl.base}:{}),...(Number(pl.rotation_deg)?{rotation_deg:Number(pl.rotation_deg)}:geometry==="column"&&symbolTurn(pl.web_dir,off)?{rotation_deg:90}:{}),...(geometry==="column"&&pl.section_cross?{section_cross:true}:{}),...(pl.flat?{flat:true}:{}),...(pl.register_add?{register_add:String(pl.register_add).slice(0,300)}:{}),...(pl.register_kg>0?{register_kg:Number(pl.register_kg)}:{}),...(pl.deck?{deck:String(pl.deck).slice(0,80)}:{}),...(()=>{const j=withCut(pl.joint||joints(c.info),c.info.page,pl.mark,point?0:Math.hypot(x2-x,y2-y),pl.section_view);return j||cat?.fasteners?{joint:withFasteners(j,cat?.fasteners)}:{}})(),...(cat?.drill?{drill:cat.drill}:{}),...(cat?.cuts?{cuts:cat.cuts}:{}),...(cat?.parts?{parts:cat.parts}:{}),...(cat?.plates?{plates:cat.plates}:{}),...(cat?.place?{place:cat.place}:{}),...(cat?.bevels?{bevels:cat.bevels}:{}),doc:scopeOf(c.info.docType,catalog.multi?c.info.volume:""),length_mm:cat?.length_mm??null,levels:own?"Claude":local?local.from:"схема",...(!own&&local?.zeroBase?{z0_assumed:true}:{}),
+    profile:pl.profile||cat?.profile||"",profile_standard:pl.profile?"":cat?.profile_standard||"",...(pl.steel||cat?.steel?{steel:pl.steel||cat.steel}:{}),...(pl.truss?{truss:pl.truss.kind==="frame"&&(cat?.profile||cat?.parts?.rows?.length)?{...pl.truss,members:frameProfiles(pl.truss.members,cat)}:pl.truss}:{}),...(pl.nodes?{nodes:pl.nodes}:{}),...(pl.base&&typeof pl.base==="object"?{base:pl.base}:{}),...(Number(pl.rotation_deg)?{rotation_deg:Number(pl.rotation_deg)}:geometry==="column"&&symbolTurn(pl.web_dir,off)?{rotation_deg:90}:{}),...(geometry==="column"&&pl.section_cross?{section_cross:true}:{}),...(pl.flat?{flat:true}:{}),...(pl.register_add?{register_add:String(pl.register_add).slice(0,300)}:{}),...(pl.register_kg>0?{register_kg:Number(pl.register_kg)}:{}),...(pl.deck?{deck:String(pl.deck).slice(0,80)}:{}),...(pl.tie?{tie:pl.tie}:{}),...(pl.ms_view?{ms_view:true}:{}),...(()=>{const j=withCut(pl.joint||joints(c.info),c.info.page,pl.mark,point?0:Math.hypot(x2-x,y2-y),pl.section_view);return j||cat?.fasteners?{joint:withFasteners(j,cat?.fasteners)}:{}})(),...(cat?.drill?{drill:cat.drill}:{}),...(cat?.cuts?{cuts:cat.cuts}:{}),...(cat?.parts?{parts:cat.parts}:{}),...(cat?.plates?{plates:cat.plates}:{}),...(cat?.place?{place:cat.place}:{}),...(cat?.bevels?{bevels:cat.bevels}:{}),doc:scopeOf(c.info.docType,catalog.multi?c.info.volume:""),length_mm:cat?.length_mm??null,levels:own?"Claude":local?local.from:"схема",...(!own&&local?.zeroBase?{z0_assumed:true}:{}),
     ...fromDrawing(c,pl),...(!c.info.page&&pl.sheet?{source_sheet:String(pl.sheet)}:{}),...(pl.section?{section:pl.section}:{}),scheme:c.info.title,confidence:pl.confidence,note:[...(pl.notes||[]),change?.note,...guess].filter(Boolean).join("; ")})
   });
   // Bracing and secondary members meet the beams of the same plan: their ends take those beams' levels.
@@ -2435,9 +2558,10 @@ function buildPlan(draft,ai=null,heights={},opts={}){
   if(cut.length)e.note=[e.note,"Обрезан по крайней колонне листа ("+cut.join(", ")+") — проверьте"].filter(Boolean).join("; ")
  }
  // The same element is often drawn on two sheets. Shields of a roof share the centre: their sectors tell them apart.
+ // (by both levels: the two halves of a cross meet at the same point in plan and at its middle level — П140 053 МС 1.2)
  const unique=[],seen=new Set();
  for(const e of elements){
-  const k=[normMark(e.mark),e.geometry_type,Math.round(e.x_mm/100),Math.round(e.y_mm/100),Math.round((e.x2_mm??0)/100),Math.round((e.y2_mm??0)/100),Math.round(e.z0_mm/100),Math.round((e.radius_mm||0)/100),e.sector_deg>0?Math.round(e.sector_start_deg):""].join("|");
+  const k=[normMark(e.mark),e.geometry_type,Math.round(e.x_mm/100),Math.round(e.y_mm/100),Math.round((e.x2_mm??0)/100),Math.round((e.y2_mm??0)/100),Math.round(e.z0_mm/100),Math.round((e.z1_mm??e.z0_mm)/100),Math.round((e.radius_mm||0)/100),e.sector_deg>0?Math.round(e.sector_start_deg):""].join("|");
   // A verified scheme is one drawing: its close members (lattice of a two-branch column, rails) are all real.
   if(e.levels!=="проверено инженером"&&seen.has(k)){skipped.push({mark:e.mark,page:e.page,reason:"Повтор на другом листе"});continue}
   seen.add(k);unique.push(e)
@@ -2890,7 +3014,8 @@ function kmdByPlace(elements,draft,merged){
  const near=(l,L)=>l>0&&Math.abs(l-L)<=Math.max(200,l*.08);
  // each column of the КМ to its nearest stack (a branch of a two-branch column stands 625 mm off the axis, the label at
  // its middle: up to 1.6 m; stacks 1 m apart — П24 at 08−1000 and П25 at 08 — split by the nearest)
- const cols=elements.filter(e=>e.geometry_type==="column"&&Number.isFinite(e.x_mm)&&Number.isFinite(e.y_mm));
+ // (not a column read off a view of the МС itself — it is of the КМД already)
+ const cols=elements.filter(e=>e.geometry_type==="column"&&!e.ms_view&&Number.isFinite(e.x_mm)&&Number.isFinite(e.y_mm));
  // a column is its members of one mark within 1.6 m of each other (two branches 1 250 apart and the upper part); the
  // leader of a stack ends at one branch or between them — the column goes to the stack nearest to any of its members
  const grp=new Map(cols.map(e=>[e,e])),root=e=>{while(grp.get(e)!==e)e=grp.get(e);return e};
@@ -3222,7 +3347,7 @@ function raiseVerticalBraces(elements){
  const VERTICAL=/^(?:Св|Свк|Вс|СВ|ВС)(?!ф)/u;
  for(const e of elements){
   if(e.geometry_type==="column"||e.truss||e.x2_mm===undefined||!(e.type_key==="brace_vertical"||VERTICAL.test(String(e.mark||"").replace(/\s+/g,"")))||/^Свф/u.test(e.mark))continue;
-  if(["Claude","развёртка","проверено инженером"].includes(e.levels)||/поясу фермы/u.test(e.levels||""))continue;
+  if(["Claude","развёртка","проверено инженером"].includes(e.levels)||/поясу фермы|^монтажная схема/u.test(e.levels||""))continue;
   const L=Math.hypot(e.x2_mm-e.x_mm,e.y2_mm-e.y_mm);if(L<1000)continue;
   const ux=(e.x2_mm-e.x_mm)/L,uy=(e.y2_mm-e.y_mm)/L,z=(e.z0_mm+e.z1_mm)/2,levels=[];
   const ends=[{x:e.x_mm,y:e.y_mm},{x:e.x2_mm,y:e.y2_mm}];
@@ -3324,4 +3449,4 @@ function seatTrusses(elements,catalog){
   e.note=[e.note,"Ферма по геометрической схеме"+(moved?", отметка низа — как у соседних ферм":"")+" — проверьте"].filter(Boolean).join("; ")
  }
 }
-module.exports={symbolTurn,kmdApart,bareMarkOf,bareLetters,withBareMarks,kmdByPlace,tierParts,stampMarks,arScheme,snapBand,overRun,arTrims,frameProfiles,depthOf,instanceStatus,sheetNodes,jointNote,platesBySpec,gussetsBySpec,gussetHoles,typeFor,deckFrames,sectionHeight,seatFramed,seatColumnLattices,seatWallRails,buildPlan,buildCatalog,markKey,scopeOf,volumeOf,mergeGrids,groupFor,normMark,GROUPS,cumulative,seatBases,seatOnChords,raiseVerticalBraces,trimGuardPosts,sectionOutliers,roofProfiles,roofLine,roofOnColumns,purlinsOnBeams,hangTracks,relevelNeighbours,oneLadder};
+module.exports={msSchemes,symbolTurn,kmdApart,bareMarkOf,bareLetters,withBareMarks,kmdByPlace,tierParts,stampMarks,arScheme,snapBand,overRun,arTrims,frameProfiles,depthOf,instanceStatus,sheetNodes,jointNote,platesBySpec,gussetsBySpec,gussetHoles,typeFor,deckFrames,sectionHeight,seatFramed,seatColumnLattices,seatWallRails,buildPlan,buildCatalog,markKey,scopeOf,volumeOf,mergeGrids,groupFor,normMark,GROUPS,cumulative,seatBases,seatOnChords,raiseVerticalBraces,trimGuardPosts,sectionOutliers,roofProfiles,roofLine,roofOnColumns,purlinsOnBeams,hangTracks,relevelNeighbours,oneLadder};
