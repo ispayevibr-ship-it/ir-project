@@ -887,7 +887,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    const answer=await engine.requestJSON({system:SYSTEM,shared,images,text:batchPrompt(batch,kmReference,oid),schema:SCHEMA,maxTokens:MAX_ANSWER_TOKENS,
     // what the administrator sees in the queue when the request goes through him (src/server-relay.js)
     title:(objectName(oid)?"«"+objectName(oid)+"» · ":"")+batch.map(sheetName).join(", ").slice(0,240)});
-   finish({key,schemes:answer.data?.schemes||[],marks:answer.data?.marks||[],elements:answer.data?.elements||[],grid:answer.data?.grid||null,tank:answer.data?.tank||null,vessel:answer.data?.vessel||null,new_types:answer.data?.new_types||[],lessons:answer.data?.lessons||[],summary:answer.data?.summary||"",model:answer.model,usage:answer.usage})
+   finish({key,schemes:answer.data?.schemes||[],marks:answer.data?.marks||[],elements:answer.data?.elements||[],nodes:answer.data?.nodes||[],grid:answer.data?.grid||null,tank:answer.data?.tank||null,vessel:answer.data?.vessel||null,new_types:answer.data?.new_types||[],lessons:answer.data?.lessons||[],summary:answer.data?.summary||"",model:answer.model,usage:answer.usage})
   }catch(error){
    if(error.code!=="max_tokens"||batch.length<2)throw error;
    const half=Math.ceil(batch.length/2);
@@ -895,6 +895,10 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    await askBatch(oid,data,batch.slice(half),shared,kmReference,done,finish)
   }
  }
+ // The earlier merged answer as one finished batch: schemes of the commented sheets left out (they are asked again),
+ // the rest as it was; lessons and new types are not taught a second time.
+ const prevPart=(r,want)=>({key:"prev",schemes:(r.schemes||[]).filter(x=>!want.has(Number(x.page))),marks:r.marks||[],elements:r.elements||[],nodes:r.nodes||[],
+  grid:r.grid||null,tank:r.tank||null,vessel:r.vessel||null,new_types:[],lessons:[],summary:r.summary||"",model:"",usage:null});
  async function process(id,draftId,options={}){
   const oid=object(id);draftRow(oid,draftId);
   const g=openGate(oid,"ai");
@@ -930,7 +934,13 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   // Finished batches survive an error, so a new run continues where the last one stopped.
   const done=restart?{}:{...(data.ai?.partial||{})};
   // «Повторить анализ с комментариями»: the sheets with the engineer's comments are asked again, the rest kept.
-  if(Array.isArray(redo)&&redo.length){const want=new Set(redo.map(Number));for(const k of Object.keys(done))if(k.split(",").some(n=>want.has(Number(n))))delete done[k]}
+  if(Array.isArray(redo)&&redo.length){const want=new Set(redo.map(Number));for(const k of Object.keys(done))if(k.split(",").some(n=>want.has(Number(n))))delete done[k];
+   // A finished analysis kept only its merged answer (before 1.12.569 the batches were dropped at «done»), so every sheet
+   // went to Claude again — 139 sheets, an hour and more, the page «stood» (the engineer 07.12.2026 «все зависло стоит»).
+   // The earlier answer stands for every sheet without a comment; only the commented sheets are asked (`prevPart`).
+   const prev=data.ai?.result||data.ai?.prev,answered=new Set(Object.keys(done).flatMap(k=>k.split(",").map(Number)));
+   const keep=pages.map(p=>p.page).filter(n=>!want.has(n)&&!answered.has(n));
+   if(prev&&keep.length)done[keep.join(",")]=prevPart(prev,want)}
   const resumed=Object.keys(done).length;
   const save=patch=>{const fresh=draftRow(oid,draftId);saveDraft(oid,fresh,typeof patch==="function"?patch(fresh.data||{}):patch)};
   try{
@@ -965,7 +975,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    let taught=null;try{taught=knowledge?.addLessons?.(extra.lessons,{set:data.source?.name||"",model})||null}catch(error){console.error("IR Project: lessons",error)}
    // Kept for the next analysis of these files and for the repository's knowledge/ (moved there after review).
    try{base?.saveLearned({files:data.source?.documents||[],title:data.source?.name||"",project:"",result:{summary,marks,...extra},model,note})}catch{}
-   save(d=>({ai:{status:"done",result:{summary,schemes,marks,...extra},model,usage,batches:parts.length,at:new Date().toISOString()},
+   save(d=>({ai:{status:"done",result:{summary,schemes,marks,...extra},partial:done,model,usage,batches:parts.length,at:new Date().toISOString()},
     log:logged(d,{step:"ai",text:"Claude ("+model+"): листов "+pages.length+", запросов "+parts.length+(resumed?" (продолжено, ранее готово "+resumed+")":"")+(note?" · с указаниями инженера: «"+note.slice(0,200)+(note.length>200?"…":"")+"»":"")+", решений по схемам "+schemes.length+", марок "+marks.length+(extra.elements.length?", элементов от Claude "+extra.elements.length:"")+(extra.tank?", резервуар Ø"+extra.tank.diameter_mm+" с "+extra.tank.items.length+" патрубками/люками":"")+
      (tokens?", токенов "+tokens+(sum.cacheRead?" (из кэша "+sum.cacheRead+")":""):"")+" · "+Math.round((Date.now()-started)/1000)+" с"+
      (extra.lessons.length?" · уроков для программы "+extra.lessons.length+(taught?", новых "+taught.added+" (всего выучено "+taught.total+")":""):"")})}))
@@ -973,11 +983,11 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    const finished=Object.keys(done).length;
    // A stop is not an error: the finished requests are kept, «Продолжить» asks only the rest.
    if(error.code==="stopped"){
-    save(d=>({ai:{status:"stopped",error:"",partial:done,at:new Date().toISOString()},
+    save(d=>({ai:{status:"stopped",error:"",partial:done,prev:d.ai?.result||d.ai?.prev||null,at:new Date().toISOString()},
      log:logged(d,{step:"ai",text:"Claude: остановлено инженером · готово запросов: "+finished+" из "+batches.length+", можно продолжить"})}));
     return view(oid,draftRow(oid,draftId))
    }
-   save(d=>({ai:{status:"failed",error:String(error.message||error),partial:done,at:new Date().toISOString()},
+   save(d=>({ai:{status:"failed",error:String(error.message||error),partial:done,prev:d.ai?.result||d.ai?.prev||null,at:new Date().toISOString()},
     log:logged(d,{step:"ai",error:true,text:"Claude: ошибка — "+String(error.message||error)+(finished?" · готово запросов: "+finished+", можно продолжить":"")})}));
    throw error
   }
