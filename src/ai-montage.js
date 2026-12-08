@@ -2274,10 +2274,14 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   const list=rows.map(row=>({row,t:parseInt(String(row.data.placed.batch).slice(4),36)||0,docs:new Set((row.data.pages||[]).map(p=>String(p.documentId??"")).filter(Boolean))})).sort((a,b)=>a.t-b.t);
   return list.filter((d,i)=>!list.slice(i+1).some(l=>d.docs.size&&[...d.docs].every(x=>l.docs.has(x))))
  }
- function replaceAll(id){
+ // (the main process is the whole program: one analysis placed at a time, a pause between — «between», the program free
+ // and the engineer away, src/ai-ipc.js; the engineer 08.12.2026 «когда схема приходит все зависает»)
+ async function replaceAll(id,{between=null}={}){
   const oid=assertUnlocked(id),list=placedDrafts(oid),out={object:oid,drafts:list.length,created:0,updated:0,errors:[]};
   if(gates.has(oid))throw Error("У объекта идёт анализ — расстановка позже");
-  for(const d of list){
+  for(const [i,d] of list.entries()){
+   if(i&&between)await between();
+   if(gates.has(oid)){out.errors.push("У объекта начался анализ — остальное позже");break}
    try{const v=place(oid,d.row.id),p=draftRow(oid,d.row.id)?.data?.placed||v?.placed||{};out.created+=Number(p.created)||0;out.updated+=Number(p.updated)||0}
    catch(error){out.errors.push(String(error?.message||error).slice(0,300))}
   }

@@ -206,19 +206,25 @@ handle("ai-settings:clipboard-write",(_e,p)=>{try{const t=String(p&&p.text||""),
   for(const rel of R){try{delete require.cache[require.resolve("./"+require("node:path").posix.basename(rel,".js"))]}catch(_e){}}
   Object.assign(montage,require("./ai-montage").createMontage(montageArgs))
  };
+ // (the placement holds the main process — every window of the program waits on it: it runs when nobody has touched the
+ // computer for 2 minutes, one analysis at a time, the engineer 08.12.2026 «когда схема приходит все зависает»)
+ const wait=ms=>new Promise(r=>setTimeout(r,ms));
+ const idleNow=()=>{try{return require("electron").powerMonitor.getSystemIdleTime()>=120}catch(_e){return true}};
+ const whenIdle=async()=>{await wait(1500);while(!idleNow())await wait(30e3)};
  const placeByRules=async(rules,note)=>{
   if(montage.busy?.())return new Promise(r=>setTimeout(r,60e3)).then(()=>placeByRules(rules,note));
+  await whenIdle();if(montage.busy?.())return placeByRules(rules,note);
   reloadMontage();
-  const wait=ms=>new Promise(r=>setTimeout(r,ms));let all=true;
+  let all=true;
   for(const o of database.listObjects()){
    let ids=[];try{ids=montage.placedDrafts(o.id)}catch(_e){}
    if(!ids.length)continue;
    if(montage.schemeLocked?.(o.id)){note(o.id,{skipped:"схема запрещена к редактированию"});continue}
    if(montage.busy?.()){all=false;continue}
-   try{const r=montage.replaceAll(o.id);note(o.id,{drafts:r.drafts,created:r.created,updated:r.updated,errors:r.errors})}
+   await whenIdle();
+   try{const r=await montage.replaceAll(o.id,{between:whenIdle});note(o.id,{drafts:r.drafts,created:r.created,updated:r.updated,errors:r.errors})}
    catch(error){note(o.id,{errors:[String(error?.message||error).slice(0,300)]});all=false}
    for(const w of require("electron").BrowserWindow.getAllWindows())try{if(!w.isDestroyed())w.webContents.send("ai-montage:progress",{objectId:o.id,step:"rules",state:"placed",version:rules.version})}catch{}
-   await wait(1500)
   }
   return all
  };
