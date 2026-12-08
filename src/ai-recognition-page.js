@@ -34,7 +34,7 @@ window.irAiRecognitionPage=async function(objectId){
    window.irStructureTypes?.extend?.(knowledge.types)}catch{}
  }
  let tab=(()=>{try{const t=localStorage.getItem(tabKey);return TABS.some(x=>x[0]===t)?t:"drawings"}catch{return"drawings"}})();
- let selected=null,sheetFilter="";const sheetCache=new Map(),openJournal=new Set();
+ let selected=null,sheetFilter="",setsOpenedFor=null;const sheetCache=new Map(),openJournal=new Set();
  try{object=await irProject.data.objects.get(id)}catch(e){app.textContent="Не удалось прочитать объект: "+(typeof irErrText==="function"?irErrText(e):String(e.message||e));return}
  if(!object){location.hash="/objects";return}
  if(!montage||!bridge){
@@ -183,7 +183,8 @@ window.irAiRecognitionPage=async function(objectId){
  function setCards(){
   if(!pdfs.length)return'<p class="muted ir-set-empty">Загрузите PDF чертежей: КМ, КМД, АР, ТХ. Монтажные и сборочные листы КМД программа различает сама.</p>';
   const groups=new Map();for(const d of pdfs){const k=setKey(d);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(d)}
-  const sel=pdfs.find(d=>String(d.id)===String(selected));if(sel)openSets.add(setKey(sel));
+  // карточку выбранного файла раскрываем один раз при выборе — дальше её можно свернуть (инженер 08.12.2026 «почему не закрывается»)
+  const sel=pdfs.find(d=>String(d.id)===String(selected));if(sel&&String(selected)!==setsOpenedFor){setsOpenedFor=String(selected);openSets.add(setKey(sel))}
   const list=[...groups].sort((x,y)=>{const bx=!x[0].split("|")[0]||!x[0].split("|")[1],by=!y[0].split("|")[0]||!y[0].split("|")[1];if(bx!==by)return bx?-1:1;
    return(KIND_ORD[x[0].split("|")[0]]||5)-(KIND_ORD[y[0].split("|")[0]]||5)||workName(x[0].split("|")[1]).localeCompare(workName(y[0].split("|")[1]),"ru")});
   return'<div class="ir-ms-scroll ir-sets">'+list.map(([k,l])=>{const [kind,wid]=k.split("|"),w=works.find(x=>x.id===wid),open=openSets.has(k),bad=!kind||!wid&&works.length;
