@@ -956,7 +956,12 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   }catch(error){console.error("IR Project: project knowledge",error)}
   // A set read before (knowledge/ from GitHub or this computer's ai-learned/): step 3 is filled from it, no request.
   const known=base?base.match(sources.map(x=>({sha256:x.sha256,name:x.name}))):[];
-  if(known.length){
+  // A file the known set does not hold (the engineer 08.12.2026: two new files 054 added to the 053/055 set, the step 3
+  // took the old set «из базы знаний» and Claude never saw the new sheets — «оси не совпадают», not placed): the set is
+  // not known as a whole, step 3 waits; the unchanged sheets take the earlier answers (`earlierAnswers`), only the new go.
+  const covered=new Set(known.flatMap(e=>(e.files||[]).map(f=>f.sha256))),outside=sources.filter(x=>x.sha256&&x.pages>0&&!covered.has(x.sha256));
+  if(known.length&&outside.length)saveDraft(oid,row,{log:logged(draftRow(oid,row.id).data||{},{step:"ai",text:"Комплект из базы знаний не взят: новые файлы "+outside.slice(0,5).map(x=>x.name).join(", ")+(outside.length>5?" и ещё "+(outside.length-5):"")+" — их листы отправьте Claude («Обработать новые листы»)"})});
+  if(known.length&&!outside.length){
    const result=base.merged(known);
    saveDraft(oid,row,{knowledge:known.map(e=>({id:e.id,title:e.title,origin:e.origin,source:e.source})),
     ai:{status:"done",source:"knowledge",result,model:"база знаний",usage:[],batches:0,at:new Date().toISOString()},
