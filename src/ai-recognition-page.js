@@ -20,7 +20,7 @@ window.irAiRecognitionPage=async function(objectId){
  const readLock=()=>irProject.data.forObject(id).section("object-meta").list().then(r=>{locked=(Array.isArray(r)?r:[]).find(x=>x.record_type==="scheme_lock"&&x.data?.value===true)||null}).catch(()=>{locked=null});
  const TABS=[["drawings","Чертежи"],["analyze","Анализ"],["claude","Обработка Claude"],["place","Монтажная схема"],["journal","Журнал"]];
  const tabKey="ir-ms-tab-"+id;
- let object,coming=0,pdfs=[],picked=new Set(),view=null,engine=null,busy="",error="",heights={},progress="",since=0,filter="";
+ let object,coming=0,pdfs=[],picked=new Set(),anaSel=null,view=null,engine=null,busy="",error="",heights={},progress="",since=0,filter="";
  // A run of this object in the program (analysis or Claude) and the engineer's pause or stop of it (ai-montage:control).
  let ctl={step:"",state:"idle"};
  // The engineer's comment to Claude for this analysis: null until edited, then the typed text (saved with the run).
@@ -192,6 +192,24 @@ window.irAiRecognitionPage=async function(objectId){
  const KIND_ORD={"КМ":1,"КМД":2,"АР":3,"ТХ":4,"Не анализировать":6};
  const KIND_BG={"КМ":"#475569","КМД":"#1d4ed8","АР":"#0f766e","ТХ":"#7c3aed","Не анализировать":"#94a3b8"};
  const pagesOf=d=>{const c=sheetCache.get(String(d.id));return c?.sheets?.length||d.pages||0};
+ // Which files go into the analysis (the engineer 08.12.2026 «заставляешь делать анализы по 15 минут»): each file says
+ // whether the last analysis read it, and as it is now; by default only the new and the changed go, the rest keep it.
+ const readable=d=>typed(d)&&d.kind!=="Не анализировать";
+ const fileStat=d=>{const f=view?.fileState?.[String(d.id)];if(!f)return{k:"new",t:"Новый — не анализировался"};
+  if(f.sha256&&d.sha256&&f.sha256!==d.sha256)return{k:"changed",t:"Изменён после анализа"};if(f.partial)return{k:"changed",t:"Прочитан не весь — анализ был остановлен"};
+  const at=f.at?new Date(f.at):null;return{k:"done",t:"Проанализирован"+(at&&!isNaN(at)?" "+String(at.getDate()).padStart(2,"0")+"."+String(at.getMonth()+1).padStart(2,"0"):"")}};
+ const anaSet=()=>{if(anaSel)return new Set([...anaSel].filter(k=>pdfs.some(d=>String(d.id)===k&&readable(d))));
+  return new Set(pdfs.filter(d=>readable(d)&&(!view||fileStat(d).k!=="done")).map(d=>String(d.id)))};
+ const anaIds=()=>{const a=anaSet(),all=pdfs.filter(readable);return a.size&&a.size<all.length?[...a]:null};
+ const exOf=d=>{const c=sheetCache.get(String(d.id));return c?.excluded?.size??(d.excluded||[]).length};
+ function anaBar(){
+  const a=anaSet(),files=pdfs.filter(d=>a.has(String(d.id))),sheets=files.reduce((n,d)=>n+Math.max(0,pagesOf(d)-exOf(d)),0),all=pdfs.filter(readable).length,rest=all-files.length;
+  const min=Math.max(1,Math.round(sheets*6.5/60));
+  return'<div class="ir-ana-bar"><span><b>В анализ: '+files.length+' '+(files.length%10===1&&files.length%100!==11?'файл':files.length%10>=2&&files.length%10<=4&&(files.length%100<12||files.length%100>14)?'файла':'файлов')+
+   (sheets?' · '+sheets+' л. · примерно '+min+' мин':'')+'</b>'+(rest&&view?'<small>остальные '+rest+' сохраняют прошлый анализ</small>':'')+'</span>'+
+   (canEdit?'<span class="ir-ana-pre"><button data-ana-pre="fresh">Новые и изменённые</button><button data-ana-pre="all">Все</button><button data-ana-pre="none">Ничего</button></span>'+
+   '<button class="primary" data-ana-run '+(busy||!files.length?'disabled':'')+'>Анализировать выбранные</button>':'')+'</div>'
+ }
  function setCards(){
   if(!pdfs.length)return'<p class="muted ir-set-empty">Загрузите PDF чертежей: КМ, КМД, АР, ТХ. Монтажные и сборочные листы КМД программа различает сама.</p>';
   const groups=new Map();for(const d of pdfs){const k=setKey(d);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(d)}
@@ -208,6 +226,8 @@ window.irAiRecognitionPage=async function(objectId){
     (open?'<div class="ir-set-body">'+(canEdit?'<div class="ir-set-edit"><label><input type="checkbox" data-set-pick="'+esc(k)+'" '+(all?'checked':'')+'> все</label><span class="muted">'+(some&&!all?'Отмеченным файлам ('+some+'):':'Всем файлам карточки:')+'</span>'+kindSelect('data-set-kind="'+esc(k)+'"',kind,"тип")+(works.length?workSelect('data-set-work="'+esc(k)+'"',wid,"вид работ"):'')+'</div>':'')+
      l.map(d=>'<div class="ir-set-file'+(String(d.id)===String(selected)?' sel':'')+'" data-ms-select="'+d.id+'">'+(canEdit?'<input type="checkbox" data-ms-pick="'+d.id+'" '+(picked.has(String(d.id))?'checked':'')+'>':'')+
       '<span class="ir-set-fname" title="'+esc(d.name)+'">'+esc(String(d.name).replace(/\.pdf$/iu,""))+'</span><span class="muted">'+sheetCount(d)+'</span>'+
+      (readable(d)?(()=>{const st=fileStat(d),on=anaSet().has(String(d.id));return'<span class="ir-ana-chip '+st.k+'">'+esc(st.t)+'</span>'+
+       (canEdit?'<label class="ir-ana-pick" title="Отметить файл для анализа"><input type="checkbox" data-ana-pick="'+d.id+'" '+(on?'checked':'')+'> в анализ</label>':'')})():'')+
       '<span class="'+(typed(d)&&(workOf(d)||!works.length)?'ok':'bad')+'">'+(typed(d)&&(workOf(d)||!works.length)?'✓':'!')+'</span>'+
       (canEdit?'<button class="link" data-ms-remove="'+d.id+'" title="Удалить из IR Project AI">✕</button>':'')+'</div>').join("")+'</div>':'')+'</div>'}).join("")+'</div>'
  }
@@ -255,14 +275,14 @@ window.irAiRecognitionPage=async function(objectId){
   }
   const ready=!missing&&pdfs.some(d=>typed(d)&&d.kind!=="Не анализировать");
   return'<div class="ir-ms-split ir-ms-split-drag" style="'+splitStyle()+'">'+files+'<div class="ir-ms-gutter" data-ms-gutter title="Потяните, чтобы сделать таблицу файлов шире или уже"></div>'+sheets+'</div>'+
-   '<div class="ir-ms-next">'+(ready?'':'<span class="ir-ms-hint">'+(pdfs.length?'Укажите тип для всех чертежей':'Загрузите чертежи')+'</span>')+
+   (ready?anaBar():'')+'<div class="ir-ms-next">'+(ready?'':'<span class="ir-ms-hint">'+(pdfs.length?'Укажите тип для всех чертежей':'Загрузите чертежи')+'</span>')+
    '<button class="primary" data-ms-go="analyze" '+(ready?'':'disabled')+'>Далее: анализ →</button></div>'
  }
 
  // ---- Analysis.
  const wait=text=>'<p class="ir-ms-wait"><i></i><span data-ms-progress>'+esc(progress||text)+'</span></p>';
  const sheetLabel=s=>s.file?esc(s.file)+", лист "+s.sheet:"Лист "+s.page;
- async function analyze(){await run("analyze",async()=>{view=await montage.analyze(id,null);syncHeights()});if(!view?.stopped)await autoPlace()}
+ async function analyze(){const ids=anaIds();await run("analyze",async()=>{view=await montage.analyze(id,ids);syncHeights()});anaSel=null;if(!view?.stopped)await autoPlace()}
  // A stopped analysis continued: the sheets read are kept, the rest are read from where it stopped.
  async function resumeAnalysis(){await run("analyze",async()=>{view=await invoke("ai-montage:analyze",{objectId:id,documentIds:null,resume:true});syncHeights()});if(!view?.stopped)await autoPlace()}
  // The engineer's «Стоп» (28.10.2026: «сделай кнопку стоп при анализе, а потом остановить полностью (сохранит результат
@@ -387,7 +407,7 @@ window.irAiRecognitionPage=async function(objectId){
   let body='<p>Файлов на анализ: <b>'+files.length+'</b> ('+Object.entries(types).map(([k,v])=>esc(k)+' — '+v).join(", ")+')'+(sheetsTotal?' · листов: '+(files.some(d=>!sheetCache.get(String(d.id))&&!d.pages)?'не меньше ':'')+sheetsTotal:'')+'</p>'+
    '<p class="muted">В КМД программа сама различает листы: из монтажных — оси, координаты и марки; из сборочных — отметки низа и верха, длины и количество марок (что определено — видно в журнале, «Листы»). Из КМ — схемы и профили. Без интернета.</p>';
   if(running("analyze"))body+=wait("Разбираем PDF…")+stopBar("analyze");
-  else body+='<div class="ir-ms-row"><button class="primary" data-ms-analyze '+(busy||!canEdit||!files.length||missing?'disabled':'')+'>'+(view?'Анализировать заново':'Анализировать')+'</button>'+
+  else body+='<div class="ir-ms-row"><button class="primary" data-ms-analyze '+(busy||!canEdit||!files.length||missing?'disabled':'')+'>'+(anaIds()?'Анализировать выбранные ('+anaIds().length+' из '+pdfs.filter(readable).length+')':view?'Анализировать заново':'Анализировать')+'</button>'+
    (missing?'<span class="ir-ms-hint">Укажите тип для всех чертежей на странице «Чертежи»</span>':'')+'</div>';
   if(view?.stopped&&!running("analyze")){const st=view.stopped;
    body+='<div class="ir-ms-card warn"><b>Анализ остановлен</b><p>Прочитано листов: <b>'+view.sheets+'</b> — сохранено. Остановлен на файле '+st.file+' из '+st.files+' («'+esc(st.name)+'»)'+
@@ -765,7 +785,7 @@ window.irAiRecognitionPage=async function(objectId){
   const on=(sel,fn,type)=>app.querySelectorAll(sel).forEach(el=>el.addEventListener(type||(el.tagName==="SELECT"||el.tagName==="INPUT"?"change":"click"),fn));
   on("[data-ms-tab]",e=>go(e.currentTarget.dataset.msTab));
   on("[data-ms-go]",e=>go(e.currentTarget.dataset.msGo));
-  on("[data-ms-select]",e=>{if(e.target.closest("select,button,input"))return;selected=e.currentTarget.dataset.msSelect;sheetFilter="";render();loadSheets(selected)},"click");
+  on("[data-ms-select]",e=>{if(e.target.closest("select,button,input,label"))return;selected=e.currentTarget.dataset.msSelect;sheetFilter="";render();loadSheets(selected)},"click");
   on("[data-ms-kind]",e=>setKinds([{id:Number(e.target.dataset.msKind),kind:e.target.value}]));
   on("[data-ms-work]",e=>setWorkTypes([{id:Number(e.target.dataset.msWork),workTypeIds:e.target.value?[e.target.value]:[]}]));
   on("[data-ms-work-add]",e=>{const d=pdfs.find(x=>String(x.id)===e.target.dataset.msWorkAdd);if(d&&e.target.value)setWorkTypes([{id:d.id,workTypeIds:[...worksOf(d),e.target.value]}])});
@@ -773,6 +793,9 @@ window.irAiRecognitionPage=async function(objectId){
   on("[data-ms-work-bulk-apply]",()=>{const w=app.querySelector("[data-ms-work-bulk]")?.value;if(w)setWorkTypes(pdfs.filter(d=>!workOf(d)).map(d=>({id:d.id,workTypeIds:[w]})))});
   on("[data-ms-bulk-apply]",()=>{const kind=app.querySelector("[data-ms-bulk]")?.value;if(kind)setKinds(pdfs.filter(d=>!typed(d)).map(d=>({id:d.id,kind})))});
   on("[data-ms-remove]",e=>{const d=pdfs.find(x=>String(x.id)===e.currentTarget.dataset.msRemove);if(d)removeDocs([d])});
+  on("[data-ana-pick]",e=>{const k=e.target.dataset.anaPick;anaSel=anaSet();if(e.target.checked)anaSel.add(k);else anaSel.delete(k);render()});
+  on("[data-ana-pre]",e=>{const k=e.currentTarget.dataset.anaPre;anaSel=k==="fresh"?null:new Set(k==="all"?pdfs.filter(readable).map(d=>String(d.id)):[]);render()});
+  on("[data-ana-run]",()=>analyze());
   on("[data-ms-pick]",e=>{const k=e.target.dataset.msPick;if(e.target.checked)picked.add(k);else picked.delete(k);render()});
   on("[data-ms-pick-all]",e=>{picked.clear();if(e.target.checked)for(const d of pdfs)picked.add(String(d.id));render()});
   on("[data-ms-remove-picked]",()=>removeDocs(pdfs.filter(d=>picked.has(String(d.id)))));

@@ -264,3 +264,11 @@ html[data-theme="dark"] .ir-rc-big.warn,body.dark .ir-rc-big.warn{background:#2d
 html[data-theme="dark"] .ir-rc-big p,body.dark .ir-rc-big p{color:#c9ced6}
 html[data-theme="dark"] .ir-rc-chip,body.dark .ir-rc-chip{background:#2a2e33}
 .ir-ms-pend{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px}.ir-ms-pchip{padding:5px 10px;border-radius:7px;font-size:12px;font-weight:700}.ir-ms-pchip.ok{background:#dff5e8;color:#187a4b}.ir-ms-pchip.new{background:#dceeff;color:#176ba3}.ir-ms-pfiles{margin:0 0 10px;padding:0;list-style:none;font-size:13px;color:#3d5566}.ir-ms-pfiles li{padding:4px 0;border-top:1px solid #edf1f4}.ir-ms-pfiles b{color:#176ba3}
+/* Файлы в анализ (инженер 08.12.2026 «заставляешь делать анализы по 15 минут»): пометка и галочка у файла, внизу итог */
+.ir-ana-chip{font-size:11px;padding:1px 7px;border-radius:9px;white-space:nowrap;background:#ecfdf3;color:#067647}
+.ir-ana-chip.new{background:#eff8ff;color:#175cd3}.ir-ana-chip.changed{background:#fffaeb;color:#b54708}
+.ir-ana-pick{display:inline-flex;align-items:center;gap:4px;font-size:12px;white-space:nowrap;cursor:pointer}
+.ir-ana-bar{position:sticky;bottom:0;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px;padding:10px 12px;border:1px solid #d0dbe5;border-radius:10px;background:#f8fafc}
+.ir-ana-bar>span:first-child{display:flex;flex-direction:column;flex:1;min-width:220px}.ir-ana-bar small{color:#667085}
+.ir-ana-pre{display:flex;gap:6px;flex-wrap:wrap}
+body.dark .ir-ana-bar,html.dark .ir-ana-bar{background:#1f2328;border-color:#3a3f45}

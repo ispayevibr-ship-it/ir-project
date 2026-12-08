@@ -386,7 +386,9 @@ function buildCatalog(draft,ai=null){
   const sheet=p.sheet||{};scope=scopeAt(p);
   for(const v of sheet.views||[])for(const mark of v.marks){
    const e=entry(mark);
-   if(v.z0_mm!==null&&v.z1_mm!==null&&v.z1_mm>v.z0_mm&&e.z0_mm===null){e.z0_mm=v.z0_mm;e.z1_mm=v.z1_mm;e.levelsFrom="PDF"}
+   if(v.z0_mm!==null&&v.z1_mm!==null&&v.z1_mm>v.z0_mm&&e.z0_mm===null){e.z0_mm=v.z0_mm;e.z1_mm=v.z1_mm;e.levelsFrom="PDF";
+    // (the overall size drawn, apart from the levels: a check of them — the length of a levelled view is their difference)
+    if(v.length_mm>1000&&!/^наибольшее/u.test(v.length_how||""))e.drawn_length_mm=v.length_mm}
    // A single level on a member's view is the level of that member.
    if(v.levels?.length===1&&e.view_level_mm===undefined)e.view_level_mm=v.levels[0];
    // A column's length is the distance between its levels; otherwise the largest dimension of the view — of a group
@@ -417,7 +419,12 @@ function buildCatalog(draft,ai=null){
   // Specification of an assembly drawing: the main profile and the mass of the mark.
   // The profile of a shipping mark is the assembly sheet's (rules of 24.10.2026: each parameter from the section where it
   // is the main one): its specification takes the place of a list read before, the other reading is kept beside.
-  for(const r of sheet.spec||[]){const e=entry(r.mark);
+  for(const r0 of sheet.spec||[]){const e=entry(r0.mark);
+   // A member row whose section the reading lost, its mark's profile then taken from a short part of the group (053 КМД
+   // л.29 П42: поз. 1 «— 7630 433,4» unread, «L125х10 130» of поз. 8 taken for the column — 3D drew an angle 7,6 m off
+   // К8 I30Ш1): a rolled row under 0,4 of a part of no section is not the member.
+   const lostRow=(r0.parts||[]).filter(x=>!x.section&&x.length_mm>0).sort((a,b)=>b.length_mm-a.length_mm)[0];
+   const r=r0.profile&&r0.length_mm>0&&lostRow&&r0.length_mm<0.4*lostRow.length_mm?{...r0,profile:"",profile_read:r0.profile,length_mm:lostRow.length_mm,member_lost:true}:r0;
    if(r.profile&&e.profile&&e.profile!==r.profile&&/ведомость элементов/.test(e.profileFrom||"")&&p.docType==="КМД сборочные"){e.profile_other={value:e.profile,from:e.profileFrom};e.profile="";delete e.profile_standard}
    if(!e.profile&&r.profile){e.profile=r.profile;e.profileFrom=where(p)+" · спецификация"+(r.by_mass?" (сечение — по массе, как "+r.by_mass+")":"");if(r.profile_standard)e.profile_standard=r.profile_standard}if(e.mass_kg===null&&r.mass_kg)e.mass_kg=r.mass_kg;e.sources.push(where(p)+" · спецификация");
    if(!r.profile&&r.profile_read&&!e.profile_read)e.profile_read={value:r.profile_read,from:where(p)+" · спецификация"};
@@ -2134,7 +2141,10 @@ function msSchemes(pages,catalog,skipped){
    // length at +15,145…+26,380 (1,9 m in the air over П12-1), л.1.4 put П32-2 at +7,288…+21,240 over П32-1 (the
    // engineer 08.12.2026 «здесь четко показано что колонна 32-1 и сверху 32-2»))
    if(col&&!e.parted&&/-\d+$/u.test(e.mark)){const z0=Number(cat.z0_mm),z1=Number(cat.z1_mm),lo=Math.min(m.z0,m.z1),hi=Math.max(m.z0,m.z1);
-    if(cat.z0_mm!=null&&cat.z1_mm!=null&&Number.isFinite(z0)&&Number.isFinite(z1)&&z1-z0>1500&&(!(cat.length_mm>0)||Math.abs(z1-z0-cat.length_mm)<=Math.max(300,cat.length_mm*.08))&&Math.min(hi,z1)-Math.max(lo,z0)>0){
+    // (the levels checked by a length drawn apart from them — the plate list, the overall size: 053 КМД л.22 П22-1
+    // read +0,600…+2,080 by the program of the engineer (the size 12 630) stood 2,7 m high, П22-2 lost)
+    const Ld=Number(cat.plates?.length_mm)>1000?Number(cat.plates.length_mm):Number(cat.drawn_length_mm)>1000?Number(cat.drawn_length_mm):0;
+    if(cat.z0_mm!=null&&cat.z1_mm!=null&&Number.isFinite(z0)&&Number.isFinite(z1)&&z1-z0>1500&&(!(cat.length_mm>0)||Math.abs(z1-z0-cat.length_mm)<=Math.max(300,cat.length_mm*.08))&&(!Ld||Math.abs(z1-z0-Ld)<=Math.max(300,Ld*.08))&&Math.min(hi,z1)-Math.max(lo,z0)>0){
      // (and over the tier under it, under the tier over it, as their sheets give them — a level misread on a sheet
      // («П21-2» +5,000…+21,100 over П21-1 up to +12,045) is not taken)
      const t=Number(/-(\d+)$/u.exec(e.mark)[1]),bs=e.mark.replace(/-\d+$/u,""),nb=k=>catOf(w.p,bs+"-"+k),lv=(c,f)=>c&&c[f]!=null&&Number.isFinite(Number(c[f]))?Number(c[f]):null;
@@ -2417,6 +2427,10 @@ function buildPlan(draft,ai=null,heights={},opts={}){
    const cat=catalog.get(markKey(scopeOf(c.info.docType,catalog.multi?c.info.volume:""),pl.mark));
    // The name the mark's own sheet gives it (kept on the scheme's copy only).
    if(!pl.name&&cat?.name)pl={...pl,name:cat.name};
+   // (a tier «П31-1» with no name of its own: the name of its mark «П31» on its assembly sheet — «Колонна», not the
+   // ГОСТ letter's «Прогон»: the letter П of the 053 КМД is the set's own (штамп «Монтажная схема "П"»), and a column
+   // named «Прогон» was dropped as a purlin off the frame — П31-1/П31-2 053 МС л.1.4 at К5 03/К)
+   if(!pl.name&&/-\d{1,2}$/u.test(String(pl.mark||""))){const bc=catalog.get(markKey(scopeOf(c.info.docType,catalog.multi?c.info.volume:""),String(pl.mark).replace(/-\d{1,2}$/u,"")));if(bc?.name)pl={...pl,name:bc.name}}
    // A bare number read as a mark by the index of the notes that no sheet of the set knows, while the set's sheets
    // know marks of that index (a small size on a shelf looks the same): not placed, listed with the reason.
    if(pl.by_index&&!cat&&indexed(pl.by_index)>=5){skipped.push({mark:pl.mark,page:c.info.page,reason:"Марки нет на листах комплекта — вероятно, это размер, проверьте"});return}
@@ -2432,7 +2446,12 @@ function buildPlan(draft,ai=null,heights={},opts={}){
    if(named&&!c.scheme.kind&&(named.geometry==="column")!==(geometry==="column")&&["column","beam"].includes(named.geometry))guess.push("По названию «"+pl.name+"» — "+(named.geometry==="column"?"колонна/стойка":"балка")+", на схеме найдено "+(geometry==="column"?"точкой":"линией")+" — проверьте");
    const own=change&&!c.info.manual&&Number.isFinite(change.z0_mm)&&Number.isFinite(change.z1_mm);
    // An elevation gives every member its own heights.
-   const drawn=!own&&Number.isFinite(pl.z0_mm)&&Number.isFinite(pl.z1_mm)?{z0:pl.z0_mm,z1:pl.z1_mm,from:pl.levels_from||"развёртка"}:null;
+   let drawn=!own&&Number.isFinite(pl.z0_mm)&&Number.isFinite(pl.z1_mm)?{z0:pl.z0_mm,z1:pl.z1_mm,from:pl.levels_from||"развёртка"}:null;
+   // (a column Claude placed from its foot to a top of its own, the assembly sheet of the mark giving that foot and
+   // another top: the sheet's — 053 МС л.1.1 П42 Claude +11,220…+18,980, its sheet 053 КМД л.29 +11,220…+18,860)
+   if(drawn&&c.info.key==="claude"&&geometry==="column"&&cat?.levelsFrom==="PDF"&&Number.isFinite(cat.z0_mm)&&Number.isFinite(cat.z1_mm)&&cat.z1_mm-cat.z0_mm>1000){
+    const lo=Math.min(drawn.z0,drawn.z1),hi=Math.max(drawn.z0,drawn.z1);
+    if(Math.abs(lo-cat.z0_mm)<=50&&hi!==cat.z1_mm&&Math.abs(hi-cat.z1_mm)<=Math.max(300,(cat.z1_mm-cat.z0_mm)*.05))drawn={z0:cat.z0_mm,z1:cat.z1_mm,from:"сборочный лист марки"}}
    // Bracing drawn on a plan lies in the plane of the beams: its height is a beam level.
    const levelKind=geometry==="brace"&&c.scheme.kind!=="elevation"?"beam":geometry;
    // A structure on its own sheets: the level of its sheets, not that of the same mark elsewhere in the volume.
@@ -3021,7 +3040,9 @@ function instanceStatus(e){
 // standing at the place of a stack of parts takes the sheet of the part of its length (the tier: П1-1 13 880 for a
 // branch 13 840 of the lower part; the upper part 7 960 has two sheets, П1-2 5 575 and П1-3 2 434 — none of its length:
 // left by the КМ); a member with the data of a sheet of such marks not at its place loses it.
-const KMD_KEYS=["drill","cuts","plates","place","bevels"];
+// "parts" (the specification of the assembly sheet, src/ai-parts-place.js) goes with the place: without it the КМД copy
+// of a column drew none of the details its place rows put (58 columns on the engineer's scheme 08.12.2026, П1-2…П12-2)
+const KMD_KEYS=["drill","cuts","plates","place","bevels","parts"];
 function stampMarks(name){
  const out=new Set(),str=String(name||"").replace(/[–—]/gu,"-");
  for(const m of str.matchAll(/([А-ЯЁA-Z]{1,3})(\d{1,4})\s*-\s*(?:([А-ЯЁA-Z]{1,3})(\d{1,4})|(\d{1,2}))/gu)){
@@ -3082,8 +3103,10 @@ function kmdByPlace(elements,draft,merged){
   if(sub.has(mark))return sub.get(mark);
   const own=sheets.filter(o=>o.marks.has(mark)||o.marks.has(base(mark)));let b=null;
   if(own.length){const cat=buildCatalog({pages:own.map(o=>o.p)}),list=[...cat.values()],me=list.find(e=>normMark(e.mark)===normMark(mark))||null;
-   b={mark,sheets:own.map(o=>o.w)};for(const k of KMD_KEYS){const e=me?.[k]?me:list.find(x=>x[k]);if(e)b[k]=e[k]}
-   const L=[me?.plates?.length_mm,...(me?.place?.rows||[]).map(r=>r.of_mm),me?.length_mm,...list.map(x=>x.plates?.length_mm)].map(Number).find(v=>v>0);b.length_mm=L||null}
+   b={mark,sheets:own.map(o=>o.w)};for(const k of KMD_KEYS){const e=me?.[k]?me:k==="parts"?null:list.find(x=>x[k]);if(e)b[k]=e[k]}
+   const L=[me?.plates?.length_mm,...(me?.place?.rows||[]).map(r=>r.of_mm),me?.length_mm,...list.map(x=>x.plates?.length_mm)].map(Number).find(v=>v>0);b.length_mm=L||null;
+   // (the levels the sheet itself gives — the КМД first, `kmdByPlace` splits by them)
+   if(me&&me.levelsFrom==="PDF"&&Number.isFinite(Number(me.z0_mm))&&Number.isFinite(Number(me.z1_mm))){b.z0_mm=Number(me.z0_mm);b.z1_mm=Number(me.z1_mm)}}
   sub.set(mark,b);return b};
  const near=(l,L)=>l>0&&Math.abs(l-L)<=Math.max(200,l*.08);
  // each column of the КМ to its nearest stack (a branch of a two-branch column stands 625 mm off the axis, the label at
@@ -3102,7 +3125,11 @@ function kmdByPlace(elements,draft,merged){
  // У102-1/У102-2 (11 000 + 9 613) than the column К1 of the КМ2 under them
  const span=g=>Math.max(...g.map(e=>Math.abs((e.z1_mm||0)-(e.z0_mm||0))));
  const stackLen=st=>{if(st.len===undefined)st.len=Math.max(0,...[...st.marks].map(m=>Number(bundle(m)?.length_mm)||0));return st.len};
- const fits=(g,st)=>!(stackLen(st)>0)||span(g)>=stackLen(st)*.5;
+ // (a column of the КМД by Claude only to a stack of marks of its own letters — 055 «У105-2» Claude put at 03/К took the
+ // sheet of П31-2 there and stood as П31-2 +10,400…+20,015 over the column, its lower tier П31-1 cut to +10,400…+12,050
+ // on the scheme of the engineer; П5-1 Claude put at the place of П7-1 is П7-1)
+ const lettersOf=m=>(/^\D+/u.exec(normMark(m))||[""])[0];
+ const fits=(g,st)=>(g[0].doc!=="КМД"||[...st.marks].every(m=>lettersOf(m)===lettersOf(g[0].mark)))&&(!(stackLen(st)>0)||span(g)>=stackLen(st)*.5);
  const at=new Map(),gd=(g,st)=>Math.min(...g.map(e=>Math.hypot(st.x-e.x_mm,st.y-e.y_mm))),gl=[...groups.values()];
  const nearest=new Map([...stacks.values()].map(st=>[st,Math.min(Infinity,...gl.filter(g=>fits(g,st)).map(g=>gd(g,st)))]));
  for(const g of gl){let best=null;
@@ -3128,8 +3155,14 @@ function kmdByPlace(elements,draft,merged){
     const byT=new Map();for(const o of tl)if(!byT.has(o.t))byT.set(o.t,o);const seq=[...byT.values()];
     const sum=seq.reduce((a,o)=>a+Number(o.b.length_mm),0);
     if(seq.length>=2&&seq.every((o,i)=>o.t===lv+i)&&Math.abs(sum-L)<=Math.max(300,L*.08)){
-     let z=Math.min(e.z0_mm||0,e.z1_mm||0);const top=Math.max(e.z0_mm||0,e.z1_mm||0);
-     seq.forEach((o,i)=>{const z1=i===seq.length-1?top:z+Number(o.b.length_mm),piece={...o.b,span:[z,z1],tier_mm:[z,z1]};
+     let z=Math.min(e.z0_mm||0,e.z1_mm||0);const top0=Math.max(e.z0_mm||0,e.z1_mm||0);
+     // (the КМД first: the levels of the tiers' own sheets, when each is of its length, they follow one another and the
+     // foot and the top are within 1 m of the member of the КМ — 055 У102-1 −0,600…+10,400, У102-2 +10,400…+20,015 on the
+     // К1 of the КМ2 −0,100…+19,915, it stood −0,100…+10,900 / +10,900…+19,915)
+     const lvOf=o=>{const a=Number(o.b.z0_mm),b=Number(o.b.z1_mm),Lo=Number(o.b.length_mm);return Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(Math.abs(b-a)-Lo)<=Math.max(300,Lo*.05)?[Math.min(a,b),Math.max(a,b)]:null};
+     const sl=seq.map(lvOf),bySheet=sl.every(Boolean)&&sl.every((v,i)=>!i||Math.abs(v[0]-sl[i-1][1])<=50)&&Math.abs(sl[0][0]-z)<=1000&&Math.abs(sl[sl.length-1][1]-top0)<=1000;
+     if(bySheet)z=sl[0][0];const top=bySheet?sl[sl.length-1][1]:top0;
+     seq.forEach((o,i)=>{const z1=bySheet?sl[i][1]:i===seq.length-1?top:z+Number(o.b.length_mm),piece={...o.b,span:[z,z1],tier_mm:[z,z1]};
       if(i===0)pick=piece;else splits.push({of:e,z0_mm:z,z1_mm:z1,kmd:piece});z=z1})}}
    // a sheet shorter than the member, of its tier: the lower piece of a member of several tiers (the upper part
    // 13 240…21 200 of a column — the sheet «Колонна П1-2» 13 240…18 815, the tier 3 not drawn yet): it stays on its

@@ -277,12 +277,20 @@ function markLengths(inside,segments,box,marks,length,pool=inside){
 // line — «Св.», «I» (in a CAD font «}»), «двутавр», «Сварной» — makes it a profile.
 function profileBefore(t,texts){const sz=t.size||10;
  return texts.some(o=>o!==t&&Math.abs(o.y-t.y)<sz*0.4&&o.x<t.x&&t.x-(o.x+(o.width||0))<sz*1.2&&/^(?:Св\.?|Сб\.?|[}ｴI]|двутавр|сварной|св\.\s*двутавр\s*I?)$/iu.test(String(o.str).trim()))}
+// A mark on the shelf of a leader — a thin line under it as long as it, a line from an end of that going off aside —
+// names a member the leader points at, it is no title of a view: «П3-1» under the main view of 053 КМД л.17.1 (the
+// lower part drawn under П3-2) took «Вид Б» for a view of П3-1 and its parts with it (08.12.2026).
+function onLeaderShelf(t,segments){const sz=t.size||10,x0=t.x,x1=t.x+(t.width||0);
+ const shelves=segments.filter(q=>Math.abs(q.a.y-q.b.y)<0.5&&(q.w||0)<1&&Math.min(q.a.y,q.b.y)>=t.y-1&&Math.min(q.a.y,q.b.y)<=t.y+sz*0.5&&
+  Math.min(Math.max(q.a.x,q.b.x),x1)-Math.max(Math.min(q.a.x,q.b.x),x0)>=0.8*(x1-x0)&&Math.abs(q.a.x-q.b.x)<=(x1-x0)*1.8+sz);
+ return shelves.some(h=>segments.some(q=>q!==h&&Math.abs(q.a.y-q.b.y)>=sz*0.5&&Math.abs(q.a.x-q.b.x)>=sz*0.3&&Math.hypot(q.a.x-q.b.x,q.a.y-q.b.y)>=sz&&
+  [h.a,h.b].some(e=>[q.a,q.b].some(p=>Math.hypot(p.x-e.x,p.y-e.y)<1.5))))}
 function assemblyViews(texts,w,h,med,segments=[]){
  // A mark in a table («Требуется изготовить», a «Спецификация») is a cell, not a view's title (ГПЭС Ф126: a sheet of
  // tables only gave a «view» with the mass of 1000 washers «16,361» for its level and the total «28884» for its length).
  const cells=tableMarkCells(texts);
  const all=texts.filter(t=>(horizontal(t)||slanted(t))&&t.size>=med*1.3&&!(t.x>w-700&&t.y>h-190)&&!cells.has(t))
-  .map(t=>({t,marks:titleMarks(t.str)})).filter(x=>x.marks&&!profileBefore(x.t,texts));
+  .map(t=>({t,marks:titleMarks(t.str)})).filter(x=>x.marks&&!profileBefore(x.t,texts)&&!onLeaderShelf(x.t,segments));
  // (a slanted title parts the sheet where its middle stands)
  const page={texts,segments,titles:all.map(o=>slanted(o.t)?{...o,t:{...o.t,x:midOf(o.t).x-(o.t.width||0)/2,y:midOf(o.t).y}}:o),h};
  const views=[];
@@ -376,6 +384,15 @@ function assemblyViews(texts,w,h,med,segments=[]){
    else if(levels.length===1&&z0===null&&length<=30000){const lt=inside.filter(t=>levelMm(t.str)===top&&!tableNumber(t)),ys=inside.map(t=>t.y);
     if(lt.length&&lt.every(t=>t.y>=Math.min(...ys)+(Math.max(...ys)-Math.min(...ys))*0.75)){z0=top;z1=top+length}}
   }
+  // (the bottom level of the view a detail over the member's foot — the table of a crane girder: 053 КМД л.22 П22-2
+  // levels +13,630…+18,860 with «6830», its foot +12,030 = 18 860 − 6 830 written on the sheet (the top of П22-1); it
+  // stood from +13,630 — or wholly lost —): the bottom is the top less the length when that level is written exactly)
+  if(z0!==null&&z1!==null&&length>=2000&&z1-z0<length-300&&z1-z0>=length*0.5){const est=z1-length;
+   if(texts.some(t=>levelMm(t.str)===est))z0=est}
+  // (the top level of the view a detail over the member's end — a gusset, the bottom of a girt: 053 КМД л.29 П42 levels
+  // +11,220…+18,940 with «7640» overall, its top +18,860 = 11 220 + 7 640 written among them; it stood to +18,980): the
+  // top is the bottom plus the overall length when that sum is one of the view's levels)
+  if(z0!==null&&z1!==null&&over&&length>=2000&&z1-z0>length+20&&z1-z0-length<=Math.max(300,length*0.05)&&levels.some(l=>Math.abs(l-(z0+length))<=5))z1=z0+length;
   // Its area on the sheet (points): the mark card shows this piece of the drawing.
   // The member's own section labelled in its view («□140х4» on the leader of the post Ф15): when it is the one rolled
   // section there.
@@ -903,6 +920,9 @@ function markNames(groups,order){
  const listed=new Set(order),taken=new Set(groups.flat().map(x=>x.mark).filter(m=>listed.has(m)));
  const first=groups.map(g=>g.map(x=>{
   if(listed.has(x.mark))return x;
+  // (A tier read whole is not its column: «П22-1» of the sheet «Колонна П22, П23» stays П22-1 — named П22 it lost the
+  // parts and the places of its details, 053 КМД л.22, 08.12.2026.)
+  if(/-\d{1,2}$/u.test(x.mark)&&listed.has(x.mark.replace(/-\d{1,2}$/u,"")))return x;
   const hit=markVariants(x.mark).filter(v=>listed.has(v)&&!taken.has(v));
   if(hit.length!==1)return x;taken.add(hit[0]);return{...x,mark:hit[0],fixed:x.mark}
  }));
@@ -996,6 +1016,10 @@ function specTable(texts,order=[]){
   const partRow=(r,sec,len)=>{
    const pos=r.items.slice().sort((a,b)=>a.x-b.x).find(t=>/^\d{1,2}$/.test(t.str)&&t.x<secH.x-15&&t.x>markH.x+20&&!(kolH&&Math.abs(t.x-kolH.x)<20)),nums=numsOf(r);
    const kol=kolH?r.items.find(t=>Math.abs(t.x-kolH.x)<20&&/^\d{1,3}$/.test(t.str)):nums.find(t=>/^\d{1,3}$/.test(t.str));
+   // (the mirrored count under «н» right of «т» — 053 КМД л.29 П42 поз. 6 «1 | 1»: one plain and one mirrored, two parts)
+   const nH=kolH&&hdr.filter(t=>/^н\.?$/u.test(t.str)&&t.x>kolH.x&&t.x-kolH.x<70).sort((a,b)=>a.x-b.x)[0],kolN=nH?r.items.find(t=>Math.abs(t.x-nH.x)<16&&/^\d{1,3}$/.test(t.str))
+    // («н» lost by the reading: a bare count between «т» and the mass of one part «дет.»)
+    :kolH&&partH&&partH.x-kolH.x>45?r.items.find(t=>t.x>kolH.x+22&&t.x<partH.x-15&&/^\d{1,2}$/.test(t.str)):null;
    // (the note within its column: «Требуется изготовить» may stand right beside the table)
    const n0=Math.max(noteH?noteH.x-50:0,steelCol?steelCol.x+(steelCol.width||String(steelCol.str).length*(steelCol.size||8)*0.55)+2:0);
    const note=noteH?r.items.filter(t=>t.x>=n0&&t.x<noteH.x+(noteH.width||60)+40).sort((a,b)=>a.x-b.x).map(t=>t.str).join(" ").replace(/\s+/g," ").trim():"";
@@ -1004,8 +1028,12 @@ function specTable(texts,order=[]){
    {const m=/^(\d{2,4})[хx×](\d{1,2})$/u.exec(section),one=Number(partOf(r)?.str.replace(",","."));
     if(m&&len&&one>0){const w=Number(m[1])*Number(m[2])*Number(len.str)*7.85e-6;if(Math.abs(w-one)<=one*0.12||Math.abs(w-one/10)<=one*0.012)section="−"+section}}
    // (the mass of one part, only under «дет.» of «Масса»: without that header the second number may be the mark's)
-   const kg=partH?Number(partOf(r)?.str.replace(",",".")):0;
-   return{pos:pos?Number(pos.str):null,section,length_mm:len?Number(len.str):null,count:kol?Number(kol.str):null,...(kg>0?{mass_kg:kg}:{}),...(note?{note}:{})}};
+   let kg=partH?Number(partOf(r)?.str.replace(",",".")):0;
+   // (a plate's mass of one part with its comma lost by the reading — 053 КМД л.29 П42 поз. 6 −220×8 327 «35» for 3,5:
+   // tenfold the plate A×s×L and its tenth within a third of it)
+   {const m=/^−(\d{2,4})[хx×](\d{1,2})$/u.exec(section);if(m&&len&&kg>0){const w=Number(m[1])*Number(m[2])*Number(len.str)*7.85e-6;if(kg>4*w&&Math.abs(kg/10-w)<=w*0.35)kg=kg/10}}
+   const nM=kolN?Number(kolN.str):0;
+   return{pos:pos?Number(pos.str):null,section,length_mm:len?Number(len.str):null,count:kol?Number(kol.str)+nM:(nM||null),...(nM?{mirror_count:nM}:{}),...(kg>0?{mass_kg:kg}:{}),...(note?{note}:{})}};
   // A row that is a whole mark by itself: its mass of the mark (the «марки» column) on the row and that the mass of its
   // only part × its count (053 КМД л.30.2: П48…П54 one angle each, one row each, above П55 of two rows and «1 % на
   // сварку» — without this all of them were one group and every mark of it took all nine parts).
@@ -1070,7 +1098,7 @@ function specTable(texts,order=[]){
    // металла» may still name it.
    const lost=!best&&!base&&g.some(r=>(lenOf(r)||numsOf(r).length>=2)&&!sectionLike(secOf(r))&&!r.items.some(t=>WELD_ROW.test(t.str)||/позиц|детали\s+по|обратн|по[дб]о[дб]н/iu.test(t.str)));
    if(!labels.length){if(best||base||lost||g.some(r=>lenOf(r)))seq.push({best,base,mass,back,like:like&&back,lost,guessed,mirror,parts:derived?null:parts,partsBy:derived&&back&&!except&&!parts.some(p=>p.section)?back:""});if(base||best)previous=base||{profile:normProfile(best.sec),length_mm:best.len||null};return}
-   seq.push({marks:labels.map(x=>x.mark)});
+   seq.push({marks:labels.map(x=>x.mark),back});
    for(const {mark,l,fixed} of labels)if(!byMark.get(mark)?.profile){
     const e=base?{mark,profile:base.profile,length_mm:base.length_mm,mass_kg:mass,same:back,ocr:Boolean(l.ocr)}
      :{mark,profile:best?normProfile(best.sec):"",length_mm:best?.len||null,mass_kg:mass,same:back,ocr:Boolean(l.ocr)};
@@ -1104,7 +1132,13 @@ function specTable(texts,order=[]){
    const gap=p&&q&&p.a===q.a&&q.n-p.n-1===n?Array.from({length:n},(_,k)=>p.a+(p.n+k+1)).filter(m=>!named.has(m))
     :!p&&q&&bi<0&&q.n-n>0&&lists(Array.from({length:n},(_,k)=>q.a+(q.n-n+k)))?Array.from({length:n},(_,k)=>q.a+(q.n-n+k))
     :p&&!q&&ai>=seq.length&&lists(Array.from({length:n},(_,k)=>p.a+(p.n+k+1)))?Array.from({length:n},(_,k)=>p.a+(p.n+k+1)):[];
-   const mark=free.length===ai-bi-1?free[i-bi-1]:gap.length===ai-bi-1?gap[i-bi-1]:null;if(!mark)return;
+   // (Or the mark the group right after it refers to, «позиции 4, 7 по П32-1», when no group has that name: the first group
+   // of 053 КМД л.27, its label and its row of «Требуется» lost by the reading — П32-1 had no parts, 08.12.2026.)
+   const ref=ai===i+1&&seq[ai]?.back&&!named.has(seq[ai].back)&&!seq.some(x=>x.marks?.includes(seq[ai].back))?seq[ai].back:null;
+   // (Or no label read in the whole table and fewer groups than «Требуется» lists: the first marks, in order — the base
+   // mark comes first, the mirrored one «обратна» after it — 053 КМД л.17.4 П4-2, П8-2, both labels lost by the reading.)
+   const none=bi<0&&ai>=seq.length&&!seq.some(x=>x.marks)&&free.length>n?free.slice(0,n):[];
+   const mark=free.length===ai-bi-1?free[i-bi-1]:gap.length===ai-bi-1?gap[i-bi-1]:none.length?none[i-bi-1]:ref&&bi<i-1?null:ref;if(!mark)return;if(mark===ref)named.add(mark);
    const e=u.base?{mark,profile:u.base.profile,length_mm:u.base.length_mm,mass_kg:u.mass,same:u.back,ocr:true,by_order:true}
     :{mark,profile:u.best?normProfile(u.best.sec):"",length_mm:u.best?.len||null,mass_kg:u.mass,same:u.back,ocr:true,by_order:true,lost:u.lost};
    if(u.like)e.like=u.like;
@@ -1258,6 +1292,9 @@ function checkOcrMarks(list,known,unread,table,prefer=[]){
  const ok=list.filter(e=>!e.ocr||known.has(e.mark)),bad=list.filter(e=>e.ocr&&!known.has(e.mark));
  const left=[...known].filter(m=>!ok.some(e=>e.mark===m));
  for(const e of bad){
+  // (a mark the stamp names itself is that mark, not a shorter known one it starts with: «П1-2» of «Требуется» 053 КМД
+  // л.7.2 cut to «П1» of the notes — the specification of the sheet then lost both its marks)
+  if(prefer.includes(e.mark)&&!ok.some(o=>o.mark===e.mark)){ok.push(e);if(left.includes(e.mark))left.splice(left.indexOf(e.mark),1);continue}
   // (the one mark of the stamp left unread when other marks of the notes are left too: «Т0» of П9-2, 053 КМД л.7-9)
   const mine=left.filter(m=>prefer.includes(m));
   // (digits read as letters, «ПЗ1-1» of П31-1 — the tier of the stamp's П31, 053 КМД л.26-29)
@@ -1345,7 +1382,9 @@ function extractSheet({texts=[],widthPt=0,heightPt=0,segments=[]}={}){
    for(const o of spec)if(o.same===e.mark&&!o.profile)Object.assign(o,{profile:e.profile,length_mm:o.length_mm||e.length_mm})}
   // A pair of marks on a sheet that says «обратна» where only the first has its rows (the second mark's label lost by
   // the reading, «П2-1 обратна П1-1» of 053 КМД л.1-6): the second is that mark mirrored.
-  {const has=e=>(e?.parts||[]).length>0,two=spec.filter(e=>!e.same);
+  // (a row of no position and no section is not a part: «12» of «1 % на сборку» under the label «12-2» of П2-2, 053 КМД
+  // л.7.2 — the twin П2-2 took that row for its parts and not those of П1-2)
+  {const has=e=>(e?.parts||[]).some(p=>p.section||p.pos!=null),two=spec.filter(e=>!e.same);
    // («Все позиции по …», «Все | по» without «обратна» — the same parts, not mirrored: П4-1 of П3-1, 053 КМД л.1-6)
    const flip=texts.some(t=>/обратн/iu.test(String(t.str))),mass=m=>required.find(r=>r.mark===m)?.mass_kg,
     // (or the two marks of «Требуется» weigh the same: П6-2 of П5-2, 1308 кг each, 053 КМД л.7-9)

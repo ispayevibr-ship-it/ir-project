@@ -43,7 +43,7 @@ function kmdOverKm(payloads,imported,matchOf,taken){
  const at=d=>{const x=Number(d.absolute_x_mm),y=Number(d.absolute_y_mm),x2=Number(d.absolute_x2_mm),y2=Number(d.absolute_y2_mm);
   return Number.isFinite(x2)&&Number.isFinite(y2)?[(x+x2)/2,(y+y2)/2]:[x,y]};
  const pairs=[];
- payloads.forEach((p,i)=>{if(matchOf.has(i)||p.data.source_section!=="КМД"||fromMsView(p.data))return;const a=at(p.data);if(!a.every(Number.isFinite))return;
+ payloads.forEach((p,i)=>{if(p.kmRef||matchOf.has(i)||p.data.source_section!=="КМД"||fromMsView(p.data))return;const a=at(p.data);if(!a.every(Number.isFinite))return;
   for(const j of byMark.get(key(p.mark))||[]){if(taken.has(j))continue;const b=at(imported[j].data||{});const d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(d<=3000)pairs.push({i,j,d})}});
  pairs.sort((u,v)=>u.d-v.d);
  for(const q of pairs)if(!out.has(q.i)&&!taken.has(q.j)){out.set(q.i,q.j);taken.add(q.j)}
@@ -62,6 +62,8 @@ const shapeOf=p=>{const t=String(p||"");if(/^\s*2?\s*L|уголок/iu.test(t))r
 const firstNum=p=>(String(p||"").replace(/^\s*2\s*L/u,"L").match(/\d+/)||[""])[0];
 function sameKindOfSection(a,b){const sa=shapeOf(a),sb=shapeOf(b);if(!sa||!sb)return false;if(sa!==sb)return sa+sb==="IC"||sa+sb==="CI";
  const na=firstNum(a),nb=firstNum(b);return!na||!nb||na.startsWith(nb)||nb.startsWith(na)}
+// (a section as written, for «the very same»: «I35Б2», «Двутавр 35Б2», «35 Б 2» alike)
+const nProf=p=>String(p||"").replace(/^\s*(?:двутавр|I)\s*/iu,"").replace(/[\s.]/gu,"").replace(/[хx*]/gu,"×").toUpperCase();
 function kmdAlongKm(payloads,imported,kmdOf){
  const lin=t=>t==="beam"||t==="brace"||t==="bent"?"line":String(t||"");
  const out=new Map(),seg=d=>{const v=[d.absolute_x_mm,d.absolute_y_mm,d.absolute_x2_mm,d.absolute_y2_mm].map(Number);return v.every(Number.isFinite)?v:null};
@@ -76,7 +78,7 @@ function kmdAlongKm(payloads,imported,kmdOf){
  // л.1.2 1-1 on the Рп1 of the row Б 03–04, the halves of the brace-truss П144 +18,940 on the Св4-1 — is that member: drawn
  // by the view's axis О3 (9 150, the column at 03 + 170) they stood 270 mm into the column П21 beside the КМ ones, П144 as
  // two bars instead of the truss; only at its own levels — never at another height, 07.12.2026)
- payloads.forEach((pl,i)=>{const d=pl.data;if(d.source_section!=="КМД"||kmdOf.has(i))return;const ms=fromMsView(d);const a=seg(d);if(!a)return;const L=Math.hypot(a[2]-a[0],a[3]-a[1]);if(L<300)return;
+ payloads.forEach((pl,i)=>{const d=pl.data;if(pl.kmRef||d.source_section!=="КМД"||kmdOf.has(i))return;const ms=fromMsView(d);const a=seg(d);if(!a)return;const L=Math.hypot(a[2]-a[0],a[3]-a[1]);if(L<300)return;
   const da=[(a[2]-a[0])/L,(a[3]-a[1])/L],pa=d.profile_name||pl.prof||"",base=normMark(d.mark).replace(/-\d+$/u,""),setTruss=trussSets.has(base);let best=null;
   // (a tie is no brace: the halves У87 of the cross of the 055 М1.4 at the ridge went onto the ties Т1 of the КМ2 there and
   // showed as «Тяж» without a section, the engineer 07.12.2026 снимок У87)
@@ -113,12 +115,16 @@ function kmdAlongKm(payloads,imported,kmdOf){
     zEq=(p,q)=>Math.abs(p-q)<=tol||p<0&&p>=-1000&&q>=-tol&&q<=100||q<0&&q>=-1000&&p>=-tol&&p<=100,
     sameZ=[z0,z1,kz0,kz1].every(Number.isFinite)&&zEq(z0,kz0)&&zEq(z1,kz1);
    if(ms&&!sameZ)continue;
-   const o=Math.max(off(a[0],a[1]),off(a[2],a[3]));if(o>(ofTruss?1500:sameZ?1000:450))continue;
-   const t0=Math.min(t(a[0],a[1]),t(a[2],a[3])),t1=Math.max(t(a[0],a[1]),t(a[2],a[3]));if(Math.min(k.L,t1)-Math.max(0,t0)<(ofTruss||sameZ?.3:.6)*(t1-t0))continue;
+   // (a beam of Claude's guess of the very section of a beam of the КМ, its span on it, up to 1 m off in plan and 2,5 m in
+   // height — Claude's levels are a guess: П126, П128 I35Б2 053 КМД by Claude at +17,560 530 mm off the Тб1 I35Б2 +15,425
+   // of row Л 03–05, in the air beside it — `clSame`)
+   const clSame=pl.claude&&!sameZ&&!ofTruss&&lin(d.geometry_type)==="line"&&pa&&k.p&&nProf(pa)===nProf(k.p)&&[z0,z1,kz0,kz1].every(Number.isFinite)&&Math.abs((z0+z1)/2-(kz0+kz1)/2)<=2500;
+   const o=Math.max(off(a[0],a[1]),off(a[2],a[3]));if(o>(ofTruss?1500:sameZ||clSame?1000:450))continue;
+   const t0=Math.min(t(a[0],a[1]),t(a[2],a[3])),t1=Math.max(t(a[0],a[1]),t(a[2],a[3]));if(Math.min(k.L,t1)-Math.max(0,t0)<(ofTruss||sameZ?.3:clSame?.8:.6)*(t1-t0))continue;
    // (not at its levels: after any at them — in a wall the girts of one plane are all 0 off in plan, the levels tell them:
    // У133 under the У135 of the gable 02–03 of 055 М1.5 went onto the Ро over the Рр, 07.12.2026)
    const zOff=[z0,z1,kz0,kz1].every(Number.isFinite)&&!(z0===0&&z1===0)?1000+Math.min(3000,Math.abs((z0+z1)/2-(kz0+kz1)/2)):0;
-   const w=o+(sameZ?Math.min(tol,Math.abs(z0-kz0))+Math.min(tol,Math.abs(z1-kz1)):(o>450&&!ofTruss?1e4:0)+zOff);if(!best||w<best.w)best={j:k.j,o,w}}
+   const w=o+(sameZ?Math.min(tol,Math.abs(z0-kz0))+Math.min(tol,Math.abs(z1-kz1)):(o>450&&!ofTruss&&!clSame?1e4:0)+zOff)+(pa&&k.p&&!ofTruss&&nProf(pa)!==nProf(k.p)?600:0);if(!best||w<best.w)best={j:k.j,o,w}}
   if(best)out.set(i,{j:best.j,base,whole:setTruss&&base===normMark(d.mark),o:best.o})});
  // (the pieces of one truss of the КМД to the truss its whole mark took — У125 «Балка» of the М1.3 over the Ф-1 of the КМ2
  // at 03 − 1 050; its pieces У125-1…У125-8 drawn by Claude on the axis 03 lay at the Фс2 of the КМ1 170 off)
@@ -138,8 +144,14 @@ function kmdAlongKm(payloads,imported,kmdOf){
   for(const k of kb){const [ax,ay,bx,by]=k.g,vx=bx-ax,vy=by-ay,q=Math.max(0,Math.min(1,((x-ax)*vx+(y-ay)*vy)/(vx*vx+vy*vy||1))),dd=Math.hypot(ax+q*vx-x,ay+q*vy-y);
    if(dd>1000||Math.min(hi,k.hi)-Math.max(lo,k.lo)<-300)continue;if(!best||dd<best.d)best={j:k.j,d:dd}}
   if(best)out.set(i,best.j)});
+ // (a column of Claude beside a piece of the same mark read off a sheet within 1.5 m — at the place of that piece: Claude's
+ // «У105-1» 055 at 03/К by the axis О3 9 150 took the К5 of the КМ1 (П31's) instead of the К1 of the КМ2 at 8 100 the
+ // МС put it on, and П31-1 was cut to +10,400…+12,050 under it)
+ const sheetCols=payloads.filter(q=>q.data.source_section==="КМД"&&!q.claude&&q.data.geometry_type==="column");
  payloads.forEach((pl,i)=>{const d=pl.data;if(d.source_section!=="КМД"||kmdOf.has(i)||out.has(i)||d.geometry_type!=="column")return;
-  const x=Number(d.absolute_x_mm),y=Number(d.absolute_y_mm),z0=Number(d.z0_mm),z1=Number(d.z1_mm);if(![x,y,z0,z1].every(Number.isFinite))return;
+  let x=Number(d.absolute_x_mm),y=Number(d.absolute_y_mm);const z0=Number(d.z0_mm),z1=Number(d.z1_mm);if(![x,y,z0,z1].every(Number.isFinite))return;
+  if(pl.claude){let nb=null;for(const q of sheetCols){if(normMark(q.data.mark)!==normMark(d.mark))continue;const dd=Math.hypot(Number(q.data.absolute_x_mm)-x,Number(q.data.absolute_y_mm)-y);if(dd>0&&dd<=1500&&(!nb||dd<nb.d))nb={d:dd,q}}
+   if(nb){x=Number(nb.q.data.absolute_x_mm);y=Number(nb.q.data.absolute_y_mm)}}
   const lo=Math.min(z0,z1),hi=Math.max(z0,z1),L=Math.max(1,hi-lo);let best=null;
   // (a column of a view of the mounting scheme — its section written — only to a column of the КМ of the same kind of
   // section and of its height: the stand П43 □180×5 of the 053 МС л.1.3 at the top of the column К5 −25×670 is not that
@@ -147,7 +159,11 @@ function kmdAlongKm(payloads,imported,kmdOf){
   // (a tier of a column named by its tier «П21-1» — a column for sure: its section as read off the view's sheet may be a
   // part's — «L75×6» — and it stood 170 mm beside its КМД copy at 03/Б; by the height only)
   const pa=fromMsView(d)&&!/-\d+$/u.test(String(d.mark||""))?d.profile_name||pl.prof||"":"";
-  for(const k of kc){const dd=Math.hypot(k.x-x,k.y-y);if(dd>1000)continue;if(Math.min(hi,k.hi)-Math.max(lo,k.lo)<.5*L)continue;if(pa&&k.p&&(shapeOf(pa)!==shapeOf(k.p)||shapeOf(pa)&&!sameKindOfSection(pa,k.p)))continue;if(pa&&Math.min(hi,k.hi)-Math.max(lo,k.lo)<.8*L)continue;if(!best||dd<best.d)best={j:k.j,d:dd}}
+  // (nor a column of the КМ a sheet's column of other letters stands on — П31-1/П31-2 of the 053 МС on the К5 —: then the
+  // next column of the КМ within 1.5 m, the К1 of the КМ2 1 050 off)
+  const lt=m=>(/^\D+/u.exec(normMark(m))||[""])[0],other=k=>pl.claude&&sheetCols.some(q=>lt(q.data.mark)!==lt(d.mark)&&Math.hypot(Number(q.data.absolute_x_mm)-k.x,Number(q.data.absolute_y_mm)-k.y)<=700);
+  const reach=pl.claude&&kc.some(k=>Math.hypot(k.x-x,k.y-y)<=1000&&other(k))?1500:1000;
+  for(const k of kc){const dd=Math.hypot(k.x-x,k.y-y);if(dd>reach||other(k))continue;if(Math.min(hi,k.hi)-Math.max(lo,k.lo)<.5*L)continue;if(pa&&k.p&&(shapeOf(pa)!==shapeOf(k.p)||shapeOf(pa)&&!sameKindOfSection(pa,k.p)))continue;if(pa&&Math.min(hi,k.hi)-Math.max(lo,k.lo)<.8*L)continue;if(!best||dd<best.d)best={j:k.j,d:dd}}
   if(best)out.set(i,best.j)});
  kmdChainFill(payloads,imported,out);
  kmdSpanFill(payloads,imported,out);
@@ -404,6 +420,17 @@ function capPreliminary(payloads,marks,manual=[]){
   out.push({...p,skip:{mark:p.mark||p.data.mark,reason:"Предварительно — сверх ведомости ("+q+" шт.): марка уже стоит, лишнее место не ставится",over:true}})}else add(id)}
  if(drop.size){const keep=payloads.filter((p,i)=>!drop.has(i));payloads.length=0;payloads.push(...keep)}
  return out}
+// The parts «X-n» of the КМД lying within a member of the КМД placed whole under the mark X (its ends in the plan box of
+// the whole, ±0,4 m, and within its levels ±3 m — the height of a truss): their indices.
+function kmdPartsInWhole(payloads){
+ const seg=d=>{const v=[d.absolute_x_mm,d.absolute_y_mm,d.absolute_x2_mm,d.absolute_y2_mm,d.z0_mm,d.end_z_mm??d.z1_mm??d.z0_mm].map(Number);return v.slice(0,5).every(Number.isFinite)?v:null};
+ const whole=new Map();payloads.forEach(p=>{const d=p.data||{};if(d.source_section!=="КМД"||d.geometry_type==="column")return;const k=normMark(d.mark);if(!k||/-\d+$/u.test(k))return;const v=seg(d);if(!v)return;if(!whole.has(k))whole.set(k,[]);whole.get(k).push(v)});
+ const out=[];if(!whole.size)return out;
+ payloads.forEach((p,i)=>{const d=p.data||{};if(d.source_section!=="КМД"||d.geometry_type==="column")return;const k=normMark(d.mark),b=k.replace(/-\d+$/u,"");if(b===k||!whole.has(b))return;const v=seg(d);if(!v)return;
+  const z1=Number.isFinite(v[5])?v[5]:v[4];
+  if(whole.get(b).some(w=>{const x0=Math.min(w[0],w[2])-400,x1=Math.max(w[0],w[2])+400,y0=Math.min(w[1],w[3])-400,y1=Math.max(w[1],w[3])+400,wz=Number.isFinite(w[5])?w[5]:w[4],z0=Math.min(w[4],wz)-3000,zz=Math.max(w[4],wz)+3000;
+   return[[v[0],v[1],v[4]],[v[2],v[3],z1]].every(q=>q[0]>=x0&&q[0]<=x1&&q[1]>=y0&&q[1]<=y1&&q[2]>=z0&&q[2]<=zz)}))out.push(i)});
+ return out}
 function kmdByKmSpec(data,imported,{skipMarks,skipIds}={}){
  const pkey=p=>String(p||"").replace(/[\s]/gu,"").replace(/[×хxX*]/gu,"x").replace(/^2(?=L)/u,"").toUpperCase();
  const angleKg=p=>{const m=/^L(\d+(?:[.,]\d+)?)X(\d+(?:[.,]\d+)?)(?:X(\d+(?:[.,]\d+)?))?$/u.exec(pkey(p));if(!m)return 0;const b=parseFloat(m[1].replace(",",".")),c=m[3]?parseFloat(m[2].replace(",",".")):b,t=parseFloat((m[3]||m[2]).replace(",","."));return(b+c-t)*t*7.85e-3};
@@ -484,7 +511,7 @@ const KIND_NAME={columns:"Колонна",fahwerk:"Стойка фахверка
 const TRUSS_KEYS=["span_mm","flip","base_mm","members","gusset_mm","panel","support","supports","post_pad_mm"];
 const trussOut=t=>{const o={};for(const k of TRUSS_KEYS)if(t[k]!==undefined&&t[k]!==null)o[k]=t[k];return o};
 const DRAWING_DETAILS=["joint","truss","nodes","base","column","parts","plates","cuts","drill","place","bevels","cross"];
-const ANALYZER="2026-12-08.4";
+const ANALYZER="2026-12-08.5";
 // АР (architecture) and ТХ (technology) sheets are read for context: Claude places what of them is mounted.
 // (КМД — one kind: the program tells its montage and assembly sheets apart, sheet by sheet — kmdSheetType; the two old
 // kinds of a file are still read, as the engineer's hint for its sheets that say nothing)
@@ -734,6 +761,8 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    (audit.nodesMissing?", выносок узлов без листа узла в комплекте "+audit.nodesMissing:"")+" — см. Журнал → «Сверка листов»; обработка Claude получает этот список");
   return{draftId:row.id,outdated,stopped:data.stopped||null,running:gates.has(oid)?{step:gates.get(oid).step,state:gates.get(oid).state}:null,tank:plan.schemes.some(x=>x.key==="tank"),source:data.source?.name||"",files:(data.source?.documents||[]).length,failed:data.failed||[],
    sheets:(data.pages||[]).length,createdAt:row.created_at,
+   // (each file of this analysis: what it read and when — the page «Чертежи» marks a file new or changed since)
+   fileState:Object.fromEntries((data.source?.documents||[]).filter(x=>x.documentId!=null).map(x=>[String(x.documentId),{sha256:String(x.sha256||""),at:x.at||row.created_at||"",partial:!!x.partial}])),
    schemesFound:placing(data).reduce((n,p)=>n+(p.schemes||[]).filter(s=>!s.error).length,0),
    elementsFound:placing(data).reduce((n,p)=>n+(p.schemes||[]).reduce((k,s)=>k+(s.placements||[]).length,0),0),
    knowledge:data.knowledge||[],comment:String(data.comment||""),
@@ -878,6 +907,17 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   const oid=object(id),g=openGate(oid,"analyze");
   try{return await analyzeRun(oid,documentIds,resume===true,g)}finally{closeGate(oid,g)}
  }
+ // The sheets and file entries of the last analysis outside the files picked — of files still loaded, with a type to read.
+ function carryOver(oid,wanted){
+  const last=lastDraft(oid),d=last?.data;if(!d||d.stopped||!Array.isArray(d.pages))return null;
+  const live=new Set(documents.list(oid).filter(x=>x.ext===".pdf"&&x.exists&&TYPES.includes(x.kind)).map(x=>String(x.id)));
+  const keep=id=>live.has(String(id))&&!wanted.has(String(id));
+  const pages=d.pages.filter(p=>keep(p.documentId)).map((p,k)=>({...p,page:k+1}));
+  if(!pages.length)return null;
+  const sources=(d.source?.documents||[]).filter(x=>keep(x.documentId)&&!x.partial).map(x=>({...x,carried:true}));
+  const failed=(d.failed||[]).filter(f=>keep(f.documentId));
+  return{pages,sources,failed,from:last.id}
+ }
  async function analyzeRun(oid,documentIds,resume,gate){
   const last=resume?lastDraft(oid):null;
   if(resume&&!last?.data?.stopped)throw Error("Остановленного анализа нет — запустите анализ заново");
@@ -890,6 +930,11 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   const files=all.filter(d=>TYPES.includes(d.kind)),skippedFiles=all.length-files.length;
   if(!files.length)throw Error("Нет PDF для анализа. Загрузите чертежи и укажите их тип.");
   const started=Date.now(),pages=kept?[...(kept.pages||[])]:[],sources=kept?(kept.source?.documents||[]).map(x=>({...x})):[],failed=kept?[...(kept.failed||[])]:[];
+  // A run on the files picked (the engineer 08.12.2026 «заставляешь делать анализы по 15 минут»: the page «Чертежи» gives
+  // «в анализ» per file): the other files keep what the last analysis read of them — their sheets and entries go into the
+  // new one as they were, renumbered first; their Claude answers come again by the text of the sheet (`earlierAnswers`).
+  const carry=!kept&&wanted?carryOver(oid,wanted):null;
+  if(carry){pages.push(...carry.pages);sources.push(...carry.sources);failed.push(...carry.failed)}
   // (what this run read: the project base gets it once; the files read in full before the stop are not read again)
   const fresh=[],touched=[];let stopped=null,ocrAdded=0,ocrHad=0;
   const duplicates=kept?[...(kept.duplicates||[])]:[],sheetKeys=new Map();
@@ -941,7 +986,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
     if(type==="КМД")kmdFileTypes(mine,{name:file.name,hint:file.kindHint||(file.kind!=="КМД"?file.kind:"")}).forEach((t,k)=>{mine[k].docType=t.type||"КМД монтажные";mine[k].docTypeBy=t.by});
     if(!mine.length&&!result.stopped){failed.push({documentId:file.id,name:file.name,error:"Все листы сняты с анализа"});continue}
     if(mine.length){
-     const entry={documentId:file.id,name:file.name,sha256:result.source?.sha256||sources[had]?.sha256||"",pages:mine.length,type,
+     const entry={documentId:file.id,name:file.name,sha256:result.source?.sha256||sources[had]?.sha256||"",at:new Date().toISOString(),pages:mine.length,type,
       schemes:mine.reduce((n,p)=>n+(p.docType===KMD_ASSEMBLY?0:(p.schemes||[]).filter(s=>!s.error).length),0),
       marks:new Set(mine.flatMap(p=>(p.sheet?.views||[]).flatMap(v=>v.marks))).size,...(result.stopped?{partial:true}:{})};
      if(had>=0)sources[had]=entry;else sources.push(entry);
@@ -961,7 +1006,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   const name=sources.length===1?sources[0].name:sources.length+" PDF-файлов";
   const types={};for(const x of sources)types[x.type]=(types[x.type]||0)+1;
   const kmdSheets=pages.filter(p=>p.docTypeBy),kmdAsm=kmdSheets.filter(p=>p.docType===KMD_ASSEMBLY).length;
-  const text="Анализ PDF"+(kept?" (продолжение после остановки, прочитано листов "+fresh.length+")":"")+": файлов "+sources.length+" ("+Object.entries(types).map(([k,v])=>k+" — "+v).join(", ")+"), листов "+pages.length+
+  const text="Анализ PDF"+(kept?" (продолжение после остановки, прочитано листов "+fresh.length+")":"")+(carry?" (выбранные файлы; у остальных "+carry.sources.length+" — прошлый анализ, листов "+carry.pages.length+")":"")+": файлов "+sources.length+" ("+Object.entries(types).map(([k,v])=>k+" — "+v).join(", ")+"), листов "+pages.length+
    (kmdSheets.length?" (КМД: монтажных "+(kmdSheets.length-kmdAsm)+", сборочных "+kmdAsm+" — определено по листам)":"")+", схем "+sources.reduce((n,x)=>n+x.schemes,0)+(skippedFiles?", не анализировались "+skippedFiles:"")+(failed.length?", не разобрано "+failed.length:"")+(duplicates.length?", повторяющихся листов не прочитано "+duplicates.length+" ("+duplicates.slice(0,4).map(d=>"«"+d.name+"» л."+d.pdfPage+" = «"+d.as.name+"» л."+d.as.pdfPage).join("; ")+(duplicates.length>4?" …":"")+")":"")+(ocrHad||ocrAdded?", распознанное OCR: готовых кусков "+ocrHad+", прочитано заново "+ocrAdded:"")+" · "+took(Date.now()-started)+
    (stopped?" · остановлен инженером на файле "+stopped.file+" из "+stopped.files+" («"+stopped.name+"»), прочитанное сохранено — можно продолжить":"");
   // (stopped: the files of the run, to continue with the same ones; a continued analysis asks Claude anew)
@@ -1710,7 +1755,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
     if(database.updateEntity(oid,"scheme",r.id,{record_type:r.record_type||"scheme_column",title:r.title,data:next})){updated.push({id:r.id,record_type:r.record_type,title:r.title,data:b});imported[j]={...r,data:next};kmdApartBack++}});
   }
   // A member of the КМД made by the place of a member of the КМ (kmd_of): found again by that member and its mark КМД.
-  const copyKey=(kmId,m)=>String(kmId)+"|"+normMark(m),copyBy=new Map(),copiesNow=new Set(),heightsOn=new Map(),zOf=new Map();
+  const copyKey=(kmId,m)=>String(kmId)+"|"+normMark(m),copyBy=new Map(),copiesNow=new Set(),heightsOn=new Map(),zOf=new Map(),clipNow=new Set(),src0OfCol=r=>String(r?.data?.geometry_type||"");
   for(const r of imported)if(r.data?.kmd_of)copyBy.set(copyKey(r.data.kmd_of,r.data.kmd_mark||r.data.mark),r);
   // (the height of a tier of a column of the КМД on the column of the КМ: given, or of the reading when one end of it is an
   // end of the column — 053 КМД П9-2 13 210…23 785 and П9-3 23 785…26 382 were both copies of the upper part К2
@@ -1750,11 +1795,21 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    // (the same mark on the same member of the КМ from a plan and from a view of the mounting scheme — once, the plan's;
    // the view's П9-2 at the upper part К2 stood beside the plan's copy of the whole upper part)
    if(copiesNow.has(key)&&k.from&&fromMsView(k.from))return;
+   // (a stretch of the member — the halves «Полураскос» П73 of 053 МС М1.11 on the Сгф2 of КМ1 л.11 — and the whole member
+   // under the same mark: the stretches stay, the whole goes; both drawn, 4 clashes each of П73, П83, П85 on the stand —
+   // `clipNow`)
+   const base=copyKey(kmRec.id,k.mark);
+   if(src0OfCol(kmRec)!=="column"){
+    if(k.clip){clipNow.add(base);if(createdNow.has(base)){const r0=copyBy.get(base);if(r0&&database.deleteEntity(oid,"scheme",r0.id)){created--;kmdMerged--;copyBy.delete(base);copiesNow.delete(base);zOf.delete(base);createdNow.delete(base)}}}
+    else if(clipNow.has(base))return}
    let tz=tierZ(src,k);if(!tz&&k.z0===undefined&&copiesNow.has(key)&&zOf.has(key))tz=zOf.get(key);
    // (one place of a column of the КМ — one piece of the КМД at each height: a second mark over the same height from
    // another reading — П33-2 over У103-2 at 01/В — not placed; a sheet's piece before Claude's guess — П9-1 of 053 КМД
    // л.1-6 over Claude's П11-1 at 05/Е)
-   if(src.geometry_type==="column"&&!copiesNow.has(key)){const s0=Number(src.z0_mm),s1=Number(src.end_z_mm??src.z1_mm),z0=tz?tz[0]:s0,z1=tz?tz[1]:s1;
+   if(src.geometry_type==="column"&&!copiesNow.has(key)){// (the levels given to the copy — a tier split by its sheet, 055 У102-1 −0,600…+10,400 on the К1 −0,100…+19,915 — not
+    // the whole member: held as the whole height, the tier above У102-2 found it taken and was not placed, the girts
+    // У109–У111 of the rows В, К hung — on the scheme by the link 08.12.2026 19:44)
+    const s0=Number(src.z0_mm),s1=Number(src.end_z_mm??src.z1_mm),kz=!tz&&Number.isFinite(Number(k.z0))&&Number.isFinite(Number(k.z1))?[Number(k.z0),Number(k.z1)]:null,z0=tz?tz[0]:kz?kz[0]:s0,z1=tz?tz[1]:kz?kz[1]:s1;
     if([z0,z1].every(Number.isFinite)){const lo=Math.min(z0,z1),hi=Math.max(z0,z1),cl=fromClaude(k),hs=heightsOn.get(String(kmRec.id))||[];
      for(const h of hs.slice())if(Math.min(h.hi,hi)-Math.max(h.lo,lo)>300){
       if(!(h.cl&&!cl)||!createdNow.has(h.key))return;
@@ -1785,9 +1840,11 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
     Object.assign(d,{absolute_x_mm:x0,absolute_y_mm:y0,absolute_x2_mm:x1,absolute_y2_mm:y1});if([za,zb].every(Number.isFinite)){d.z0_mm=z0;if(d.z1_mm!==undefined)d.z1_mm=z1;d.end_z_mm=z1}
     for(const x of ["absolute_mid_x_mm","absolute_mid_y_mm","mid_z_mm","length_mm","axis_x","axis_y","offset_x_mm","offset_y_mm","end_axis_x","end_axis_y","end_offset_x_mm","end_offset_y_mm"])delete d[x]}
    // (a girt longer by its sheet than the member of the КМ — to the sheet's length on its columns, sheetSpanFit)
-   if(!k.clip&&src.geometry_type==="beam"){const sg=sheetGirtOf(k.details),g=[d.absolute_x_mm,d.absolute_y_mm,d.absolute_x2_mm,d.absolute_y2_mm].map(Number);
+   // (not a truss of the КМ — the plates of the whole truss У125 of the 055 М1.3 on the Ф-1 of 03 gave a «girt» 98,7 m,
+   // −40,292…+58,447 along the row; and never longer than half again the member)
+   if(!k.clip&&src.geometry_type==="beam"&&!src.truss){const sg=sheetGirtOf(k.details),g=[d.absolute_x_mm,d.absolute_y_mm,d.absolute_x2_mm,d.absolute_y2_mm].map(Number);
     if(sg&&g.every(Number.isFinite)){if(!kmCols)kmCols=imported.filter(r=>r?.data?.geometry_type==="column").map(r=>[Number(r.data.absolute_x_mm),Number(r.data.absolute_y_mm)]).filter(q=>q.every(Number.isFinite));
-     const f=sheetSpanFit(g,sg.Ls,sg.groups,kmCols);if(f){Object.assign(d,{absolute_x_mm:f[0],absolute_y_mm:f[1],absolute_x2_mm:f[2],absolute_y2_mm:f[3],kmd_span:"по листу "+Math.round(sg.Ls)});girtFit++;
+     const f0=sheetSpanFit(g,sg.Ls,sg.groups,kmCols),f=f0&&Math.hypot(f0[2]-f0[0],f0[3]-f0[1])<=1.5*Math.hypot(g[2]-g[0],g[3]-g[1])?f0:null;if(f){Object.assign(d,{absolute_x_mm:f[0],absolute_y_mm:f[1],absolute_x2_mm:f[2],absolute_y2_mm:f[3],kmd_span:"по листу "+Math.round(sg.Ls)});girtFit++;
       for(const x of ["absolute_mid_x_mm","absolute_mid_y_mm","length_mm","axis_x","axis_y","offset_x_mm","offset_y_mm","end_axis_x","end_axis_y","end_offset_x_mm","end_offset_y_mm"])delete d[x]}}}
    if(tz){d.z0_mm=tz[0];if(d.z1_mm!==undefined)d.z1_mm=tz[1];if(d.end_z_mm!==undefined)d.end_z_mm=tz[1];zOf.set(key,tz)}
    else if(k.z0!==undefined){d.z0_mm=k.z0;if(d.z1_mm!==undefined)d.z1_mm=k.z1;if(d.end_z_mm!==undefined)d.end_z_mm=k.z1}
@@ -1804,10 +1861,25 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   const detailsOf=pd=>{const o={};for(const x of KMD_DETAILS)if(pd[x])o[x]=pd[x];return o};
   kmdBetweenAxes(payloads,imported,frame);
   const {matchOf,taken}=matchPlaced(payloads,imported,edited);
+  // A mark of the КМ written on a montage sheet of the КМД that the КМД has no sheet for — no section, length, holes or
+  // parts of its own (the crane girders Бкр1, rails Р1, braces Сгк1, plates Лш1 of the КМ1 on the 053 МС л.1.6, л.1.1): it
+  // is that member of the КМ, given for reference — no copy of the КМД made of it (the rail Р1 became a «Бкр1» of the КМД
+  // and the copies hung without their columns' seats: 78 Сгк1, 12 Бкр1, 12 Р1 in the air of the КМД layer on the stand).
+  const bareR=m=>normMark(m).replace(/[\s\-‐‑–—]/gu,""),kmMarksR=new Set(imported.filter(r=>(r.data?.source_section||"КМ")==="КМ").map(r=>bareR(r.data?.mark)));
+  const kmRef=new Set();payloads.forEach((p,i)=>{const d=p.data;if(d.source_section==="КМД"&&kmMarksR.has(bareR(d.mark))&&!String(d.profile_name||"").trim()&&!d.drill&&!d.parts&&!d.plates&&!d.place&&!p.claude)kmRef.add(i)});
+  for(const i of kmRef){matchOf.delete(i);payloads[i].kmRef=true}
   const kmdOf=kmdOverKm(payloads,imported,matchOf,taken);
   const alongOf=kmdAlongKm(payloads,imported,kmdOf);
+  // (a guess of Claude on a member of the КМ a mark read from the sheets went onto too: not drawn a second time on it —
+  // П135 I35Б2 by Claude on the Тб1 of row Б 07–08 the П134 of the 053 МС л.1.2 lies on, through it, 08.12.2026 — `clDup`)
+  const clDup=new Set();{const bySheet=new Map(),bm=m=>normMark(m).replace(/-\d+$/u,"");for(const [i,j] of alongOf)if(!payloads[i].claude&&!imported[j]?.data?.truss)bySheet.set(j,bm(payloads[i].data.mark));
+   for(const [i,j] of alongOf){const d=payloads[i].data;if(payloads[i].claude&&d.geometry_type==="beam"&&bySheet.has(j)&&bySheet.get(j)!==bm(d.mark)){alongOf.delete(i);clDup.add(i)}}}
   kmdOnKmLine(payloads,imported,i=>matchOf.has(i)||kmdOf.has(i)||alongOf.has(i));
   const offFrame=kmdOffFrame(payloads,imported,i=>kmdOf.has(i)||alongOf.has(i));
+  // (an erection part «У124-1», «У124-3» of the 055 М1.2 — the top chords L160×10 — inside the whole mark У124 placed on
+  // the Ф-1 of the КМ by the М1.3: in the whole one, not a member of its own; both drawn, 28 clashes У124 × У124-1/-3 on
+  // the stand — `kmdPartsInWhole`, counted with the parts of marks standing whole)
+  for(const i of kmdPartsInWhole(payloads))offFrame.add(i);
   // (a guess of Claude outside its set taken off even when it matched a member of the КМ there)
   for(const i of offFrame){if(payloads[i]?.claude||offFrame.vert?.has(i)){alongOf.delete(i);kmdOf.delete(i)}}
   const tieTwice=kmdTieLevels(payloads,imported,i=>matchOf.has(i)||kmdOf.has(i)||alongOf.has(i)||offFrame.has(i));
@@ -1961,8 +2033,18 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   const byKmN=new Set(byKm.map(x=>normMark(x.mark)));
   // (the guess placed by an earlier reading of a mark now by the КМ: taken off — not kept as «нет в новом анализе»)
   const guessGone=r=>{const d=r?.data||{};return d.source_section==="КМД"&&d.preliminary===true&&!d.kmd_by_km&&!edited.get(String(r.id))&&!d.engineer_confirmed&&!mounted(r)&&(byKmN.has(normMark(d.mark))||byKmN.has(normMark(d.km_mark||"")))};
+  // (a mark the program read from the sheets and set on members of the КМ: Claude's guesses of the same mark beside them
+  // not placed — the other diagonals П150 of the 053 by Claude at +22,709…+23,965 made crosses through the zigzag of
+  // the Сгф1, 73 clashes on the stand)
+  // (and Claude's own: when at least half of a mark of his answer went onto members of the КМ, the rest of it — the other
+  // diagonals at guessed levels — is not drawn beside them)
+  const sheetAlong=new Set(),clN=new Map(),clOn=new Map();for(const [i] of [...alongOf,...kmdOf])if(payloads[i]&&!payloads[i].claude)sheetAlong.add(normMark(payloads[i].data.mark));
+  payloads.forEach((p,i)=>{if(!p.claude||p.data.source_section!=="КМД")return;const m=normMark(p.data.mark);clN.set(m,(clN.get(m)||0)+1);if(alongOf.has(i)||kmdOf.has(i))clOn.set(m,(clOn.get(m)||0)+1)});
+  for(const [m,n] of clN)if((clOn.get(m)||0)>=n/2&&clOn.get(m))sheetAlong.add(m);
   payloads.forEach((p,i)=>{
    if(alongOf.has(i))return;
+   if(clDup.has(i)||p.claude&&!kmdOf.has(i)&&p.data.source_section==="КМД"&&p.data.geometry_type!=="column"&&sheetAlong.has(normMark(p.data.mark))){kmdGuessDropped++;
+    if(matchOf.has(i)){const r=imported[matchOf.get(i)],d0=r.data||{};if(d0.source_section==="КМД"&&!edited.get(String(r.id))&&!d0.engineer_confirmed&&!mounted(r)&&database.deleteEntity(oid,"scheme",r.id))removed.push({id:r.id,record_type:r.record_type,title:r.title,data:d0})}return}
    if(p.data.preliminary&&p.data.source_section==="КМД"&&(byKmN.has(normMark(p.data.mark))||byKmN.has(normMark(p.data.km_mark||"")))){kmdGuessDropped++;
     if(matchOf.has(i)){const r=imported[matchOf.get(i)];if(guessGone(r)&&database.deleteEntity(oid,"scheme",r.id))removed.push({id:r.id,record_type:r.record_type,title:r.title,data:r.data})}return}
    if(kmdOf.has(i)){
@@ -1985,6 +2067,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    // And a detail of a node of the КМД (У78 «Регулировочный пакет» 100 mm under the bases of the columns): a part of the
    // node, not a member of the montage — not drawn as a post through the base plate, counted the same.
    if(tieTwice.has(i))return;
+   if(kmRef.has(i)){kmdNoSection.push(p.data.mark);return}
    if(!matchOf.has(i)&&p.data.source_section==="КМД"&&p.data.type_key==="node_detail"){kmdNoSection.push(p.data.mark);return}
    // Far from the whole frame of the КМ (kmdOffFrame): not placed; its earlier record of this place (not changed,
    // confirmed or mounted by the engineer) taken off.
@@ -2065,7 +2148,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   // readings of these files left on the КМ that this one does not give (the sheet 055 л.23-26 on 297 members К1 by
   // «Св. I К1», the specification of П1-2 on 89 purlins П1) is taken off (the engineer, 02.12.2026: «где остальное кмд?»).
   if(noKM){
-   const KK=["drill","cuts","plates","place","bevels"],files=new Set((data.source?.documents||[]).map(x=>String(x.name||"")).filter(Boolean));
+   const KK=["drill","cuts","plates","place","bevels","parts"],files=new Set((data.source?.documents||[]).map(x=>String(x.name||"")).filter(Boolean));
    const ofHere=v=>{const sh=String((Array.isArray(v)?v[0]?.sheet:v?.sheet)||"");return[...files].some(f=>sh.startsWith(f))};
    const fresh=r=>database.getEntity(oid,"scheme",r.id)||r;
    const km=imported.filter(r=>(r.data?.source_section||"КМ")==="КМ").map(fresh);
@@ -2549,4 +2632,4 @@ function sheetGirtOf(det){if(!det)return null;const n=v=>Number.isFinite(Number(
  const hs=v.holes.filter(h=>Array.isArray(h)&&Number.isFinite(Number(h[0]))&&!Number(h[3])).map(h=>Number(h[0])).sort((a,b)=>a-b),gs=[];
  for(const h of hs){const last=gs[gs.length-1];if(last&&h-last.hi<=400){last.hi=h;last.n++}else gs.push({lo:h,hi:h,n:1})}
  return{Ls,groups:gs.map(q=>(q.lo+q.hi)/2)}}
-module.exports={sheetTiersOf,tierRoomOf,stepForTier,sheetSpanFit,sheetGirtOf,tierCutsOf,sameElement,markParts,createMontage,SCHEMA,SYSTEM,mergeParts,mergeMarks,sameElementKey,matchPlaced,kmdOverKm,kmdAlongKm,kmdOnKmLine,kmdOffFrame,kmdByKmSpec,capPreliminary,sameKindOfSection,kmdBetweenAxes};
+module.exports={sheetTiersOf,tierRoomOf,stepForTier,sheetSpanFit,sheetGirtOf,tierCutsOf,sameElement,markParts,createMontage,SCHEMA,SYSTEM,mergeParts,mergeMarks,sameElementKey,matchPlaced,kmdOverKm,kmdAlongKm,kmdOnKmLine,kmdOffFrame,kmdPartsInWhole,kmdByKmSpec,capPreliminary,sameKindOfSection,kmdBetweenAxes};

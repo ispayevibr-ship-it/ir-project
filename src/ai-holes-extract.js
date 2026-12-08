@@ -239,7 +239,18 @@ function edgeLines(segs,dimLine,{widthPt=0,heightPt=0,thick=null}={}){
  // between)
  const apart=L=>{const rs=[];for(const q of L.pieces.slice().sort((a,b)=>a.s0-b.s0)){const r=rs[rs.length-1];if(r&&q.s0-r.s1<=100){r.pieces.push(q);r.s1=Math.max(r.s1,q.s1)}else rs.push({u:L.u,pieces:[q],s0:q.s0,s1:q.s1})}
   for(const r of rs)measure(r);return rs.length>1&&rs.some(r=>!edge(r))};
- return lines.flatMap(L=>edge(L)&&!apart(L)?[L]:runs(L))
+ // (a thick line in pieces with a thin line along it within 3 pt over the gaps — the weld of the plate seen edge-on drawn
+ // between the parts on it, 053 КМД л.7.5 «Вид А» of П9-2: the edge thick only at the gussets «5», «7», «9», a half of
+ // its length; П11-2 л.17.5 a quarter —: one edge, the thin line filling it; the thick pieces a fifth of it at least)
+ const thin=thick?segs.filter(s=>s.l>=10&&!thick(s)&&!dimLine({u:Math.abs(s.a.x-s.b.x)<=0.3?{x:0,y:1}:{x:1,y:0},a:s.a,s0:0,s1:0})):[];
+ const welded=L=>{if(!thick||frame(L)||L.cover<(L.s1-L.s0)*0.2||L.pieces.length<3)return false;
+  const iv=L.pieces.map(q=>[q.s0,q.s1]);
+  for(const t of thin){const u={x:(t.b.x-t.a.x)/t.l,y:(t.b.y-t.a.y)/t.l};if(Math.abs(u.x*L.u.y-u.y*L.u.x)>=0.003)continue;
+   const off=t.a.x*L.n.x+t.a.y*L.n.y;if(Math.abs(off-L.off)>3)continue;const a=t.a.x*L.u.x+t.a.y*L.u.y,b=t.b.x*L.u.x+t.b.y*L.u.y;
+   iv.push([Math.max(L.s0,Math.min(a,b)),Math.min(L.s1,Math.max(a,b))])}
+  iv.sort((x,y)=>x[0]-y[0]);let cov=0,e=-Infinity;for(const [a,b] of iv){if(b<=e)continue;cov+=b-Math.max(a,e);e=b}return cov>=(L.s1-L.s0)*0.9};
+ // (kept apart, for a view no band of which is found otherwise — not to split the band of another view by its web's weld)
+ const out=lines.flatMap(L=>edge(L)&&!apart(L)?[L]:runs(L));out.welded=lines.filter(L=>!(edge(L)&&!apart(L))&&welded(L));return out
 }
 // The member's view around a sign: the nearest edge on each side of it, of one direction, the sign within their
 // length; of two directions — the longer edges (the member, not a stiffener across it).
@@ -393,7 +404,11 @@ function ownerOf(g,texts,titled,strokes=[]){
  const under=titled.filter(v=>underIt(v.title_at)&&box(v.title_at)<=150).sort((a,b)=>box(a.title_at)-box(b.title_at))[0];
  if(under&&!(vid&&!fits(under)&&titled.some(v=>v!==under&&overIt(v.title_at)&&fits(v)))&&titled.every(v=>v===under||!overIt(v.title_at)||box(v.title_at)>=3*box(under.title_at)))return{title:under.title,view:under};
  const near=titled.slice().sort((a,b)=>(overIt(b.title_at)-overIt(a.title_at))||box(a.title_at)-box(b.title_at))[0];
- return{title:near?near.title:"",view:near||null}
+ // (the mark's title over it a little farther than 150 pt — the dimensions «+18,815», «310» between, 053 КМД л.7.3 П5-2:
+ // 172 pt —, no title of a view or cut over it nearer and as long a view as its marks': its main view, as when nearer —
+ // its cuts and parts by it; without it no cut of the sheet had a level, «5», «7», «8», «12» unplaced)
+ const mainFar=near&&overIt(near.title_at)&&box(near.title_at)<=300&&fits(near)&&!titles.some(o=>overIt(o.at)&&box(o.at)<box(near.title_at));
+ return{title:near?near.title:"",view:near||null,...(mainFar?{main:true}:{})}
 }
 // Holes of the sheet by view of a member: [{title, marks, scale, length_mm, band_mm, holes:[{at_mm, off_mm, d_mm, sign,
 // from, part?}]}] — at_mm from the start of the member's outline (left, or top), off_mm from its axis (+ down, or + left
@@ -409,7 +424,7 @@ function sheetHoles({texts=[],segments=[],widthPt=0,heightPt=0}={},{views=[],all
  const dimLine=q=>dims.some(d=>(d.flat?Math.abs(q.u.y)<0.001&&Math.abs(d.line-q.a.y)<0.6:Math.abs(q.u.x)<0.001&&Math.abs(d.line-q.a.x)<0.6)&&q.s0<=d.hi+1&&q.s1>=d.lo-1);
  // (a line through the middles of holes is their gauge line, not an edge)
  const gauge=L=>signs.some(h=>{const sh=h.x*L.u.x+h.y*L.u.y;return Math.abs(h.x*L.n.x+h.y*L.n.y-L.off)<Math.max(0.5,h.size*0.15)&&sh>=L.s0-1&&sh<=L.s1+1});
- const thick=thickOf(segs),crossers=thick?segs.filter(thick):segs,edges=edgeLines(segs,dimLine,{widthPt,heightPt,thick}).filter(L=>!gauge(L)),titled=views.filter(v=>v.marks?.length&&v.title_at),len=L=>L.s1-L.s0;
+ const thick=thickOf(segs),crossers=thick?segs.filter(thick):segs,allEdges=edgeLines(segs,dimLine,{widthPt,heightPt,thick}),edges=allEdges.filter(L=>!gauge(L)),titled=views.filter(v=>v.marks?.length&&v.title_at),len=L=>L.s1-L.s0;
  // The signs between the same two edges: one view of one part.
  const groups=new Map();
  // A sign in a plate at a member's end (a plate in the plane of its web run on past its end, its holes in it — ГПЭС
@@ -430,8 +445,15 @@ function sheetHoles({texts=[],segments=[],widthPt=0,heightPt=0}={},{views=[],all
  // (`seed`: the views of members with no hole sign in them as well — for the parts on them: the band by each long edge,
  // from a point just inside it)
  if(seed){const most=Math.max(0,...edges.map(len));
-  for(const L of edges){if(len(L)<Math.max(150,most*0.15))continue;
-   for(const side of [1,-1]){const s=(L.s0+L.s1)/2,o=L.off+side*1.2,b=memberBand({x:L.u.x*s+L.n.x*o,y:L.u.y*s+L.n.y*o},edges,crossers);if(!b)continue;
+  for(const L of edges.concat(allEdges.filter(W=>!edges.includes(W)))){if(len(L)<Math.max(150,most*0.15))continue;
+   // (at its middle, else along it — the other edge drawn only by the parts on it, between them a weld line: 053 КМД л.7.5
+   // «Вид А» of П9-2, the edge of the flange thick at the gussets «7», «9», «5» only; no band at the middle, none of the view)
+   // (and the edges through the middles of hole signs — the bolts of the flange seen edge-on drawn on its line, П12-2
+   // 053 КМД л.17.7 «Вид А»: both its edges so)
+   const withWeld=edges.concat(allEdges.filter(W=>!edges.includes(W)),allEdges.welded||[]);
+   const probe=(E,side,own)=>{for(const t of [0.5,0.35,0.65,0.2,0.8]){const s=L.s0+(L.s1-L.s0)*t,o=L.off+side*1.2,b=memberBand({x:L.u.x*s+L.n.x*o,y:L.u.y*s+L.n.y*o},E,crossers);if(b&&(!own||b.above===L||b.below===L))return b}return null};
+   for(const side of [1,-1]){const b=probe(edges,side,true)||withWeld.length>edges.length&&probe(withWeld,side,true)||probe(edges,side,false);if(!b)continue;
+    for(const W of [b.above,b.below])if(!edges.includes(W))edges.push(W);
     const k=edges.indexOf(b.above)+"|"+edges.indexOf(b.below);if(!groups.has(k))groups.set(k,{u:b.u,n:b.n,above:b.above,below:b.below,signs:[],seeded:true})}}}
  // A member's view: both edges long. Signs between a member's edge and a short one are in a part on it (a gusset
  // welded on, the short edge its own): measured from the member's axis, marked so.
@@ -561,8 +583,22 @@ function sheetHoles({texts=[],segments=[],widthPt=0,heightPt=0}={},{views=[],all
   const k=[...by].sort((a,b)=>b[1]-a[1])[0]?.[0];
   for(const g of scaled)if(chance(g)){const o=own(g);if(o)g.sc=o;else if(k&&k!==g.sc.k)g.sc={k,n:PT/k,count:0}}
   // (and a view none of whose dimensions — all along it — is at a scale: ГПЭС К46 «5980» at 1:28)
-  for(const g of unscaled)if(square(g)){const o=own(g);if(o){g.sc=o;scaled.push(g)}else if(k&&g.sc.list.every(d=>d.flat===flat(g))){g.sc={k,n:PT/k,count:0};scaled.push(g)}}}
+  const left=[];for(const g of unscaled)if(square(g)){const o=own(g);if(o){g.sc=o;scaled.push(g)}else if(k&&g.sc.list.every(d=>d.flat===flat(g))){g.sc={k,n:PT/k,count:0};scaled.push(g)}else left.push(g)}
+  // (no view of the sheet at a standard scale, the others at one scale of their own: a view whose dimensions along it
+  // — three or more — are at that scale is at it too, the sizes across it drawn larger for reading — 053 КМД л.29 «П42»:
+  // «2155», «1805», «3350», «7640» at 1:16.5, the bolt pitches «70» across at 1:9)
+  const ko=k||(()=>{const m=new Map();for(const g of scaled)if(g.sc.count)m.set(g.sc.k,(m.get(g.sc.k)||0)+1);return[...m].sort((a,b)=>b[1]-a[1])[0]?.[0]})();
+  if(ko)for(const g of left){const al=g.sc.list.filter(d=>d.flat===flat(g)),at=al.filter(d=>Math.abs(kOf(d)-ko)<=ko*0.02);
+   // (or two, all its dimensions along it — 053 КМД л.17.1 «Вид А» of П3-2: «5545», «680» at 1:12, the main view's)
+   if(at.length>=3&&at.length>=0.6*al.length||at.length>=2&&at.length===al.length){g.sc={k:ko,n:PT/ko,count:at.length};scaled.push(g)}}}
  for(const g of scaled){alongOf(g);g.who=ownerOf(g,texts,titled,strokes);if(!g.who.detail)members.push(g)}
+ // (a line of a view running on past the length its view says, where another of its lines from the same start ends at
+ // it: the drawing of another member under it — the lower part П3-1 drawn on under П3-2, 053 КМД л.17.1, the web line
+ // of 5 575 read 8 818 and every part balloned on it measured on that and dropped by the 3D —: as long as the others)
+ for(const g of members){const L=Number(g.who.view?.length_mm)||0;if(!(L>0)||g.bent||g.length<=L*1.1)continue;
+  const o=members.find(o=>o!==g&&o.who.view===g.who.view&&Math.abs(o.length-L)<=L*0.01&&Math.abs(o.s0-g.s0)<=3&&Math.abs(o.sc.n-g.sc.n)<=g.sc.n*0.02&&
+   Math.abs(o.u.x*g.u.y-o.u.y*g.u.x)<0.003&&o.u.x*g.u.x+o.u.y*g.u.y>0);
+  if(!o)continue;g.s1=o.s1;g.length=g.alongMm(g.s1)}
  // (the member is as long as its view says or its longest view of holes; a view of its mark shorter than half of it is
  // a plate — a base plate «1–1» under a column)
  const key=g=>(g.who.view?.marks||[]).join(","),longest=new Map();for(const g of members)longest.set(key(g),Math.max(longest.get(key(g))||0,g.length,Number(g.who.view?.length_mm)||0));
