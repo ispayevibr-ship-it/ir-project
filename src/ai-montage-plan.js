@@ -2087,10 +2087,24 @@ function msSchemes(pages,catalog,skipped){
     const mid={u:(m.u0+m.u1)/2,z:(m.z0+m.z1)/2},h1={...m,u1:mid.u,z1:mid.z},h2={...m,u0:mid.u,z0:mid.z};
     const other=w.members.some(o=>o!==e&&o.mark!==e.mark&&o.geometry===m.geometry&&Math.abs(o.u0-m.u0)<60&&Math.abs(o.u1-m.u1)<60&&Math.abs(o.z0-m.z0)<60&&Math.abs(o.z1-m.z1)<60);
     if(other)add(e,e.at_u<=mid.u?h1:h2,true);else{add(e,h1,true);add(e,h2,true)}return}
+   // (a tier of a column whose assembly sheet gives its own levels — «Колонна П12-2» +13,210…+23,785, «П32-2»
+   // +12,430…+26,382 — stands at those levels, whatever the view's line: 053 МС л.1.2 put П12-2 from the top by its
+   // length at +15,145…+26,380 (1,9 m in the air over П12-1), л.1.4 put П32-2 at +7,288…+21,240 over П32-1 (the
+   // engineer 08.12.2026 «здесь четко показано что колонна 32-1 и сверху 32-2»))
+   if(col&&!e.parted&&/-\d+$/u.test(e.mark)){const z0=Number(cat.z0_mm),z1=Number(cat.z1_mm),lo=Math.min(m.z0,m.z1),hi=Math.max(m.z0,m.z1);
+    if(cat.z0_mm!=null&&cat.z1_mm!=null&&Number.isFinite(z0)&&Number.isFinite(z1)&&z1-z0>1500&&(!(cat.length_mm>0)||Math.abs(z1-z0-cat.length_mm)<=Math.max(300,cat.length_mm*.08))&&Math.min(hi,z1)-Math.max(lo,z0)>0){
+     // (and over the tier under it, under the tier over it, as their sheets give them — a level misread on a sheet
+     // («П21-2» +5,000…+21,100 over П21-1 up to +12,045) is not taken)
+     const t=Number(/-(\d+)$/u.exec(e.mark)[1]),bs=e.mark.replace(/-\d+$/u,""),nb=k=>catOf(w.p,bs+"-"+k),lv=(c,f)=>c&&c[f]!=null&&Number.isFinite(Number(c[f]))?Number(c[f]):null;
+     const below=lv(nb(t-1),"z1_mm"),above=lv(nb(t+1),"z0_mm");
+     if((below===null||z0>=below-300)&&(above===null||z1<=above+300)){m={...m,z0,z1};e={...e,parted:true}}}}
    // (a tier of a column alone on the column's line — «21-1» on the whole line of 1-1: the lower tier from the base by its
    // length, an upper one from the top)
    if(col&&!e.parted&&cat.length_mm>1500&&drawnL>cat.length_mm*1.3&&/-\d+$/u.test(e.mark)){const lo=Math.min(m.z0,m.z1),hi=Math.max(m.z0,m.z1);
-    m=/-1$/u.test(e.mark)?{...m,z0:lo,z1:lo+cat.length_mm}:{...m,z0:hi-cat.length_mm,z1:hi};e={...e,parted:true}}
+    // (an upper one not below the top of the tier under it by that tier's sheet: «П21-2» read 16 100 long went from
+    // +5,140 through П21-1 −0,600…+12,045)
+    const t=Number(/-(\d+)$/u.exec(e.mark)[1]),under=t>1?catOf(w.p,e.mark.replace(/-\d+$/u,"")+"-"+(t-1)):null,uz=under&&under.z1_mm!=null&&Number.isFinite(Number(under.z1_mm))?Number(under.z1_mm):null;
+    m=t===1?{...m,z0:lo,z1:lo+cat.length_mm}:{...m,z0:uz!==null&&hi-cat.length_mm<uz-300&&hi-uz>1500?uz:hi-cat.length_mm,z1:hi};e={...e,parted:true}}
    if(cat.length_mm>1500&&!e.parted&&(drawnL>cat.length_mm*1.6||drawnL<cat.length_mm*0.5)){skipped.push({mark:e.mark,page:w.p.page,reason:"МС «"+title+"»: линия у выноски длиной "+Math.round(drawnL)+" мм, а марка по сборочному листу "+cat.length_mm+" мм — элемент не определён"});return}
    const pl={mark:e.mark,page:w.p.page,geometry_type:m.geometry,...(numbered?{x_mm:0,y_mm:a,...(col?{}:{x2_mm:0,y2_mm:b})}:{x_mm:a,y_mm:0,...(col?{}:{x2_mm:b,y2_mm:0})}),
     z0_mm:col?Math.min(m.z0,m.z1):m.z0,z1_mm:col?Math.max(m.z0,m.z1):m.z1,levels_from:"монтажная схема — "+(w.v.title||"вид"),
@@ -2114,6 +2128,10 @@ function msSchemes(pages,catalog,skipped){
    for(let k=0;k<tier.length-1;k++){const L=len[k],L2=len[k+1];z=L>300&&z+L<hi-300?z+L:L2>300&&hi-L2>z+300&&k===tier.length-2?hi-L2:Math.round((tier[k].at_z+tier[k+1].at_z)/2);cuts.push(Math.round(z))}
    tier.forEach((o,k)=>{o.z0=k?cuts[k-1]:lo;o.z1=k<cuts.length?cuts[k]:hi;o.parted=true})}
   for(const e of w.members){
+   // (a bare number in a ring of a section whose column is in tiers — «31», «32» on the 053 МС л.1.5 3-3 at several
+   // heights of the axis О8, the sheets «П31-1/П31-2», «П32-1/П32-2» — is a node callout, not the column: it stood whole
+   // at О8/Г…И −0,600…+24,640, П32-2 went there from 03/Е)
+   if(e.geometry==="node"&&!/-\d+$/u.test(e.mark)&&catOf(w.p,e.mark+"-1")){skipped.push({mark:e.mark,page:w.p.page,reason:"МС «"+title+"»: номер в кружке узла — колонна в ярусах «"+e.mark+"-1…», место по видам с марками ярусов"});continue}
    if(e.geometry==="node"){const cat=catOf(w.p,e.mark),n=String(cat?.name||""),want=/связ/iu.test(n)?"brace":/распор|балк|прогон|ригел|ферм/iu.test(n)?"beam":/колонн|стойк/iu.test(n)?"column":null;
     // (a beam may lie on the slope — the rafter of a gable, 16 of 053 МС л.1.3: a line under 35°)
     const sloped=t=>t.geometry==="brace"&&Math.abs(t.z1-t.z0)<Math.abs(t.u1-t.u0)*0.7;

@@ -56,7 +56,9 @@ function kmdOverKm(payloads,imported,matchOf,taken){
 // КМ, not a second one beside it: the 60 elements of the КМД 055 stood under the roof of the annex О1–О3 through the
 // braces, purlins and ties of the КМ2 — 70 clashes, 34 bolts not in their pack (02.12.2026). Several pieces of the КМД may
 // be one element of the КМ (the two halves of a brace).
-const shapeOf=p=>{const t=String(p||"");if(/^\s*2?\s*L|уголок/iu.test(t))return"L";if(/^\s*(I|Двутавр)/iu.test(t))return"I";if(/^\s*(\[|Швеллер|гн)/iu.test(t))return"C";if(/^\s*(Труба|Тр\.|○|□)/iu.test(t))return"T";if(/^\s*(Ø|⌀|Круг)/iu.test(t))return"R";return""};
+// (a welded I named «Сварной двутавр 50Ш3», «Св. двутавр», a bare «50Ш3» of an assembly sheet — an I as the КМ «I50Ш3»: the
+// 053 МС П1-2, П1-3 at 05/Б did not take the upper part К1 and stood beside its КМД copy, 08.12.2026)
+const shapeOf=p=>{const t=String(p||"");if(/^\s*2?\s*L|уголок/iu.test(t))return"L";if(/^\s*(I|Двутавр)|двутавр|^\s*\d{2,3}\s*[ШБК]\s*\d/iu.test(t))return"I";if(/^\s*(\[|Швеллер|гн)/iu.test(t))return"C";if(/^\s*(Труба|Тр\.|○|□)/iu.test(t))return"T";if(/^\s*(Ø|⌀|Круг)/iu.test(t))return"R";return""};
 const firstNum=p=>(String(p||"").replace(/^\s*2\s*L/u,"L").match(/\d+/)||[""])[0];
 function sameKindOfSection(a,b){const sa=shapeOf(a),sb=shapeOf(b);if(!sa||!sb)return false;if(sa!==sb)return sa+sb==="IC"||sa+sb==="CI";
  const na=firstNum(a),nb=firstNum(b);return!na||!nb||na.startsWith(nb)||nb.startsWith(na)}
@@ -70,7 +72,11 @@ function kmdAlongKm(payloads,imported,kmdOf){
  // (the marks the КМД names a truss on any of its rows — «У124-3 Ферма» of the М1.2: its whole mark «У124 Балка» of the plan
  // М1.3 is that truss too)
  const trussSets=new Set();payloads.forEach(pl=>{const d=pl.data;if(d.source_section==="КМД"&&(/ферм/iu.test(String(d.mark_name||""))||d.type_key==="truss"))trussSets.add(normMark(d.mark).replace(/-\d+$/u,""))});
- payloads.forEach((pl,i)=>{const d=pl.data;if(d.source_section!=="КМД"||kmdOf.has(i)||fromMsView(d))return;const a=seg(d);if(!a)return;const L=Math.hypot(a[2]-a[0],a[3]-a[1]);if(L<300)return;
+ // (a member of a view of the МС at the levels of a member of the КМ on its line — the strut П49 +6,700 of the 053 МС
+ // л.1.2 1-1 on the Рп1 of the row Б 03–04, the halves of the brace-truss П144 +18,940 on the Св4-1 — is that member: drawn
+ // by the view's axis О3 (9 150, the column at 03 + 170) they stood 270 mm into the column П21 beside the КМ ones, П144 as
+ // two bars instead of the truss; only at its own levels — never at another height, 07.12.2026)
+ payloads.forEach((pl,i)=>{const d=pl.data;if(d.source_section!=="КМД"||kmdOf.has(i))return;const ms=fromMsView(d);const a=seg(d);if(!a)return;const L=Math.hypot(a[2]-a[0],a[3]-a[1]);if(L<300)return;
   const da=[(a[2]-a[0])/L,(a[3]-a[1])/L],pa=d.profile_name||pl.prof||"",base=normMark(d.mark).replace(/-\d+$/u,""),setTruss=trussSets.has(base);let best=null;
   // (a tie is no brace: the halves У87 of the cross of the 055 М1.4 at the ridge went onto the ties Т1 of the КМ2 there and
   // showed as «Тяж» without a section, the engineer 07.12.2026 снимок У87)
@@ -88,9 +94,9 @@ function kmdAlongKm(payloads,imported,kmdOf){
    // along the Св4 panels of the rows Б, Л, 04.12.2026) over a bracing panel of the КМ (span up to 6,5 m, not a roof truss):
    // that panel too, when over 0.6 of the piece lies on it.
    if(k.truss&&!ofTruss){const z0=Number(d.z0_mm),z1=Number(d.end_z_mm??d.z1_mm??d.z0_mm),lo=Math.min(z0,z1),noLvl=z0===0&&z1===0&&k.L<=6500&&k.z>2000;
-    if(!(k.h>0&&(d.geometry_type==="brace"||d.geometry_type==="beam"||/^brace|tie/u.test(String(d.type_key||"")))&&(Math.abs(lo-k.z)<=300||noLvl)))continue;
+    if(!(k.h>0&&(d.geometry_type==="brace"||d.geometry_type==="beam"||/^brace|tie/u.test(String(d.type_key||"")))&&(Math.abs(lo-k.z)<=300||noLvl&&!ms)))continue;
     const off=(x,y)=>Math.abs((x-k.g[0])*k.u[1]-(y-k.g[1])*k.u[0]),t=(x,y)=>(x-k.g[0])*k.u[0]+(y-k.g[1])*k.u[1],o=Math.max(off(a[0],a[1]),off(a[2],a[3]));if(o>450)continue;
-    const t0=Math.min(t(a[0],a[1]),t(a[2],a[3])),t1=Math.max(t(a[0],a[1]),t(a[2],a[3]));if(Math.min(k.L,t1)-Math.max(0,t0)<.6*(noLvl&&Math.abs(lo-k.z)>300?t1-t0:k.L))continue;
+    const t0=Math.min(t(a[0],a[1]),t(a[2],a[3])),t1=Math.max(t(a[0],a[1]),t(a[2],a[3]));if(Math.min(k.L,t1)-Math.max(0,t0)<.6*(noLvl&&Math.abs(lo-k.z)>300||ms?t1-t0:k.L))continue;
     const w=o+(noLvl?300:Math.abs(lo-k.z))+500;if(!best||w<best.w)best={j:k.j,o,w};continue}
    // the section: both written — of one kind; one of them not written — the kind of the line
    if(!ofTruss&&!(pa&&k.p?sameKindOfSection(pa,k.p):lin(k.t)===lin(d.geometry_type)))continue;
@@ -106,6 +112,7 @@ function kmdAlongKm(payloads,imported,kmdOf){
     // top of the footing, up to 100 mm over ±0,000)
     zEq=(p,q)=>Math.abs(p-q)<=tol||p<0&&p>=-1000&&q>=-tol&&q<=100||q<0&&q>=-1000&&p>=-tol&&p<=100,
     sameZ=[z0,z1,kz0,kz1].every(Number.isFinite)&&zEq(z0,kz0)&&zEq(z1,kz1);
+   if(ms&&!sameZ)continue;
    const o=Math.max(off(a[0],a[1]),off(a[2],a[3]));if(o>(ofTruss?1500:sameZ?1000:450))continue;
    const t0=Math.min(t(a[0],a[1]),t(a[2],a[3])),t1=Math.max(t(a[0],a[1]),t(a[2],a[3]));if(Math.min(k.L,t1)-Math.max(0,t0)<(ofTruss||sameZ?.3:.6)*(t1-t0))continue;
    // (not at its levels: after any at them — in a wall the girts of one plane are all 0 off in plan, the levels tell them:
@@ -137,7 +144,9 @@ function kmdAlongKm(payloads,imported,kmdOf){
   // (a column of a view of the mounting scheme — its section written — only to a column of the КМ of the same kind of
   // section and of its height: the stand П43 □180×5 of the 053 МС л.1.3 at the top of the column К5 −25×670 is not that
   // column, nor the lower tier П31-1 the whole К5)
-  const pa=fromMsView(d)?d.profile_name||pl.prof||"":"";
+  // (a tier of a column named by its tier «П21-1» — a column for sure: its section as read off the view's sheet may be a
+  // part's — «L75×6» — and it stood 170 mm beside its КМД copy at 03/Б; by the height only)
+  const pa=fromMsView(d)&&!/-\d+$/u.test(String(d.mark||""))?d.profile_name||pl.prof||"":"";
   for(const k of kc){const dd=Math.hypot(k.x-x,k.y-y);if(dd>1000)continue;if(Math.min(hi,k.hi)-Math.max(lo,k.lo)<.5*L)continue;if(pa&&k.p&&(shapeOf(pa)!==shapeOf(k.p)||shapeOf(pa)&&!sameKindOfSection(pa,k.p)))continue;if(pa&&Math.min(hi,k.hi)-Math.max(lo,k.lo)<.8*L)continue;if(!best||dd<best.d)best={j:k.j,d:dd}}
   if(best)out.set(i,best.j)});
  return out
@@ -410,7 +419,7 @@ const KIND_NAME={columns:"Колонна",fahwerk:"Стойка фахверка
 const TRUSS_KEYS=["span_mm","flip","base_mm","members","gusset_mm","panel","support","supports","post_pad_mm"];
 const trussOut=t=>{const o={};for(const k of TRUSS_KEYS)if(t[k]!==undefined&&t[k]!==null)o[k]=t[k];return o};
 const DRAWING_DETAILS=["joint","truss","nodes","base","column","parts","plates","cuts","drill","place","bevels","cross"];
-const ANALYZER="2026-12-07.7";
+const ANALYZER="2026-12-08.1";
 // АР (architecture) and ТХ (technology) sheets are read for context: Claude places what of them is mounted.
 // (КМД — one kind: the program tells its montage and assembly sheets apart, sheet by sheet — kmdSheetType; the two old
 // kinds of a file are still read, as the engineer's hint for its sheets that say nothing)

@@ -459,9 +459,11 @@ window.irSchemePage=async function(objectId,opts){
   const saved=JSON.parse(localStorage.getItem("ir-project-3d-sections."+oid)||"[]");
   if(Array.isArray(saved))cutHidden=saved.filter(x=>typeof x==="string")
  }catch(_error){}
+ // (the axes in the list of cuts as on the drawing — 01–02, not «О1–О2»: axName of the card; the engineer 08.12.2026 «у нас правильно написаны оси?»)
+ const cutAx=v=>(window.irSchemeElementCard?.axName||String)(v);
  const cutBands=()=>[
-  ...axesX.slice(0,-1).map((axis,i)=>({id:"x:"+axis+":"+axesX[i+1],axis:"X",label:axis+"–"+axesX[i+1],index:i})),
-  ...axesY.slice(0,-1).map((axis,i)=>({id:"y:"+axis+":"+axesY[i+1],axis:"Y",label:axis+"–"+axesY[i+1],index:i}))
+  ...axesX.slice(0,-1).map((axis,i)=>({id:"x:"+axis+":"+axesX[i+1],axis:"X",label:cutAx(axis)+"–"+cutAx(axesX[i+1]),index:i})),
+  ...axesY.slice(0,-1).map((axis,i)=>({id:"y:"+axis+":"+axesY[i+1],axis:"Y",label:cutAx(axis)+"–"+cutAx(axesY[i+1]),index:i}))
  ];
  const cutFor=(c,axis)=>{
   const bands=cutBands().filter(b=>b.axis===axis);

@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=132;
+ var MODEL_BUILD=134;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -764,9 +764,24 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
   // no plates and positions); rows of positions of another length go; a part of no known length stays only with a kept
   // sheet of its own name, or when nothing of the member is known — `kmdPrune`.
   function kmdNear(l,L){l=Number(l);return l>0&&Math.abs(l-L)<=Math.max(200,l*.08)}
+  // A branch of a two-branch column whose КМД sheet draws the whole column (both branches with the lattice — «053 КМД
+  // л.7-8 П7-1, П8-1»: pos. 1 «двутавр К1» 13 760 × 2): the plates, positions and holes of the sheet are measured across
+  // the whole column, not from the branch — on the branch they hung beside it in the air and went through the lattice
+  // (the engineer, 08.12.2026 «половина металла не правильно, в воздухе висит, сквозь проходит, это кмд»). The branch is
+  // built without them: its body, base and the lattice of the column (kmdLattice) — `kmdBranch`.
+  // (a branch: pos. 1 of its sheet two of the member's length, or another КМД column of its mark beside it, 0,8…1,7 m,
+  // of the same height — the branch without the parts list carried the same sheet; kmdBranches)
+  var kmdBranchSet=null;
+  function kmdBranches(list){var S=new WeakSet(),cs=list.filter(function(c){return c&&c.kmd&&c.geometryType==="column"&&c.mark});
+   cs.forEach(function(a){if(cs.some(function(b){if(b===a||b.mark!==a.mark||Math.abs(Number(b.z0)-Number(a.z0))>30||Math.abs(Number(b.z1)-Number(a.z1))>30)return false;
+    var d=Math.hypot(Number(b.x)-Number(a.x),Number(b.y)-Number(a.y));return d>=800&&d<=1700}))S.add(a)});return S}
+  function kmdBranch(c,L){if(c.geometryType!=="column")return false;if(kmdBranchSet&&kmdBranchSet.has(c))return true;
+   var p=c.parts&&Array.isArray(c.parts.rows)?c.parts.rows:null;if(!p)return false;
+   return p.some(function(r){return r&&Number(r.count)>=2&&kmdNear(r.length_mm,L)&&/двутавр|^I|Сварн/i.test(String(r.section||""))})}
   function kmdPrune(c){
    if(!c||typeof c!=="object"||!KMD_KEYS.some(function(k){return c[k]}))return c;
    var L=kmdLenOf(c);if(!(L>0))return c;
+   if(kmdBranch(c,L)){var rb=Object.assign({},c);KMD_KEYS.forEach(function(k){delete rb[k]});rb.kmd_foreign=true;rb.kmd_branch=true;return rb}
    var sh=function(v){return v&&(v.sheet||(Array.isArray(v)&&v[0]&&v[0].sheet))||""},S={},at=function(n){return S[n]||(S[n]={main:false,mainOk:false,dr:false,drOk:false})};
    var rows=c.place&&Array.isArray(c.place.rows)?c.place.rows:null;
    // a sheet laid on a piece of the member (span_mm — the tier 2 «Колонна П1-2» 13 240…18 815 on the upper part
@@ -791,7 +806,7 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
    if(!cut)return c;
    if(!KMD_KEYS.some(function(k){return r[k]}))r.kmd_foreign=true;else r.kmd_part=true;
    return r}
-  function kmdOwn(list){if(!Array.isArray(list))return list;var any=false,out=list.map(function(c){
+  function kmdOwn(list){if(!Array.isArray(list))return list;kmdBranchSet=kmdBranches(list);var any=false,out=list.map(function(c){
     if(!c||typeof c!=="object")return c;var r=kmdSeen.get(c);if(r){if(r!==c)any=true;return r}
     r=kmdPrune(c);kmdSeen.set(c,r);if(r!==c)any=true;return r});
    return any?out:list}
