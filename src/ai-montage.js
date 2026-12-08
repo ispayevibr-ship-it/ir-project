@@ -419,7 +419,7 @@ const KIND_NAME={columns:"Колонна",fahwerk:"Стойка фахверка
 const TRUSS_KEYS=["span_mm","flip","base_mm","members","gusset_mm","panel","support","supports","post_pad_mm"];
 const trussOut=t=>{const o={};for(const k of TRUSS_KEYS)if(t[k]!==undefined&&t[k]!==null)o[k]=t[k];return o};
 const DRAWING_DETAILS=["joint","truss","nodes","base","column","parts","plates","cuts","drill","place","bevels","cross"];
-const ANALYZER="2026-12-08.1";
+const ANALYZER="2026-12-08.2";
 // АР (architecture) and ТХ (technology) sheets are read for context: Claude places what of them is mounted.
 // (КМД — one kind: the program tells its montage and assembly sheets apart, sheet by sheet — kmdSheetType; the two old
 // kinds of a file are still read, as the engineer's hint for its sheets that say nothing)
@@ -1613,11 +1613,11 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    copiesNow.add(key);
    const d={...src,mark:row?(row.mark||row.title||k.mark):k.mark,kmd_mark:k.mark,kmd_copy:true,kmd_of:String(kmRec.id),km_mark:src.mark,source_section:"КМД",
     kmd_file:k.file||undefined,kmd_sheet:k.sheet||undefined,kmd_doc:k.doc||undefined,mark_id:row?String(row.id):(k.mark_id||""),work_type_id:row?String(row.work_type_id||""):(k.work||""),mark_name:row?.name||k.mark_name||src.mark_name,
-    status:"planned",mounted:undefined,engineer_edited:undefined,engineer_confirmed:undefined,missing_in_analysis:undefined,pdf_new:undefined,split_of:undefined,km_work_type_id:undefined,kmd_by_km:k.byKm?true:undefined,kmd_note:k.byKm?"по КМ, ждёт монтажную схему":undefined,import_batch:batch,
+    status:"planned",mounted:undefined,engineer_edited:undefined,engineer_confirmed:undefined,missing_in_analysis:undefined,pdf_new:undefined,split_of:undefined,km_work_type_id:undefined,kmd_by_km:k.byKm?true:undefined,kmd_note:k.wait?"по КМ, ждёт сборочный лист":k.byKm?"по КМ, ждёт монтажную схему":undefined,import_batch:batch,
     // its own drawing and sheet — of the КМД (the engineer 07.12.2026 «почему листы км, если это кмд», «там все элементы
     // будто км»: the copies showed «КМ1–КМ3, КМ1 л.11»); those of the КМ kept beside, the place by the КМ said in its sources
     ...(k.file||k.sheet||k.doc?{source_file:k.file||undefined,source_sheet:k.sheet||undefined,source_import_doc:k.doc||undefined,km_file:src.source_file,km_sheet:src.source_sheet,km_doc:src.source_import_doc,
-     param_sources:{...(src.param_sources||{}),position:"КМД · "+String(k.doc||k.file||"").replace(/\.pdf/iu,"")+" · место и сечение по элементу КМ"+(src.mark?" "+src.mark:"")+(k.byKm?" (ждёт монтажную схему)":""),...(src.param_sources?.position?{position_km:src.param_sources.position}:{})}}:{})};
+     param_sources:{...(src.param_sources||{}),position:"КМД · "+String(k.doc||k.file||"").replace(/\.pdf/iu,"")+" · место и сечение по элементу КМ"+(src.mark?" "+src.mark:"")+(k.wait?" (ждёт сборочный лист)":k.byKm?" (ждёт монтажную схему)":""),...(src.param_sources?.position?{position_km:src.param_sources.position}:{})}}:{})};
    for(const x of KMD_DETAILS){if(k.details&&k.details[x])d[x]=k.details[x]}
    // (a stretch of the member of the КМ — its ends and levels there)
    if(k.clip){const g=[src.absolute_x_mm,src.absolute_y_mm,src.absolute_x2_mm,src.absolute_y2_mm].map(Number),L=Math.hypot(g[2]-g[0],g[3]-g[1])||1,za=Number(src.z0_mm),zb=Number(src.end_z_mm??src.z1_mm??src.z0_mm),
@@ -1626,7 +1626,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
     for(const x of ["absolute_mid_x_mm","absolute_mid_y_mm","mid_z_mm","length_mm","axis_x","axis_y","offset_x_mm","offset_y_mm","end_axis_x","end_axis_y","end_offset_x_mm","end_offset_y_mm"])delete d[x]}
    if(tz){d.z0_mm=tz[0];if(d.z1_mm!==undefined)d.z1_mm=tz[1];if(d.end_z_mm!==undefined)d.end_z_mm=tz[1];zOf.set(key,tz)}
    else if(k.z0!==undefined){d.z0_mm=k.z0;if(d.z1_mm!==undefined)d.z1_mm=k.z1;if(d.end_z_mm!==undefined)d.end_z_mm=k.z1}
-   const rs=(src.instance_reasons||[]).filter(t=>!/^по КМ, ждёт монтажную схему|^нет в новом анализе/u.test(t));if(k.byKm)rs.push("по КМ, ждёт монтажную схему: КМД "+k.mark+(k.file?", "+String(k.file).replace(/\.pdf$/iu,""):""));if(rs.length)d.instance_reasons=rs;else delete d.instance_reasons;
+   const rs=(src.instance_reasons||[]).filter(t=>!/^по КМ, ждёт (монтажную схему|сборочный лист)|^нет в новом анализе/u.test(t));if(k.byKm)rs.push((k.wait?"по КМ, ждёт сборочный лист":"по КМ, ждёт монтажную схему")+": КМД "+k.mark+(k.file?", "+String(k.file).replace(/\.pdf$/iu,""):""));if(rs.length)d.instance_reasons=rs;else delete d.instance_reasons;
    for(const x of Object.keys(d))if(d[x]===undefined)delete d[x];
    const old=copyBy.get(key);
    if(old){const b0=old.data||{};if(edited.get(String(old.id))||b0.engineer_confirmed)return;
@@ -1731,6 +1731,22 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   const byKmJ=new Map(byKm.map(x=>[x.j,x]));
   // (by the КМ: a member of the КМД of its own at the place of that member of the КМ — the КМ stays as it is)
   for(const x of byKm){kmdCopy(imported[x.j],{mark:x.mark,file:x.file,sheet:x.sheet,doc:x.doc,byKm:true});kmdByKm++;kmdByKmMarks.add(x.mark)}
+  // (a column of a view of the mounting scheme with no assembly sheet in the set — П34-1…П40-2, П25, П30, П37 of the axis
+  // 08 on the 053 МС л.1.5 3-3, their sheets not issued —: the column of the КМ at that pair of axes, into the КМД «по КМ,
+  // ждёт сборочный лист» under the marks of its tiers; the struts П53, П54 and the braces П56–П58 of the view hung in the
+  // air of the layer КМД without them, the engineer 08.12.2026 «вроде в схеме все четко показано, почему не ставится?»;
+  // a column drawn off the axis (over 0,8 m — П24 at 07–08 by the view along Б) is not given to the column at the axis)
+  {const axK=v=>String(v||"").trim().replace(/^[ОO]/u,"0").replace(/^0(?=\d)/u,"").toUpperCase(),waits=new Map();
+   for(const s of plan.skipped||[]){const w=s.wait;if(!w||!(w.off<=800)||!w.marks?.length)continue;if(w.marks.some(m=>kmdOnScheme.has(normMark(m))))continue;
+    const k=axK(w.axis_x)+"|"+axK(w.axis_y),o=waits.get(k);if(!o){waits.set(k,{...w,marks:[...w.marks]});continue}
+    for(const m of w.marks)if(!o.marks.includes(m))o.marks.push(m);o.z0=Math.min(o.z0,w.z0);o.z1=Math.max(o.z1,w.z1)}
+   const usedJ=new Set(kmTaken);for(const x of byKm)usedJ.add(x.j);
+   for(const [k,w] of waits){if(new Set(w.marks.map(m=>normMark(m).replace(/-\d+$/u,""))).size>1)continue;let best=null;
+    imported.forEach((r,j)=>{const d=r.data||{};if((d.source_section||"КМ")!=="КМ"||d.geometry_type!=="column"||usedJ.has(j))return;
+     if(axK(d.axis_x)+"|"+axK(d.axis_y)!==k)return;const lo=Math.min(Number(d.z0_mm),Number(d.end_z_mm??d.z1_mm)),hi=Math.max(Number(d.z0_mm),Number(d.end_z_mm??d.z1_mm));
+     if(![lo,hi].every(Number.isFinite)||Math.min(hi,w.z1)-Math.max(lo,w.z0)<.5*(w.z1-w.z0))return;if(!best||hi-lo>best.h)best={j,h:hi-lo}});
+    if(!best)continue;usedJ.add(best.j);const mark=w.marks.sort().join(", ");
+    kmdCopy(imported[best.j],{mark,file:w.file,sheet:w.sheet,doc:w.file,byKm:true,wait:true});kmdByKm++;kmdByKmMarks.add(mark)}}
   const bare=m=>normMark(m).replace(/[\s\-‐‑–—]/gu,""),kmMarks=new Set(imported.filter(r=>(r.data?.source_section||"КМ")==="КМ").map(r=>bare(r.data?.mark)));
   const byKmN=new Set(byKm.map(x=>normMark(x.mark)));
   // (the guess placed by an earlier reading of a mark now by the КМ: taken off — not kept as «нет в новом анализе»)

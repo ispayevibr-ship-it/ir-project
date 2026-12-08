@@ -127,12 +127,15 @@
  // The plan of the montage scheme: the grid (axes and their positions from the first one) and the elements of the marks —
  // where each stands (absolute coordinates, else an axis and the offset from it, as the scheme page reads them), its end
  // and its levels.
+ // Axes in the acts as on the drawings: «01», «01/1», «010», not «О1» of the grid inside the program (the engineer,
+ // 08.12.2026, «по исполнительной документации должны быть правильно оси расставлены, с правильными наименованиями»).
+ const axName=v=>String(v==null?"":v).trim().replace(/(^|[^0-9A-Za-zА-Яа-яЁё])[ОO](?=\d)/g,"$10");
  function plan(scheme){
   if(scheme&&scheme.els)return scheme;
   const rows=arr(scheme),g=rows.find(r=>r.record_type==="scheme_grid"||r.data?.entity_type==="grid")?.data||null;
-  const pos=(names,spans)=>{let s=0;return arr(names).map((n,i)=>{const p=s;s+=num(arr(spans)[i])||0;return[String(n).trim(),p]})};
+  const pos=(names,spans)=>{let s=0;return arr(names).map((n,i)=>{const p=s;s+=num(arr(spans)[i])||0;return[axName(n),p]})};
   const X=g?pos(g.axes_x,g.x_spans_mm):[],Y=g?pos(g.axes_y,g.y_spans_mm):[];
-  const at=(list,a)=>{const f=list.find(x=>x[0]===String(a??"").trim());return f?f[1]:null};
+  const at=(list,a)=>{const f=list.find(x=>x[0]===axName(a));return f?f[1]:null};
   const els=[];
   for(const r of rows){const d=r.data||{};if(r.record_type&&r.record_type!=="scheme_column")continue;if(d.entity_type==="grid"||!String(d.mark||"").trim())continue;
    let x=num(d.absolute_x_mm),y=num(d.absolute_y_mm);
@@ -143,7 +146,7 @@
   return{X,Y,els}
  }
  const nearAxis=(list,v)=>{let b=null;for(const[n,p]of list){const d=v-p;if(!b||Math.abs(d)<Math.abs(b[1]))b=[n,d]}return b};
- const axisPoint=(P,x,y)=>{const a=nearAxis(P.X,x),b=P.Y.length?nearAxis(P.Y,y):null,t=v=>v&&Math.abs(v[1])>=5?`${v[0]} (${v[1]>0?"+":"−"}${fmt(Math.abs(v[1]))})`:v?.[0]||"";return[t(a),t(b)].filter(Boolean).join("/")};
+ const axisPoint=(P,x,y)=>{const a=nearAxis(P.X,x),b=P.Y.length?nearAxis(P.Y,y):null,t=v=>v&&Math.abs(v[1])>=5?`${v[0]} (${v[1]>0?"+":"−"}${fmt(Math.abs(v[1]))})`:v?.[0]||"";return[t(a),t(b)].filter(Boolean).join(/\//.test(a?.[0]||"")?" / ":"/")};
  // The axes of the marks on the montage scheme: «1–8 / А–Г».
  function axesOf(scheme,markNames){
   const P=plan(scheme);if(!P.X.length)return"";
@@ -155,7 +158,7 @@
  }
  // «1–8 / А–Г» against another such text: they overlap when each axis direction given in both shares an axis of the grid.
  function axesOverlap(a,b,P){
-  const parse=t=>String(t||"").split("/").map(x=>x.split(/[–—-]/).map(v=>v.trim()).filter(Boolean));
+  const parse=t=>axName(t).split(/\s+\/\s+|\/(?!\d)/u).map(x=>x.split(/[–—-]/).map(v=>v.trim()).filter(Boolean));
   const A=parse(a),Bx=parse(b);if(!A[0]?.length||!Bx[0]?.length)return true;
   return[0,1].every(i=>{const r1=A[i],r2=Bx[i];if(!r1?.length||!r2?.length)return true;const list=(i?P?.Y:P?.X)?.map(v=>v[0])||[];
    const span=r=>{const k=r.map(v=>list.indexOf(v));return k.some(v=>v<0)?null:[Math.min(...k),Math.max(...k)]};const s1=span(r1),s2=span(r2);

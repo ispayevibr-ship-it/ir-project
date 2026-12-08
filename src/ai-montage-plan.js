@@ -2065,11 +2065,17 @@ function msSchemes(pages,catalog,skipped){
   const near=u=>nearAxis(axes,u);
   const o0=axes[0].mm,numbered=isNum(w.fixed),title=(w.v.title||"")+" · "+(String(w.p.sourceName||"").replace(/\.pdf$/iu,""));
   const placements=[];
+  // (a column of the view with no assembly sheet in the set — the columns П24–П30, П34–П41 of the axis 08 on the 053 МС
+  // л.1.5 3-3, their sheets not issued —: its place kept, the column of the КМ there goes into the КМД «по КМ, ждёт
+  // сборочный лист», the struts and braces of the view not left in the air; the engineer 08.12.2026 «вроде в схеме все
+  // четко показано, почему не ставится?»)
+  const waitOf=(m,marks)=>m.geometry!=="column"?undefined:{marks,axis_x:numbered?w.fixed:near(m.u0).name,axis_y:numbered?near(m.u0).name:w.fixed,z0:Math.round(Math.min(m.z0,m.z1)),z1:Math.round(Math.max(m.z0,m.z1)),off:Math.round(Math.abs(m.u0-near(m.u0).mm)),file:w.p.sourceName||"",sheet:String(sheetOf(w.p)||"")};
   const add=(e,m,half)=>{const cat=catOf(w.p,e.mark);
-   if(e.noTier){skipped.push({mark:e.mark,page:w.p.page,reason:"МС «"+title+"»: ярусы колонны нарисованы одной линией, сборочных листов ярусов в комплекте нет — граница ярусов неизвестна"});return}
+   if(e.noTier){const t=w.members.filter(o=>o.noTier&&o.geometry==="column"&&o.mark.replace(/-\d+$/u,"")===e.mark.replace(/-\d+$/u,"")&&Math.abs(o.u0-e.u0)<=400).map(o=>o.mark).sort();
+    skipped.push({mark:e.mark,page:w.p.page,reason:"МС «"+title+"»: ярусы колонны нарисованы одной линией, сборочных листов ярусов в комплекте нет — граница ярусов неизвестна",wait:t[0]===e.mark?waitOf(m,[...new Set(t)]):undefined});return}
    // (a mark known only from the views of the scheme itself — no name, profile, length, count: the КМ column «К2» written on
    // the section 2-2 of the 053 МС л.1.2 for reference — is not a member of the КМД)
-   if(!cat||!(cat.name||cat.length_mm>0||cat.profile||cat.count>0||cat.mass_kg>0)){skipped.push({mark:e.mark,page:w.p.page,reason:"МС «"+title+"»: марки нет на сборочных листах комплекта"});return}
+   if(!cat||!(cat.name||cat.length_mm>0||cat.profile||cat.count>0||cat.mass_kg>0)){skipped.push({mark:e.mark,page:w.p.page,reason:"МС «"+title+"»: марки нет на сборочных листах комплекта",wait:/^\d/u.test(String(e.read||""))?waitOf(m,[e.mark]):undefined});return}
    const col=m.geometry==="column",a=m.u0-o0,b=m.u1-o0;
    // (a member seen end-on — a brace in the plane across the view, two short strokes beside a column: П15 «Вертикальная
    // связь» 7970 of the 053 МС л.1.3 at the top of the column on the axis 03, drawn 600 high — is placed by another view)
