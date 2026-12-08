@@ -149,7 +149,50 @@ function kmdAlongKm(payloads,imported,kmdOf){
   const pa=fromMsView(d)&&!/-\d+$/u.test(String(d.mark||""))?d.profile_name||pl.prof||"":"";
   for(const k of kc){const dd=Math.hypot(k.x-x,k.y-y);if(dd>1000)continue;if(Math.min(hi,k.hi)-Math.max(lo,k.lo)<.5*L)continue;if(pa&&k.p&&(shapeOf(pa)!==shapeOf(k.p)||shapeOf(pa)&&!sameKindOfSection(pa,k.p)))continue;if(pa&&Math.min(hi,k.hi)-Math.max(lo,k.lo)<.8*L)continue;if(!best||dd<best.d)best={j:k.j,d:dd}}
   if(best)out.set(i,best.j)});
+ kmdChainFill(payloads,imported,out);
+ kmdSpanFill(payloads,imported,out);
  return out
+}
+// A brace of a view of the МС that took a piece of a brace of the КМ (П58 of the 053 МС л.1.5 3-3 on the Св3 of the КМ1 at
+// 08): the whole brace of the КМ of that mark joined end to end to that piece — the portal is the legs, the knees and the
+// pieces to the apex; the view gave only some of them (Г–Д the upper four, Ж–И the two legs), the rest hung or were
+// missing, the engineer 08.12.2026 «связи нормально расставь, в воздухе висят». Only pieces of the same mark and kind of
+// section of the КМ, ends within 150 mm, within the levels of that mark on its sheet ±300; a piece another КМД took — not.
+function kmdChainFill(payloads,imported,out){
+ const seg=d=>{const v=[d.absolute_x_mm,d.absolute_y_mm,d.z0_mm,d.absolute_x2_mm,d.absolute_y2_mm,d.end_z_mm??d.z1_mm??d.z0_mm].map(Number);return v.every(Number.isFinite)?v:null};
+ const kb=[];imported.forEach((r,j)=>{const d=r.data||{};if((d.source_section||"КМ")!=="КМ"||d.truss||d.geometry_type!=="brace")return;const g=seg(d);if(g)kb.push({j,g,m:normMark(d.mark),p:d.profile_name||d.profile||""})});
+ if(!kb.length)return 0;const byJ=new Map(kb.map(k=>[k.j,k])),used=new Set(out.values());
+ const band=new Map();payloads.forEach(pl=>{const d=pl.data;if(d.source_section!=="КМД"||!fromMsView(d))return;const g=seg(d);if(!g)return;const key=normMark(d.mark)+"|"+(d.source_file||"")+"|"+(d.source_sheet||"");const b=band.get(key)||[1e9,-1e9];band.set(key,[Math.min(b[0],g[2],g[5]),Math.max(b[1],g[2],g[5])])});
+ const near=(a,b)=>{const e=[[a[0],a[1],a[2]],[a[3],a[4],a[5]]],f=[[b[0],b[1],b[2]],[b[3],b[4],b[5]]];return e.some(p=>f.some(q=>Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])<=150))};
+ let added=0;const n0=payloads.length;
+ for(const [i,j] of [...out]){if(i>=n0)continue;const pl=payloads[i],d=pl.data,k0=byJ.get(j);if(!k0||!fromMsView(d)||d.geometry_type!=="brace")continue;
+  const b=band.get(normMark(d.mark)+"|"+(d.source_file||"")+"|"+(d.source_sheet||""));if(!b)continue;const lo=b[0]-300,hi=b[1]+300;
+  const pa=d.profile_name||pl.prof||"";const q=[k0],seen=new Set([j]);
+  while(q.length){const k=q.shift();for(const c of kb){if(seen.has(c.j)||c.m!==k0.m||(c.p&&k0.p&&!sameKindOfSection(c.p,k0.p))||(pa&&c.p&&!sameKindOfSection(pa,c.p)))continue;
+   if(Math.min(c.g[2],c.g[5])<lo||Math.max(c.g[2],c.g[5])>hi||!near(k.g,c.g))continue;seen.add(c.j);q.push(c);
+   if(used.has(c.j))continue;used.add(c.j);
+   const g=c.g;payloads.push({...pl,data:{...d,absolute_x_mm:g[0],absolute_y_mm:g[1],z0_mm:g[2],absolute_x2_mm:g[3],absolute_y2_mm:g[4],end_z_mm:g[5],z1_mm:g[5],ms_chain:true}});
+   out.set(payloads.length-1,c.j);added++}}}
+ return added
+}
+// A member of a view of the МС drawn as one line over several bays (the strut П54 of the 053 МС л.1.5 3-3 at +8,200…+24,850
+// one line from Д through the column at Е to Ж, one label per bay): every member of the КМ of its kind of section at its
+// levels lying on that line within it (over 0.8 of its length) — not only the one that matched best: the struts П54 of the
+// bay Е–Ж and those beside the crosses at Г–Д, Ж–И were missing, the engineer 08.12.2026 «между осями Е и Ж какая
+// распорка лежит? на чертеже 54».
+function kmdSpanFill(payloads,imported,out){
+ const seg=d=>{const v=[d.absolute_x_mm,d.absolute_y_mm,d.z0_mm,d.absolute_x2_mm,d.absolute_y2_mm,d.end_z_mm??d.z1_mm??d.z0_mm].map(Number);return v.every(Number.isFinite)?v:null};
+ const km=[];imported.forEach((r,j)=>{const d=r.data||{};if((d.source_section||"КМ")!=="КМ"||d.truss||d.geometry_type==="column"||d.entity_type==="grid")return;const g=seg(d);if(!g)return;const L=Math.hypot(g[3]-g[0],g[4]-g[1]);if(L>=300)km.push({j,g,L,p:d.profile_name||d.profile||"",m:normMark(d.mark)})});
+ const byJ=new Map(km.map(k=>[k.j,k])),used=new Set(out.values());let added=0;const n0=payloads.length;
+ for(const [i,j] of [...out]){if(i>=n0)continue;const pl=payloads[i],d=pl.data,k0=byJ.get(j);if(!k0||!fromMsView(d))continue;const a=seg(d);if(!a)continue;
+  const L=Math.hypot(a[3]-a[0],a[4]-a[1]);if(L<k0.L*1.5)continue;const u=[(a[3]-a[0])/L,(a[4]-a[1])/L],pa=d.profile_name||pl.prof||"";
+  const off=(x,y)=>Math.abs((x-a[0])*u[1]-(y-a[1])*u[0]),t=(x,y)=>(x-a[0])*u[0]+(y-a[1])*u[1],zAt=tt=>a[2]+(a[5]-a[2])*Math.max(0,Math.min(1,tt/L));
+  for(const c of km){if(used.has(c.j)||c.m!==k0.m||(pa&&c.p&&!sameKindOfSection(pa,c.p))||(c.p&&k0.p&&!sameKindOfSection(c.p,k0.p)))continue;const g=c.g;
+   if(Math.max(off(g[0],g[1]),off(g[3],g[4]))>150)continue;const t0=t(g[0],g[1]),t1=t(g[3],g[4]);
+   if(Math.abs(g[2]-zAt(t0))>300||Math.abs(g[5]-zAt(t1))>300)continue;
+   const lo=Math.max(0,Math.min(t0,t1)),hi=Math.min(L,Math.max(t0,t1));if(hi-lo<.8*c.L)continue;
+   used.add(c.j);payloads.push({...pl,data:{...d,absolute_x_mm:g[0],absolute_y_mm:g[1],z0_mm:g[2],absolute_x2_mm:g[3],absolute_y2_mm:g[4],end_z_mm:g[5],z1_mm:g[5],ms_span:true}});out.set(payloads.length-1,c.j);added++}}
+ return added
 }
 // A view of the КМД between two axes («Схема стеновых ригелей в рядах "К-В" по оси "02-03"» of the 055 М1.5 — the
 // gable framing У129…У137 on the truss У125 at 03 − 1 050, read on the axis 03): its members go to the line of the КМ

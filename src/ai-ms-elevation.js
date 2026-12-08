@@ -154,6 +154,13 @@ function marksIn(texts,segs,box,levelTexts){
   // right under a member line: a long line just above the text, past it on both sides
   const over=segs.filter(q=>len(q)>Math.max(3*w,40)&&Math.abs(q.b.y-q.a.y)<len(q)*0.3&&Math.min(q.a.x,q.b.x)<t.x-5&&Math.max(q.a.x,q.b.x)>t.x+w+5)
    .map(q=>({q,y:q.a.y+(q.b.y-q.a.y)*((cx(t)-q.a.x)/((q.b.x-q.a.x)||1))})).filter(o=>o.y<t.y-h*0.6&&o.y>t.y-h-12).sort((a,b)=>b.y-a.y)[0];
+  // (a label standing on its own line — the line just under the text past it both ways — is on it, not under the line
+  // above: 54 of М1.5 3-3 at И–К +22,310 under the thin extension line of the level +23,580 drawn from И to the chain of
+  // levels went to +23,580, 08.12.2026)
+  const thick=Math.max(0,...segs.filter(q=>len(q)>=40).map(q=>Number(q.w)||0));
+  const onLine=segs.filter(q=>len(q)>Math.max(3*w,40)&&horiz(q)&&(Number(q.w)||0)>=thick*0.7&&q.a.y>=t.y-1&&q.a.y<=t.y+h&&Math.min(q.a.x,q.b.x)<t.x-w&&Math.max(q.a.x,q.b.x)>t.x+2*w).sort((a,b)=>a.a.y-b.a.y)[0];
+  if(over&&onLine&&/^\d{1,3}(?:-\d)?$/u.test(s)&&over.y<onLine.a.y-h){const p={x:cx(t),y:onLine.a.y};const line=memberAt(segs,p);
+   out.push({mark:s,again,how:"on",tx:+cx(t).toFixed(1),ty:+t.y.toFixed(1),at:{x:+p.x.toFixed(1),y:+p.y.toFixed(1)},...(line?{line}:{})});continue}
   if(over&&/^\d{1,3}(?:-\d)?$/u.test(s)){const p={x:cx(t),y:over.y};const line=memberAt(segs,p);
    out.push({mark:s,again,how:"under",tx:+cx(t).toFixed(1),ty:+t.y.toFixed(1),at:{x:+p.x.toFixed(1),y:+p.y.toFixed(1)},...(line?{line}:{})});continue}
   // on the member: the number stands on a long line (48 on the struts of 4-4) or the line runs through it (45, 46 in
@@ -243,7 +250,10 @@ function msViews(geometry){
    if(m.how==="ring"){members.push({...base,geometry:"node",through:(m.through||[]).map(l=>({...asMember(l),d:+segDist(m.ring,{a:{x:l.x1,y:l.y1},b:{x:l.x2,y:l.y2}}).toFixed(1)}))});continue}
    if(!m.line){members.push({...base,geometry:null});continue}
    const e={...base,...asMember(m.line)};
-   if(members.some(o=>o.mark===e.mark&&o.geometry===e.geometry&&Math.abs(o.u0-e.u0)<60&&Math.abs(o.u1-e.u1)<60&&Math.abs(o.z0-e.z0)<60&&Math.abs(o.z1-e.z1)<60))continue;
+   // (one line, one mark, two labels in two bays — 54 of М1.5 3-3 at Д–Е and Е–Ж on the girt line through the column at Е —
+   // are two members: the line is split into the bays of its labels below; only a label read twice is one, the engineer
+   // 08.12.2026 «между осями Е и Ж какая распорка лежит? на чертеже 54»)
+   if(members.some(o=>o.mark===e.mark&&o.geometry===e.geometry&&Math.abs(o.u0-e.u0)<60&&Math.abs(o.u1-e.u1)<60&&Math.abs(o.z0-e.z0)<60&&Math.abs(o.z1-e.z1)<60&&(e.geometry!=="beam"||Math.abs(o.at_u-e.at_u)<1500)))continue;
    members.push(e)}
   // A column drawn by its two outlines, its tiers «40-1», «40-2» on one each (053 МС л.1.5 3-3, axis 08): one line runs on
   // past the top into the girt over it (П40-1 to +23,363, П30 to +22,093) — the column's top is the lower of its lines,
@@ -263,7 +273,8 @@ function msViews(geometry){
   // there (136, 49 at Б of 4-4 — the members along the row seen end-on), not columns.
   const tiered=members.filter(e=>e.geometry==="column"&&/-\d/u.test(e.mark));
   const kept=members.filter(e=>!(e.geometry==="column"&&!/-\d/u.test(e.mark)&&tiered.some(o=>Math.abs(o.u0-e.u0)<400)));
-  for(const e of kept)if(e.geometry==="beam"&&e.clipped&&kept.some(o=>o!==e&&o.mark===e.mark&&o.geometry==="beam"&&o.u0===e.u0&&o.u1===e.u1&&Math.abs(o.z0-e.z0)<60))e.dup=true;
+  // (the same bay twice — two labels of one member, 124 of М1.2 1-1 on its 11 m beam — once: the first)
+  kept.forEach((e,i)=>{if(e.geometry==="beam"&&kept.slice(0,i).some(o=>!o.dup&&o.mark===e.mark&&o.geometry==="beam"&&Math.abs(o.u0-e.u0)<60&&Math.abs(o.u1-e.u1)<60&&Math.abs(o.z0-e.z0)<60))e.dup=true});
   out.push({title,cut,fixed,axes:axes.map(a=>({name:a.name,mm:a.mm})),levels:v.levels.map(l=>l.z),members:kept.filter(e=>!e.dup).map(({clipped,dup,...e})=>e),cut_off:members.length-kept.length})});
  return out}
 
