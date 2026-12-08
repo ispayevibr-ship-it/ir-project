@@ -263,3 +263,4 @@ html[data-theme="dark"] .ir-rc-big,body.dark .ir-rc-big{background:#2a1d1c;borde
 html[data-theme="dark"] .ir-rc-big.warn,body.dark .ir-rc-big.warn{background:#2d2717;border-color:#6b5628}
 html[data-theme="dark"] .ir-rc-big p,body.dark .ir-rc-big p{color:#c9ced6}
 html[data-theme="dark"] .ir-rc-chip,body.dark .ir-rc-chip{background:#2a2e33}
+.ir-ms-pend{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px}.ir-ms-pchip{padding:5px 10px;border-radius:7px;font-size:12px;font-weight:700}.ir-ms-pchip.ok{background:#dff5e8;color:#187a4b}.ir-ms-pchip.new{background:#dceeff;color:#176ba3}.ir-ms-pfiles{margin:0 0 10px;padding:0;list-style:none;font-size:13px;color:#3d5566}.ir-ms-pfiles li{padding:4px 0;border-top:1px solid #edf1f4}.ir-ms-pfiles b{color:#176ba3}

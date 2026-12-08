@@ -242,6 +242,7 @@ handle("ai-settings:clipboard-write",(_e,p)=>{try{const t=String(p&&p.text||""),
  handle("ai-montage:analyze",(_e,{objectId,documentIds,resume})=>montage.analyze(objectId,documentIds,{resume:resume===true}));
  // The engineer's «Стоп» of a running analysis or Claude run: pause, resume, stop, status.
  handle("ai-montage:control",(_e,{objectId,action}={})=>montage.control(objectId,String(action||"status")));
+ handle("ai-montage:pending",(_e,{objectId,draftId})=>montage.pending(objectId,draftId));
  handle("ai-montage:process",async(_e,{objectId,draftId,restart,comment,redo,finish})=>{const r=await montage.process(objectId,draftId,{restart:restart===true,finish:finish===true,comment:typeof comment==="string"?comment:undefined,redo:Array.isArray(redo)?redo.slice(0,2000).map(Number).filter(Number.isFinite):undefined});github.schedule("ответ Claude");return r});
  handle("ai-montage:skip-ai",(_e,{objectId,draftId})=>montage.skipAI(objectId,draftId));
  handle("ai-montage:preview",(_e,{objectId,draftId,heights})=>montage.preview(objectId,draftId,heights));

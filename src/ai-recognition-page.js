@@ -34,7 +34,19 @@ window.irAiRecognitionPage=async function(objectId){
    window.irStructureTypes?.extend?.(knowledge.types)}catch{}
  }
  let tab=(()=>{try{const t=localStorage.getItem(tabKey);return TABS.some(x=>x[0]===t)?t:"drawings"}catch{return"drawings"}})();
- let selected=null,sheetFilter="",setsOpenedFor=null;const sheetCache=new Map(),openJournal=new Set();
+ let selected=null,sheetFilter="",setsOpenedFor=null;
+ // что уйдёт Claude: прочитано / новые листы по файлам (инженер 08.12.2026 «Обработать новые файлы», «2 вариант»)
+ let pend=null,pendFor="";
+ function loadPending(){const k=String(view?.draftId||"")+"|"+(view?.ai?.status||"")+"|"+(view?.ai?.partial||0);if(!view?.draftId||pendFor===k)return;pendFor=k;pend=null;
+  invoke("ai-montage:pending",{objectId:id,draftId:view.draftId}).then(r=>{if(pendFor===k){pend=r;if(alive())render()}}).catch(()=>{})}
+ function pendingBox(){
+  if(!pend)return'<p class="ir-ms-note">Считаю, какие листы уже прочитаны…</p>';
+  const files=new Map();for(const f of pend.fresh){const k=String(f.documentId??"");if(!files.has(k))files.set(k,0);files.set(k,files.get(k)+1)}
+  const nm=k=>{const d=pdfs.find(x=>String(x.id)===k);return d?(d.name||d.fileName||d.title||"файл"):"файл"};
+  const lw=n=>n%10===1&&n%100!==11?"лист":n%10>=2&&n%10<=4&&(n%100<12||n%100>14)?"листа":"листов";
+  return'<div class="ir-ms-pend"><span class="ir-ms-pchip ok">Уже прочитано: '+pend.answered+' '+lw(pend.answered)+'</span><span class="ir-ms-pchip new">Новые или изменённые: '+pend.fresh.length+' '+lw(pend.fresh.length)+'</span></div>'+
+   (files.size?'<ul class="ir-ms-pfiles">'+[...files].map(([k,n])=>'<li><b>'+(pend.answered?'новый':'')+'</b> '+esc(nm(k))+' — '+n+' '+lw(n)+'</li>').join("")+'</ul>':'<p class="ir-ms-note">Новых листов нет — всё уже прочитано Claude.</p>')
+ }const sheetCache=new Map(),openJournal=new Set();
  try{object=await irProject.data.objects.get(id)}catch(e){app.textContent="Не удалось прочитать объект: "+(typeof irErrText==="function"?irErrText(e):String(e.message||e));return}
  if(!object){location.hash="/objects";return}
  if(!montage||!bridge){
@@ -415,11 +427,12 @@ window.irAiRecognitionPage=async function(objectId){
    body=(ai?.status==="stopped"?'<div class="ir-ms-card warn"><b>Обработка остановлена</b><p>Готовые ответы Claude сохранены (запросов: '+(ai.partial||0)+'). «Продолжить» отправит только остальные листы, кроме не изменившихся с прошлого анализа — их ответы берутся оттуда. «Расставить по готовым ответам» — без запросов к Claude.</p></div>':
     ai?.status==="failed"?'<p class="ir-ms-error">'+esc(ai.error)+'</p>':
     noKey?'<p>Claude не подключён. Укажите API-ключ в настройках или войдите в программу (профиль → «Войти») — тогда листы обработает Claude администратора. Можно продолжить без ИИ.</p>':(engine?.provider==="admin"?'<p class="ir-ms-note">На этом компьютере Claude не подключён: листы уйдут администратору, его программа обработает их своим Claude и вернёт ответ. Если программа администратора закрыта, обработка подождёт.</p>':'')+'<p>Claude посмотрит монтажные схемы, сборочные чертежи и таблицы: решит, какие схемы ставить, уточнит типы элементов и отметки, прочитает профили, длины и количество марок. Запускается только по кнопке.</p>')+
-    (noKey?'':noteBox())+'<div class="ir-ms-row">'+(noKey?'<button data-ms-settings>Настроить Claude</button>':'<button class="primary" data-ms-ai '+(busy||!canEdit?'disabled':'')+'>'+((ai?.status==="failed"||ai?.status==="stopped")&&ai.partial?'Продолжить (готово запросов: '+ai.partial+')':ai?.status==="stopped"?'Продолжить':ai?.status==="failed"?'Повторить':engine?.provider==="claude-code"?'Обработать через Claude Code (подписка)':'Обработать через Claude')+'</button>')+
+    (noKey?'':(loadPending(),pendingBox())+noteBox())+'<div class="ir-ms-row">'+(noKey?'<button data-ms-settings>Настроить Claude</button>':pend&&pend.answered?(pend.fresh.length?'<button class="primary" data-ms-ai '+(busy||!canEdit?'disabled':'')+'>Обработать новые листы ('+pend.fresh.length+')</button>':'')+
+     '<button '+(pend.fresh.length?'':'class="primary" ')+'data-ms-ai-finish '+(busy||!canEdit?'disabled':'')+'>Расставить по готовым ответам</button>':'<button class="primary" data-ms-ai '+(busy||!canEdit?'disabled':'')+'>'+((ai?.status==="failed"||ai?.status==="stopped")&&ai.partial?'Продолжить (готово запросов: '+ai.partial+')':ai?.status==="stopped"?'Продолжить':ai?.status==="failed"?'Повторить':engine?.provider==="claude-code"?'Обработать через Claude Code (подписка)':'Обработать через Claude')+'</button>')+
     // (готовые ответы — сразу в расстановку, без запросов: инженер 08.12.2026 «не дает к расстановке пройти?», «все токены сожрет»)
-    ((ai?.status==="failed"||ai?.status==="stopped")&&ai.partial?'<button data-ms-ai-finish '+(busy||!canEdit?'disabled':'')+'>Расставить по готовым ответам</button>':'')+
+    (!(pend&&pend.answered)&&(ai?.status==="failed"||ai?.status==="stopped")&&ai.partial?'<button data-ms-ai-finish '+(busy||!canEdit?'disabled':'')+'>Расставить по готовым ответам</button>':'')+
     '<button data-ms-skip '+(busy||!canEdit?'disabled':'')+'>Продолжить без ИИ</button>'+
-    ((ai?.status==="failed"||ai?.status==="stopped")&&ai.partial&&!noKey?'<button class="link" data-ms-ai-restart '+(busy||!canEdit?'disabled':'')+'>Начать заново</button>':'')+'</div>'
+    (!noKey&&pend&&pend.answered?'<button class="link" data-ms-ai-restart '+(busy||!canEdit?'disabled':'')+'>Обработать все заново ('+pend.total+')</button>':(ai?.status==="failed"||ai?.status==="stopped")&&ai.partial&&!noKey?'<button class="link" data-ms-ai-restart '+(busy||!canEdit?'disabled':'')+'>Начать заново</button>':'')+'</div>'
   }
   return'<div class="ir-ms-page">'+body+'</div>'
  }

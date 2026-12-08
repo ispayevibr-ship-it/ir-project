@@ -1135,6 +1135,25 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
  // the rest as it was; lessons and new types are not taught a second time.
  const prevPart=(r,want)=>({key:"prev",schemes:(r.schemes||[]).filter(x=>!want.has(Number(x.page))),marks:r.marks||[],elements:r.elements||[],nodes:r.nodes||[],
   grid:r.grid||null,tank:r.tank||null,vessel:r.vessel||null,new_types:[],lessons:[],summary:r.summary||"",model:"",usage:null});
+ // Every sheet that can show something to place goes to Claude: schemes, sections, elevations, tank plans and
+ // facades, tables — not the general data and not an assembly sheet whose every mark has its profile and quantity.
+ function claudePages(data){
+  const readLocally=p=>{
+   const marks=[...new Set((p.sheet?.views||[]).flatMap(v=>v.marks))];
+   const spec=new Map((p.sheet?.spec||[]).map(e=>[e.mark,e])),req=new Map((p.sheet?.required||[]).map(e=>[e.mark,e]));
+   return pageKind(p)==="assembly"&&marks.length>0&&marks.every(m=>spec.get(m)?.profile&&req.get(m)?.count)
+  };
+  return(data.pages||[]).filter(p=>sheetTitleKind(p.sheet?.stamp?.name)!=="general"&&!readLocally(p))
+ }
+ // What a run would send (the engineer 08.12.2026 «кнопки сделать отдельной — Обработать новые файлы», «2 вариант»):
+ // sheets for Claude, those with an answer here or in an earlier analysis, and the new or changed ones by file.
+ function pending(id,draftId){
+  const oid=object(id),row=draftRow(oid,draftId),data=row.data||{},pages=claudePages(data);
+  const done={...(data.ai?.partial||{})};earlierAnswers(oid,draftId,pages,done);
+  const got=new Set(Object.keys(done).flatMap(k=>k.split(",").map(Number)));
+  const fresh=pages.filter(p=>!got.has(Number(p.page)));
+  return{total:pages.length,answered:pages.length-fresh.length,fresh:fresh.map(p=>({page:Number(p.page),documentId:p.documentId??null,pdfPage:p.pdfPage||p.page,name:String(p.sheet?.stamp?.name||"")}))}
+ }
  async function process(id,draftId,options={}){
   const oid=object(id);draftRow(oid,draftId);
   const g=openGate(oid,"ai");
@@ -1147,14 +1166,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   if(note!==String(data.comment||"")){saveDraft(oid,row,{comment:note});data.comment=note}
   // Mounting schemes for placement, assembly sheets and lists for marks Claude has to read from the image.
   // An assembly sheet whose every mark already has its profile and quantity from the text is not sent.
-  const readLocally=p=>{
-   const marks=[...new Set((p.sheet?.views||[]).flatMap(v=>v.marks))];
-   const spec=new Map((p.sheet?.spec||[]).map(e=>[e.mark,e])),req=new Map((p.sheet?.required||[]).map(e=>[e.mark,e]));
-   return pageKind(p)==="assembly"&&marks.length>0&&marks.every(m=>spec.get(m)?.profile&&req.get(m)?.count)
-  };
-  // Every sheet that can show something to place goes to Claude: schemes, sections, elevations, tank plans and
-  // facades, tables — not the general data and not an assembly sheet already read in full.
-  const pages=(data.pages||[]).filter(p=>sheetTitleKind(p.sheet?.stamp?.name)!=="general"&&!readLocally(p));
+  const pages=claudePages(data);
   if(!pages.length)throw Error("В PDF не найдено схем и сборочных чертежей — обрабатывать нечего");
   const order=p=>pageKind(p)==="montage"?0:1;
   const sorted=[...pages].sort((a,b)=>order(a)-order(b)||a.page-b.page);
@@ -2407,7 +2419,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   }
   return null
  }
- return{latest,documentSheets,analyze,control,process,sheetComments,sheetCommentSave,skipAI,preview,place,undo,clearScheme,restoreScheme,schemeSnapshot,elementCard,placedInfo,placedDrafts:id=>placedDrafts(object(id)).map(d=>d.row.id),replaceAll,busy:()=>gates.size>0,nodeView,assertUnlocked,schemeLocked:id=>Boolean(schemeLock(object(id)))};
+ return{latest,documentSheets,analyze,control,process,pending,sheetComments,sheetCommentSave,skipAI,preview,place,undo,clearScheme,restoreScheme,schemeSnapshot,elementCard,placedInfo,placedDrafts:id=>placedDrafts(object(id)).map(d=>d.row.id),replaceAll,busy:()=>gates.size>0,nodeView,assertUnlocked,schemeLocked:id=>Boolean(schemeLock(object(id)))};
 }
 // The tiers of a column family on its assembly sheets (catalog by mark: plates.length_mm, plates.top_mm) — two or more
 // in a row from -1 — and the levels of their joints on a column of the КМ lo…hi (see place: tiers by the sheet).
