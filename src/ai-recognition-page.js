@@ -393,9 +393,9 @@ window.irAiRecognitionPage=async function(objectId){
  }
 
  // ---- Claude. After an error the finished batches are kept: a new run continues unless a restart is asked for.
- async function processAI(restart=false){
+ async function processAI(restart=false,finish=false){
   const comment=aiNote===null?(view?.comment||""):aiNote;
-  await run("ai",async()=>{try{view=await (irProject.ai?.invoke?invoke("ai-montage:process",{objectId:id,draftId:view.draftId,restart:restart===true,comment}):montage.process(id,view.draftId,restart===true));aiNote=null}finally{if(!view?.ai||view.ai.status!=="done")view=await montage.latest(id)}syncHeights()})
+  await run("ai",async()=>{try{view=await (irProject.ai?.invoke?invoke("ai-montage:process",{objectId:id,draftId:view.draftId,restart:restart===true,finish:finish===true,comment}):montage.process(id,view.draftId,restart===true));aiNote=null}finally{if(!view?.ai||view.ai.status!=="done")view=await montage.latest(id)}syncHeights()})
  }
  // What Claude should pay attention to — sent with every request of the run and kept with the analysis.
  const noteBox=()=>'<label class="ir-ms-note"><b>Комментарий для Claude</b> — на что обратить внимание при обработке'+
@@ -412,10 +412,12 @@ window.irAiRecognitionPage=async function(objectId){
   }else if(ai?.status==="skipped")body='<p>Продолжено без ИИ: отметки укажите на странице «Монтажная схема».</p><div class="ir-ms-row">'+(engine?.installed?'<button data-ms-ai '+(busy?'disabled':'')+'>Обработать через Claude</button>':'')+'<button class="primary" data-ms-go="place">Далее: монтажная схема →</button></div>';
   else{
    const noKey=!engine?.installed;
-   body=(ai?.status==="stopped"?'<div class="ir-ms-card warn"><b>Обработка остановлена</b><p>Готовые ответы Claude сохранены (запросов: '+(ai.partial||0)+'). «Продолжить» отправит только остальные листы.</p></div>':
+   body=(ai?.status==="stopped"?'<div class="ir-ms-card warn"><b>Обработка остановлена</b><p>Готовые ответы Claude сохранены (запросов: '+(ai.partial||0)+'). «Продолжить» отправит только остальные листы, кроме не изменившихся с прошлого анализа — их ответы берутся оттуда. «Расставить по готовым ответам» — без запросов к Claude.</p></div>':
     ai?.status==="failed"?'<p class="ir-ms-error">'+esc(ai.error)+'</p>':
     noKey?'<p>Claude не подключён. Укажите API-ключ в настройках или войдите в программу (профиль → «Войти») — тогда листы обработает Claude администратора. Можно продолжить без ИИ.</p>':(engine?.provider==="admin"?'<p class="ir-ms-note">На этом компьютере Claude не подключён: листы уйдут администратору, его программа обработает их своим Claude и вернёт ответ. Если программа администратора закрыта, обработка подождёт.</p>':'')+'<p>Claude посмотрит монтажные схемы, сборочные чертежи и таблицы: решит, какие схемы ставить, уточнит типы элементов и отметки, прочитает профили, длины и количество марок. Запускается только по кнопке.</p>')+
     (noKey?'':noteBox())+'<div class="ir-ms-row">'+(noKey?'<button data-ms-settings>Настроить Claude</button>':'<button class="primary" data-ms-ai '+(busy||!canEdit?'disabled':'')+'>'+((ai?.status==="failed"||ai?.status==="stopped")&&ai.partial?'Продолжить (готово запросов: '+ai.partial+')':ai?.status==="stopped"?'Продолжить':ai?.status==="failed"?'Повторить':engine?.provider==="claude-code"?'Обработать через Claude Code (подписка)':'Обработать через Claude')+'</button>')+
+    // (готовые ответы — сразу в расстановку, без запросов: инженер 08.12.2026 «не дает к расстановке пройти?», «все токены сожрет»)
+    ((ai?.status==="failed"||ai?.status==="stopped")&&ai.partial?'<button data-ms-ai-finish '+(busy||!canEdit?'disabled':'')+'>Расставить по готовым ответам</button>':'')+
     '<button data-ms-skip '+(busy||!canEdit?'disabled':'')+'>Продолжить без ИИ</button>'+
     ((ai?.status==="failed"||ai?.status==="stopped")&&ai.partial&&!noKey?'<button class="link" data-ms-ai-restart '+(busy||!canEdit?'disabled':'')+'>Начать заново</button>':'')+'</div>'
   }
@@ -798,6 +800,7 @@ window.irAiRecognitionPage=async function(objectId){
   on("[data-teach-del]",e=>run("teach",async()=>{await invoke("ai-knowledge:remove",{id:e.currentTarget.dataset.teachDel});await relearn()}));
   app.querySelectorAll("[data-ms-journal]").forEach(d=>d.addEventListener("toggle",()=>{if(d.open)openJournal.add(d.dataset.msJournal);else openJournal.delete(d.dataset.msJournal)}));
   on("[data-ms-ai]",async()=>{await processAI(false);if(aiDone())await autoPlace()});
+  on("[data-ms-ai-finish]",async()=>{await processAI(false,true);if(aiDone())await autoPlace()});
   on("[data-ms-ai-note]",e=>{aiNote=e.target.value},"input");
   on("[data-ms-ai-restart]",async()=>{if(await irConfirm("Обработать все листы заново? Уже полученные ответы Claude будут отброшены."))processAI(true)});
   on("[data-ms-skip]",async()=>{await run("skip",async()=>{view=await montage.skipAI(id,view.draftId);syncHeights()});await autoPlace()});

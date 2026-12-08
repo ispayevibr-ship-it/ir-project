@@ -1099,6 +1099,28 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    await askBatch(oid,data,batch.slice(half),shared,kmReference,done,finish)
   }
  }
+ // Answers of an earlier analysis for the sheets that did not change (the engineer 08.12.2026 «так у меня все токены
+ // сожрет»: a new «Анализ» made a new analysis, and Claude was asked all 28 batches again for the sheets it had read).
+ // A sheet is the same when its file, page in the PDF, size and whole text are the same; a finished batch of an earlier
+ // analysis whose every sheet is the same here is taken as it is, its schemes renumbered to this analysis' sheets.
+ const sheetSig=p=>p?String(p.documentId??"")+"|"+(p.pdfPage||p.page)+"|"+Math.round(p.widthPt||0)+"x"+Math.round(p.heightPt||0)+"|"+
+  require("crypto").createHash("sha1").update((p.context?.blocks||[]).map(b=>String(b.text||"")).join("\n")).digest("hex"):"";
+ function earlierAnswers(oid,draftId,pages,done){
+  const answered=new Set(Object.keys(done).flatMap(k=>k.split(",").map(Number))),bySig=new Map();
+  for(const p of pages)if(!answered.has(Number(p.page))&&(p.context?.blocks||[]).length)bySig.set(sheetSig(p),Number(p.page));
+  if(!bySig.size)return 0;
+  const rows=database.listEntity(oid,"ai-scheme-draft").filter(r=>r.record_type==="pdf_scheme_draft"&&String(r.id)!==String(draftId)&&r.data?.ai?.partial).sort((a,b)=>Number(b.id)-Number(a.id));
+  let n=0;
+  for(const r of rows){const old=new Map((r.data.pages||[]).map(p=>[Number(p.page),p]));
+   for(const part of Object.values(r.data.ai.partial||{})){
+    if(!part||part.key==="prev")continue;
+    const nums=String(part.key).split(",").map(Number).filter(Number.isFinite),sigs=nums.map(k=>sheetSig(old.get(k))),to=sigs.map(x=>bySig.get(x));
+    if(!nums.length||to.some(x=>x==null))continue;
+    const map=new Map(nums.map((k,i)=>[k,to[i]])),key=to.join(",");
+    done[key]={...part,key,schemes:(part.schemes||[]).filter(x=>map.has(Number(x.page))).map(x=>({...x,page:map.get(Number(x.page))})),new_types:[],lessons:[],usage:null,reused:true};
+    for(const x of sigs)bySig.delete(x);n+=to.length}}
+  return n
+ }
  // The earlier merged answer as one finished batch: schemes of the commented sheets left out (they are asked again),
  // the rest as it was; lessons and new types are not taught a second time.
  const prevPart=(r,want)=>({key:"prev",schemes:(r.schemes||[]).filter(x=>!want.has(Number(x.page))),marks:r.marks||[],elements:r.elements||[],nodes:r.nodes||[],
@@ -1108,7 +1130,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   const g=openGate(oid,"ai");
   try{return await processRun(oid,draftId,options,g)}finally{closeGate(oid,g)}
  }
- async function processRun(oid,draftId,{restart=false,comment,redo}={},gate){
+ async function processRun(oid,draftId,{restart=false,comment,redo,finish=false}={},gate){
   const row=draftRow(oid,draftId),data=row.data||{};
   // The engineer's comment is kept with the analysis: a repeated run uses it unless a new one is given.
   const note=typeof comment==="string"?comment.trim().slice(0,4000):String(data.comment||"");
@@ -1145,6 +1167,11 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    const prev=data.ai?.result||data.ai?.prev,answered=new Set(Object.keys(done).flatMap(k=>k.split(",").map(Number)));
    const keep=pages.map(p=>p.page).filter(n=>!want.has(n)&&!answered.has(n));
    if(prev&&keep.length)done[keep.join(",")]=prevPart(prev,want)}
+  // (sheets unchanged since an earlier analysis — its answers; only new and changed sheets go to Claude)
+  const reused=restart?0:earlierAnswers(oid,draftId,pages,done);
+  // «Расставить по готовым ответам»: no request at all — what Claude has answered is merged and placed (the engineer
+  // 08.12.2026 «не дает к расстановке пройти?»)
+  if(finish){if(!Object.keys(done).length)throw Error("Готовых ответов Claude нет — обработайте листы или продолжите без ИИ");batches.length=0}
   const resumed=Object.keys(done).length;
   const save=patch=>{const fresh=draftRow(oid,draftId);saveDraft(oid,fresh,typeof patch==="function"?patch(fresh.data||{}):patch)};
   try{
@@ -1175,11 +1202,13 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    // One summary, not the batches' answers one after another: the fullest one, and what the batches disagree on.
    const summaries=parts.map(p=>p.summary).filter(Boolean).sort((a,b)=>b.length-a.length);
    const summary=(summaries[0]||"")+(extra.conflicts.length?" Расхождения между листами: "+extra.conflicts.join("; ")+" — проверьте.":"");
+   const gotSheets=new Set(Object.keys(done).flatMap(k=>k.split(",").map(Number))),short=pages.filter(p=>!gotSheets.has(Number(p.page))).length;
+   const tail=(reused?" Из прошлого анализа взято ответов по листам: "+reused+".":"")+(short?" Claude не прочитал листов: "+short+" из "+pages.length+" — расставлено по готовым ответам.":"");
    // What this run taught the program: kept on this computer at once (applied to every later set) and sent to GitHub.
    let taught=null;try{taught=knowledge?.addLessons?.(extra.lessons,{set:data.source?.name||"",model})||null}catch(error){console.error("IR Project: lessons",error)}
    // Kept for the next analysis of these files and for the repository's knowledge/ (moved there after review).
    try{base?.saveLearned({files:data.source?.documents||[],title:data.source?.name||"",project:"",result:{summary,marks,...extra},model,note})}catch{}
-   save(d=>({ai:{status:"done",result:{summary,schemes,marks,...extra},partial:done,model,usage,batches:parts.length,at:new Date().toISOString()},
+   save(d=>({ai:{status:"done",result:{summary:summary+tail,schemes,marks,...extra},partial:done,model,usage,batches:parts.length,at:new Date().toISOString()},
     log:logged(d,{step:"ai",text:"Claude ("+model+"): листов "+pages.length+", запросов "+parts.length+(resumed?" (продолжено, ранее готово "+resumed+")":"")+(note?" · с указаниями инженера: «"+note.slice(0,200)+(note.length>200?"…":"")+"»":"")+", решений по схемам "+schemes.length+", марок "+marks.length+(extra.elements.length?", элементов от Claude "+extra.elements.length:"")+(extra.tank?", резервуар Ø"+extra.tank.diameter_mm+" с "+extra.tank.items.length+" патрубками/люками":"")+
      (tokens?", токенов "+tokens+(sum.cacheRead?" (из кэша "+sum.cacheRead+")":""):"")+" · "+Math.round((Date.now()-started)/1000)+" с"+
      (extra.lessons.length?" · уроков для программы "+extra.lessons.length+(taught?", новых "+taught.added+" (всего выучено "+taught.total+")":""):"")})}))
