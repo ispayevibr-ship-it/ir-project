@@ -116,7 +116,10 @@ function marksIn(texts,segs,box,levelTexts){
  const out=[];
  const fam=new Map();for(const t of texts){if(t.y<box.y0||t.y>box.y1||cx(t)<box.x0||cx(t)>box.x1)continue;for(const x of String(t.str||"").split(/,\s*/u)){const m=/^([А-ЯЁ]{1,2}\d{2,3})-(\d{1,2})$/u.exec(x.trim());if(m){if(!fam.has(m[1]))fam.set(m[1],new Set());fam.get(m[1]).add(m[2])}}}
  const family=s=>{const m=/^([А-ЯЁ]{1,2}\d{2,3})-\d/u.exec(s);return m&&fam.has(m[1])?fam.get(m[1]).size:0};
- const isRef=t=>texts.some(u=>u!==t&&KM_REF.test(String(u.str||"").trim())&&u.y>t.y&&u.y-t.y<26&&Math.abs(cx(u)-cx(t))<40);
+ // (a «КМ1-xx» reference belongs to the number right over it: «16» of 053 МС л.1.2 1-1, a mark on its shelf beside the
+ // node «10» with «КМ1-18» under it, was taken for a node and not read, the engineer 08.12.2026 «П47 проходит сквозь П13?»)
+ const isRef=t=>texts.some(u=>{if(u===t||!KM_REF.test(String(u.str||"").trim())||!(u.y>t.y&&u.y-t.y<26&&Math.abs(cx(u)-cx(t))<40))return false;
+  const d=o=>Math.hypot(cx(o)-cx(u),o.y-u.y);return !texts.some(o=>o!==t&&o!==u&&/^\d{1,3}$/u.test(String(o.str||"").trim())&&o.y<u.y&&u.y-o.y<26&&Math.abs(cx(o)-cx(u))<40&&d(o)<d(t))});
  for(const t of texts){
   let s=String(t.str||"").trim(),again=false;
   if(t.y<box.y0||t.y>box.y1||cx(t)<box.x0||cx(t)>box.x1||levelTexts.has(t))continue;
@@ -150,6 +153,8 @@ function marksIn(texts,segs,box,levelTexts){
     // the shelf drawn in pieces: one run of horizontal pieces on that height, end to end
     const same=segs.filter(q=>horiz(q)&&Math.abs(q.a.y-y)<0.6).map(q=>[Math.min(q.a.x,q.b.x),Math.max(q.a.x,q.b.x)]).sort((a,b)=>a[0]-b[0]);
     let lo=null,hi=null;for(const [x0,x1] of same){if(x1<t.x-4&&hi===null)continue;if(lo===null){if(x0>t.x+w+4)break;lo=x0;hi=x1;continue}if(x0<=hi+1.5)hi=Math.max(hi,x1);else break}
+    // (the run grown back over pieces before the text — the left end of «13» of 053 МС л.1.2 1-1 a short piece of its own)
+    if(lo!==null)for(let k=same.length-1;k>=0;k--){const [x0,x1]=same[k];if(x0<lo&&x1>=lo-1.5)lo=x0}
     if(lo!==null&&lo<=t.x+w*0.3&&hi>=t.x+w*0.7&&hi-lo<w*4+40){shelf={a:{x:lo,y},b:{x:hi,y}};break}}}
   if(shelf){
    // (one shelf with two leaders — «141» of М1.2 to both diagonals of its cross: each leader names a member)
@@ -163,11 +168,14 @@ function marksIn(texts,segs,box,levelTexts){
     for(let k=0;k<20;k++){const ux=(near.x-from.x)/(dist(near,from)||1),uy=(near.y-from.y)/(dist(near,from)||1);
      const n=segs.find(o=>o!==last&&(Number(o.w)||0)<=shelfW+0.15&&len(o)>=1&&(dist(o.a,near)<0.8||dist(o.b,near)<0.8)&&(()=>{const f=dist(o.a,near)<0.8?o.b:o.a,l=dist(f,near);return l>0.5&&Math.abs((f.x-near.x)/l*ux+(f.y-near.y)/l*uy)>0.985&&(f.x-near.x)*ux+(f.y-near.y)*uy>0})());
      if(!n)break;const f=dist(n.a,near)<0.8?n.b:n.a;last=n;near=f}
-    leads.push({q,end:near})}
+    leads.push({q,end:near,dir:{x:(near.x-from.x)/(dist(near,from)||1),y:(near.y-from.y)/(dist(near,from)||1)}})}
    if(leads.length){const seen=[];
-    for(const {q,end} of leads.sort((a,b)=>len(b.q)-len(a.q))){const ring=!/-\d/u.test(s)&&onCircle(segs,end);
+    for(const {q,end,dir} of leads.sort((a,b)=>len(b.q)-len(a.q))){const ring=!/-\d/u.test(s)&&onCircle(segs,end);
      if(ring){out.push({mark:s,again,how:"ring",tx:+cx(t).toFixed(1),ty:+t.y.toFixed(1),at:{x:ring.x,y:ring.y},ring,through:ringMembers(segs,ring)});continue}
-     const line=memberAt(segs,end,q);
+     // (a leader stopping short of a thick member line — «13» of 053 МС л.1.2 1-1, both its leaders 6,3 pt from the
+     // diagonals of the cross 05–06: the line a few points further along the leader)
+     let line=memberAt(segs,end,q);
+     for(const k of [4,8])if(!line&&dir){const f={x:end.x+dir.x*k,y:end.y+dir.y*k},l=memberAt(segs,f,q);if(l&&segDist(f,{a:{x:l.x1,y:l.y1},b:{x:l.x2,y:l.y2}})<=3)line=l}
      if(line&&seen.some(l=>Math.abs(l.x1-line.x1)<2&&Math.abs(l.y1-line.y1)<2&&Math.abs(l.x2-line.x2)<2&&Math.abs(l.y2-line.y2)<2))continue;
      if(!line&&seen.length)continue;if(line)seen.push(line);
      out.push({mark:s,again,how:"shelf",tx:+cx(t).toFixed(1),ty:+t.y.toFixed(1),at:{x:+end.x.toFixed(1),y:+end.y.toFixed(1)},...(line?{line}:{})})}

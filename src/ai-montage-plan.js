@@ -2148,10 +2148,18 @@ function msSchemes(pages,catalog,skipped){
    if(e.geometry==="node"){const cat=catOf(w.p,e.mark),n=String(cat?.name||""),want=/связ/iu.test(n)?"brace":/распор|балк|прогон|ригел|ферм/iu.test(n)?"beam":/колонн|стойк/iu.test(n)?"column":null;
     // (a beam may lie on the slope — the rafter of a gable, 16 of 053 МС л.1.3: a line under 35°)
     const sloped=t=>t.geometry==="brace"&&Math.abs(t.z1-t.z0)<Math.abs(t.u1-t.u0)*0.7;
+    // (a ring round the joint of a column — a column through it — is the callout of that node, when the mark's sheet is
+    // not of a column: 11–16 of 053 МС л.1.3 at the columns К, Л of the wall 03 are the nodes the rings of л.1.2 call
+    // «13 КМ1-19»; П13 by its sheet is the cross 6000×7300 of 1-1 at 05–06, it stood at 03 through the П47 —
+    // the engineer 08.12.2026 «П47 проходит сквозь П13?»; 47 of 4-4 in its ring at the crossing has no column through)
+    if(want&&want!=="column"&&(e.through||[]).some(t=>t.geometry==="column"&&Number(t.d)<=8)){skipped.push({mark:e.mark,page:w.p.page,reason:"МС «"+title+"»: номер в кружке у колонны — узел, а не марка (марка «"+e.mark+"» по своему листу — "+(n||"не колонна")+")"});continue}
     const t0=want?(e.through||[]).filter(t=>t.geometry===want||want==="beam"&&sloped(t)).sort((a,b)=>a.d-b.d)[0]:null,t=t0&&want==="beam"&&t0.geometry==="brace"?{...t0,geometry:"beam"}:t0;
     if(!t){skipped.push({mark:e.mark,page:w.p.page,reason:"МС «"+title+"»: номер в кружке узла — элемент не определён"+(cat?"":", марки нет на сборочных листах")});continue}
     add(e,t);continue}
    if(!e.geometry){skipped.push({mark:e.mark,page:w.p.page,reason:"МС «"+title+"»: линия элемента у выноски не найдена"});continue}
+   // (a mark of a brace or a strut by its sheet whose leader ends on a column: not that column — «15» of 053 МС л.1.3 at
+   // the top of the column К of the wall 03, П15 is the cross 6,700…13,240 of 1-1 at 05–06 on л.1.2)
+   if(e.geometry==="column"){const n=String(catOf(w.p,e.mark)?.name||"");if(/связ|распор/iu.test(n)&&!/колонн|стойк/iu.test(n)){skipped.push({mark:e.mark,page:w.p.page,reason:"МС «"+title+"»: выноска марки «"+e.mark+"» ("+n+" по своему листу) кончается на колонне — место не здесь"});continue}}
    add(e,e)}
   if(!placements.length)continue;
   const ax=axes.map(a=>a.name),sp=axes.slice(1).map((a,i)=>a.mm-axes[i].mm);

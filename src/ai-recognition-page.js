@@ -90,10 +90,12 @@ window.irAiRecognitionPage=async function(objectId){
  const worksOf=d=>[...new Set((Array.isArray(d.workTypeIds)&&d.workTypeIds.length?d.workTypeIds:[d.workTypeId]).map(x=>String(x||"")))].filter(x=>works.some(w=>w.id===x));
  const workOf=d=>worksOf(d)[0]||"";
  const workName=x=>works.find(w=>w.id===x)?.name||"";
- const workCell=d=>{const l=worksOf(d);return l.length>1?'<span class="ir-ms-works" title="'+esc(l.map(workName).join(", "))+' — изменить справа, над листами">'+esc(workName(l[0]))+' <b>+'+(l.length-1)+'</b></span>':workSelect('data-ms-work="'+d.id+'"',workOf(d),"не выбран")};
+ // (у вида работ — его шифры, первый и второй: инженер 08.12.2026 «шифры не показываются у работ»)
+ const workLabel=x=>{const w=works.find(o=>o.id===x);return w?w.name+(w.code?" · "+w.code:""):""};
+ const workCell=d=>{const l=worksOf(d);return l.length>1?'<span class="ir-ms-works" title="'+esc(l.map(workLabel).join(", "))+' — изменить справа, над листами">'+esc(workLabel(l[0]))+' <b>+'+(l.length-1)+'</b></span>':workSelect('data-ms-work="'+d.id+'"',workOf(d),"не выбран")};
  function workEditor(d){
   const l=worksOf(d),rest=works.filter(w=>!l.includes(w.id)),st=window.irStructureTypes,split=l.length>1&&st&&st.workSplit?st.workSplit(l.map(x=>({id:x,name:workName(x)}))):[];
-  return'<div class="ir-ms-works-edit"><span class="muted">Виды работ:</span>'+(l.length?l.map(x=>'<span class="ir-ms-chip">'+esc(workName(x))+(canEdit&&!busy?'<button class="link" data-ms-work-drop="'+d.id+'|'+esc(x)+'" title="Убрать этот вид работ у чертежа">✕</button>':'')+'</span>').join(""):'<span class="muted">не выбран</span>')+
+  return'<div class="ir-ms-works-edit"><span class="muted">Виды работ:</span>'+(l.length?l.map(x=>'<span class="ir-ms-chip">'+esc(workLabel(x))+(canEdit&&!busy?'<button class="link" data-ms-work-drop="'+d.id+'|'+esc(x)+'" title="Убрать этот вид работ у чертежа">✕</button>':'')+'</span>').join(""):'<span class="muted">не выбран</span>')+
    (canEdit&&rest.length?'<select data-ms-work-add="'+d.id+'" '+(busy?'disabled':'')+' title="Добавить чертежу ещё один вид работ: элементы разойдутся по видам работ по своему виду"><option value="">'+(l.length?'+ ещё вид работ':'+ вид работ')+'</option>'+rest.map(w=>'<option value="'+esc(w.id)+'">'+esc(w.name)+(w.code?' · '+esc(w.code):'')+'</option>').join("")+'</select>':'')+'</div>'+
    (split.length?'<p class="ir-ms-note ir-ms-split">Элементы чертежа расходятся по видам работ: '+split.filter(x=>x.kinds.length).map(x=>esc(x.kinds.join(", "))+' → <b>'+esc(x.name)+'</b>').join(" · ")+'. После изменения нажмите «Расставить заново».</p>':'')
  }
