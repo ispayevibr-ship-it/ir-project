@@ -188,12 +188,12 @@ window.irAiRecognitionPage=async function(objectId){
   const list=[...groups].sort((x,y)=>{const bx=!x[0].split("|")[0]||!x[0].split("|")[1],by=!y[0].split("|")[0]||!y[0].split("|")[1];if(bx!==by)return bx?-1:1;
    return(KIND_ORD[x[0].split("|")[0]]||5)-(KIND_ORD[y[0].split("|")[0]]||5)||workName(x[0].split("|")[1]).localeCompare(workName(y[0].split("|")[1]),"ru")});
   return'<div class="ir-ms-scroll ir-sets">'+list.map(([k,l])=>{const [kind,wid]=k.split("|"),w=works.find(x=>x.id===wid),open=openSets.has(k),bad=!kind||!wid&&works.length;
-   const sheets=l.reduce((n,d)=>n+pagesOf(d),0),all=l.every(d=>picked.has(String(d.id)));
+   const sheets=l.reduce((n,d)=>n+pagesOf(d),0),all=l.every(d=>picked.has(String(d.id))),some=l.filter(d=>picked.has(String(d.id))).length;
    return'<div class="ir-set'+(open?' open':'')+(bad?' warn':'')+'"><div class="ir-set-head" data-set-toggle="'+esc(k)+'">'+
     '<span class="ir-set-arr">'+(open?'▾':'▸')+'</span><span class="ir-set-tag" style="background:'+(KIND_BG[kind]||"#c2410c")+'">'+esc(kind||"без типа")+'</span>'+
     '<span class="ir-set-name"><b>'+esc(w?w.name:(works.length?"Вид работ не выбран":"Монтаж металлоконструкций (из PDF)"))+'</b>'+(w?.code?'<small>'+esc(w.code)+'</small>':'')+'</span>'+
     '<span class="ir-set-count">'+l.length+' '+(l.length%10===1&&l.length%100!==11?'файл':l.length%10>=2&&l.length%10<=4&&(l.length%100<12||l.length%100>14)?'файла':'файлов')+(sheets?' · '+sheets+' л.':'')+'</span></div>'+
-    (open?'<div class="ir-set-body">'+(canEdit?'<div class="ir-set-edit"><label><input type="checkbox" data-set-pick="'+esc(k)+'" '+(all?'checked':'')+'> все</label><span class="muted">Всем файлам карточки:</span>'+kindSelect('data-set-kind="'+esc(k)+'"',kind,"тип")+(works.length?workSelect('data-set-work="'+esc(k)+'"',wid,"вид работ"):'')+'</div>':'')+
+    (open?'<div class="ir-set-body">'+(canEdit?'<div class="ir-set-edit"><label><input type="checkbox" data-set-pick="'+esc(k)+'" '+(all?'checked':'')+'> все</label><span class="muted">'+(some&&!all?'Отмеченным файлам ('+some+'):':'Всем файлам карточки:')+'</span>'+kindSelect('data-set-kind="'+esc(k)+'"',kind,"тип")+(works.length?workSelect('data-set-work="'+esc(k)+'"',wid,"вид работ"):'')+'</div>':'')+
      l.map(d=>'<div class="ir-set-file'+(String(d.id)===String(selected)?' sel':'')+'" data-ms-select="'+d.id+'">'+(canEdit?'<input type="checkbox" data-ms-pick="'+d.id+'" '+(picked.has(String(d.id))?'checked':'')+'>':'')+
       '<span class="ir-set-fname" title="'+esc(d.name)+'">'+esc(String(d.name).replace(/\.pdf$/iu,""))+'</span><span class="muted">'+sheetCount(d)+'</span>'+
       '<span class="'+(typed(d)&&(workOf(d)||!works.length)?'ok':'bad')+'">'+(typed(d)&&(workOf(d)||!works.length)?'✓':'!')+'</span>'+
@@ -765,8 +765,10 @@ window.irAiRecognitionPage=async function(objectId){
   on("[data-ms-remove-all]",()=>removeDocs(pdfs));
   on("[data-set-toggle]",e=>{const k=e.currentTarget.dataset.setToggle;if(openSets.has(k))openSets.delete(k);else openSets.add(k);render()});
   on("[data-set-pick]",e=>{const k=e.target.dataset.setPick;for(const d of pdfs)if(setKey(d)===k){if(e.target.checked)picked.add(String(d.id));else picked.delete(String(d.id))}render()});
-  on("[data-set-kind]",e=>{const k=e.target.dataset.setKind,v=e.target.value;if(v){const l=pdfs.filter(d=>setKey(d)===k);openSets.add(v+"|"+k.split("|")[1]);setKinds(l.map(d=>({id:d.id,kind:v})))}});
-  on("[data-set-work]",e=>{const k=e.target.dataset.setWork,v=e.target.value;const l=pdfs.filter(d=>setKey(d)===k);openSets.add(k.split("|")[0]+"|"+v);setWorkTypes(l.map(d=>({id:d.id,workTypeIds:v?[v]:[]})))});
+  // отмеченные галочкой файлы карточки — только им, иначе всем (инженер 08.12.2026 «выбрал КМ3 (КМД 054) в итоге они в 053 закидываются»)
+  const setFiles=k=>{const l=pdfs.filter(d=>setKey(d)===k),ch=l.filter(d=>picked.has(String(d.id)));return ch.length?ch:l};
+  on("[data-set-kind]",e=>{const k=e.target.dataset.setKind,v=e.target.value;if(v){const l=setFiles(k);openSets.add(v+"|"+k.split("|")[1]);setKinds(l.map(d=>({id:d.id,kind:v})))}});
+  on("[data-set-work]",e=>{const k=e.target.dataset.setWork,v=e.target.value;const l=setFiles(k);openSets.add(k.split("|")[0]+"|"+v);setWorkTypes(l.map(d=>({id:d.id,workTypeIds:v?[v]:[]})))});
   on("[data-ms-open-pdf]",e=>invoke("ai-documents:open",{objectId:Number(id),id:Number(e.currentTarget.dataset.msOpenPdf)}).catch(err=>{error=(typeof irErrText==="function"?irErrText(err):String(err.message||err));render()}));
   on("[data-ms-upload]",upload);
   const sheetsOf=()=>sheetCache.get(String(selected));
