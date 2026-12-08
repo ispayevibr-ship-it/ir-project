@@ -591,7 +591,7 @@ function markParts(mark){
  const l=t.split(/\s*[\/,;]\s*/u).filter(Boolean);
  return l.length>1&&l.length<=8?l:[]
 }
-function createMontage({database,documents,drafts,renderer,engine,knowledge=null,base=null,training=null,writes=fn=>fn(database),draftIds=null,trash=null,onProgress=()=>{}}){
+function createMontage({database,documents,drafts,renderer,engine,knowledge=null,base=null,training=null,writes=fn=>fn(database),draftIds=null,trash=null,onProgress=()=>{},rulesInfo=null}){
  // The engineer's rules for this set (a rule may be limited to a project code found in the file names).
  const learned=data=>knowledge?{typeOfMark:knowledge.resolver([data.source?.name||"",...(data.source?.documents||[]).map(d=>d.name)].join(" "))}:{};
  if(!database||!documents||!drafts||!renderer||!engine)throw Error("Montage needs drafts, renderer and engine");
@@ -1951,10 +1951,12 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   const offPart=kmdOff.filter(m=>wholeOf(normMark(m))),offFar=kmdOff.filter(m=>!wholeOf(normMark(m)));
   const result={batch,created,same,total:payloads.length,updated:updated.length-keptEdited.length-missingNow.length,removed:removed.length,keptMounted:kept.length,keptEdited:keptEdited.length,missing:missingNow.length+stillMissing.length,outOfScope,kmdMerged,kmdPlaced,kmdCleared,kmdByKm,kmdByKmMarks:[...kmdByKmMarks],kmdGuessDropped,overQty,kmdNoSection:kmdNoSection.length,kmdOff:offFar.length,kmdOffMarks:[...new Set(offFar)].slice(0,60),kmdPartOfWhole:[...new Set(offPart)].slice(0,60),kmdNoSectionMarks:[...new Set(kmdNoSection)].slice(0,60),
    preliminary,statuses,gridDiffs:gridDiffs.slice(0,40),linked,qtyDiffs:qtyDiffs.slice(0,200),marksCreated:createdMarks.length,marksCreatedList:createdNames.slice(0,60),marksMoved:movedMarks.length,notInRegister:notInRegister.length,notInRegisterMarks:[...new Set(notInRegister)].slice(0,100),notInRegisterList:[...new Map(skipped.filter(x=>x.register).map(x=>[normMark(x.mark),x])).values()].slice(0,300).map(x=>({mark:x.mark,...(refsOf(x.mark,x.page).length?{refs:refsOf(x.mark,x.page)}:{})})),removedByYou:removedByHim.length,removedByYouMarks:[...new Set(removedByHim)].slice(0,100),registerMissing:registerMissing.slice(0,200),registerAll,workCreated:Boolean(createdWork),byWork,skippedCount:skipped.length,skipped:skipped.slice(0,300).map(x=>{const r=x.page>0?refOf(x.page):null;return r?{...x,ref:r}:x}),gridMode,at:new Date().toISOString()};
+  // (the rules of recognition this placement ran by — the pack of the closed repository, src/ai-scheme-pack.js RULES)
+  try{const ri=rulesInfo?.();if(ri?.version)result.rules={version:ri.version,at:ri.at||""}}catch(_e){}
   // What was placed, element by element: the engineer's later changes become corrections (src/ai-training.js).
   try{training?.recordPlacement?.(oid,{batch,draftId,source:data.source,carried})}catch(error){console.error("IR Project: training",error)}
   const after=draftRow(oid,draftId);
-  saveDraft(oid,after,{placed:{...result,previousGrid,undo:{updated,removed,marks:createdMarks,work:createdWork,enabled,moved:movedMarks}},log:logged(after.data||{},{step:"place",text:"Расстановка: новых "+created+", обновлено "+result.updated+" (координаты и отметки)"+
+  saveDraft(oid,after,{placed:{...result,previousGrid,undo:{updated,removed,marks:createdMarks,work:createdWork,enabled,moved:movedMarks}},log:logged(after.data||{},{step:"place",text:"Расстановка"+(result.rules?" по правилам №"+result.rules.version+(result.rules.at?" от "+new Date(result.rules.at).toLocaleDateString("ru-RU"):""):"")+": новых "+created+", обновлено "+result.updated+" (координаты и отметки)"+
    (keptEdited.length?", оставлены ваши правки "+keptEdited.length:"")+(missingNow.length+stillMissing.length?", нет в новом анализе "+(missingNow.length+stillMissing.length)+" (оставлены, помечены)":"")+
    (overQty?", предварительных сверх ведомости не поставлено "+overQty:"")+(kmdMerged?", КМД дополнил элементы КМ "+kmdMerged:"")+(kmdPlaced?", КМД по МС на колоннах КМ "+kmdPlaced:"")+(kmdCleared?", снято старых данных КМД "+kmdCleared:"")+(kmdByKm?", КМД по КМ (ждёт монтажную схему) "+kmdByKm+" ("+[...kmdByKmMarks].join(", ")+")":"")+(kmdNoSection.length?", КМД не поставлено отдельным элементом (без сечения, деталь узла, место только приблизительно) "+kmdNoSection.length+" ("+[...new Set(kmdNoSection)].join(", ")+")":"")+(offFar.length?", КМД не поставлено — место вне каркаса КМ, за зданием (место прочитано неверно) "+offFar.length+" ("+[...new Set(offFar)].join(", ")+")":"")+(offPart.length?", части марок, стоящих на схеме целиком, отдельно не ставятся "+offPart.length+" ("+[...new Set(offPart)].join(", ")+")":"")+(outOfScope?", не тронуто (другие чертежи) "+outOfScope:"")+
    (preliminary?", предварительно "+preliminary:"")+(movedMarks.length?", марок перенесено под вид работ по их виду "+movedMarks.length:"")+" · "+
@@ -2181,6 +2183,24 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
  }
  // When the last analysis of an object was placed and whether it took checked data (a set of the knowledge base): the
  // window of the scheme offers to place it again when newer data of the drawings came (src/ai-scheme-pack.js).
+ // The placements of an object again with the rules now loaded (the engineer, 08.12.2026: «а можно как обойтись без
+ // постоянного обновления программы из-за распознования?» — the rules come in the pack and the program places by itself):
+ // each analysis that was placed, oldest first; one whose files a later placed analysis read too is left out — the later
+ // one places them. What is mounted and the engineer's edits are kept by place itself.
+ function placedDrafts(oid){
+  const rows=database.listEntity(oid,"ai-scheme-draft").filter(r=>r.record_type==="pdf_scheme_draft"&&/^pdf-[0-9a-z]+$/.test(String(r.data?.placed?.batch||"")));
+  const list=rows.map(row=>({row,t:parseInt(String(row.data.placed.batch).slice(4),36)||0,docs:new Set((row.data.pages||[]).map(p=>String(p.documentId??"")).filter(Boolean))})).sort((a,b)=>a.t-b.t);
+  return list.filter((d,i)=>!list.slice(i+1).some(l=>d.docs.size&&[...d.docs].every(x=>l.docs.has(x))))
+ }
+ function replaceAll(id){
+  const oid=assertUnlocked(id),list=placedDrafts(oid),out={object:oid,drafts:list.length,created:0,updated:0,errors:[]};
+  if(gates.has(oid))throw Error("У объекта идёт анализ — расстановка позже");
+  for(const d of list){
+   try{const v=place(oid,d.row.id),p=draftRow(oid,d.row.id)?.data?.placed||v?.placed||{};out.created+=Number(p.created)||0;out.updated+=Number(p.updated)||0}
+   catch(error){out.errors.push(String(error?.message||error).slice(0,300))}
+  }
+  return out
+ }
  function placedInfo(id){
   const oid=object(id),rows=database.listEntity(oid,"ai-scheme-draft").filter(r=>r.record_type==="pdf_scheme_draft");
   if(!rows.length)return null;
@@ -2258,6 +2278,6 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   }
   return null
  }
- return{latest,documentSheets,analyze,control,process,sheetComments,sheetCommentSave,skipAI,preview,place,undo,clearScheme,restoreScheme,schemeSnapshot,elementCard,placedInfo,nodeView,assertUnlocked,schemeLocked:id=>Boolean(schemeLock(object(id)))};
+ return{latest,documentSheets,analyze,control,process,sheetComments,sheetCommentSave,skipAI,preview,place,undo,clearScheme,restoreScheme,schemeSnapshot,elementCard,placedInfo,placedDrafts:id=>placedDrafts(object(id)).map(d=>d.row.id),replaceAll,busy:()=>gates.size>0,nodeView,assertUnlocked,schemeLocked:id=>Boolean(schemeLock(object(id)))};
 }
 module.exports={sameElement,markParts,createMontage,SCHEMA,SYSTEM,mergeParts,mergeMarks,sameElementKey,matchPlaced,kmdOverKm,kmdAlongKm,kmdOnKmLine,kmdOffFrame,kmdByKmSpec,capPreliminary,sameKindOfSection,kmdBetweenAxes};

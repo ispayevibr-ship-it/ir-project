@@ -92,9 +92,10 @@ function registerAll({ipcMain,getUserDataPath,safeStorage,netFetch,dialog:native
  // A placement writes thousands of rows: in one transaction, not one disk wait per row.
  const writes=require("./ai-db-batch").createBatch({getUserDataPath,database});
  const draftIds=require("./ai-db-batch").createIndex({getUserDataPath});
- const montage=createMontage({database,documents,drafts,renderer:raster,engine,knowledge,base,training,writes,draftIds,trash,
+ const montageArgs={database,documents,drafts,renderer:raster,engine,knowledge,base,training,writes,draftIds,trash,rulesInfo:()=>schemePack?.rulesInfo?.()||null,
   // (progress to every window: the recognition page may be in a window of its own, not the main one)
-  onProgress:payload=>{for(const w of require("electron").BrowserWindow.getAllWindows())try{if(!w.isDestroyed()&&!w.webContents.isDestroyed())w.webContents.send("ai-montage:progress",payload)}catch{}}});
+  onProgress:payload=>{for(const w of require("electron").BrowserWindow.getAllWindows())try{if(!w.isDestroyed()&&!w.webContents.isDestroyed())w.webContents.send("ai-montage:progress",payload)}catch{}}};
+ const montage=createMontage(montageArgs);
  // The installed preload passes only ai-documents/engine/settings/montage channels: knowledge, GitHub and diagnostics
  // are also served as ai-settings:<group>-<name> (see aiChannel in the windows), so a hot update reaches them.
  const handle=(channel,fn)=>{ipcMain.handle(channel,fn);const m=/^ai-(knowledge|github|diag):([a-z-]+)$/.exec(channel);if(m)ipcMain.handle("ai-settings:"+m[1]+"-"+m[2],fn)};
@@ -197,10 +198,34 @@ handle("ai-settings:clipboard-write",(_e,p)=>{try{const t=String(p&&p.text||""),
  handle("ai-settings:set-provider",(e,provider)=>{checkAdmin(e);return engine.setProvider(provider)});
  handle("ai-settings:test",()=>engine.start());
  handle("ai-montage:latest",(_e,objectId)=>montage.latest(objectId));
- schemePack=require("./ai-scheme-pack").createSchemePack({getUserDataPath,appVersion,montage,dataDir,
+ // New rules of recognition from the pack (src/ai-scheme-pack.js RULES): their modules dropped from the cache of require
+ // and the montage made again on the same object (the handlers keep calling montage.*), then every object that has a
+ // placement placed by them — one by one, a pause between, not while an analysis runs (then again in a minute).
+ const reloadMontage=()=>{
+  const R=require("./ai-scheme-pack").RULES||[];
+  for(const rel of R){try{delete require.cache[require.resolve("./"+require("node:path").posix.basename(rel,".js"))]}catch(_e){}}
+  Object.assign(montage,require("./ai-montage").createMontage(montageArgs))
+ };
+ const placeByRules=async(rules,note)=>{
+  if(montage.busy?.())return new Promise(r=>setTimeout(r,60e3)).then(()=>placeByRules(rules,note));
+  reloadMontage();
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));let all=true;
+  for(const o of database.listObjects()){
+   let ids=[];try{ids=montage.placedDrafts(o.id)}catch(_e){}
+   if(!ids.length)continue;
+   if(montage.schemeLocked?.(o.id)){note(o.id,{skipped:"схема запрещена к редактированию"});continue}
+   if(montage.busy?.()){all=false;continue}
+   try{const r=montage.replaceAll(o.id);note(o.id,{drafts:r.drafts,created:r.created,updated:r.updated,errors:r.errors})}
+   catch(error){note(o.id,{errors:[String(error?.message||error).slice(0,300)]});all=false}
+   for(const w of require("electron").BrowserWindow.getAllWindows())try{if(!w.isDestroyed())w.webContents.send("ai-montage:progress",{objectId:o.id,step:"rules",state:"placed",version:rules.version})}catch{}
+   await wait(1500)
+  }
+  return all
+ };
+ schemePack=require("./ai-scheme-pack").createSchemePack({getUserDataPath,appVersion,montage,dataDir,onRules:placeByRules,
   readBranch:(paths,commit)=>github.readBranch(paths,commit),pull:()=>github.hasToken()?github.pullData({dir:dataDir}):null});
  const packCheck=()=>github.hasToken()?schemePack.check().catch(error=>console.warn("IR Project: pack of schemes",error.message)):null;
- setTimeout(packCheck,25e3).unref?.();setInterval(packCheck,900e3).unref?.();
+ setTimeout(packCheck,25e3).unref?.();setTimeout(()=>{try{schemePack.rulesNow()}catch(_e){}},45e3).unref?.();setInterval(packCheck,900e3).unref?.();
  handle("ai-montage:scheme-pack",async(_e,{objectId,action}={})=>{
   if(action==="apply")return schemePack.apply(objectId);
   // («check-now» — the button «Обновить схему» of the window: at once, not once in 2 minutes)

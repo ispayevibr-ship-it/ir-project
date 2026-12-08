@@ -17,7 +17,7 @@
  const ROUTE=/^#\/objects\/object\/(\d+)\/(?:[^#]*\/)?scheme$/;
  const ask=(objectId,action)=>window.irProject?.ai?.invoke?window.irProject.ai.invoke("ai-montage:scheme-pack",{objectId:Number(objectId),action}):Promise.resolve(null);
  const clean=e=>(typeof irErrText==="function"?irErrText(e?.message||e||""):String(e?.message||e||""));
- let loaded=null,timer=null,bar=null,busy=false;
+ let loaded=null,timer=null,bar=null,busy=false,opened=Date.now();
  let btn=null;
  function hide(){bar?.remove();bar=null;if(btn)btn.style.display=""}
  // The button: left of the round «Чат» in the corner, where the bar stands when it is shown.
@@ -46,7 +46,7 @@
    const code=Boolean(s?.appliedAt)&&s.appliedAt!==loaded,data=s?.dataNewer===true;
    busy=false;
    if(code||data)return refresh(objectId,data);
-   show("Обновлений нет. Схема №\u00a0"+(s?.version||"—")+"."+(s?.waiting?" (новый пакет ждёт версию программы "+s.waiting+")":"")+(s?.error?" · "+s.error:""));
+   show("Обновлений нет. Схема №\u00a0"+(s?.version||"—")+(s?.rules?.version?", правила №\u00a0"+s.rules.version+" от "+new Date(s.rules.at).toLocaleDateString("ru-RU"):"")+"."+(s?.waiting?" (новый пакет ждёт версию программы "+s.waiting+")":"")+(s?.error?" · "+s.error:""));
    setTimeout(()=>{if(bar&&!busy&&bar.dataset.kind!=="update")hide()},6000)
   }catch(error){show("Не обновлено: "+clean(error),"Повторить",()=>{hide();now(objectId)})}
   finally{busy=false}
@@ -116,6 +116,13 @@
    if(loaded===null){const s=await ask(objectId,"status");loaded=s?.appliedAt||""}
    const s=await ask(objectId,"check");if(!s||ROUTE.exec(location.hash)?.[1]!==objectId)return;
    const code=Boolean(s.appliedAt)&&s.appliedAt!==loaded,data=s.dataNewer===true;
+   // (new rules of recognition came in the pack and the program placed this object by them itself — src/ai-scheme-pack.js)
+   const rp=s.rulesPlaced;let seen="";try{seen=localStorage.getItem("ir-rules-seen-"+objectId)||""}catch(_e){}
+   if(rp?.at&&rp.at!==seen&&Date.parse(rp.at)>opened&&!code){
+    const err=(rp.errors||[]).length?" Не расставлено: "+rp.errors[0]:"",skip=rp.skipped?" Не переставлена: "+rp.skipped+".":"";
+    show("Пришли новые правила распознавания (№\u00a0"+rp.version+(s.rules?.at?" от "+new Date(s.rules.at).toLocaleDateString("ru-RU"):"")+")."+
+     (rp.skipped?skip:" Программа сама расставила схему заново: новых "+(rp.created||0)+", обновлено "+(rp.updated||0)+"."+err),
+     rp.skipped?"":"Показать",()=>{try{localStorage.setItem("ir-rules-seen-"+objectId,rp.at)}catch(_e){}location.reload()});return}
    if(code||data)show(code&&data?"Пришли исправления монтажной схемы: 3D-вид и данные чертежей.":code?"Пришло исправление 3D-вида монтажной схемы (пакет №"+s.version+").":"Пришли исправленные данные чертежей для этой схемы.",
     "Обновить схему",()=>refresh(objectId,data));
    else if(bar&&!busy&&bar.dataset.kind==="update")hide()
@@ -126,7 +133,8 @@
   if(!ROUTE.test(location.hash)){hide();btn?.remove();btn=null;return}
   button();
   try{const done=sessionStorage.getItem("ir-scheme-updates-done");if(done){sessionStorage.removeItem("ir-scheme-updates-done");show(done);setTimeout(()=>{if(bar&&!busy)hide()},6000)}}catch(_e){}
-  setTimeout(poll,3000);timer=setInterval(poll,600e3)
+  opened=Date.now();
+  setTimeout(poll,3000);timer=setInterval(poll,180e3)
  }
  window.irSchemeUpdates={poll,route,ROUTE};
  window.addEventListener("hashchange",route);

@@ -19,6 +19,13 @@ const fs=require("node:fs"),path=require("node:path"),crypto=require("node:crypt
 // What the pack may carry: the 3D of the scheme and the window that refreshes it — renderer files only (the main
 // process keeps what it loaded until the program restarts).
 const FILES=["src/scheme-three-view.js","src/scheme-element-card.js","src/scheme-export-html.js","src/ai-structure-types.js","src/ai-joint-catalog.js","src/scheme-updates.js"];
+// The rules of recognition and placement (the engineer, 08.12.2026: «а можно как обойтись без постоянного обновления
+// программы из-за распознования?» — «Правила в пакете + сама расставляет»): main-process modules without state of their
+// own. Written into the hot update like the files above; the main process then loads them anew (onRules — src/ai-ipc.js
+// drops them from the cache of require and makes the montage again) and places every object by them; the analysis
+// worker takes them at its next run. A rule that needs the sheets read anew still needs «Анализ».
+const RULES=["src/ai-montage.js","src/ai-montage-plan.js","src/ai-ms-elevation.js","src/ai-kmd-rules.js","src/ai-sheet-audit.js","src/ai-sheet-details.js","src/ai-sheet-extract.js","src/ai-scheme-extract.js","src/ai-section-extract.js","src/ai-scheme-worker.js","src/ai-ar-extract.js","src/ai-node-specs.js"];
+const PACKED=[...FILES,...RULES];
 const MANIFEST="hot/scheme.json";
 const hash=b=>crypto.createHash("sha256").update(b).digest("hex");
 function compare(a,b){const A=String(a||"0").split(".").map(Number),B=String(b||"0").split(".").map(Number);for(let i=0;i<Math.max(A.length,B.length);i++){const d=(A[i]||0)-(B[i]||0);if(d)return d>0?1:-1}return 0}
@@ -27,11 +34,11 @@ function validPack(p){
  if(!p||!Number.isSafeInteger(p.version)||p.version<1||!Array.isArray(p.files))throw Error("Пакет схем имеет неверный формат");
  if(p.requires&&!/^\d+(\.\d+){1,3}$/.test(String(p.requires)))throw Error("Пакет схем: неверная версия программы");
  const files=p.files.map(f=>{
-  if(!FILES.includes(f?.target)||f.source!==f.target)throw Error("Пакет схем: недопустимый файл "+String(f?.target||""));
+  if(!PACKED.includes(f?.target)||f.source!==f.target)throw Error("Пакет схем: недопустимый файл "+String(f?.target||""));
   if(!/^[0-9a-f]{64}$/.test(String(f.sha256||""))||!Number.isSafeInteger(f.size)||f.size<1||f.size>20e6)throw Error("Пакет схем: нет суммы файла "+f.target);
   return{source:f.source,target:f.target,size:f.size,sha256:f.sha256}
  });
- return{version:p.version,requires:String(p.requires||""),files}
+ return{version:p.version,requires:String(p.requires||""),at:typeof p.at==="string"&&!Number.isNaN(Date.parse(p.at))?p.at:"",files}
 }
 // The «?v=» of a changed file in index.html: the window then loads it anew, not from its memory.
 function bumpIndex(html,targets){
@@ -57,7 +64,7 @@ function dataWritten(dir){
  return t
 }
 
-function createSchemePack({getUserDataPath,appVersion,readBranch,pull,montage,dataDir,now=()=>new Date()}){
+function createSchemePack({getUserDataPath,appVersion,readBranch,pull,montage,dataDir,onRules=null,now=()=>new Date()}){
  const current=()=>path.join(getUserDataPath(),"app-updates","current");
  const stateFile=()=>path.join(getUserDataPath(),"ai-scheme-pack.json");
  function state(){try{return JSON.parse(fs.readFileSync(stateFile(),"utf8"))||{}}catch{return{}}}
@@ -110,14 +117,19 @@ function createSchemePack({getUserDataPath,appVersion,readBranch,pull,montage,da
      install(m,items);
      changed=need.map(f=>f.target)
     }
-    const prev=state();
-    save({...prev,checkedAt:now().toISOString(),version:pack.version,commit,runtime:m.version,...(changed.length?{appliedAt:now().toISOString(),changed}:{}),error:undefined,waiting:undefined,note:undefined,remote:undefined})
+    const prev=state(),rules=changed.filter(t=>RULES.includes(t));
+    // (the 3D files of the window and the rules are told apart: only a pack with new rules places the objects again)
+    const win=changed.filter(t=>!RULES.includes(t));
+    save({...prev,checkedAt:now().toISOString(),version:pack.version,commit,runtime:m.version,...(win.length?{appliedAt:now().toISOString(),changed:win}:{}),
+     ...(rules.length?{rules:{version:pack.version,at:pack.at||now().toISOString(),came:now().toISOString(),changed:rules},rulesPlaced:{}}:{}),error:undefined,waiting:undefined,note:undefined,remote:undefined});
+    if(rules.length)setTimeout(()=>rulesNow(),0)
    }catch(e){save({...state(),checkedAt:now().toISOString(),error:String(e?.message||e)+" ("+now().toLocaleString("ru-RU")+")"});throw e}
    // the data of the drawings at once, not at the next hour
    try{
     const r=await pull?.();
     noteData(r?.paths)
    }catch(_e){}
+   try{rulesNow()}catch(_e){}
    return status()
   })().finally(()=>{running=null});
   return running
@@ -128,11 +140,25 @@ function createSchemePack({getUserDataPath,appVersion,readBranch,pull,montage,da
   if(p.length)save({...state(),dataAt:now().toISOString(),dataPaths:p.slice(0,50)});
   return p.length
  }
+ // New rules: the main process loads them and places the objects (onRules, src/ai-ipc.js); what came of each object is
+ // kept for its window (status → rulesPlaced). Also after a restart, when the program was closed before it was done.
+ let placing=null;
+ function rulesNow(){
+  const r=state().rules;
+  if(!r?.version||!onRules||placing||state().rulesDone===r.version)return placing;
+  placing=Promise.resolve().then(()=>onRules({version:r.version,changed:r.changed||[]},(oid,info)=>{const s=state();save({...s,rulesPlaced:{...(s.rulesPlaced||{}),[oid]:{...info,at:now().toISOString(),version:r.version}}})}))
+   .then(done=>{if(done!==false)save({...state(),rulesDone:r.version})})
+   .catch(e=>save({...state(),rulesError:String(e?.message||e).slice(0,300)}))
+   .finally(()=>{placing=null});
+  return placing
+ }
+ const rulesInfo=()=>{const r=state().rules;return r?.version?{version:r.version,at:r.at||r.came||""}:null};
  // What the window of an object needs: the pack it runs and whether the checked data came after its placement.
  function status(objectId){
   const s=state(),dir=typeof dataDir==="function"?dataDir():dataDir;
   const at=Math.max(s.dataAt?Date.parse(s.dataAt)||0:0,dataWritten(dir));
-  const r={version:s.version||0,appliedAt:s.appliedAt||"",changed:s.changed||[],checkedAt:s.checkedAt||"",error:s.error||"",note:s.note||"",waiting:s.waiting||"",dataAt:at?new Date(at).toISOString():"",dataNewer:false};
+  const r={version:s.version||0,appliedAt:s.appliedAt||"",changed:s.changed||[],checkedAt:s.checkedAt||"",error:s.error||"",note:s.note||"",waiting:s.waiting||"",dataAt:at?new Date(at).toISOString():"",dataNewer:false,rules:rulesInfo()};
+  if(objectId&&s.rulesPlaced?.[objectId])r.rulesPlaced=s.rulesPlaced[objectId];
   if(objectId&&at&&montage?.placedInfo){try{const p=montage.placedInfo(objectId);r.placedAt=p?.placedAt||"";r.dataNewer=Boolean(p?.placedAt&&p.verified&&at>Date.parse(p.placedAt))}catch(_e){}}
   return r
  }
@@ -144,6 +170,6 @@ function createSchemePack({getUserDataPath,appVersion,readBranch,pull,montage,da
   const v=montage.place(objectId,p.draftId);
   return{placed:v?.placed||null,status:status(objectId)}
  }
- return{check,status,apply,noteData,FILES}
+ return{check,status,apply,noteData,rulesNow,rulesInfo,FILES,RULES}
 }
-module.exports={createSchemePack,validPack,bumpIndex,dataWritten,FILES,MANIFEST,DATA};
+module.exports={createSchemePack,validPack,bumpIndex,dataWritten,FILES,RULES,PACKED,MANIFEST,DATA};
