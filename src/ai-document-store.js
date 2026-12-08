@@ -85,6 +85,13 @@ function createStore({getUserDataPath,dialog,shell,database,getWindow=()=>undefi
    data:{...row.data,page_count:list.length,sheets:{sha256:row.data?.sha256||"",list}}});
   return list
  }
+ // Число листов файла, узнанное при «Анализ» (инженер 08.12.2026 «общее количество листов где написано?»): без него
+ // «отмечено листов» считало только файлы, чей список листов открывали.
+ function savePageCount(id,documentId,n){
+  id=objectId(id);n=Number(n);if(!Number.isSafeInteger(n)||n<1)return;const row=record(id,documentId);
+  if(Number(row.data?.page_count)===n)return;
+  database.updateEntity(id,"ai-documents",row.id,{record_type:row.record_type,title:row.title,data:{...row.data,page_count:n}})
+ }
  // Чертежи общие для всех компьютеров через сервер (1.12.139, src/server-sync.js): один и тот же файл, загруженный на
  // двух компьютерах до обмена, — один чертёж в списке (по сумме и размеру; остаётся тот, чей файл уже здесь, затем
  // старший по номеру). {all:true} — все строки (разборы ссылаются на номер своего чертежа).
@@ -226,6 +233,6 @@ function createStore({getUserDataPath,dialog,shell,database,getWindow=()=>undefi
   const r=trash.deleteSections(id,PURGE,{title:"Чертежи и разборы завершённого объекта",info:{keep_days:30},files:fileOf});
   return{removed:r.removed,batch:r.batch,...purgeInfo(id)}
  }
- return{purgeInfo,purge,list,select,setKinds,setWorkTypes,setExcluded,sheets,saveSheets,open,remove,deleteObjectFiles,readForAnalysis,readForPdfIndex};
+ return{purgeInfo,purge,list,select,setKinds,setWorkTypes,setExcluded,sheets,saveSheets,savePageCount,open,remove,deleteObjectFiles,readForAnalysis,readForPdfIndex};
 }
 module.exports={createStore,EXTENSIONS,MAX_FILE_BYTES,KINDS};

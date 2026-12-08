@@ -384,7 +384,7 @@ window.irAiRecognitionPage=async function(objectId){
   const missing=pdfs.filter(d=>!typed(d)).length,files=pdfs.filter(d=>typed(d)&&d.kind!=="Не анализировать");
   const sheetsTotal=files.reduce((n,d)=>{const c=sheetCache.get(String(d.id));const total=c?.sheets?.length||d.pages||0;return n+Math.max(0,total-(c?.excluded?c.excluded.size:(d.excluded||[]).length))},0);
   const types={};for(const d of files)types[d.kind]=(types[d.kind]||0)+1;
-  let body='<p>Файлов на анализ: <b>'+files.length+'</b> ('+Object.entries(types).map(([k,v])=>esc(k)+' — '+v).join(", ")+')'+(sheetsTotal?' · отмечено листов: '+sheetsTotal:'')+'</p>'+
+  let body='<p>Файлов на анализ: <b>'+files.length+'</b> ('+Object.entries(types).map(([k,v])=>esc(k)+' — '+v).join(", ")+')'+(sheetsTotal?' · листов: '+(files.some(d=>!sheetCache.get(String(d.id))&&!d.pages)?'не меньше ':'')+sheetsTotal:'')+'</p>'+
    '<p class="muted">В КМД программа сама различает листы: из монтажных — оси, координаты и марки; из сборочных — отметки низа и верха, длины и количество марок (что определено — видно в журнале, «Листы»). Из КМ — схемы и профили. Без интернета.</p>';
   if(running("analyze"))body+=wait("Разбираем PDF…")+stopBar("analyze");
   else body+='<div class="ir-ms-row"><button class="primary" data-ms-analyze '+(busy||!canEdit||!files.length||missing?'disabled':'')+'>'+(view?'Анализировать заново':'Анализировать')+'</button>'+
@@ -846,7 +846,7 @@ window.irAiRecognitionPage=async function(objectId){
   // (pause, stop, the end of a run — of this page or another window: the buttons follow it)
   if(d.step==="control"){const was=ctl.state;ctl={step:d.state==="idle"?"":d.run||ctl.step,state:d.state};if(d.state==="idle"&&!busy&&was!=="idle")load();else render();return}
   if(d.step==="analyze"&&d.since)since=d.since;
-  progress=d.step==="analyze"?"Файл "+d.file+" из "+d.files+": "+d.name+(d.paused?" — пауза, прочитано листов "+d.done:d.page?" — лист "+d.page+" из "+d.total+(d.ocr?" · распознаём текст-кривые (OCR)":""):""):
+  progress=d.step==="analyze"?(d.sheetsAll?"Листов прочитано "+d.sheetsDone+" из "+(d.sheetsUnknown?"≥":"")+d.sheetsAll+" · файл ":"Файл ")+d.file+" из "+d.files+": "+d.name+(d.paused?" — пауза, прочитано листов "+d.done:d.page?" — лист "+d.page+" из "+d.total+(d.ocr?" · распознаём текст-кривые (OCR)":""):""):
    d.step==="ai"?"Claude обрабатывает листы: пакет "+d.batch+" из "+d.batches+(d.reused?" (из прошлого анализа взято листов: "+d.reused+")":d.resumed?" (продолжение, готово ранее: "+d.resumed+")":"")+"…":"";
   paintProgress()
  });

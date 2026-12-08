@@ -877,11 +877,18 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   // sheets are numbered the same. A stop ends every worker; a file read ahead of the stopped one is read again on «Продолжить».
   const todo=(i,file)=>{const had=sources.findIndex(x=>String(x.documentId)===String(file.id));return!(had>=0&&!sources[had].partial||failed.some(f=>String(f.documentId)===String(file.id)))};
   const ahead=new Map(),AT_ONCE=scanAtOnce();
+  // Sheets of the whole run (the engineer 08.12.2026 «общее количество листов где написано? в одном файле по 10 или 20
+  // листов бывает»): sheets of each file — known from an earlier reading or from its worker — and the sheets read.
+  const exN=f=>(f.excluded||[]).length,sheetAll=new Map(),sheetRead=new Map();
+  for(const [i,f] of files.entries()){if(Number(f.pages)>0)sheetAll.set(i,Math.max(0,Number(f.pages)-exN(f)));if(!todo(i,f))sheetRead.set(i,new Set([...Array(sheetAll.get(i)||0).keys()]))}
+  const sheetsNow=()=>{let done=0,all=0,unknown=0;for(const [i] of files.entries()){const t=sheetAll.get(i);if(t==null)unknown++;else all+=t;done+=Math.min(t??Infinity,(sheetRead.get(i)||new Set()).size)}return{sheetsDone:done,sheetsAll:all,sheetsUnknown:unknown}};
   const startScan=(i,file)=>{
    const read=new Set(pages.filter(p=>String(p.documentId)===String(file.id)).map(p=>Number(p.pdfPage)));
-   onProgress({objectId:oid,step:"analyze",file:i+1,files:files.length,name:file.name,since:started});
-   ahead.set(i,drafts.scan(oid,file.id,point=>onProgress({objectId:oid,step:"analyze",file:i+1,files:files.length,name:file.name,since:started,page:point.page,total:point.total,ocr:point.ocr===true,
-    ...(point.paused?{paused:true,done:read.size+point.done}:{})}),[...(file.excluded||[]),...read],gate).then(result=>({result}),error=>({error})))
+   onProgress({objectId:oid,step:"analyze",file:i+1,files:files.length,name:file.name,since:started,...sheetsNow()});
+   ahead.set(i,drafts.scan(oid,file.id,point=>{if(Number(point.total)>0){sheetAll.set(i,Math.max(0,Number(point.total)-exN(file)));try{documents.savePageCount(oid,file.id,Number(point.total))}catch{}}
+    if(point.page){if(!sheetRead.has(i))sheetRead.set(i,new Set());sheetRead.get(i).add(Number(point.page))}
+    onProgress({objectId:oid,step:"analyze",file:i+1,files:files.length,name:file.name,since:started,...sheetsNow(),page:point.page,total:point.total,ocr:point.ocr===true,
+    ...(point.paused?{paused:true,done:read.size+point.done}:{})})},[...(file.excluded||[]),...read],gate).then(result=>({result}),error=>({error})))
   };
   const fill=from=>{if(gate.state==="stop")return;let n=[...ahead.keys()].filter(k=>k>=from).length;for(let j=from;j<files.length&&n<AT_ONCE;j++)if(!ahead.has(j)&&todo(j,files[j])){startScan(j,files[j]);n++}};
   for(const [i,file] of files.entries()){
@@ -891,7 +898,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    if(!ahead.has(i)&&!(await gate.wait())){stopped={file:i+1,files:files.length,name:file.name};break}
    fill(i);
    try{
-    const got=await ahead.get(i);ahead.delete(i);fill(i+1);
+    const got=await ahead.get(i);ahead.delete(i);if(sheetAll.has(i))sheetRead.set(i,new Set([...Array(sheetAll.get(i)).keys()]));fill(i+1);
     if(got.error)throw got.error;
     const result=got.result;
     if(result.ocr){ocrAdded+=result.ocr.added||0;ocrHad+=result.ocr.had||0}
