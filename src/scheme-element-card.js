@@ -156,7 +156,9 @@
   var cls=e.status==="mounted"?"ec-ok":e.status==="partial"?"ec-partial":"ec-wait";
   return'<div class="ec-head"><div><b class="ec-mark">'+esc(e.mark||"—")+'</b>'+(e.name?'<span class="ec-name">'+esc(e.name)+'</span>':"")+'</div></div>'+
    '<div class="ec-badge"><span class="ec-status '+cls+'"'+(e.status_title?' title="'+esc(e.status_title)+'"':"")+'>'+esc((e.status_label||"")+(e.status_date?" "+e.status_date:""))+'</span>'+
-   (e.status_more?'<small>'+esc(e.status_more)+'</small>':"")+'</div>'+trimSketchBox(e)
+   (e.status_more?'<small>'+esc(e.status_more)+'</small>':"")+
+   // (what came of its mark by the waybills — the engineer 08.12.2026 «выведи на схеме что по накладным пришло»)
+   (e.delivery_more?'<small class="ec-dlv" style="color:#2f74d0">'+esc(e.delivery_more)+'</small>':"")+'</div>'+trimSketchBox(e)
  }
  // Kilograms as the report writes them: «74», «4,6».
  function kgs(v){var n=num(v);return n>=100?fmt(n):String(Math.round(n*10)/10).replace(".",",")}

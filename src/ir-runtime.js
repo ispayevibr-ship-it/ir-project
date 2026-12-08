@@ -2356,7 +2356,7 @@ window.irSchemePage=async function(objectId,opts){
  let dataPanelOpen=true;try{dataPanelOpen=localStorage.getItem("ir-scheme-data-open")!=="0"}catch(e){}
  // and the panel on the right (the placed elements, the chosen one): folded to a narrow strip, the 3D wider («также правую сторону»).
  let sidePanelOpen=true;try{sidePanelOpen=localStorage.getItem("ir-scheme-side-open")!=="0"}catch(e){}
- let porchMade=[],specsKm=null,frameMode=true,selectedId="",activeWorkId="",activeScheme="all",rows=[],markRows=[],workRows=[],gridXSpans=[],gridYSpans=[],spanX=targetSpanX,spanY=targetSpanY,axisXPos=new Map(),axisYPos=new Map(),labelsVisible=false,dimensionsVisible=false,hiddenGroups=new Set(),hiddenSections=new Set(),confFilter="all",statusFilter="all",levelMin="",levelMax="",layersPanelOpen=false,elementSearch="",pickerScrollTop=0,previewFullscreen=false,previewNativeFullscreen=false,previewOriginalOverflow="";
+ let dlvRows=[],dlvIndex=null,porchMade=[],specsKm=null,frameMode=true,selectedId="",activeWorkId="",activeScheme="all",rows=[],markRows=[],workRows=[],gridXSpans=[],gridYSpans=[],spanX=targetSpanX,spanY=targetSpanY,axisXPos=new Map(),axisYPos=new Map(),labelsVisible=false,dimensionsVisible=false,hiddenGroups=new Set(),hiddenSections=new Set(),confFilter="all",statusFilter="all",levelMin="",levelMax="",layersPanelOpen=false,elementSearch="",pickerScrollTop=0,previewFullscreen=false,previewNativeFullscreen=false,previewOriginalOverflow="";
 
  // Shared view state: neither the 2D plan nor 3D owns a separate data model.
  // The scheme opens coloured by montage (the engineer, 25.10.2026: «по стандарту первым вывод делай монтаж в схеме»); a
@@ -2431,7 +2431,7 @@ window.irSchemePage=async function(objectId,opts){
  }
  // (the trims the engineer deleted — the 3D does not put a trim back along one of them by its rules, 26.11.2026)
  const goneTrimsAsk=Promise.resolve(irProject.ai?.invoke?.("ai-montage:removed-trims",{objectId:oid})).then(r=>Array.isArray(r?.list)?r.list:[]).catch(()=>[]);
- [rows,markRows,workRows]=await Promise.all([schemeApi.list().catch(()=>[]),root.section("marks").list().catch(()=>[]),root.section("work-types").list().catch(()=>[])]);
+ [rows,markRows,workRows,dlvRows]=await Promise.all([schemeApi.list().catch(()=>[]),root.section("marks").list().catch(()=>[]),root.section("work-types").list().catch(()=>[]),root.section("deliveries").list().catch(()=>[])]);dlvIndex=null;
  removedTrimsList=await goneTrimsAsk;
  if(location.hash!==requestedRoute){loading.cancel();return}
  // The profiled sheet of a porch and the abutment over it — elements of their own (the engineer 20.11.2026: «профлист и
@@ -2632,6 +2632,31 @@ window.irSchemePage=async function(objectId,opts){
   const progress=markProgress(linkedMark(r));
   return progress&&progress.state!=="unknown"?progress.state:String(r.status||"planned")
  };
+ // What came by the waybills (the engineer 08.12.2026 «выведи на схеме что по накладным пришло, чтобы понятно было»,
+ // «цветом каким-нибудь»): the pieces of a mark in the waybills of the object — its own mark or the mark of the same name
+ // under the delivery work type of the same code (КМ1 montage and КМ1 delivery are two rows of the register) — against the
+ // pieces of that mark. The 3D paints a member not mounted whose mark came whole «Завезено», in part «Завезено частично».
+
+ function deliveryIndex(){
+  if(dlvIndex)return dlvIndex;
+  const by=new Map(),items=r=>{const d=r?.data||r||{};for(const k of ["items","marks","positions","rows"])if(Array.isArray(d[k]))return d[k];return[]};
+  for(const r of arr(dlvRows)){const d=r?.data||r||{},no=String(d.number||d.delivery_number||r.id||""),day=ruDay(String(d.date||d.delivery_date||"").slice(0,10));
+   for(const x of items(r)){if(x?.accounting_type==="service"||x?.is_service===true)continue;const id=String(x?.mark_id||"").trim(),q=Math.max(0,num(x?.qty??x?.count??x?.quantity));if(!id||!q)continue;
+    if(!by.has(id))by.set(id,{qty:0,docs:[]});const e=by.get(id);e.qty+=q;e.docs.push({no,day,q})}}
+  return dlvIndex=by
+ }
+ const codeOfWork=id=>String(workById.get(String(id||""))?.project_code||"").trim().toLowerCase();
+ function deliveryOf(c){
+  const idx=deliveryIndex();if(!idx.size)return null;
+  const lm=linkedMark(c),own=lm&&idx.get(String(lm.id));
+  let m=own?lm:null;
+  if(!m){const code=codeOfWork(recordWorkId(c)),named=(marksByName.get(norm(c?.mark))||[]).filter(x=>idx.has(String(x.id)));
+   const same=code?named.filter(x=>codeOfWork(x.work_type_id)===code):[];m=same.length===1?same[0]:named.length===1?named[0]:null}
+  if(!m)return null;
+  const e=idx.get(String(m.id)),total=Math.max(0,num(m.qty??m.count)),got=total>0?Math.min(total,e.qty):e.qty;
+  return{state:total>0&&got>=total-1e-9?"full":"part",qty:got,total,docs:e.docs.slice(-3).map(d=>"№"+d.no+(d.day?" от "+d.day:"")).join(", ")+(e.docs.length>3?" и ещё "+(e.docs.length-3):"")}
+ }
+ const dlvFields=c=>{const d=deliveryOf(c);return d?{dlv:d.state,delivery_more:"Завезено "+fmt(d.qty)+(d.total?" из "+fmt(d.total):"")+" шт. · накл. "+d.docs}:{}};
  const statusCounts=()=>{
   const m=activeMarks(),placed=records(),total=m.reduce((acc,x)=>acc+(markProgress(x)?.total||0),0),mounted=m.reduce((acc,x)=>acc+(markProgress(x)?.mounted||0),0),partial=placed.filter(x=>effectiveStatus(x)==="partial").length,done=placed.filter(x=>effectiveStatus(x)==="mounted").length;
   return{total,mounted,left:Math.max(0,total-mounted),pct:total?Math.round(mounted/total*100):0,placed:placed.length,placedMounted:done,placedPartial:partial}
@@ -2741,7 +2766,7 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
  const sectionOfRecord=c=>{if(c?.kmd_mark||c?.kmd_file)return"КМД";const s=String(c?.source_section||(c?.import_batch?"КМД":sectionOfWork(recordWorkId(c)||c?.work_type_id)));return s==="КМД"&&/^\s*КМ\d*(?![\dД])/u.test(String(c?.source_sheet||""))?"КМ":s};
  const sectionsPresent=()=>{const m=new Map();for(const c of records()){const k=sectionOfRecord(c);m.set(k,(m.get(k)||0)+1)}return[...m].sort((a,b)=>["КМ","КМД","АР","ТХ","Вручную"].indexOf(a[0])-["КМ","КМД","АР","ТХ","Вручную"].indexOf(b[0]))};
  const isShown=c=>{if(hiddenGroups.has(recordMarkGroup(c).key))return false;if(hiddenSections.size&&hiddenSections.has(sectionOfRecord(c)))return false;if(confFilter==="sure"&&isPreliminary(c)||confFilter==="prelim"&&!isPreliminary(c))return false;if(statusFilter!=="all"&&effectiveStatus(c)!==statusFilter)return false;const start=num(c.z0_mm),end=num(c.end_z_mm??c.z1_mm??8400),mid=geometry(c)==="bent"?num(c.mid_z_mm):start,lo=Math.min(start,end,mid),hi=Math.max(start,end,mid),min=String(levelMin).trim()===""?null:Number(levelMin),max=String(levelMax).trim()===""?null:Number(levelMax);if(min!==null&&Number.isFinite(min)&&hi<min)return false;if(max!==null&&Number.isFinite(max)&&lo>max)return false;return true};
- const columns=()=>records().filter(isShown).map(c=>({...c,...coord(c),status:effectiveStatus(c)}));
+ const columns=()=>records().filter(isShown).map(c=>({...c,...coord(c),status:effectiveStatus(c),...dlvFields(c)}));
  // (the selected one alone, not all the shown elements built to find it)
  const selected=()=>{if(!selectedId)return null;const r=records().find(x=>x.id===selectedId);return r&&isShown(r)?{...r,...coord(r),status:effectiveStatus(r)}:null};
  // What the chat with Claude sends with a message from this page: the object and the element selected on the scheme.
@@ -3273,7 +3298,7 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
    workOf=c=>{const w=recordWorkId(c);if(w&&liveWorks.has(w))return w;const named=(marksByName.get(norm(c?.mark))||[]).map(m=>String(m.work_type_id||"")).filter(id=>liveWorks.has(id));return named.length&&named.every(id=>id===named[0])?named[0]:onlyWork};
   const list=records().map(c=>{const p={...c,...coord(c)},g=recordMarkGroup(c),lm=linkedMark(c),pr=markProgress(lm),name=String(lm?.name||"").trim()||String(c.mark_name||""),day=mountDay(lm,pr);
    return{id:String(c.id),mark:String(c.mark||""),mark_name:name,title:String(name||c.title||""),type_name:String(c.type_name||FITTING_LABEL[p.ft]||geometryLabel(p.geometryType)),
-    section:sectionShown(p),profile:profileShown(p),status:effectiveStatus(c),scheme_group:g.key,role:recordRole(c),axisX:p.axisX,axisY:p.axisY,axisText:axisText(p),
+    section:sectionShown(p),profile:profileShown(p),status:effectiveStatus(c),...dlvFields(c),scheme_group:g.key,role:recordRole(c),axisX:p.axisX,axisY:p.axisY,axisText:axisText(p),
     x:p.x,y:p.y,x2:p.x2,y2:p.y2,z0:p.z0,z1:p.z1,z2:p.z2,mx:p.mx,my:p.my,mz:p.mz,r:p.r,ri:p.ri,open:p.open,sa:p.sa,sw:p.sw,cr:p.cr,lay:p.lay,ft:p.ft,fd:p.fd,geometryType:p.geometryType,
     progress:pr&&pr.total>0?pr:null,draft:false,draft_doc:srcOf(c).doc,work:workOf(c),
     // What the 3D draws a member by: its rolled section, a truss or a lattice column, the base, the joint and the nodes of
@@ -3739,7 +3764,7 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
    // of the member in their colours on the model (src/scheme-element-card.js head … parts).
    if(!mountDays&&progress?.total>0)loadMountDays().then(()=>{if(selectedId===c.id)renderDetails()});
    const V=window.irThreeSchemeView,day=mountDay(linked,progress),fitTrim=c.ft==="trim"||c.ft==="panel"&&Boolean(trimHtml);
-   Object.assign(e,{status_date:day.date,status_more:day.more,sheet:sheetOfRecord(c),mass_kmd:markMass(c,linked),model:V?.card?.(c.id)||null,
+   Object.assign(e,{status_date:day.date,status_more:day.more,delivery_more:dlvFields(c).delivery_more||"",sheet:sheetOfRecord(c),mass_kmd:markMass(c,linked),model:V?.card?.(c.id)||null,
     spec:Array.isArray(c.parts?.rows)?c.parts:null,kgm:t=>V?.massPerMetre?.(t,c.profile_standard)??null});
    panel.innerHTML=sideToggleHtml()+pickerHtml()+`<div class="ec-card"><div class="scheme-detail-title"><span>Выбранный элемент</span></div>${EC.head(e)}${EC.facts(e)}${EC.nodes(e)}${EC.parts(e)}${EC.traits(e,grid)}${EC.drawings(e)}${fitTrim?"":'<div class="ec-mark-host"></div>'}
     ${progressHtml}${fastenersHtml(c)}${drillHtml(c)}${cutsHtml(c)}${platesHtml(c)}${fitTrim?"":EC.coords(e)}</div>${cardActs(trimHtml||steelHtml,orderHtml,actionsHtml,em)}`;

@@ -172,16 +172,29 @@ function clearSpecks(ctx,w,h){
 // turned: the area is read turned clockwise, for upward lettering.
 // shear: the slant to straighten (0 for an upright font); "auto" reads both ways and keeps the better reading.
 // rotation: the sheet is read turned by this many degrees clockwise (a scan that lies sideways or upside down).
+// The same area drawn again (a cell of a table read at a second slant, again taller, a sheet read upright and turned):
+// the drawing made for it before is taken, pixel for pixel the same — the engineer 08.12.2026 «анализ еще ускорить можно?
+// не теряя функциональность»: a cell drew the whole sheet for its few pixels each time (053 КМД л.30-32: 3½ min).
+const drawn=new WeakMap(),DRAWN_PIXELS=24e6;
+function drawnOf(page){let d=drawn.get(page);if(!d){d={map:new Map(),px:0};drawn.set(page,d)}return d}
 async function readArea(page,rect,{canvas,worker,scale=SCALE,turned=false,shear=SHEAR,rotation=0,all=false,colours=[]}){
  scale=Math.min(scale,Math.sqrt(MAX_PIXELS/Math.max(1,rect.w*rect.h)));
- const viewport=page.getViewport({scale,rotation:((page.rotate||0)+rotation)%360,offsetX:-rect.x*scale,offsetY:-rect.y*scale});
  const W=Math.ceil(rect.w*scale),H=Math.ceil(rect.h*scale);
- const img=canvas.createCanvas(W,H),ctx=img.getContext("2d");
- ctx.fillStyle="#fff";ctx.fillRect(0,0,W,H);
- await page.render({canvasContext:ctx,viewport,canvas:img}).promise;
- wipeColour(ctx,W,H,colours);
- wipeRules(ctx,W,H,Math.round(RULE_PT*scale));
- if(strokeWidth(ctx,W,H)>=5)clearSpecks(ctx,W,H);
+ const key=[rect.x,rect.y,rect.w,rect.h,scale,rotation,colours.join(",")].join("|"),store=drawnOf(page);
+ let img=store.map.get(key);
+ if(img){store.map.delete(key);store.map.set(key,img)}
+ else{
+  img=canvas.createCanvas(W,H);const ctx=img.getContext("2d");
+  const viewport=page.getViewport({scale,rotation:((page.rotate||0)+rotation)%360,offsetX:-rect.x*scale,offsetY:-rect.y*scale});
+  ctx.fillStyle="#fff";ctx.fillRect(0,0,W,H);
+  await page.render({canvasContext:ctx,viewport,canvas:img}).promise;
+  wipeColour(ctx,W,H,colours);
+  wipeRules(ctx,W,H,Math.round(RULE_PT*scale));
+  if(strokeWidth(ctx,W,H)>=5)clearSpecks(ctx,W,H);
+  // (only areas far smaller than the store: the tiles of a whole sheet are drawn once each anyway)
+  if(W*H<=DRAWN_PIXELS/8){store.map.set(key,img);store.px+=W*H;
+   for(const [k,v] of store.map){if(store.px<=DRAWN_PIXELS)break;store.map.delete(k);store.px-=v.width*v.height}}
+ }
  const read=async k=>{
   // Turned clockwise first when asked: x' = H - y, y' = x; then sheared upright: x" = x' + k·y'.
   const tw=turned?H:W,th=turned?W:H;

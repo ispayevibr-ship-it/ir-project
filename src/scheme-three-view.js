@@ -64,7 +64,10 @@ window.irThreeSchemeView=(function irThreeModule(){
  // with the light backgrounds): darker than any light background, with the sheen of metal (plannedMetal below).
  // the notes badge: a drawn «i» in a circle instead of the «ⓘ» letter (the engineer, 12.11.2026: «иконку знака вопроса и шрифт»)
  var NOTE_ICON='<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="7.25" y="7" width="1.5" height="4.6" rx=".75" fill="currentColor"/><circle cx="8" cy="4.9" r=".95" fill="currentColor"/></svg>';
- var statusColors={mounted:[0x159b65,"Смонтировано"],partial:[0xe09b00,"Частично"],planned:[0x9ea8b4,"Не смонтировано"]};
+ var statusColors={mounted:[0x159b65,"Смонтировано"],partial:[0xe09b00,"Частично"],delivered:[0x2f74d0,"Завезено, не смонтировано"],delivered_part:[0x86b4ec,"Завезено частично"],planned:[0x9ea8b4,"Не смонтировано"]};
+ // The state the colour is by: mounted, in part, else what came by the waybills (c.dlv from the program: the whole mark,
+ // part of it — the engineer 08.12.2026 «выведи на схеме что по накладным пришло … цветом каким-нибудь»), else not mounted.
+ function stKey(c){var s=c&&c.status;if(s==="mounted"||s==="partial")return s;var d=c&&c.dlv;return d==="full"?"delivered":d==="part"?"delivered_part":"planned"}
  // On the dark background the steel not mounted is dark grey metal (the engineer, 06.11.2026: «при темном фоне сделай
  // металлоконструкции другого цвета», then «не голубым … серым», then «темно серым сделай»): applyBackground puts it into statusColors.planned and the metal material.
  var PLANNED_LIGHT=0x9ea8b4,PLANNED_DARK=0x23272c;
@@ -1143,7 +1146,7 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
    if(!litMats.has(k)){var c=mat.clone();c.polygonOffset=true;c.polygonOffsetFactor=f-df;c.polygonOffsetUnits=u-du;litMats.set(k,c)}return litMats.get(k)}
   var zAxis=new T.Vector3(0,0,1),failures=0,conventional=new Set();
   function baseColor(c){
-   if(colorMode==="status"){var at=arTint(c);if(at!==null)return at;return(statusColors[c.status]||statusColors.planned)[0]}
+   if(colorMode==="status"){var at=arTint(c);if(at!==null)return at;return(statusColors[stKey(c)]||statusColors.planned)[0]}
    if(colorMode==="confidence")return instanceColors[instanceKey(c)][0];
    if(colorMode==="mark")return hsvMark(T,c.mark||c.mark_name||c.id);
    return(groups[colorKey(c)]||groups.other)[1]
@@ -1203,8 +1206,8 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
   }
   // (the sandwich panels, trims, windows, doors of the АР not mounted: in the colour of their RAL, not the grey of the steel —
   // the engineer 11.11.2026: «сэндвич панели другим цветом давай сделаем, а то тяжело, сливается все»)
-  function arTint(c){if(!c||!c.ft||c.status==="mounted"||c.status==="partial")return null;var r=ralOf(c);if(r)return ralColor(r);var w=colourWord(c);return w?w[2]:null}
-  function plannedMetal(c){return colorMode==="status"&&!ghostOf(c)&&!(c&&(c.status==="mounted"||c.status==="partial"))&&arTint(c)===null}
+  function arTint(c){if(!c||!c.ft||stKey(c)!=="planned")return null;var r=ralOf(c);if(r)return ralColor(r);var w=colourWord(c);return w?w[2]:null}
+  function plannedMetal(c){return colorMode==="status"&&!ghostOf(c)&&stKey(c)==="planned"&&arTint(c)===null}
   // (each trim of the АР its own colour — temporary, on by default, «Вид ▾»: the engineer 19.11.2026 «сделай каждую
   // фасонку своим цветом», to see where which one is; the hue by the golden angle over the number of the trim)
   var trimEach=false;
@@ -15792,7 +15795,7 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
   function legendRows(){
    var counts=new Map(),rows=[];
    elems.forEach(function(c){
-    var k=colorMode==="status"?(arTint(c)!==null?colorKey(c):statusColors[c.status]?c.status:"planned"):colorMode==="confidence"?instanceKey(c):colorMode==="mark"?String(c.mark||"Без марки"):colorKey(c);
+    var k=colorMode==="status"?(arTint(c)!==null?colorKey(c):stKey(c)):colorMode==="confidence"?instanceKey(c):colorMode==="mark"?String(c.mark||"Без марки"):colorKey(c);
     counts.set(k,(counts.get(k)||0)+1)
    });
    counts.forEach(function(n,k){
@@ -17142,7 +17145,7 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
   // (the same but for what does not change the shape — the mounted count of its mark, its status, the engineer's marks of
   // checking: an element brought back or removed changed those of its neighbours, and the whole scheme was built again — the
   // engineer 20.11.2026 «после возвращения на место нечаянно убранного элемента», a minute of «Перестроение 3D-схемы»)
-  var LOOSE=["progress","status","engineer_edited","engineer_confirmed","check_note","instance_status","instance_reasons"],looseN=[];
+  var LOOSE=["progress","status","dlv","delivery_more","engineer_edited","engineer_confirmed","check_note","instance_status","instance_reasons"],looseN=[];
   function bareOf(c){var o=Object.assign({},c);LOOSE.forEach(function(k){delete o[k]});return JSON.stringify(o)}
   function sameLoose(w,n){if(sameAs(w,n))return true;var was;try{was=JSON.parse(w.t)}catch(e){return false}if(bareOf(was)!==bareOf(n))return false;looseN.push(n);return true}
   function looseOnly(old,now){if(!old||!Array.isArray(now)||now.length!==old.size)return null;looseN=[];for(var i=0;i<now.length;i++){var n=now[i],w=n&&old.get(String(n.id));if(!w||!sameLoose(w,n))return null}return looseN.length&&looseN.length<=500?looseN.slice():null}

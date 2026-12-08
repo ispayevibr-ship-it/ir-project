@@ -836,7 +836,9 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   return{step:g.step,state:g.state}
  }
  // How many files are read at once: half the cores of the computer, 1 to 3 (each worker holds a sheet and its OCR).
- const scanAtOnce=()=>{try{return Math.max(1,Math.min(3,Math.floor(require("node:os").cpus().length/2)))}catch{return 1}};
+ // (the engineer 08.12.2026 «анализ еще ускорить можно? не теряя функциональность»: a file is read by its own thread, so
+ // every core but one reads — up to 6, and no more than one per 1.5 GB of memory; was half the cores, up to 3)
+ const scanAtOnce=()=>{try{const os=require("node:os");return Math.max(1,Math.min(6,os.cpus().length-1,Math.floor(os.totalmem()/1.5e9)))}catch{return 1}};
  // How long a step took, for the journal: «12 мин 5 с» (the engineer: «поставь таймер анализа»).
  const took=ms=>{const t=Math.round(ms/1000),m=Math.floor(t/60);return(m?m+" мин ":"")+(t%60)+" с"};
  // The whole text of a sheet as one key: its labels sorted (a sheet saved in another PDF keeps them, the places may shift);
