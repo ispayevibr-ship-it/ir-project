@@ -1638,6 +1638,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
      const key=String(m.id)+"|"+normMark(list[i].mark);if(done.has(key))continue;done.add(key);
      kmdCopy(m,{mark:list[i].mark,doc:list[i].doc||list[j].doc});n++}}
    return n};
+  let kmCols=null,girtFit=0;
   const kmdCopy=(kmRec,k)=>{
    const src=(database.getEntity(oid,"scheme",kmRec.id)||kmRec).data||{},row=kmdRowOf(k.mark),key=copyKey(kmRec.id,k.mark)+(k.clip?"|"+k.clip.join("-"):"");
    // (the same mark on the same member of the КМ from a plan and from a view of the mounting scheme — once, the plan's;
@@ -1667,6 +1668,11 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
      at=t=>[Math.round(g[0]+(g[2]-g[0])*t/L),Math.round(g[1]+(g[3]-g[1])*t/L),Math.round(za+(zb-za)*t/L)],[x0,y0,z0]=at(k.clip[0]),[x1,y1,z1]=at(k.clip[1]);
     Object.assign(d,{absolute_x_mm:x0,absolute_y_mm:y0,absolute_x2_mm:x1,absolute_y2_mm:y1});if([za,zb].every(Number.isFinite)){d.z0_mm=z0;if(d.z1_mm!==undefined)d.z1_mm=z1;d.end_z_mm=z1}
     for(const x of ["absolute_mid_x_mm","absolute_mid_y_mm","mid_z_mm","length_mm","axis_x","axis_y","offset_x_mm","offset_y_mm","end_axis_x","end_axis_y","end_offset_x_mm","end_offset_y_mm"])delete d[x]}
+   // (a girt longer by its sheet than the member of the КМ — to the sheet's length on its columns, sheetSpanFit)
+   if(!k.clip&&src.geometry_type==="beam"){const sg=sheetGirtOf(k.details),g=[d.absolute_x_mm,d.absolute_y_mm,d.absolute_x2_mm,d.absolute_y2_mm].map(Number);
+    if(sg&&g.every(Number.isFinite)){if(!kmCols)kmCols=imported.filter(r=>r?.data?.geometry_type==="column").map(r=>[Number(r.data.absolute_x_mm),Number(r.data.absolute_y_mm)]).filter(q=>q.every(Number.isFinite));
+     const f=sheetSpanFit(g,sg.Ls,sg.groups,kmCols);if(f){Object.assign(d,{absolute_x_mm:f[0],absolute_y_mm:f[1],absolute_x2_mm:f[2],absolute_y2_mm:f[3],kmd_span:"по листу "+Math.round(sg.Ls)});girtFit++;
+      for(const x of ["absolute_mid_x_mm","absolute_mid_y_mm","length_mm","axis_x","axis_y","offset_x_mm","offset_y_mm","end_axis_x","end_axis_y","end_offset_x_mm","end_offset_y_mm"])delete d[x]}}}
    if(tz){d.z0_mm=tz[0];if(d.z1_mm!==undefined)d.z1_mm=tz[1];if(d.end_z_mm!==undefined)d.end_z_mm=tz[1];zOf.set(key,tz)}
    else if(k.z0!==undefined){d.z0_mm=k.z0;if(d.z1_mm!==undefined)d.z1_mm=k.z1;if(d.end_z_mm!==undefined)d.end_z_mm=k.z1}
    const rs=(src.instance_reasons||[]).filter(t=>!/^по КМ, ждёт (монтажную схему|сборочный лист)|^нет в новом анализе/u.test(t));if(k.byKm)rs.push((k.wait?"по КМ, ждёт сборочный лист":"по КМ, ждёт монтажную схему")+": КМД "+k.mark+(k.file?", "+String(k.file).replace(/\.pdf$/iu,""):""));if(rs.length)d.instance_reasons=rs;else delete d.instance_reasons;
@@ -2363,4 +2369,26 @@ function tierCutsOf(ts,lo,hi){const sum=ts.reduce((a,t)=>a+t.L,0);if(Math.abs(su
  for(let k=0;k<ts.length-1;k++){const ok=v=>v!==null&&Number.isFinite(v)&&v>lo+1000&&v<hi-1000&&(!cuts.length||v>cuts[cuts.length-1]+1000);
   const up=lo+ts.slice(0,k+1).reduce((a,t)=>a+t.L,0),dn=hi-ts.slice(k+1).reduce((a,t)=>a+t.L,0);const v=ok(ts[k].top)?ts[k].top:ok(up)?up:ok(dn)?dn:null;if(v===null)return null;cuts.push(Math.round(v))}
  return cuts}
-module.exports={sheetTiersOf,tierCutsOf,sameElement,markParts,createMontage,SCHEMA,SYSTEM,mergeParts,mergeMarks,sameElementKey,matchPlaced,kmdOverKm,kmdAlongKm,kmdOnKmLine,kmdOffFrame,kmdByKmSpec,capPreliminary,sameKindOfSection,kmdBetweenAxes};
+// A girt of the КМД longer by its sheet than the member of the КМ it was placed on (055 КМД л.27-33 У109, У114 8 932 on
+// the rows В, К at +3,070 / +2,040: the КМ girt there runs only 5 185…8 600 — interrupted at the post of the frame КМ3 —,
+// the КМД one from the column of the shop ММА to 03 — the engineer 08.12.2026 «и 109,114 доведи до конца»): along its
+// line to the sheet's length, its place by the groups of holes of its sheet on the columns beside the line (the holes
+// 2 311/2 491 and 8 311/8 491 on the columns at 02 and 03, 6 000 apart). g — [x0,y0,x1,y1], Ls — the sheet's length,
+// groups — centres of the groups of holes along the sheet, cols — [x,y] of the columns; null — no fit of two groups.
+function sheetSpanFit(g,Ls,groups,cols){
+ const L=Math.hypot(g[2]-g[0],g[3]-g[1]);if(!(L>500)||!(Ls>L*1.08+300)||Ls>L*3||groups.length<2)return null;
+ const u=[(g[2]-g[0])/L,(g[3]-g[1])/L],S=[];
+ for(const c of cols){const dx=c[0]-g[0],dy=c[1]-g[1],w=Math.abs(dx*u[1]-dy*u[0]),t=dx*u[0]+dy*u[1];if(w<=1200&&t>-Ls&&t<L+Ls)S.push(t)}
+ let best=null;
+ for(const dir of [1,-1])for(const gi of groups)for(const sj of S){const o=sj-(dir>0?gi:Ls-gi),at=q=>o+(dir>0?q:Ls-q);
+  const score=groups.filter(q=>S.some(s=>Math.abs(s-at(q))<=150)).length,cov=Math.min(L,o+Ls)-Math.max(0,o);
+  if(score<2||cov<L*.8)continue;const shift=Math.min(Math.abs(o),Math.abs(o+Ls-L));if(!best||score>best.score||score===best.score&&shift<best.shift)best={score,shift,o}}
+ if(!best)return null;const a=best.o,b=best.o+Ls;
+ return[Math.round(g[0]+u[0]*a),Math.round(g[1]+u[1]*a),Math.round(g[0]+u[0]*b),Math.round(g[1]+u[1]*b)]}
+function sheetGirtOf(det){if(!det)return null;const n=v=>Number.isFinite(Number(v))&&Number(v)>0?Number(v):0;
+ const rows=det.place&&Array.isArray(det.place.rows)?det.place.rows:[],Lp=n(det.plates?.length_mm)||n((rows.find(r=>r&&r.main)||{}).of_mm),views=Array.isArray(det.drill)?det.drill:[];
+ const v=views.find(x=>x&&x.main)||views.find(x=>x&&(!Lp||Math.abs(n(x.length_mm)-Lp)<=Math.max(30,Lp*.01)))||views[0];const Ls=Lp||n(v?.length_mm);if(!(Ls>0)||!v||!Array.isArray(v.holes))return null;
+ const hs=v.holes.filter(h=>Array.isArray(h)&&Number.isFinite(Number(h[0]))&&!Number(h[3])).map(h=>Number(h[0])).sort((a,b)=>a-b),gs=[];
+ for(const h of hs){const last=gs[gs.length-1];if(last&&h-last.hi<=400){last.hi=h;last.n++}else gs.push({lo:h,hi:h,n:1})}
+ return{Ls,groups:gs.map(q=>(q.lo+q.hi)/2)}}
+module.exports={sheetTiersOf,sheetSpanFit,sheetGirtOf,tierCutsOf,sameElement,markParts,createMontage,SCHEMA,SYSTEM,mergeParts,mergeMarks,sameElementKey,matchPlaced,kmdOverKm,kmdAlongKm,kmdOnKmLine,kmdOffFrame,kmdByKmSpec,capPreliminary,sameKindOfSection,kmdBetweenAxes};

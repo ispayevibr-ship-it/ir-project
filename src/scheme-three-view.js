@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=134;
+ var MODEL_BUILD=135;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -2686,6 +2686,8 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
   function onBend(f,m){if(!f||!f.bend)return m;var t=m.position.clone().sub(f.p[0]).dot(f.d),k=Math.abs(t-f.bend.at)<=.015?.5:t>f.bend.at?1:0;if(!k)return m;
    var q=k<1?new T.Quaternion().slerp(f.bend.turn,k):f.bend.turn;m.position.sub(f.bend.pivot).applyQuaternion(q).add(f.bend.pivot);m.quaternion.premultiply(q);return m}
   // Each placed part of a member: its box in the member's frame (m, from the middle along; across X and Y) and its row.
+  var leaderInside=0;
+  function ownAngle(sh,mine,row,f0){return sh.kind==="angle"&&mine&&mine.shape==="angle"&&Math.abs(Math.max(sh.a,sh.b)-Math.max(mine.h,number(mine.b)))<1&&Math.abs(sh.t-number(mine.t))<1&&number(row.length_mm)>=f0.L*600}
   function placedOf(c){
    var id=String(c.id||"");if(upperCache.has(id))return upperCache.get(id);
    var rows=c.place&&Array.isArray(c.place.rows)?c.place.rows:[],spec=rows.length?specByPos(c):null,col=c.geometryType==="column",out=[];
@@ -2708,7 +2710,11 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
     // (the body: its own section, or a rolled row most of the member long)
     // (of a bent member, one most of a leg long: the halves of a ridge beam, ГПЭС В112 «1», «2» 4309 each)
     if(sh.kind==="rolled"&&(mine&&sh.sec.shape===mine.shape&&Math.abs(sh.sec.h-mine.h)<1&&Math.abs(sh.sec.b-mine.b)<1||number(row.length_mm)>=f0.L*600||
-     f0.bend&&number(row.length_mm)>=Math.min(f0.bend.at,f0.L-f0.bend.at)*600)){
+     f0.bend&&number(row.length_mm)>=Math.min(f0.bend.at,f0.L-f0.bend.at)*600)||
+     // (an angle of the member's own angle most of its length — the strut П55 L140×10 of 053 КМД л.30-32: «20» L140×10 5700
+     // ×2, «19» 5950 — is the body, not a part beside it: drawn by its leader alone it went 2,85 m past the column at 08/И
+     // and through the body — the engineer 08.12.2026 «почему торчит в лево?» — `ownAngle`)
+     ownAngle(sh,mine,row,f0)){
      if(!out.body)out.body=number(row.length_mm);return}
     var len=number(r.of_mm);if(!(len>0))return;
     // (an upright view with the level of its start — the frames of a column and of a part beside it start at different
@@ -2832,6 +2838,9 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
       if(!thinA&&(end[1]===null||end[1]===undefined||Math.abs(number(end[1]))>(acrossX?wf:mine.h)/2+20))return;
       if(ar!==null)rib={a:ar,s:sideV!==null&&sideV<0?-1:1,off:(sw/2+sm/2),w:sm,h:lg}}}
     var ca=rib?rib.a:capAt!==null?capAt:lie!==null?(number(at[0])+number(at[1]))/2:own?number(r.of_mm)/2:centre(at[0],at[1],end[0],sz[0],true,0),cc=rib?0:capC!==null?capC:half(sz[1])?0:centre(off[0],off[1],end[1],sz[1],false,hw,hin);if(ca===null||cc===null)return;
+    // (a part with no outline of its own along, placed by its leader alone, not out past the ends of its view: within it —
+    // the leader ends on the balloon by the end, «20» of П55 053 КМД л.30-32 — `leaderInside`)
+    if(!drawn(r)&&!rib&&capAt===null&&len>0&&sz[0]>0&&sz[0]<=len+1){var ca0=ca;ca=Math.max(sz[0]/2,Math.min(len-sz[0]/2,ca));if(ca!==ca0)leaderInside++}
     var box={pos:String(r.pos),row:row,sh:sh,view:r.view,a:along(ca),sa:sz[0]/1000,acrossX:acrossX,c:-cc/1000,sc:sz[1]/1000,d:0,sd:sz[2]/1000};
     if(rib){box.rib=true;box.sa=sh.t/1000;box.dk=true;
      // (on the view of a flange across it the flange's way; on the view of the web the web's, the rib's width into it)
@@ -12596,7 +12605,7 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
    if(!sec||!(len>.005))return null;var Z=X.clone().cross(Y),org=o.clone();if(Z.dot(Zdir)<0)org.add(Zdir.clone().multiplyScalar(len));
    var m=new T.Mesh(realGeometry(T,meshGeo,sec),baseMaterial(c));m.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(X,Y,Z.normalize()));m.position.copy(org);m.scale.z=len;
    m.userData.body=true;keepPart(partTag(m,name,label),id);return m}
-  var asmN=0,asmParts=0;
+  var asmN=0,asmParts=0,asmStack=0;
   function braceAsmDraw(list){
    var up=new T.Vector3(0,1,0),groups=new Map();
    list.forEach(function(c){var k=String(c.mark||"")+"|"+String(c.parts&&c.parts.sheet||"");if(!groups.has(k))groups.set(k,[]);groups.get(k).push(c)});
@@ -12605,7 +12614,12 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
     var p0=memberPoints(g[0]);if(p0.length!==2)return;var U=p0[1].clone().sub(p0[0]);U.y=0;if(U.length()<.2)return;U.normalize();var W=U.clone().cross(up).normalize(),O=p0[0].clone();O.y=0;
     var cl=[];g.forEach(function(c){var q=memberPoints(c);if(q.length!==2)return;var e=q.map(function(p){var v=p.clone().sub(O);return{s:v.dot(U),w:v.dot(W),z:p.y}});
      var s0=Math.min(e[0].s,e[1].s),s1=Math.max(e[0].s,e[1].s),z0=Math.min(e[0].z,e[1].z),z1=Math.max(e[0].z,e[1].z),w=(e[0].w+e[1].w)/2;
-     var k=cl.find(function(k){return Math.abs(k.w-w)<.4&&s0<=k.s1+.5&&s1>=k.s0-.5&&z0<=k.z1+.5&&z1>=k.z0-.5});
+     // (one cross: its diagonals over one another, or its halves meeting at its middle — not two crosses of one mark one
+     // over the other, the panels touching along their whole width: П56 053 КМД л.30-32 at 08 Ж–И, +8,200…+13,300 and
+     // +13,300…+18,400 — the box of both made one cross 6 × 10,2 m, the diagonals 7 450 floating in its middle — the
+     // engineer 08.12.2026 «почему связи висят в воздухе?» — `asmStack`)
+     var k=cl.find(function(k){if(!(Math.abs(k.w-w)<.4&&s0<=k.s1+.5&&s1>=k.s0-.5&&z0<=k.z1+.5&&z1>=k.z0-.5))return false;
+      var os=Math.min(s1,k.s1)-Math.max(s0,k.s0),oz=Math.min(z1,k.z1)-Math.max(z0,k.z0);if(os>.5&&oz<.3||oz>.5&&os<.3){asmStack++;return false}return true});
      if(!k){k={w:w,s0:s0,s1:s1,z0:z0,z1:z1,c:[]};cl.push(k)}k.s0=Math.min(k.s0,s0);k.s1=Math.max(k.s1,s1);k.z0=Math.min(k.z0,z0);k.z1=Math.max(k.z1,z1);k.c.push(c)});
     cl.forEach(function(k){
      var own=k.c[0],id=String(own.id||""),S=asmSpec(own);if(!S||!id||k.s1-k.s0<1||k.z1-k.z0<1){failures++;return}
@@ -12648,7 +12662,7 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
      if(S.cross&&S.pair===2)planes.forEach(function(wc){var L=S.cross.L/1000,w=S.cross.w/1000;
       asmPrism({shape:"plate",h:w*1000,b:S.cross.t,s:S.cross.t,t:S.cross.t},M.clone().add(W.clone().multiplyScalar(wc)).sub(up.clone().multiplyScalar(L/2)),W,U,up,L,own,id,"фасонка пересечения","−"+S.cross.w+"×"+S.cross.t);asmParts++});
      dataById.set(id,own);asmN++})});
-   try{root.setAttribute("data-brace-asm",asmN+"/"+asmParts)}catch(e){}
+   try{root.setAttribute("data-brace-asm",asmN+"/"+asmParts);root.setAttribute("data-asm-stack",String(asmStack));root.setAttribute("data-leader-inside",String(leaderInside))}catch(e){}
   }
   function branchLattice(c,id,L){
    var sec=sectionOf(c.profile_name||c.profileName,c.profile_standard);if(!sec||sec.shape!=="channel"&&sec.shape!=="angle"||sec.bent)return false;
