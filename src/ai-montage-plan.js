@@ -2040,6 +2040,7 @@ function msSchemes(pages,catalog,skipped){
   const members=(v.members||[]).map(e=>{const mark=L&&/^\d/u.test(e.mark)?e.mark.split("/").map(x=>L+x).join("/"):bareMarkOf(e.mark,sheetOf(p),letters);
    const g=e.geometry,ends=o=>{const a=f(o.u0),b=f(o.u1);return a<=b?{u0:a,u1:b,z0:o.z0,z1:o.z1}:{u0:b,u1:a,z0:o.z1,z1:o.z0}};
    return{...e,mark,read:e.mark,...(g&&g!=="node"?ends(e):{}),at_u:f(e.at_u),through:(e.through||[]).map(t=>({...t,...ends(t)}))}});
+  if(Array.isArray(v.levels))require("./ai-ms-elevation").columnTops(members,v.levels.map(Number).filter(Number.isFinite));
   views.push({p,vi,v,axes,members,fixed:v.fixed||null})});
  // The fixed axis of a section by its cut on a plan of the set.
  const cutsOf=new Map();
@@ -2069,7 +2070,7 @@ function msSchemes(pages,catalog,skipped){
   // л.1.5 3-3, their sheets not issued —: its place kept, the column of the КМ there goes into the КМД «по КМ, ждёт
   // сборочный лист», the struts and braces of the view not left in the air; the engineer 08.12.2026 «вроде в схеме все
   // четко показано, почему не ставится?»)
-  const waitOf=(m,marks)=>m.geometry!=="column"?undefined:{marks,axis_x:numbered?w.fixed:near(m.u0).name,axis_y:numbered?near(m.u0).name:w.fixed,z0:Math.round(Math.min(m.z0,m.z1)),z1:Math.round(Math.max(m.z0,m.z1)),off:Math.round(Math.abs(m.u0-near(m.u0).mm)),file:w.p.sourceName||"",sheet:String(sheetOf(w.p)||"")};
+  const waitOf=(m,marks)=>m.geometry!=="column"?undefined:{marks,axis_x:numbered?w.fixed:near(m.u0).name,axis_y:numbered?near(m.u0).name:w.fixed,z0:Math.round(Math.min(m.z0,m.z1)),z1:Math.round(Math.max(m.z0,m.z1)),off:Math.round(Math.abs(m.u0-near(m.u0).mm)),fixed:numbered?"x":"y",file:w.p.sourceName||"",sheet:String(sheetOf(w.p)||"")};
   const add=(e,m,half)=>{const cat=catOf(w.p,e.mark);
    if(e.noTier){const t=w.members.filter(o=>o.noTier&&o.geometry==="column"&&o.mark.replace(/-\d+$/u,"")===e.mark.replace(/-\d+$/u,"")&&Math.abs(o.u0-e.u0)<=400).map(o=>o.mark).sort();
     skipped.push({mark:e.mark,page:w.p.page,reason:"МС «"+title+"»: ярусы колонны нарисованы одной линией, сборочных листов ярусов в комплекте нет — граница ярусов неизвестна",wait:t[0]===e.mark?waitOf(m,[...new Set(t)]):undefined});return}

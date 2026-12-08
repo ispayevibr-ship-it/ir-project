@@ -1744,7 +1744,11 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    for(const [k,w] of waits){if(new Set(w.marks.map(m=>normMark(m).replace(/-\d+$/u,""))).size>1)continue;let best=null;
     imported.forEach((r,j)=>{const d=r.data||{};if((d.source_section||"КМ")!=="КМ"||d.geometry_type!=="column"||usedJ.has(j))return;
      if(axK(d.axis_x)+"|"+axK(d.axis_y)!==k)return;const lo=Math.min(Number(d.z0_mm),Number(d.end_z_mm??d.z1_mm)),hi=Math.max(Number(d.z0_mm),Number(d.end_z_mm??d.z1_mm));
-     if(![lo,hi].every(Number.isFinite)||Math.min(hi,w.z1)-Math.max(lo,w.z0)<.5*(w.z1-w.z0))return;if(!best||hi-lo>best.h)best={j,h:hi-lo}});
+     if(![lo,hi].every(Number.isFinite)||Math.min(hi,w.z1)-Math.max(lo,w.z0)<.5*(w.z1-w.z0))return;
+     // (the column nearest the line of the section first: at 08/Б the wall's К7 170 from the axis, not the frame's К4
+     // 1000 behind it — П25 of the 053 МС л.1.5 3-3; then the tallest)
+     const off=w.fixed?Math.abs(Number(w.fixed==="x"?d.offset_x_mm:d.offset_y_mm))||0:0;
+     if(!best||off<best.off-300||Math.abs(off-best.off)<=300&&hi-lo>best.h)best={j,h:hi-lo,off}});
     if(!best)continue;usedJ.add(best.j);const mark=w.marks.sort().join(", ");
     kmdCopy(imported[best.j],{mark,file:w.file,sheet:w.sheet,doc:w.file,byKm:true,wait:true});kmdByKm++;kmdByKmMarks.add(mark)}}
   const bare=m=>normMark(m).replace(/[\s\-‐‑–—]/gu,""),kmMarks=new Set(imported.filter(r=>(r.data?.source_section||"КМ")==="КМ").map(r=>bare(r.data?.mark)));

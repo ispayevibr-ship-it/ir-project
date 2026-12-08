@@ -177,6 +177,16 @@ function marksIn(texts,segs,box,levelTexts){
    out.push({mark:s,again,how:"tick",tx:+cx(t).toFixed(1),ty:+t.y.toFixed(1),at:{x:+tEnd.x.toFixed(1),y:+tEnd.y.toFixed(1)},...(line?{line}:{})})}}
  return out}
 
+// (used by msViews at the reading and by msSchemes at the placement — a stored analysis gets it without a new «Анализ»,
+// the engineer 08.12.2026 «ты меня постоянно заставляешь делать анализы по 15 минут»)
+function columnTops(members,lv){
+ const cs=members.filter(e=>e.geometry==="column"&&/-\d+$/u.test(e.mark)),done=new Set();
+ for(const e of cs){if(done.has(e))continue;const bs=e.mark.replace(/-\d+$/u,""),g=cs.filter(o=>o.mark.replace(/-\d+$/u,"")===bs&&Math.abs(o.u0-e.u0)<=400&&Math.abs(o.z0-e.z0)<300&&o.z1-o.z0>(e.z1-e.z0)*.6&&e.z1-e.z0>(o.z1-o.z0)*.6);
+  let zt=Math.min(...g.map(o=>o.z1));const lo=Math.min(...g.map(o=>o.z0));
+  if(!lv.some(L=>Math.abs(L-zt)<60)){const b=lv.filter(L=>L<zt&&zt-L<1300&&L>(lo+zt)/2).sort((x,y)=>y-x)[0];if(b!=null)zt=b}
+  for(const o of g){o.z1=zt;done.add(o)}}
+ return members}
+
 function extractMsElevations(geometry){
  const texts=(geometry?.texts||[]).filter(t=>String(t.str||"").trim()),segs=geometry?.segments||[];
  const rows=axisRows(texts,segs).sort((a,b)=>a.y-b.y);
@@ -235,6 +245,11 @@ function msViews(geometry){
    const e={...base,...asMember(m.line)};
    if(members.some(o=>o.mark===e.mark&&o.geometry===e.geometry&&Math.abs(o.u0-e.u0)<60&&Math.abs(o.u1-e.u1)<60&&Math.abs(o.z0-e.z0)<60&&Math.abs(o.z1-e.z1)<60))continue;
    members.push(e)}
+  // A column drawn by its two outlines, its tiers «40-1», «40-2» on one each (053 МС л.1.5 3-3, axis 08): one line runs on
+  // past the top into the girt over it (П40-1 to +23,363, П30 to +22,093) — the column's top is the lower of its lines,
+  // and a top off every level of the view with a level under it within a step of the chain — that level (+22,520,
+  // +21,250 by the marks of the view; the engineer 08.12.2026 «тут что не понятно?»)
+  columnTops(members,v.levels.map(l=>l.z));
   // A girt drawn as one line through the columns of the wall (53, 54 of М1.5 — a label in every bay): the member is the
   // bay of its label, from column to column (the columns of the view, else the axes).
   const cols=members.filter(e=>e.geometry==="column"&&/-\d/u.test(e.mark)).map(e=>e.u0);
@@ -289,4 +304,4 @@ function msCuts(geometry){
   out.push({name:n+"-"+n,fixed:pair.across==="row"?"row":"axis",near:near.sort((a,b)=>a.d-b.d).slice(0,2)})}
  return out}
 
-module.exports={extractMsElevations,msViews,msCuts,axisRows,axisCols,memberAt,axName};
+module.exports={columnTops,extractMsElevations,msViews,msCuts,axisRows,axisCols,memberAt,axName};
