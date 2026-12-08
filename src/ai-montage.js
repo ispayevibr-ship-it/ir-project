@@ -1703,6 +1703,24 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   // section and details stay; one piece alone on it — counted in its row of the КМД (the engineer, 02.12.2026, «В строку
   // КМД»); a record of such a piece placed by an earlier reading goes (it stood through the КМ).
   const alongBy=new Map();for(const [i,j] of alongOf){if(!alongBy.has(j))alongBy.set(j,[]);alongBy.get(j).push(i)}
+  // Tiers of a column of the КМД by their assembly sheet (the geometric scheme «П22-1 / П22-2» of 053 КМД л.21, 22: П22-1
+  // −0,200…+12,030, П22-2 +12,030…+18,860 on the column К3 at the gates of the row Б): a column of the КМ that took only
+  // one tier of a family whose sheet has more — the view of the МС drew «22-1» over the whole К3 — is split by that sheet,
+  // each tier its own piece (the top of a tier on its sheet, else the lengths from the foot, else from the top); the sum
+  // of the lengths of the tiers must be the height of the column ±(8 % + 600 mm) — a family whose other tiers stand on
+  // another member of the КМ (П10-1 on the lower part) is left. A family with no sheet (П27, П28 at the gates of the row
+  // Л, sheets 23–25 not issued) — by a family with a sheet on a column of the same mark and height of the КМ (К3), marked
+  // «по КМ, ждёт сборочный лист»: they stood П27-1 0…3 000 and no П27-2, the engineer 08.12.2026 «продолжай задачи».
+  const tierCat=new Map();for(const e of (plan.catalog?.values?.()||[])){const m=normMark(e.mark||"");if(/-\d{1,2}$/u.test(m)&&!tierCat.has(m))tierCat.set(m,e)}
+  const tierFam=m=>{const x=/^(.+)-(\d{1,2})$/u.exec(normMark(m||""));return x?{f:x[1],n:Number(x[2])}:null};
+  const sheetTiers=f=>sheetTiersOf(tierCat,f),tierCuts=tierCutsOf;
+  const regTiers=f=>{const out=[];for(let n=1;n<=6;n++){if(!kmdRowOf(f+"-"+n))break;out.push(n)}return out};
+  const tierAnalog=new Map();
+  for(const [j,list] of alongBy){const d=imported[j]?.data||{};if(d.geometry_type!=="column")continue;const z0=Number(d.z0_mm),z1=Number(d.end_z_mm??d.z1_mm);if(![z0,z1].every(Number.isFinite))continue;
+   const lo=Math.min(z0,z1),hi=Math.max(z0,z1);
+   for(const i of list){const t=tierFam(payloads[i].data.mark),ts=t&&sheetTiers(t.f);if(!ts)continue;const cuts=tierCuts(ts,lo,hi);if(!cuts)continue;
+    const key=normMark(d.mark)+"|"+Math.round(lo/100)+"|"+Math.round(hi/100);if(!tierAnalog.has(key))tierAnalog.set(key,{fam:t.f,n:ts.length,cuts,sheet:ts[0].sheet})}}
+  let tierAdded=0;
   for(const [j,list] of alongBy){const old=imported[j],before=old.data||{};
    // (tiers of a column — each mark its own copy of its height: П9-2 of the МС view and П9-3 of Claude on the upper part
    // К2 went as one, the first mark, П9-3 lost; a plan's piece before a view's of the same mark)
@@ -1744,11 +1762,26 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    // П10-2, П9-2 а у тебя что показано?»))
    if(lay.length){const low=lay.reduce((m,x)=>x[0]<m[0]?x:m),high=lay.reduce((m,x)=>x[1]>m[1]?x:m);
     if(low[0]-lo0>0&&low[0]-lo0<=2500)low[0]=lo0;if(hi0-high[1]>0&&hi0-high[1]<=2500)high[1]=hi0}
+   // (the tiers of one family by their sheet, or by the analog family of a column of this mark and height of the КМ; a
+   // tier lost to the one over it — both read 0…3 000 by Claude — comes back too)
+   const tierExtra=[],tierSet=new Map();
+   if(before.geometry_type==="column"&&Number.isFinite(lo0)&&Number.isFinite(hi0)){
+    const fams=new Map();for(const ps of groups.values()){const t=tierFam(ps[0].mark);if(t){if(!fams.has(t.f))fams.set(t.f,[]);fams.get(t.f).push({n:t.n,ps})}}
+    for(const [f,have] of fams){let ts=sheetTiers(f),cuts=ts&&tierCuts(ts,lo0,hi0),wait=false,doc="";
+     if(!ts){const an=tierAnalog.get(normMark(before.mark)+"|"+Math.round(lo0/100)+"|"+Math.round(hi0/100)),reg=regTiers(f);
+      if(an&&an.fam!==f&&reg.length===an.n&&have.every(h=>reg.includes(h.n))){ts=reg.map(n=>({n}));cuts=an.cuts;wait=true;doc="по КМ "+(before.mark||"")+" и ярусам "+an.fam+" ("+String(an.sheet).replace(/\.pdf/iu,"")+"), ждёт сборочный лист"}}
+     if(!ts||!cuts||!have.every(h=>ts.some(t=>t.n===h.n)))continue;
+     for(let q=0;q<ts.length;q++){const t=ts[q],a=q===0?lo0:cuts[q-1],b=q===ts.length-1?hi0:cuts[q],zz=s1>=s0?{z0:a,z1:b}:{z0:b,z1:a},h=have.find(x=>x.n===t.n);
+      if(h){tierSet.set(h.ps,{zz,wait,doc});continue}
+      const m=f+"-"+t.n;tierExtra.push({mark:m,zz,wait,doc:doc||String(tierCat.get(m)?.plates?.sheet||""),pd:have[0].ps[0]});tierAdded++}}}
    for(const ps of groups.values()){const pd=ps[0];let zz={};
-    if(cuts.has(ps)){const it=cuts.get(ps);if(!it)continue;const [a,b]=it;zz=s1>=s0?{z0:a,z1:b}:{z0:b,z1:a}}
+    const ts0=tierSet.get(ps);
+    if(ts0)zz=ts0.zz;else if(cuts.has(ps)){const it=cuts.get(ps);if(!it)continue;const [a,b]=it;zz=s1>=s0?{z0:a,z1:b}:{z0:b,z1:a}}
     // (a truss of the КМ taken by the pieces of a КМД truss — У125-1…У125-8 —: one copy, the mark of the set «У125»)
     const tm=before.truss?(()=>{const n=new Map();for(const q of ps){const f=String(q.mark||"").trim().replace(/\s*-\s*\d+$/u,"");n.set(f,(n.get(f)||0)+1)}return[...n].sort((x,y)=>y[1]-x[1])[0][0]})():null;
-    kmdCopy(old,{...zz,clip:ps.span||undefined,from:pd,mark:tm||pd.mark,file:pd.source_file,sheet:pd.source_sheet,doc:pd.source_import_doc,details:Object.assign({},...ps.map(detailsOf).reverse()),mark_id:pd.mark_id,work:pd.work_type_id,mark_name:pd.mark_name})}
+    kmdCopy(old,{...zz,clip:ps.span||undefined,from:pd,mark:tm||pd.mark,file:pd.source_file,sheet:pd.source_sheet,doc:ts0?.doc||pd.source_import_doc,details:Object.assign({},...ps.map(detailsOf).reverse()),mark_id:pd.mark_id,work:pd.work_type_id,mark_name:pd.mark_name,...(ts0?.wait?{wait:true,byKm:true}:{})})}
+   for(const x of tierExtra){const f=String(x.doc).split(/,\s*лист/u)[0];
+    kmdCopy(old,{...x.zz,mark:x.mark,file:x.wait?x.pd.source_file:(/\.pdf$/iu.test(f)?f:x.pd.source_file),sheet:x.wait?x.pd.source_sheet:undefined,doc:x.doc||x.pd.source_import_doc,work:x.pd.work_type_id,...(x.wait?{wait:true,byKm:true}:{})})}
    continue}
    if(edited.get(String(old.id))||before.engineer_confirmed)continue;
    const ps=list.map(i=>payloads[i].data),one=list.length===1?ps[0]:null;
@@ -2323,4 +2356,11 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
  }
  return{latest,documentSheets,analyze,control,process,sheetComments,sheetCommentSave,skipAI,preview,place,undo,clearScheme,restoreScheme,schemeSnapshot,elementCard,placedInfo,placedDrafts:id=>placedDrafts(object(id)).map(d=>d.row.id),replaceAll,busy:()=>gates.size>0,nodeView,assertUnlocked,schemeLocked:id=>Boolean(schemeLock(object(id)))};
 }
-module.exports={sameElement,markParts,createMontage,SCHEMA,SYSTEM,mergeParts,mergeMarks,sameElementKey,matchPlaced,kmdOverKm,kmdAlongKm,kmdOnKmLine,kmdOffFrame,kmdByKmSpec,capPreliminary,sameKindOfSection,kmdBetweenAxes};
+// The tiers of a column family on its assembly sheets (catalog by mark: plates.length_mm, plates.top_mm) — two or more
+// in a row from -1 — and the levels of their joints on a column of the КМ lo…hi (see place: tiers by the sheet).
+function sheetTiersOf(tierCat,f){const out=[];for(let n=1;n<=6;n++){const e=tierCat.get(f+"-"+n),pl=e?.plates;if(!pl||!(Number(pl.length_mm)>1000))break;out.push({n,L:Number(pl.length_mm),top:pl.top_mm!=null&&Number.isFinite(Number(pl.top_mm))?Number(pl.top_mm):null,sheet:pl.sheet||""})}return out.length>1?out:null}
+function tierCutsOf(ts,lo,hi){const sum=ts.reduce((a,t)=>a+t.L,0);if(Math.abs(sum-(hi-lo))>(hi-lo)*.08+600)return null;const cuts=[];
+ for(let k=0;k<ts.length-1;k++){const ok=v=>v!==null&&Number.isFinite(v)&&v>lo+1000&&v<hi-1000&&(!cuts.length||v>cuts[cuts.length-1]+1000);
+  const up=lo+ts.slice(0,k+1).reduce((a,t)=>a+t.L,0),dn=hi-ts.slice(k+1).reduce((a,t)=>a+t.L,0);const v=ok(ts[k].top)?ts[k].top:ok(up)?up:ok(dn)?dn:null;if(v===null)return null;cuts.push(Math.round(v))}
+ return cuts}
+module.exports={sheetTiersOf,tierCutsOf,sameElement,markParts,createMontage,SCHEMA,SYSTEM,mergeParts,mergeMarks,sameElementKey,matchPlaced,kmdOverKm,kmdAlongKm,kmdOnKmLine,kmdOffFrame,kmdByKmSpec,capPreliminary,sameKindOfSection,kmdBetweenAxes};
