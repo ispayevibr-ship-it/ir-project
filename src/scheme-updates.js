@@ -45,6 +45,7 @@
    await ask(objectId,"check").catch(()=>null);const s=await ask(objectId,"check-now");
    const code=Boolean(s?.appliedAt)&&s.appliedAt!==loaded,data=s?.dataNewer===true;
    busy=false;
+   if(!code&&!data&&rulesPending(s)&&s.placedAt)return placeNow(objectId,s);
    if(code||data)return refresh(objectId,data);
    show("Обновлений нет. Схема №\u00a0"+(s?.version||"—")+(s?.rules?.version?", правила №\u00a0"+s.rules.version+" от "+new Date(s.rules.at).toLocaleDateString("ru-RU"):"")+"."+(s?.waiting?" (новый пакет ждёт версию программы "+s.waiting+")":"")+(s?.error?" · "+s.error:""));
    setTimeout(()=>{if(bar&&!busy&&bar.dataset.kind!=="update")hide()},6000)
@@ -99,6 +100,19 @@
   if(button){const b=document.createElement("button");b.type="button";b.textContent=button;b.style.cssText="border:0;border-radius:8px;padding:6px 10px;background:#22c55e;color:#04210f;font-weight:600;cursor:pointer;white-space:nowrap";b.onclick=onClick;bar.appendChild(b)}
   const x=document.createElement("button");x.type="button";x.textContent="×";x.title="Позже";x.style.cssText="border:0;background:none;color:#cbd5e1;font-size:18px;cursor:pointer;padding:0 2px";x.onclick=hide;bar.appendChild(x)
  }
+ // New rules of recognition not yet placed on this object (the program waits for the computer to be idle 2 minutes):
+ // «Расставить сейчас» places it at once — the engineer 08.12.2026 «я сам тоже хочу обновлять схему когда есть обновления».
+ const rulesPending=s=>Boolean(s?.rules?.version&&!(s.rulesPlaced&&s.rulesPlaced.version===s.rules.version));
+ async function placeNow(objectId,s){
+  if(busy)return;busy=true;
+  try{
+   show("Расставляю схему по новым правилам распознавания (№\u00a0"+(s?.rules?.version||"")+")…");const stop=placing(objectId);let r=null;try{r=await ask(objectId,"place-now")}finally{stop()}
+   const p=r?.placedNow;try{localStorage.setItem("ir-rules-seen-"+objectId,r?.rulesPlaced?.at||"")}catch(_e){}
+   try{sessionStorage.setItem("ir-scheme-updates-done",p?"Схема расставлена по правилам №\u00a0"+(s?.rules?.version||"")+": новых "+p.created+", обновлено "+p.updated+(p.errors.length?". Не расставлено: "+p.errors[0]:""):(r?.note?"Не расставлено: "+r.note:"Схема уже расставлена по этим правилам"))}catch(_e){}
+   location.reload()
+  }catch(error){show("Не расставлено: "+clean(error),"Повторить",()=>{busy=false;placeNow(objectId,s)})}
+  finally{busy=false}
+ }
  async function refresh(objectId,needPlace){
   if(busy)return;busy=true;
   try{
@@ -123,6 +137,7 @@
     show("Пришли новые правила распознавания (№\u00a0"+rp.version+(s.rules?.at?" от "+new Date(s.rules.at).toLocaleDateString("ru-RU"):"")+")."+
      (rp.skipped?skip:" Программа сама расставила схему заново: новых "+(rp.created||0)+", обновлено "+(rp.updated||0)+"."+err),
      rp.skipped?"":"Показать",()=>{try{localStorage.setItem("ir-rules-seen-"+objectId,rp.at)}catch(_e){}location.reload()});return}
+   if(!code&&!data&&rulesPending(s)&&s.placedAt){show("Пришли новые правила распознавания (№\u00a0"+s.rules.version+(s.rules.at?" от "+new Date(s.rules.at).toLocaleDateString("ru-RU"):"")+"). Программа расставит схему сама, когда компьютер свободен 2 минуты, — или сейчас.","Расставить сейчас",()=>placeNow(objectId,s));return}
    if(code||data)show(code&&data?"Пришли исправления монтажной схемы: 3D-вид и данные чертежей.":code?"Пришло исправление 3D-вида монтажной схемы (пакет №"+s.version+").":"Пришли исправленные данные чертежей для этой схемы.",
     "Обновить схему",()=>refresh(objectId,data));
    else if(bar&&!busy&&bar.dataset.kind==="update")hide()

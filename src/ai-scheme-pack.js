@@ -152,6 +152,10 @@ function createSchemePack({getUserDataPath,appVersion,readBranch,pull,montage,da
    .finally(()=>{placing=null});
   return placing
  }
+ // («Расставить сейчас» in the window of an object — the engineer 08.12.2026 «я сам тоже хочу обновлять схему когда есть
+ // обновления»): what came of that object kept like the program's own placement; the background one then skips it.
+ const notePlaced=(oid,info)=>{const r=state().rules;if(!r?.version)return;const s=state();save({...s,rulesPlaced:{...(s.rulesPlaced||{}),[oid]:{...info,at:now().toISOString(),version:r.version,byHand:true}}})};
+ const placedFor=oid=>{const s=state(),r=s.rules;return Boolean(r?.version&&s.rulesPlaced?.[oid]?.version===r.version)};
  const rulesInfo=()=>{const r=state().rules;return r?.version?{version:r.version,at:r.at||r.came||""}:null};
  // What the window of an object needs: the pack it runs and whether the checked data came after its placement.
  function status(objectId){
@@ -159,7 +163,7 @@ function createSchemePack({getUserDataPath,appVersion,readBranch,pull,montage,da
   const at=Math.max(s.dataAt?Date.parse(s.dataAt)||0:0,dataWritten(dir));
   const r={version:s.version||0,appliedAt:s.appliedAt||"",changed:s.changed||[],checkedAt:s.checkedAt||"",error:s.error||"",note:s.note||"",waiting:s.waiting||"",dataAt:at?new Date(at).toISOString():"",dataNewer:false,rules:rulesInfo()};
   if(objectId&&s.rulesPlaced?.[objectId])r.rulesPlaced=s.rulesPlaced[objectId];
-  if(objectId&&at&&montage?.placedInfo){try{const p=montage.placedInfo(objectId);r.placedAt=p?.placedAt||"";r.dataNewer=Boolean(p?.placedAt&&p.verified&&at>Date.parse(p.placedAt))}catch(_e){}}
+  if(objectId&&montage?.placedInfo){try{const p=montage.placedInfo(objectId);r.placedAt=p?.placedAt||"";r.dataNewer=Boolean(at&&p?.placedAt&&p.verified&&at>Date.parse(p.placedAt))}catch(_e){}}
   return r
  }
  // «Обновить схему»: the object placed again from its last analysis with the checked data that came (what the
@@ -170,6 +174,6 @@ function createSchemePack({getUserDataPath,appVersion,readBranch,pull,montage,da
   const v=montage.place(objectId,p.draftId);
   return{placed:v?.placed||null,status:status(objectId)}
  }
- return{check,status,apply,noteData,rulesNow,rulesInfo,FILES,RULES}
+ return{check,status,apply,noteData,rulesNow,rulesInfo,notePlaced,placedFor,FILES,RULES}
 }
 module.exports={createSchemePack,validPack,bumpIndex,dataWritten,FILES,RULES,PACKED,MANIFEST,DATA};

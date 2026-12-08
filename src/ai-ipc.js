@@ -211,6 +211,7 @@ handle("ai-settings:clipboard-write",(_e,p)=>{try{const t=String(p&&p.text||""),
  const wait=ms=>new Promise(r=>setTimeout(r,ms));
  const idleNow=()=>{try{return require("electron").powerMonitor.getSystemIdleTime()>=120}catch(_e){return true}};
  const whenIdle=async()=>{await wait(1500);while(!idleNow())await wait(30e3)};
+ let rulesOn=null,handOn=null;
  const placeByRules=async(rules,note)=>{
   if(montage.busy?.())return new Promise(r=>setTimeout(r,60e3)).then(()=>placeByRules(rules,note));
   await whenIdle();if(montage.busy?.())return placeByRules(rules,note);
@@ -222,8 +223,13 @@ handle("ai-settings:clipboard-write",(_e,p)=>{try{const t=String(p&&p.text||""),
    if(montage.schemeLocked?.(o.id)){note(o.id,{skipped:"схема запрещена к редактированию"});continue}
    if(montage.busy?.()){all=false;continue}
    await whenIdle();
+   // (placed already by the engineer's «Расставить сейчас» with these rules)
+   while(handOn)await wait(5e3);
+   if(schemePack?.placedFor?.(o.id))continue;
+   rulesOn=o.id;
    try{const r=await montage.replaceAll(o.id,{between:whenIdle});note(o.id,{drafts:r.drafts,created:r.created,updated:r.updated,errors:r.errors})}
    catch(error){note(o.id,{errors:[String(error?.message||error).slice(0,300)]});all=false}
+   finally{rulesOn=null}
    for(const w of require("electron").BrowserWindow.getAllWindows())try{if(!w.isDestroyed())w.webContents.send("ai-montage:progress",{objectId:o.id,step:"rules",state:"placed",version:rules.version})}catch{}
   }
   return all
@@ -234,6 +240,20 @@ handle("ai-settings:clipboard-write",(_e,p)=>{try{const t=String(p&&p.text||""),
  setTimeout(packCheck,25e3).unref?.();setTimeout(()=>{try{schemePack.rulesNow()}catch(_e){}},45e3).unref?.();setInterval(packCheck,900e3).unref?.();
  handle("ai-montage:scheme-pack",async(_e,{objectId,action}={})=>{
   if(action==="apply")return schemePack.apply(objectId);
+  // («Расставить сейчас»: the object placed by the new rules at once, without waiting for the computer to be idle — the
+  // engineer 08.12.2026 «я сам тоже хочу обновлять схему когда есть обновления»)
+  if(action==="place-now"){
+   const r=schemePack.rulesInfo?.();if(!r)return{...schemePack.status(objectId),note:"новых правил нет"};
+   if(schemePack.placedFor?.(objectId))return schemePack.status(objectId);
+   if(montage.busy?.())throw Error("Идёт анализ чертежей — расставить можно после него");
+   if(String(rulesOn)===String(objectId)||handOn)throw Error("Схема уже расставляется по новым правилам — подождите");
+   if(montage.schemeLocked?.(objectId))throw Error("Схема запрещена к редактированию");
+   let ids=[];try{ids=montage.placedDrafts(objectId)}catch(_e){}
+   if(!ids.length)return{...schemePack.status(objectId),note:"у объекта нет расстановки по чертежам"};
+   if(!rulesOn)reloadMontage();
+   handOn=objectId;let res;try{res=await montage.replaceAll(objectId,{})}finally{handOn=null}
+   schemePack.notePlaced(objectId,{drafts:res.drafts,created:res.created,updated:res.updated,errors:res.errors});
+   return{...schemePack.status(objectId),placedNow:{created:res.created||0,updated:res.updated||0,errors:res.errors||[]}}}
   // («check-now» — the button «Обновить схему» of the window: at once, not once in 2 minutes)
   if(action==="check"||action==="check-now"){if(!github.hasToken())return{...schemePack.status(objectId),note:"нет ключа GitHub — пакет схем не проверяется"};
    try{await schemePack.check({force:action==="check-now"})}catch(_e2){}}

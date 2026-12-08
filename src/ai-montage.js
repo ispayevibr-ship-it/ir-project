@@ -173,6 +173,23 @@ function kmdChainFill(payloads,imported,out){
    if(used.has(c.j))continue;used.add(c.j);
    const g=c.g;payloads.push({...pl,data:{...d,absolute_x_mm:g[0],absolute_y_mm:g[1],z0_mm:g[2],absolute_x2_mm:g[3],absolute_y2_mm:g[4],end_z_mm:g[5],z1_mm:g[5],ms_chain:true}});
    out.set(payloads.length-1,c.j);added++}}}
+ // A «V» of the КМД given as one line over the whole V (П137 «V-образная связь» 2L160×10 of the 053 МС л.1.6, by Claude
+ // О7 … 08 − 1 000 at +15,600…+18,980 — the leader of «137» with two arrows to both diagonals; one piece = the V, the
+ // register 2 = rows Б and Л): it took one half of the Свк2 of the КМ1 and stood as one diagonal, the engineer 08.12.2026
+ // «как в схеме, как в чертежах П137», «что и там и там 137». The other half of the same mark of the КМ meeting it at its
+ // lower or upper node, within the line of the КМД in plan (450 mm off, its ends inside it ±300) and its levels ±300 — the
+ // second half of the same piece (split_from: not another piece of the mark).
+ for(const [i,j] of [...out]){if(i>=n0)continue;const pl=payloads[i],d=pl.data,k0=byJ.get(j);if(!k0||fromMsView(d)||d.geometry_type!=="brace")continue;
+  const a=seg(d);if(!a)continue;const L=Math.hypot(a[3]-a[0],a[4]-a[1]);const kl=Math.hypot(k0.g[3]-k0.g[0],k0.g[4]-k0.g[1]);if(L<1.5*kl)continue;
+  const u=[(a[3]-a[0])/L,(a[4]-a[1])/L],off=(x,y)=>Math.abs((x-a[0])*u[1]-(y-a[1])*u[0]),t=(x,y)=>(x-a[0])*u[0]+(y-a[1])*u[1];
+  const lo=Math.min(a[2],a[5])-300,hi=Math.max(a[2],a[5])+300,pa=d.profile_name||pl.prof||"";
+  const ends=k=>[[k.g[0],k.g[1],k.g[2]],[k.g[3],k.g[4],k.g[5]]];
+  for(const c of kb){if(c.j===j||used.has(c.j)||c.m!==k0.m||(c.p&&k0.p&&!sameKindOfSection(c.p,k0.p))||(pa&&c.p&&!sameKindOfSection(pa,c.p)))continue;const g=c.g;
+   if(Math.min(g[2],g[5])<lo||Math.max(g[2],g[5])>hi||Math.max(off(g[0],g[1]),off(g[3],g[4]))>450)continue;
+   if([t(g[0],g[1]),t(g[3],g[4])].some(v=>v<-300||v>L+300))continue;
+   if(!ends(k0).some(p=>ends(c).some(q=>Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])<=150)))continue;
+   used.add(c.j);payloads.push({...pl,data:{...d,absolute_x_mm:g[0],absolute_y_mm:g[1],z0_mm:g[2],absolute_x2_mm:g[3],absolute_y2_mm:g[4],end_z_mm:g[5],z1_mm:g[5],v_half:true,split_from:"V "+normMark(d.mark)}});
+   out.set(payloads.length-1,c.j);added++;break}}
  return added
 }
 // A member of a view of the МС drawn as one line over several bays (the strut П54 of the 053 МС л.1.5 3-3 at +8,200…+24,850
@@ -1752,6 +1769,8 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
     ...(k.file||k.sheet||k.doc?{source_file:k.file||undefined,source_sheet:k.sheet||undefined,source_import_doc:k.doc||undefined,km_file:src.source_file,km_sheet:src.source_sheet,km_doc:src.source_import_doc,
      param_sources:{...(src.param_sources||{}),position:"КМД · "+String(k.doc||k.file||"").replace(/\.pdf/iu,"")+" · место и сечение по элементу КМ"+(src.mark?" "+src.mark:"")+(k.wait?" (ждёт сборочный лист)":k.byKm?" (ждёт монтажную схему)":""),...(src.param_sources?.position?{position_km:src.param_sources.position}:{})}}:{})};
    for(const x of KMD_DETAILS){if(k.details&&k.details[x])d[x]=k.details[x]}
+   // (the second half of a «V» of one piece — not another piece of the mark, kmdChainFill v_half)
+   if(k.from?.v_half){d.split_from=k.from.split_from;d.v_half=true}else{delete d.split_from;delete d.v_half}
    // (the section of its own sheet when it is another kind of profile than the member of the КМ under it — П43, П44 □180×5
    // of the 053 л.29 stood as the welded К5 −25×670; the engineer 08.12.2026 «все колонны просмотри»)
    {const own=String(k.from?.profile_name||"").trim(),kind=v=>{const t=String(v||"");return/□|▢|^гн|^Гн|кв\.?\s*тр/iu.test(t)?"box":/^L|∟|уголок/iu.test(t)?"angle":/^\[|швел/iu.test(t)?"channel":/^Тр|Ø|∅|ø/u.test(t)?"round":/^I|двутавр|сварн|−\d+\s*[×x]|\d+\s*[ШБК]\d/iu.test(t)?"ibeam":""};
