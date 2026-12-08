@@ -253,6 +253,11 @@ function kmdOffFrame(payloads,imported,skip=()=>false,far=1500){
  const outOfSet=(d,ends)=>{const e=ext.get(setOf(d));if(!e||e.n<10)return false;const m=1500;return ends.every(([ex,ey])=>ex<e.x0-m||ex>e.x1+m||ey<e.y0-m||ey>e.y1+m)};
  // (the column of the building beside — «Колонна сущ. цеха ММА» of 055 М1.5 — stands outside our frame by its nature)
  payloads.forEach((p,i)=>{const d=p.data||{};if(d.source_section!=="КМД"||d.type_key==="existing_column")return;
+  // (a vertical line of a view of the МС under the leader of a mark whose name is a horizontal member — У94, У95
+  // «Прогон покрытия» I35Б2 7 750 of the 055 М1.2 Разрез 1-1 stood as a column −2,400…+22,519 at 02/Г, 02/И; the
+  // reading of an earlier analysis, kept until «Анализ»; the engineer 08.12.2026 «что тут делает прогон покрытия?»)
+  if(d.geometry_type==="column"){const nm=String(d.mark_name||d.name||""),zz=[d.z0_mm,d.end_z_mm??d.z1_mm].map(Number);
+   if(/прогон|ригел|распорк|балк|затяжк/iu.test(nm)&&!/колон|стойк|ветв|подвес/iu.test(nm)&&zz.every(Number.isFinite)&&Math.abs(zz[1]-zz[0])>3000){out.add(i);(out.vert||(out.vert=new Set())).add(i);return}}
   // (a guess outside its set — even when matched to a member of the КМ there: У84-4 onto the Рц1 of the main building)
   if(p.claude){const g=[d.absolute_x_mm,d.absolute_y_mm,d.absolute_x2_mm,d.absolute_y2_mm].map(Number);if(Number.isFinite(g[0])&&Number.isFinite(g[1])&&outOfSet(d,[[g[0],g[1]],[Number.isFinite(g[2])?g[2]:g[0],Number.isFinite(g[3])?g[3]:g[1]]])){out.add(i);return}}
   if(skip(i))return;
@@ -1747,6 +1752,11 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
     ...(k.file||k.sheet||k.doc?{source_file:k.file||undefined,source_sheet:k.sheet||undefined,source_import_doc:k.doc||undefined,km_file:src.source_file,km_sheet:src.source_sheet,km_doc:src.source_import_doc,
      param_sources:{...(src.param_sources||{}),position:"КМД · "+String(k.doc||k.file||"").replace(/\.pdf/iu,"")+" · место и сечение по элементу КМ"+(src.mark?" "+src.mark:"")+(k.wait?" (ждёт сборочный лист)":k.byKm?" (ждёт монтажную схему)":""),...(src.param_sources?.position?{position_km:src.param_sources.position}:{})}}:{})};
    for(const x of KMD_DETAILS){if(k.details&&k.details[x])d[x]=k.details[x]}
+   // (the section of its own sheet when it is another kind of profile than the member of the КМ under it — П43, П44 □180×5
+   // of the 053 л.29 stood as the welded К5 −25×670; the engineer 08.12.2026 «все колонны просмотри»)
+   {const own=String(k.from?.profile_name||"").trim(),kind=v=>{const t=String(v||"");return/□|▢|^гн|^Гн|кв\.?\s*тр/iu.test(t)?"box":/^L|∟|уголок/iu.test(t)?"angle":/^\[|швел/iu.test(t)?"channel":/^Тр|Ø|∅|ø/u.test(t)?"round":/^I|двутавр|сварн|−\d+\s*[×x]|\d+\s*[ШБК]\d/iu.test(t)?"ibeam":""};
+    const a=kind(own),b=kind(src.profile_name||src.profile);if(a&&b&&a!==b){d.profile_name=own.replace(/(\d)\s*[хx]\s*(\d)/giu,"$1×$2");d.section_type=sectionType(own);delete d.section_cross;delete d.profile_standard;
+     d.param_sources={...(d.param_sources||{}),profile:"КМД · сечение по сборочному листу"}}}
    // (the plates of the step of the column of the КМ — the traverse at +12,5, the cap under the roof — only on the tier
    // nearest to them: each tier drew all of them, П9-2/П9-3, П1-2/П1-3 … 34–50 clashes each on the link 08.12.2026)
    {const zz=tierZ(src,k)||(k.z0!==undefined?[k.z0,k.z1]:null);if(zz&&src.geometry_type==="column"&&Array.isArray(k.tiers)&&k.tiers.length>1)d.base=stepForTier(d.base,[Math.min(zz[0],zz[1]),Math.max(zz[0],zz[1])],k.tiers)}
@@ -1780,7 +1790,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   kmdOnKmLine(payloads,imported,i=>matchOf.has(i)||kmdOf.has(i)||alongOf.has(i));
   const offFrame=kmdOffFrame(payloads,imported,i=>kmdOf.has(i)||alongOf.has(i));
   // (a guess of Claude outside its set taken off even when it matched a member of the КМ there)
-  for(const i of offFrame){if(payloads[i]?.claude){alongOf.delete(i);kmdOf.delete(i)}}
+  for(const i of offFrame){if(payloads[i]?.claude||offFrame.vert?.has(i)){alongOf.delete(i);kmdOf.delete(i)}}
   const tieTwice=kmdTieLevels(payloads,imported,i=>matchOf.has(i)||kmdOf.has(i)||alongOf.has(i)||offFrame.has(i));
   // What this analysis may call «нет в анализе»: only elements of the same section and work type as its drawings — an
   // analysis of КМД alone does not touch the КМ, of АР alone not the steel, of КМ1 alone not КМ2 (01.12.2026: an analysis
@@ -2483,9 +2493,17 @@ function stepForTier(base,me,tiers){const st=base?.step;if(!st||!Array.isArray(s
  return plates.length===st.plates.length?base:{...base,step:{...st,plates}}}
 function tierRoomOf(ts,lo,hi,busy){const tries=[[lo,hi]];
  const over=(busy||[]).filter(b=>b[0]>lo+(hi-lo)/2).map(b=>b[0]),under=(busy||[]).filter(b=>b[1]<lo+(hi-lo)/2).map(b=>b[1]);
- const h2=over.length?Math.min(...over):hi,l2=under.length?Math.max(...under):lo;if(h2!==hi||l2!==lo)tries.push([l2,h2]);
- const end=ts[ts.length-1].top,beg=ts[0].bottom;if(end!==null&&end>lo+1000&&end<=h2+50)tries.push([beg!==null&&beg>=lo-50&&beg<end-1000?Math.max(lo,beg):l2,Math.min(end,h2)]);
- for(const [a,b] of tries){const cuts=tierCutsOf(ts,a,b);if(cuts)return{lo:a,hi:b,cuts}}return null}
+ const h2=over.length?Math.min(...over):hi,l2=under.length?Math.max(...under):lo;if(h2!==hi||l2!==lo)tries[0]=[l2,h2];
+ const end=ts[ts.length-1].top,beg=ts[0].bottom;
+ // (the КМД first: the foot and the top its sheets give, when they are near the column of the КМ and not into another
+ // mark — П22-1/П23-1 −0,600 by the sheet and the МС stood from −0,200 of the К3, П22-2 to +18,980 instead of +18,860)
+ if(beg!==null&&end!==null&&end-beg>2000&&Math.abs(beg-l2)<=1000&&end>=h2-2500&&end<=(h2===hi?hi+1000:h2+50)&&beg>=(l2===lo?lo-1000:l2-50))tries.unshift([beg,end]);
+ if(end!==null&&end>lo+1000&&end<=h2+50)tries.push([beg!==null&&beg>=lo-50&&beg<end-1000?Math.max(lo,beg):l2,Math.min(end,h2)]);
+ for(const [a,b] of tries){const cuts=tierCutsOf(ts,a,b);if(cuts)return{lo:a,hi:b,cuts}}
+ // (the lengths of the sheets not adding up — П31-2 «10 500, 5 400…15 900» misread from its sheet — but the joints of the
+ // tiers known by their tops inside the room: by those, in the room under the other mark)
+ {const [a,b]=tries[0],tops=ts.slice(0,-1).map(t=>t.top);if(tops.length&&tops.every((v,k)=>v!==null&&v>a+1000&&v<b-1000&&(!k||v>tops[k-1]+1000)))return{lo:a,hi:b,cuts:tops.map(Math.round)}}
+ return null}
 function tierCutsOf(ts,lo,hi){const sum=ts.reduce((a,t)=>a+t.L,0);if(Math.abs(sum-(hi-lo))>(hi-lo)*.08+600)return null;const cuts=[];
  for(let k=0;k<ts.length-1;k++){const ok=v=>v!==null&&Number.isFinite(v)&&v>lo+1000&&v<hi-1000&&(!cuts.length||v>cuts[cuts.length-1]+1000);
   const up=lo+ts.slice(0,k+1).reduce((a,t)=>a+t.L,0),dn=hi-ts.slice(k+1).reduce((a,t)=>a+t.L,0);const v=ok(ts[k].top)?ts[k].top:ok(up)?up:ok(dn)?dn:null;if(v===null)return null;cuts.push(Math.round(v))}
