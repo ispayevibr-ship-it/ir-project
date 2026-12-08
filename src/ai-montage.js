@@ -1747,6 +1747,9 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
     ...(k.file||k.sheet||k.doc?{source_file:k.file||undefined,source_sheet:k.sheet||undefined,source_import_doc:k.doc||undefined,km_file:src.source_file,km_sheet:src.source_sheet,km_doc:src.source_import_doc,
      param_sources:{...(src.param_sources||{}),position:"КМД · "+String(k.doc||k.file||"").replace(/\.pdf/iu,"")+" · место и сечение по элементу КМ"+(src.mark?" "+src.mark:"")+(k.wait?" (ждёт сборочный лист)":k.byKm?" (ждёт монтажную схему)":""),...(src.param_sources?.position?{position_km:src.param_sources.position}:{})}}:{})};
    for(const x of KMD_DETAILS){if(k.details&&k.details[x])d[x]=k.details[x]}
+   // (the plates of the step of the column of the КМ — the traverse at +12,5, the cap under the roof — only on the tier
+   // nearest to them: each tier drew all of them, П9-2/П9-3, П1-2/П1-3 … 34–50 clashes each on the link 08.12.2026)
+   {const zz=tierZ(src,k)||(k.z0!==undefined?[k.z0,k.z1]:null);if(zz&&src.geometry_type==="column"&&Array.isArray(k.tiers)&&k.tiers.length>1)d.base=stepForTier(d.base,[Math.min(zz[0],zz[1]),Math.max(zz[0],zz[1])],k.tiers)}
    // (a stretch of the member of the КМ — its ends and levels there)
    if(k.clip){const g=[src.absolute_x_mm,src.absolute_y_mm,src.absolute_x2_mm,src.absolute_y2_mm].map(Number),L=Math.hypot(g[2]-g[0],g[3]-g[1])||1,za=Number(src.z0_mm),zb=Number(src.end_z_mm??src.z1_mm??src.z0_mm),
      at=t=>[Math.round(g[0]+(g[2]-g[0])*t/L),Math.round(g[1]+(g[3]-g[1])*t/L),Math.round(za+(zb-za)*t/L)],[x0,y0,z0]=at(k.clip[0]),[x1,y1,z1]=at(k.clip[1]);
@@ -1808,7 +1811,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   const tierAnalog=new Map();
   for(const [j,list] of alongBy){const d=imported[j]?.data||{};if(d.geometry_type!=="column")continue;const z0=Number(d.z0_mm),z1=Number(d.end_z_mm??d.z1_mm);if(![z0,z1].every(Number.isFinite))continue;
    const lo=Math.min(z0,z1),hi=Math.max(z0,z1);
-   for(const i of list){const t=tierFam(payloads[i].data.mark),ts=t&&sheetTiers(t.f);if(!ts)continue;const cuts=tierCuts(ts,lo,hi);if(!cuts)continue;
+   for(const i of list){const t=tierFam(payloads[i].data.mark),ts=t&&sheetTiers(t.f);if(!ts)continue;const room=tierRoomOf(ts,lo,hi),cuts=room&&room.cuts;if(!cuts)continue;
     const key=normMark(d.mark)+"|"+Math.round(lo/100)+"|"+Math.round(hi/100);if(!tierAnalog.has(key))tierAnalog.set(key,{fam:t.f,n:ts.length,cuts,sheet:ts[0].sheet})}}
   let tierAdded=0;
   for(const [j,list] of alongBy){const old=imported[j],before=old.data||{};
@@ -1857,21 +1860,25 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    const tierExtra=[],tierSet=new Map();
    if(before.geometry_type==="column"&&Number.isFinite(lo0)&&Number.isFinite(hi0)){
     const fams=new Map();for(const ps of groups.values()){const t=tierFam(ps[0].mark);if(t){if(!fams.has(t.f))fams.set(t.f,[]);fams.get(t.f).push({n:t.n,ps})}}
-    for(const [f,have] of fams){let ts=sheetTiers(f),cuts=ts&&tierCuts(ts,lo0,hi0),wait=false,doc="";
+    const zcut=cuts;
+    for(const [f,have] of fams){const busy=[];for(const ps of groups.values()){const t=tierFam(ps[0].mark);if(t&&t.f===f)continue;const it=zcut.get(ps);if(it)busy.push(it);else if(groups.size>1){const tz=tierZ(before,{from:ps[0]});if(tz)busy.push([Math.min(tz[0],tz[1]),Math.max(tz[0],tz[1])])}}
+     let ts=sheetTiers(f),room=ts&&tierRoomOf(ts,lo0,hi0,busy),cuts=room&&room.cuts,wait=false,doc="",rlo=room?room.lo:lo0,rhi=room?room.hi:hi0;
      if(!ts){const an=tierAnalog.get(normMark(before.mark)+"|"+Math.round(lo0/100)+"|"+Math.round(hi0/100)),reg=regTiers(f);
       if(an&&an.fam!==f&&reg.length===an.n&&have.every(h=>reg.includes(h.n))){ts=reg.map(n=>({n}));cuts=an.cuts;wait=true;doc="по КМ "+(before.mark||"")+" и ярусам "+an.fam+" ("+String(an.sheet).replace(/\.pdf/iu,"")+"), ждёт сборочный лист"}}
      if(!ts||!cuts||!have.every(h=>ts.some(t=>t.n===h.n)))continue;
-     for(let q=0;q<ts.length;q++){const t=ts[q],a=q===0?lo0:cuts[q-1],b=q===ts.length-1?hi0:cuts[q],zz=s1>=s0?{z0:a,z1:b}:{z0:b,z1:a},h=have.find(x=>x.n===t.n);
+     for(let q=0;q<ts.length;q++){const t=ts[q],a=q===0?rlo:cuts[q-1],b=q===ts.length-1?rhi:cuts[q],zz=s1>=s0?{z0:a,z1:b}:{z0:b,z1:a},h=have.find(x=>x.n===t.n);
       if(h){tierSet.set(h.ps,{zz,wait,doc});continue}
-      const m=f+"-"+t.n;tierExtra.push({mark:m,zz,wait,doc:doc||String(tierCat.get(m)?.plates?.sheet||""),pd:have[0].ps[0]});tierAdded++}}}
+      const m=f+"-"+t.n;tierExtra.push({mark:m,zz,wait,doc:doc||String(tierCat.get(m)?.plates?.sheet||t.sheet||""),pd:have[0].ps[0]});tierAdded++}}}
+   // (the heights of all the tiers here — the plates of the step of the КМ column each to its nearest tier only)
+   const allT=[];if(before.geometry_type==="column"){for(const ps of groups.values()){const z=tierSet.get(ps)?.zz||(cuts.get(ps)?{z0:cuts.get(ps)[0],z1:cuts.get(ps)[1]}:null);if(z)allT.push([Math.min(z.z0,z.z1),Math.max(z.z0,z.z1)])}for(const x of tierExtra)allT.push([Math.min(x.zz.z0,x.zz.z1),Math.max(x.zz.z0,x.zz.z1)])}
    for(const ps of groups.values()){const pd=ps[0];let zz={};
     const ts0=tierSet.get(ps);
     if(ts0)zz=ts0.zz;else if(cuts.has(ps)){const it=cuts.get(ps);if(!it)continue;const [a,b]=it;zz=s1>=s0?{z0:a,z1:b}:{z0:b,z1:a}}
     // (a truss of the КМ taken by the pieces of a КМД truss — У125-1…У125-8 —: one copy, the mark of the set «У125»)
     const tm=before.truss?(()=>{const n=new Map();for(const q of ps){const f=String(q.mark||"").trim().replace(/\s*-\s*\d+$/u,"");n.set(f,(n.get(f)||0)+1)}return[...n].sort((x,y)=>y[1]-x[1])[0][0]})():null;
-    kmdCopy(old,{...zz,clip:ps.span||undefined,from:pd,mark:tm||pd.mark,file:pd.source_file,sheet:pd.source_sheet,doc:ts0?.doc||pd.source_import_doc,details:Object.assign({},...ps.map(detailsOf).reverse()),mark_id:pd.mark_id,work:pd.work_type_id,mark_name:pd.mark_name,...(ts0?.wait?{wait:true,byKm:true}:{})})}
+    kmdCopy(old,{...zz,tiers:allT,clip:ps.span||undefined,from:pd,mark:tm||pd.mark,file:pd.source_file,sheet:pd.source_sheet,doc:ts0?.doc||pd.source_import_doc,details:Object.assign({},...ps.map(detailsOf).reverse()),mark_id:pd.mark_id,work:pd.work_type_id,mark_name:pd.mark_name,...(ts0?.wait?{wait:true,byKm:true}:{})})}
    for(const x of tierExtra){const f=String(x.doc).split(/,\s*лист/u)[0];
-    kmdCopy(old,{...x.zz,mark:x.mark,file:x.wait?x.pd.source_file:(/\.pdf$/iu.test(f)?f:x.pd.source_file),sheet:x.wait?x.pd.source_sheet:undefined,doc:x.doc||x.pd.source_import_doc,work:x.pd.work_type_id,...(x.wait?{wait:true,byKm:true}:{})})}
+    kmdCopy(old,{...x.zz,tiers:allT,mark:x.mark,file:x.wait?x.pd.source_file:(/\.pdf$/iu.test(f)?f:x.pd.source_file),sheet:x.wait?x.pd.source_sheet:undefined,doc:x.doc||x.pd.source_import_doc,work:x.pd.work_type_id,...(x.wait?{wait:true,byKm:true}:{})})}
    continue}
    if(edited.get(String(old.id))||before.engineer_confirmed)continue;
    const ps=list.map(i=>payloads[i].data),one=list.length===1?ps[0]:null;
@@ -2452,7 +2459,29 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
 }
 // The tiers of a column family on its assembly sheets (catalog by mark: plates.length_mm, plates.top_mm) — two or more
 // in a row from -1 — and the levels of their joints on a column of the КМ lo…hi (see place: tiers by the sheet).
-function sheetTiersOf(tierCat,f){const out=[];for(let n=1;n<=6;n++){const e=tierCat.get(f+"-"+n),pl=e?.plates;if(!pl||!(Number(pl.length_mm)>1000))break;out.push({n,L:Number(pl.length_mm),top:pl.top_mm!=null&&Number.isFinite(Number(pl.top_mm))?Number(pl.top_mm):null,sheet:pl.sheet||""})}return out.length>1?out:null}
+// (a tier with no plates read off its sheet — the set taken from the knowledge base, Claude's rows «П31-1 12 650,
+// −0,600…+12,050», «П31-2 7 396, +12,050…+19,446» —: its length and levels of the catalog; П31-1 had no plates and the
+// family no tiers: П31-2, П33-2 at 03 were never placed, П23-2, П28-2 at the gates neither, 08.12.2026 снимки П31-1,
+// П33-1, П28-1)
+function sheetTiersOf(tierCat,f){const out=[];const num=v=>v!==null&&v!==undefined&&v!==""&&Number.isFinite(Number(v))?Number(v):null;
+ for(let n=1;n<=6;n++){const e=tierCat.get(f+"-"+n),pl=e?.plates,z0=e&&e.has_levels!==false?num(e.z0_mm):null,z1=e&&e.has_levels!==false?num(e.z1_mm):null,lv=z0!==null&&z1!==null&&Math.abs(z1-z0)>1000?[Math.min(z0,z1),Math.max(z0,z1)]:null;
+  const L=pl&&Number(pl.length_mm)>1000?Number(pl.length_mm):Number(e?.length_mm)>1000?Number(e.length_mm):lv?lv[1]-lv[0]:0;if(!L)break;
+  out.push({n,L,top:num(pl?.top_mm)??(lv?lv[1]:null),bottom:lv?lv[0]:null,sheet:pl?.sheet||e?.sheet||""})}
+ if(out.length<2)return null;const sh=out.find(t=>/\.pdf/iu.test(t.sheet))?.sheet;if(sh)for(const t of out)if(!/\.pdf/iu.test(t.sheet))t.sheet=sh;return out}
+// The height the tiers of a family have on a column of the КМ: all of it, or up to another mark of the КМД standing on
+// its top (П43, П44 of the 053 МС л.1.3 18 612…22 311 over П31, П33 on the К5 −0,600…+22,311), or up to the level the
+// last tier ends at by the catalog (+19,446) — the tiers 20 046 did not fit 22 911 and none was placed.
+// The plates of a column's step (base.step.plates: box [u0,u1,w0,w1,z0,z1], uz [[u,z]…], wz [[w,z]…]) a tier [lo, hi] keeps:
+// those whose middle is nearer to it than to any other tier of the column.
+function stepPlateZ(pl){const zs=Array.isArray(pl?.box)&&pl.box.length===6?[pl.box[4],pl.box[5]]:Array.isArray(pl?.uz)?pl.uz.map(p=>p[1]):Array.isArray(pl?.wz)?pl.wz.map(p=>p[1]):[];const v=zs.map(Number).filter(Number.isFinite);return v.length?(Math.min(...v)+Math.max(...v))/2:null}
+function stepForTier(base,me,tiers){const st=base?.step;if(!st||!Array.isArray(st.plates))return base;const gap=(z,t)=>z<t[0]?t[0]-z:z>t[1]?z-t[1]:0;
+ const plates=st.plates.filter(pl=>{const z=stepPlateZ(pl);if(z===null)return true;const g=gap(z,me);return tiers.every(t=>(t[0]===me[0]&&t[1]===me[1])||gap(z,t)>g||gap(z,t)===g&&t[0]>me[0])});
+ return plates.length===st.plates.length?base:{...base,step:{...st,plates}}}
+function tierRoomOf(ts,lo,hi,busy){const tries=[[lo,hi]];
+ const over=(busy||[]).filter(b=>b[0]>lo+(hi-lo)/2).map(b=>b[0]),under=(busy||[]).filter(b=>b[1]<lo+(hi-lo)/2).map(b=>b[1]);
+ const h2=over.length?Math.min(...over):hi,l2=under.length?Math.max(...under):lo;if(h2!==hi||l2!==lo)tries.push([l2,h2]);
+ const end=ts[ts.length-1].top,beg=ts[0].bottom;if(end!==null&&end>lo+1000&&end<=h2+50)tries.push([beg!==null&&beg>=lo-50&&beg<end-1000?Math.max(lo,beg):l2,Math.min(end,h2)]);
+ for(const [a,b] of tries){const cuts=tierCutsOf(ts,a,b);if(cuts)return{lo:a,hi:b,cuts}}return null}
 function tierCutsOf(ts,lo,hi){const sum=ts.reduce((a,t)=>a+t.L,0);if(Math.abs(sum-(hi-lo))>(hi-lo)*.08+600)return null;const cuts=[];
  for(let k=0;k<ts.length-1;k++){const ok=v=>v!==null&&Number.isFinite(v)&&v>lo+1000&&v<hi-1000&&(!cuts.length||v>cuts[cuts.length-1]+1000);
   const up=lo+ts.slice(0,k+1).reduce((a,t)=>a+t.L,0),dn=hi-ts.slice(k+1).reduce((a,t)=>a+t.L,0);const v=ok(ts[k].top)?ts[k].top:ok(up)?up:ok(dn)?dn:null;if(v===null)return null;cuts.push(Math.round(v))}
@@ -2479,4 +2508,4 @@ function sheetGirtOf(det){if(!det)return null;const n=v=>Number.isFinite(Number(
  const hs=v.holes.filter(h=>Array.isArray(h)&&Number.isFinite(Number(h[0]))&&!Number(h[3])).map(h=>Number(h[0])).sort((a,b)=>a-b),gs=[];
  for(const h of hs){const last=gs[gs.length-1];if(last&&h-last.hi<=400){last.hi=h;last.n++}else gs.push({lo:h,hi:h,n:1})}
  return{Ls,groups:gs.map(q=>(q.lo+q.hi)/2)}}
-module.exports={sheetTiersOf,sheetSpanFit,sheetGirtOf,tierCutsOf,sameElement,markParts,createMontage,SCHEMA,SYSTEM,mergeParts,mergeMarks,sameElementKey,matchPlaced,kmdOverKm,kmdAlongKm,kmdOnKmLine,kmdOffFrame,kmdByKmSpec,capPreliminary,sameKindOfSection,kmdBetweenAxes};
+module.exports={sheetTiersOf,tierRoomOf,stepForTier,sheetSpanFit,sheetGirtOf,tierCutsOf,sameElement,markParts,createMontage,SCHEMA,SYSTEM,mergeParts,mergeMarks,sameElementKey,matchPlaced,kmdOverKm,kmdAlongKm,kmdOnKmLine,kmdOffFrame,kmdByKmSpec,capPreliminary,sameKindOfSection,kmdBetweenAxes};
