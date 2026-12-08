@@ -1109,9 +1109,19 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   const answered=new Set(Object.keys(done).flatMap(k=>k.split(",").map(Number))),bySig=new Map();
   for(const p of pages)if(!answered.has(Number(p.page))&&(p.context?.blocks||[]).length)bySig.set(sheetSig(p),Number(p.page));
   if(!bySig.size)return 0;
-  const rows=database.listEntity(oid,"ai-scheme-draft").filter(r=>r.record_type==="pdf_scheme_draft"&&String(r.id)!==String(draftId)&&r.data?.ai?.partial).sort((a,b)=>Number(b.id)-Number(a.id));
+  const rows=database.listEntity(oid,"ai-scheme-draft").filter(r=>r.record_type==="pdf_scheme_draft"&&String(r.id)!==String(draftId)&&(r.data?.ai?.partial||r.data?.ai?.result||r.data?.ai?.prev)).sort((a,b)=>Number(b.id)-Number(a.id));
   let n=0;
   for(const r of rows){const old=new Map((r.data.pages||[]).map(p=>[Number(p.page),p]));
+   // An analysis finished before 1.12.569 kept only its merged answer (no batches): its sheets that are the same here
+   // take it as one batch — schemes of those sheets renumbered, marks and elements as they were (as `prevPart`).
+   const whole=(r.data.ai.status==="done"||!Object.keys(r.data.ai.partial||{}).length)&&(r.data.ai.result||r.data.ai.prev);
+   if(whole&&!Object.keys(r.data.ai.partial||{}).some(k=>k!=="prev")){
+    const map=new Map();for(const [k,p] of old){const to=bySig.get(sheetSig(p));if(to!=null&&!map.has(k))map.set(k,to)}
+    if(map.size){const key=[...map.values()].join(","),res=whole;
+     done[key]={key,schemes:(res.schemes||[]).filter(x=>map.has(Number(x.page))).map(x=>({...x,page:map.get(Number(x.page))})),marks:res.marks||[],elements:res.elements||[],nodes:res.nodes||[],
+      grid:res.grid||null,tank:res.tank||null,vessel:res.vessel||null,new_types:[],lessons:[],summary:res.summary||"",model:"",usage:null,reused:true};
+     for(const [k] of map)bySig.delete(sheetSig(old.get(k)));n+=map.size}
+    continue}
    for(const part of Object.values(r.data.ai.partial||{})){
     if(!part||part.key==="prev")continue;
     const nums=String(part.key).split(",").map(Number).filter(Number.isFinite),sigs=nums.map(k=>sheetSig(old.get(k))),to=sigs.map(x=>bySig.get(x));
@@ -1172,6 +1182,8 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   // «Расставить по готовым ответам»: no request at all — what Claude has answered is merged and placed (the engineer
   // 08.12.2026 «не дает к расстановке пройти?»)
   if(finish){if(!Object.keys(done).length)throw Error("Готовых ответов Claude нет — обработайте листы или продолжите без ИИ");batches.length=0}
+  // (the counter shows only the batches that still go to Claude, not those answered already)
+  {const got=new Set(Object.keys(done).flatMap(k=>k.split(",").map(Number)));const left=batches.filter(b=>b.some(p=>!got.has(Number(p.page))));batches.length=0;batches.push(...left)}
   const resumed=Object.keys(done).length;
   const save=patch=>{const fresh=draftRow(oid,draftId);saveDraft(oid,fresh,typeof patch==="function"?patch(fresh.data||{}):patch)};
   try{
@@ -1184,7 +1196,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
      // (paused by the engineer: the next request waits; stopped: none is started)
      if(!(await gate.wait())||failure||next>=batches.length)break;
      const batch=batches[next++];
-     onProgress({objectId:oid,step:"ai",batch:++started,batches:batches.length,resumed});
+     onProgress({objectId:oid,step:"ai",batch:++started,batches:batches.length,resumed,reused});
      try{
       await askBatch(oid,data,batch,shared,kmReference,done,part=>{
        done[part.key]=part;

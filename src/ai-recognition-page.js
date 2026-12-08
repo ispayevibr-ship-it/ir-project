@@ -832,7 +832,7 @@ window.irAiRecognitionPage=async function(objectId){
   if(d.step==="control"){const was=ctl.state;ctl={step:d.state==="idle"?"":d.run||ctl.step,state:d.state};if(d.state==="idle"&&!busy&&was!=="idle")load();else render();return}
   if(d.step==="analyze"&&d.since)since=d.since;
   progress=d.step==="analyze"?"Файл "+d.file+" из "+d.files+": "+d.name+(d.paused?" — пауза, прочитано листов "+d.done:d.page?" — лист "+d.page+" из "+d.total+(d.ocr?" · распознаём текст-кривые (OCR)":""):""):
-   d.step==="ai"?"Claude обрабатывает листы: пакет "+d.batch+" из "+d.batches+(d.resumed?" (продолжение, готово ранее: "+d.resumed+")":"")+"…":"";
+   d.step==="ai"?"Claude обрабатывает листы: пакет "+d.batch+" из "+d.batches+(d.reused?" (из прошлого анализа взято листов: "+d.reused+")":d.resumed?" (продолжение, готово ранее: "+d.resumed+")":"")+"…":"";
   paintProgress()
  });
  // The analysis timer: how long it has been reading, every second under the spinner (the engineer 02.12.2026).
