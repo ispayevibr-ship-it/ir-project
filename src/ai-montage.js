@@ -1861,7 +1861,11 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    if(before.geometry_type==="column"&&Number.isFinite(lo0)&&Number.isFinite(hi0)){
     const fams=new Map();for(const ps of groups.values()){const t=tierFam(ps[0].mark);if(t){if(!fams.has(t.f))fams.set(t.f,[]);fams.get(t.f).push({n:t.n,ps})}}
     const zcut=cuts;
-    for(const [f,have] of fams){const busy=[];for(const ps of groups.values()){const t=tierFam(ps[0].mark);if(t&&t.f===f)continue;const it=zcut.get(ps);if(it)busy.push(it);else if(groups.size>1){const tz=tierZ(before,{from:ps[0]});if(tz)busy.push([Math.min(tz[0],tz[1]),Math.max(tz[0],tz[1])])}}
+    for(const [f,have] of fams){const busy=[];for(const ps of groups.values()){const t=tierFam(ps[0].mark);if(t&&t.f===f)continue;const it=zcut.get(ps);if(it)busy.push(it);else if(groups.size>1){const tz=tierZ(before,{from:ps[0]});if(tz)busy.push([Math.min(tz[0],tz[1]),Math.max(tz[0],tz[1])]);else{const a=Number(ps[0].z0_mm),b=Number(ps[0].end_z_mm??ps[0].z1_mm);if(Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(b-a)>1000&&Math.max(a,b)>lo0+300&&Math.min(a,b)<hi0-300)busy.push([Math.max(lo0,Math.min(a,b)),Math.min(hi0,Math.max(a,b))])}}}
+     // (a piece of another mark already standing on this column of the КМ from an earlier step — П43 of 053 МС л.1.3
+     // +18,612…+22,311 on К5 at 03/К —: the tiers below it; П31-2 went to the top of К5, lost to П43, and П31 stood one
+     // tier, the engineer 08.12.2026 «где колонны?»)
+     for(const h of heightsOn.get(String(old.id))||[]){const hf=tierFam(String(h.key||"").split("|")[1]||"");if(!(hf&&hf.f===f))busy.push([h.lo,h.hi])}
      let ts=sheetTiers(f),room=ts&&tierRoomOf(ts,lo0,hi0,busy),cuts=room&&room.cuts,wait=false,doc="",rlo=room?room.lo:lo0,rhi=room?room.hi:hi0;
      if(!ts){const an=tierAnalog.get(normMark(before.mark)+"|"+Math.round(lo0/100)+"|"+Math.round(hi0/100)),reg=regTiers(f);
       if(an&&an.fam!==f&&reg.length===an.n&&have.every(h=>reg.includes(h.n))){ts=reg.map(n=>({n}));cuts=an.cuts;wait=true;doc="по КМ "+(before.mark||"")+" и ярусам "+an.fam+" ("+String(an.sheet).replace(/\.pdf/iu,"")+"), ждёт сборочный лист"}}
