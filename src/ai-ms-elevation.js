@@ -33,7 +33,9 @@ function axisRows(texts,segs){
  for(const r of rows){
   const list=r.list.filter(t=>ringAround(segs,{x:cx(t),y:t.y-(t.size||10)*0.35}));
   const names=new Set(list.map(t=>t.str.trim()));
-  if(names.size<4)continue;
+  // (three axes are a view only under a section's title over them — 055 М1.2 «Разрез 2 - 2» К–02–03 beside 1-1)
+  const xs=list.map(cx),titled=names.size===3&&texts.some(t=>/^Разрез\s*\d{1,2}\s*-\s*\d{1,2}$/u.test(String(t.str||"").trim())&&t.y<r.y&&cx(t)>Math.min(...xs)-300&&cx(t)<Math.max(...xs)+300);
+  if(names.size<4&&!titled)continue;
   out.push({y:r.y,axes:list.map(t=>({name:t.str.trim().replace(/^[OО0](?=\d)/u,"0"),x:+cx(t).toFixed(1)})).sort((a,b)=>a.x-b.x)})}
  return out}
 
@@ -101,12 +103,42 @@ function memberAt(segs,p,skip,want){
  let grew=true;while(grew){grew=false;for(const [a,b] of line){if(a<lo&&b>=lo-8){lo=a;grew=true}if(b>hi&&a<=hi+8){hi=b;grew=true}}}
  return{x1:+(at.a.x+ux*lo).toFixed(1),y1:+(at.a.y+uy*lo).toFixed(1),x2:+(at.a.x+ux*hi).toFixed(1),y2:+(at.a.y+uy*hi).toFixed(1)}}
 
+// A member line grown over the breaks of a crossing (the diagonals of 055 М1.2 2-2 drawn broken where the other passes):
+// pieces on its own line up to «gap» from its ends.
+function extendLine(segs,l,gap){
+ const L=Math.hypot(l.x2-l.x1,l.y2-l.y1);if(!L)return l;const ux=(l.x2-l.x1)/L,uy=(l.y2-l.y1)/L;
+ const proj=q=>(q.x-l.x1)*ux+(q.y-l.y1)*uy,off=q=>Math.abs(-(q.x-l.x1)*uy+(q.y-l.y1)*ux);
+ const on=segs.filter(s=>len(s)>=4&&off(s.a)<1.2&&off(s.b)<1.2).map(s=>[Math.min(proj(s.a),proj(s.b)),Math.max(proj(s.a),proj(s.b))]);
+ let lo=0,hi=L,grew=true;while(grew){grew=false;for(const [a,b] of on){if(a<lo&&b>=lo-gap){lo=a;grew=true}if(b>hi&&a<=hi+gap){hi=b;grew=true}}}
+ return{x1:+(l.x1+ux*lo).toFixed(1),y1:+(l.y1+uy*lo).toFixed(1),x2:+(l.x1+ux*hi).toFixed(1),y2:+(l.y1+uy*hi).toFixed(1)}}
+
 function marksIn(texts,segs,box,levelTexts){
  const out=[];
+ const fam=new Map();for(const t of texts){if(t.y<box.y0||t.y>box.y1||cx(t)<box.x0||cx(t)>box.x1)continue;for(const x of String(t.str||"").split(/,\s*/u)){const m=/^([А-ЯЁ]{1,2}\d{2,3})-(\d{1,2})$/u.exec(x.trim());if(m){if(!fam.has(m[1]))fam.set(m[1],new Set());fam.get(m[1]).add(m[2])}}}
+ const family=s=>{const m=/^([А-ЯЁ]{1,2}\d{2,3})-\d/u.exec(s);return m&&fam.has(m[1])?fam.get(m[1]).size:0};
  const isRef=t=>texts.some(u=>u!==t&&KM_REF.test(String(u.str||"").trim())&&u.y>t.y&&u.y-t.y<26&&Math.abs(cx(u)-cx(t))<40);
  for(const t of texts){
   let s=String(t.str||"").trim(),again=false;
-  if(t.angle||t.y<box.y0||t.y>box.y1||cx(t)<box.x0||cx(t)>box.x1||levelTexts.has(t))continue;
+  if(t.y<box.y0||t.y>box.y1||cx(t)<box.x0||cx(t)>box.x1||levelTexts.has(t))continue;
+  // A mark written along its member (055 М1.2 2-2: «У80» on the diagonal of its cross at 47°, «У102-1» up the column):
+  // the long line of the text's direction by it, the text's middle over the line.
+  // (not the parts of an assembled truss — «У124-1»…«У124-8» of 1-1 along its chords and diagonals: a family of five
+  // and more parts in the view)
+  if(t.angle){if(!/^[А-ЯЁ]{1,2}\d{2,3}(?:-\d{1,2})?$/u.test(s)||family(s)>=5)continue;
+   const a=t.angle*Math.PI/180,d={x:Math.cos(a),y:-Math.sin(a)},h=t.size||10,w=t.width||s.length*h*0.5;
+   const c={x:t.x+d.x*w/2+d.y*h*0.35,y:t.y+d.y*w/2-d.x*h*0.35};
+   const q=segs.filter(q=>len(q)>=Math.max(w,30)&&Math.abs(((q.b.x-q.a.x)*d.x+(q.b.y-q.a.y)*d.y)/len(q))>0.995&&segDist(c,q)<=h*1.3&&(()=>{const k=((c.x-q.a.x)*(q.b.x-q.a.x)+(c.y-q.a.y)*(q.b.y-q.a.y))/len(q)**2;return k>0&&k<1})())
+    .sort((u,v)=>(Number(v.w)||0)-(Number(u.w)||0)||segDist(c,u)-segDist(c,v))[0];
+   if(!q)continue;const k=((c.x-q.a.x)*(q.b.x-q.a.x)+(c.y-q.a.y)*(q.b.y-q.a.y))/len(q)**2,p={x:q.a.x+(q.b.x-q.a.x)*k,y:q.a.y+(q.b.y-q.a.y)*k};
+   let line=memberAt(segs,p,null,q);const slant=line&&Math.abs(line.x2-line.x1)>3&&Math.abs(line.y2-line.y1)>3;
+   if(slant)line=extendLine(segs,line,30);
+   out.push({mark:s,again,how:"along",tx:+c.x.toFixed(1),ty:+c.y.toFixed(1),at:{x:+p.x.toFixed(1),y:+p.y.toFixed(1)},...(line?{line}:{})});
+   // (the other diagonal of its cross, no label of its own — one label a cross on 2-2: the same mark)
+   if(slant){const sl=(line.y2-line.y1)/(line.x2-line.x1),L=Math.hypot(line.x2-line.x1,line.y2-line.y1);
+    const o=segs.filter(z=>len(z)>=20&&Math.abs(z.b.x-z.a.x)>3&&(z.b.y-z.a.y)/(z.b.x-z.a.x)*sl<0).map(z=>extendLine(segs,{x1:z.a.x,y1:z.a.y,x2:z.b.x,y2:z.b.y},30))
+     .find(m=>{const M=Math.hypot(m.x2-m.x1,m.y2-m.y1);if(M<L*0.8||M>L*1.25)return false;const mx=(m.x1+m.x2)/2,my=(m.y1+m.y2)/2,cx0=(line.x1+line.x2)/2,cy0=(line.y1+line.y2)/2;return Math.hypot(mx-cx0,my-cy0)<L*0.15});
+    if(o)out.push({mark:s,again:true,how:"cross",tx:+c.x.toFixed(1),ty:+c.y.toFixed(1),at:{x:+((o.x1+o.x2)/2).toFixed(1),y:+((o.y1+o.y2)/2).toFixed(1)},line:o})}
+   continue}
   const po=/^по\s+(.+)$/u.exec(s);if(po){s=po[1].trim();again=true}
   if(!MARK.test(s)||/^\d{4,}$/u.test(s))continue;
   if(isRef(t))continue;
@@ -159,9 +191,15 @@ function marksIn(texts,segs,box,levelTexts){
   // levels went to +23,580, 08.12.2026)
   const thick=Math.max(0,...segs.filter(q=>len(q)>=40).map(q=>Number(q.w)||0));
   const onLine=segs.filter(q=>len(q)>Math.max(3*w,40)&&horiz(q)&&(Number(q.w)||0)>=thick*0.7&&q.a.y>=t.y-1&&q.a.y<=t.y+h&&Math.min(q.a.x,q.b.x)<t.x-w&&Math.max(q.a.x,q.b.x)>t.x+2*w).sort((a,b)=>a.a.y-b.a.y)[0];
-  if(over&&onLine&&/^\d{1,3}(?:-\d)?$/u.test(s)&&over.y<onLine.a.y-h){const p={x:cx(t),y:onLine.a.y};const line=memberAt(segs,p);
+  // (a whole mark «У83» on a line only on a member line of its own length: not a dimension's piece by a small scheme)
+  const longAt=y=>{const l=memberAt(segs,{x:cx(t),y});return l&&Math.hypot(l.x2-l.x1,l.y2-l.y1)>=4*w};
+  const lineMark=/^\d{1,3}(?:-\d)?$/u.test(s)||/^[А-ЯЁ]\d{2,3}(?:-\d)?$/u.test(s)&&(over&&longAt(over.y)||onLine&&longAt(onLine.a.y));
+  if(over&&onLine&&lineMark&&over.y<onLine.a.y-h){const p={x:cx(t),y:onLine.a.y};const line=memberAt(segs,p);
    out.push({mark:s,again,how:"on",tx:+cx(t).toFixed(1),ty:+t.y.toFixed(1),at:{x:+p.x.toFixed(1),y:+p.y.toFixed(1)},...(line?{line}:{})});continue}
-  if(over&&/^\d{1,3}(?:-\d)?$/u.test(s)){const p={x:cx(t),y:over.y};const line=memberAt(segs,p);
+  // (a whole mark standing on its strut with nothing over it — «У83» of 2-2 over the struts at +5,935, +11,935)
+  if(!over&&onLine&&/^[А-ЯЁ]\d{2,3}(?:-\d)?$/u.test(s)){const p={x:cx(t),y:onLine.a.y};const line=memberAt(segs,p);
+   if(line&&Math.hypot(line.x2-line.x1,line.y2-line.y1)>=4*w)out.push({mark:s,again,how:"on",tx:+cx(t).toFixed(1),ty:+t.y.toFixed(1),at:{x:+p.x.toFixed(1),y:+p.y.toFixed(1)},...(line?{line}:{})});continue}
+  if(over&&lineMark){const p={x:cx(t),y:over.y};const line=memberAt(segs,p);
    out.push({mark:s,again,how:"under",tx:+cx(t).toFixed(1),ty:+t.y.toFixed(1),at:{x:+p.x.toFixed(1),y:+p.y.toFixed(1)},...(line?{line}:{})});continue}
   // on the member: the number stands on a long line (48 on the struts of 4-4) or the line runs through it (45, 46 in
   // the break of the diagonals)
@@ -199,17 +237,26 @@ function extractMsElevations(geometry){
  const rows=axisRows(texts,segs).sort((a,b)=>a.y-b.y);
  const views=[];
  rows.forEach((r,i)=>{
-  const top=i?rows[i-1].y+20:0,x0=r.axes[0].x,x1=r.axes[r.axes.length-1].x;
+  const x0=r.axes[0].x,x1=r.axes[r.axes.length-1].x;
+  // (the view over a row is up to the row above it in the same columns — 1-1 and 2-2 of 055 М1.2 stand side by side)
+  const above=rows.slice(0,i).filter(o=>o.axes[0].x<x1+150&&o.axes[o.axes.length-1].x>x0-150).pop(),top=above?above.y+20:0;
   const levelTexts=new Set(texts.filter(t=>LEVEL.test(String(t.str||"").trim())));
-  const lv=levelsIn(texts,segs,top,r.y,x0+(x1-x0)*0.05);
-  const lvR=lv.levels.length>=2?lv:levelsIn(texts,segs,top,r.y,1e9);
+  // (the levels of the view beside it on the same height are not its own: 1-1 and 2-2 of 055 М1.2 — up to half way
+  // to the neighbour row)
+  const side=rows.filter(o=>o!==r&&Math.abs(o.y-r.y)<120),xl=Math.max(-1e9,...side.filter(o=>o.axes[o.axes.length-1].x<x0).map(o=>(o.axes[o.axes.length-1].x+x0)/2)),xr=Math.min(1e9,...side.filter(o=>o.axes[0].x>x1).map(o=>(o.axes[0].x+x1)/2));
+  const own=texts.filter(t=>cx(t)>xl&&cx(t)<xr);
+  const lv=levelsIn(own,segs,top,r.y,x0+(x1-x0)*0.05);
+  const lvR=lv.levels.length>=2?lv:levelsIn(own,segs,top,r.y,1e9);
   if(!lvR.fit||lvR.levels.length<2)return;
   const zMin=Math.min(...lvR.levels.map(l=>l.z)),z0=y=>lvR.fit.k*y+lvR.fit.b;
   // (a dimension under the lowest level — «350», «870» of М1.3 — and «000» are not marks)
-  const marks=marksIn(texts,segs,{y0:top,y1:r.y-10,x0:x0-160,x1:x1+160},levelTexts).filter(m=>!/^0/u.test(m.mark)&&z0(m.at.y)>zMin-450);
+  let marks=marksIn(texts,segs,{y0:top,y1:r.y-10,x0:Math.max(x0-160,xl),x1:Math.min(x1+160,xr)},levelTexts).filter(m=>!/^0/u.test(m.mark)&&z0(m.at.y)>zMin-450);
+  // (a view whose marks are written whole — «У80», «У102-1» of 055 — has its bare numbers for nodes: «4», «по 5» of 2-2
+  // are the nodes 1–7 of the sheet's title, not columns)
+  if(marks.filter(m=>/^[А-ЯЁ]\d{2,3}(?:-\d{1,2})?$/u.test(m.mark)).length>=2)marks=marks.filter(m=>!/^\d{1,3}$/u.test(m.mark));
   if(!marks.length)return;
   const pts=levelPts(lvR),z=y=>zAt(pts,lvR.fit,y);
-  views.push({axisY:r.y,axes:r.axes,levels:lvR.levels,pts,zOf:{k:+lvR.fit.k.toFixed(4),b:Math.round(lvR.fit.b)},
+  views.push({axisY:r.y,top,axes:r.axes,levels:lvR.levels,pts,zOf:{k:+lvR.fit.k.toFixed(4),b:Math.round(lvR.fit.b)},
    marks:marks.map(m=>({...m,z_at:z(m.at.y),...(m.line?{z1:z(m.line.y1),z2:z(m.line.y2)}:{})}))})});
  return views}
 
@@ -228,8 +275,11 @@ function msViews(geometry){
   // the other — has no scale of its own to trust: left to the reading of the walls)
   if(Math.min(...v.levels.map(l=>l.z))>1000)return;
   const axes=v.axes.map(a=>({name:axName(a.name),x:a.x,mm:Math.round((a.x-a0)*sc/5)*5}));
+  // (axes under 1,2 m apart on the average by the levels' scale — a small scheme of an assembly sheet, «Схема стеновых
+  // ригелей» of 055 л.30 with its levels of girts — are no view of the building)
+  if(axes.length>=3&&(axes[axes.length-1].mm-axes[0].mm)/(axes.length-1)<1200)return;
   const u=x=>{const n=axes.reduce((b,a)=>Math.abs(a.x-x)<Math.abs(b.x-x)?a:b);return Math.round(n.mm+(x-n.x)*sc)};
-  const top=i?views[i-1].axisY+20:0,x0=axes[0].x-200,x1=axes[axes.length-1].x+200,zMax=Math.max(...v.levels.map(l=>l.z)),zMin=Math.min(...v.levels.map(l=>l.z));
+  const top=v.top,x0=axes[0].x-200,x1=axes[axes.length-1].x+200,zMax=Math.max(...v.levels.map(l=>l.z)),zMin=Math.min(...v.levels.map(l=>l.z));
   const yTop=Math.min(...v.levels.map(l=>l.y));
   const region=texts.filter(t=>t.y>top&&t.y<v.axisY&&cx(t)>x0&&cx(t)<x1&&!t.angle);
   let cut=null,fixed=null,title="";
@@ -263,7 +313,8 @@ function msViews(geometry){
   // A girt drawn as one line through the columns of the wall (53, 54 of М1.5 — a label in every bay): the member is the
   // bay of its label, from column to column (the columns of the view, else the axes).
   const cols=members.filter(e=>e.geometry==="column"&&/-\d/u.test(e.mark)).map(e=>e.u0);
-  const posts=axes.map(a=>{const c=cols.filter(u=>Math.abs(u-a.mm)<=600).sort((x,y)=>Math.abs(x-a.mm)-Math.abs(y-a.mm))[0];return c??a.mm}).sort((a,b)=>a-b);
+  // (a column off every axis — У103 of 2-2 at 1050 before 03 — is a post too)
+  const posts=[...new Set([...axes.map(a=>{const c=cols.filter(u=>Math.abs(u-a.mm)<=600).sort((x,y)=>Math.abs(x-a.mm)-Math.abs(y-a.mm))[0];return c??a.mm}),...cols.filter(u=>axes.every(a=>Math.abs(u-a.mm)>600))])].sort((a,b)=>a-b);
   for(const e of members){if(e.geometry!=="beam")continue;
    const inner=posts.filter(p=>p>e.u0+150&&p<e.u1-150);if(!inner.length)continue;
    const lo=[e.u0,...posts.filter(p=>p<=e.at_u-150&&p>e.u0+150)].pop(),hi=[...posts.filter(p=>p>=e.at_u+150&&p<e.u1-150),e.u1][0];

@@ -2034,6 +2034,9 @@ function msSchemes(pages,catalog,skipped){
  for(const p of ms)(p.msViews||[]).forEach((v,vi)=>{
   if(!(v.axes||[]).length)return;
   let axes=v.axes.map(a=>({...a})),flip=null;
+  // (an axis of the other kind in the row — «К» of the ММА shop before 02, 03 of 055 М1.2 2-2 — is no axis of the
+  // grid's row: it turned the view over by the order of its letter, the members mirrored about 03)
+  {const num=axes.filter(a=>isNum(a.name)),let_=axes.filter(a=>!isNum(a.name));if(num.length>=2&&let_.length&&let_.length<num.length)axes=num;else if(let_.length>=2&&num.length&&num.length<let_.length)axes=let_}
   if(msOrd(axes[0].name)>msOrd(axes[axes.length-1].name)){const top=axes[axes.length-1].mm;flip=u=>top-u;axes=axes.map(a=>({...a,mm:top-a.mm})).reverse()}
   const f=u=>flip?flip(u):u;
   const L=letters.byCode?.get(code(p));
@@ -2121,7 +2124,10 @@ function msSchemes(pages,catalog,skipped){
     notes:["Монтажная схема КМД: "+title+(e.read!==e.mark?" · на листе «"+e.read+"»":"")]};
    // (seen in another view: once — a column by the pair of its axes, the rest by their ends and levels)
    const key=col?[w.fixed,near(m.u0).name].sort().join("|"):null,eq=(x,y)=>Math.abs(x-y)<=300;
-   if(seen.some(s=>s.mark===pl.mark&&(col?s.key===key&&eq(s.z0,pl.z0_mm)&&eq(s.z1,pl.z1_mm):s.fixed===w.fixed&&eq(s.u0,m.u0)&&eq(s.u1,m.u1)&&eq(s.z0,pl.z0_mm)&&eq(s.z1,pl.z1_mm))))return;
+   // (a column tier of two sections — У102-1 at 02/В of 055 М1.2 1-1 from −0,873 and 2-2 from −0,100 — once: by most
+   // of its height)
+   const ov=(a0,a1,b0,b1)=>Math.min(a1,b1)-Math.max(a0,b0)>0.5*Math.min(a1-a0,b1-b0);
+   if(seen.some(s=>s.mark===pl.mark&&(col?s.key===key&&(eq(s.z0,pl.z0_mm)&&eq(s.z1,pl.z1_mm)||ov(s.z0,s.z1,pl.z0_mm,pl.z1_mm)):s.fixed===w.fixed&&eq(s.u0,m.u0)&&eq(s.u1,m.u1)&&eq(s.z0,pl.z0_mm)&&eq(s.z1,pl.z1_mm))))return;
    seen.push({mark:pl.mark,key,fixed:w.fixed,u0:m.u0,u1:m.u1,z0:pl.z0_mm,z1:pl.z1_mm});placements.push(pl)};
   // tiers of one column on one line: parted by the lower tier's length (the line from the base to the top with all the
   // tiers, «24-1», «24-2»; or the upper part of a column with its two upper tiers — «1-2», «1-3» on 053 МС л.1.2 1-1)

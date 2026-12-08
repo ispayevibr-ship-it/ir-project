@@ -570,10 +570,10 @@ const WELD_ROW=/н[ао]\s+с[вб][ао]р[кх][уи]|^\d{1,2}\s*%/iu;
 // «29%» in the masses is a «294» read badly); a row «Все позиции по …» («Все детали по В60»), «обратно …», «позиции 2, 3 по Ф17» opens the
 // group of the next mark even without the weld row before it, and a row that is a whole mark («Ф85 | подобна Ф78, все
 // позиции по Ф78 | 317») is a group of its own.
-function specGroups(rows,{lenX=Infinity,whole=()=>false}={}){
+function specGroups(rows,{lenX=Infinity,whole=()=>false,single=()=>false}={}){
  const groups=[];let cur=[];
  for(const r of rows){
-  const one=whole(r);
+  const one=whole(r)||single(r);
   // (On the line: «позиции» and «6,7 по Ф60», «1 | на | сборку» may be read apart.)
   const line=r.items.slice().sort((a,b)=>a.x-b.x).map(t=>t.str).join(" "),left=r.items.filter(t=>t.x<lenX).sort((a,b)=>a.x-b.x).map(t=>t.str).join(" ");
   if(cur.length&&(one||/(?:позиции|детали)\s+по|обратн[ао]|по\s+марке|по[дб]о[дб]н|позиции\s+[\d,\s-]+\s+по/iu.test(line))){groups.push(cur);cur=[]}
@@ -962,7 +962,6 @@ function specTable(texts,order=[]){
    const hit=order.filter(o=>o.replace(/^[А-ЯЁA-Z]{1,3}/u,"")===m[1]);return hit.length===1?hit:null};
   const labelMarks=t=>titleMarks(t.str)||lostLetter(t.str);
   const isLabel=t=>Math.abs(t.x-markH.x)<45&&labelMarks(t);
-  const groups=specGroups(rows,{lenX:lenH.x-10,whole:r=>wholeRow(r,isLabel)});
   const byMark=new Map(),seq=[];let previous=null;
   // A bare size the table types by the mass of one of its rows is that section in the rows whose length or mass the
   // reading lost.
@@ -1007,7 +1006,19 @@ function specTable(texts,order=[]){
    // (the mass of one part, only under «дет.» of «Масса»: without that header the second number may be the mark's)
    const kg=partH?Number(partOf(r)?.str.replace(",",".")):0;
    return{pos:pos?Number(pos.str):null,section,length_mm:len?Number(len.str):null,count:kol?Number(kol.str):null,...(kg>0?{mass_kg:kg}:{}),...(note?{note}:{})}};
+  // A row that is a whole mark by itself: its mass of the mark (the «марки» column) on the row and that the mass of its
+  // only part × its count (053 КМД л.30.2: П48…П54 one angle each, one row each, above П55 of two rows and «1 % на
+  // сварку» — without this all of them were one group and every mark of it took all nine parts).
+  const single=r=>{const m=r.items.find(t=>massAt(t)&&/^\d+(?:[,.]\d+)?$/.test(t.str));if(!m)return false;
+   const sec=secOf(r),len=lenOf(r);if(!len||!sectionLike(sec))return false;const p=partRow(r,sec,len),M=Number(m.str.replace(",","."));
+   const all=(p.count||1)*(p.mass_kg||0);return all>0&&Math.abs(M-all)<=Math.max(1,M*0.02)};
+  const groups=specGroups(rows,{lenX:lenH.x-10,whole:r=>wholeRow(r,isLabel),single});
   const names=markNames(groups.map(g=>g.flatMap(r=>r.items).filter(isLabel).flatMap(l=>labelMarks(l).map(mark=>({mark,l})))),order);
+  // A label the reading lost a digit of («П6» where every listed mark of its letter has two — 053 КМД л.30.2 П46), or one a
+  // group above already has («П56» under П57 for П58): no name — the group is named by its place among the others below.
+  const seen=new Set(),shortOf=m=>{const a=/^(\D+)(\d+)$/u.exec(m);if(!a||!order.length)return false;
+   const same=order.map(o=>/^(\D+)(\d+)$/u.exec(o)).filter(o=>o&&o[1]===a[1]);return same.length>=3&&same.every(o=>o[2].length>a[2].length)};
+  names.forEach((ls,i)=>{names[i]=ls.filter(x=>!shortOf(x.mark)&&!seen.has(x.mark));names[i].forEach(x=>seen.add(x.mark))});
   groups.forEach((g,gi)=>{
    const labels=names[gi];
    let best=null,mass=null,back="",derived=false,except=false,word=false,mirror=false;const parts=[];
@@ -1087,7 +1098,12 @@ function specTable(texts,order=[]){
    const free=b<=a?[]:order.slice(a+1,b).filter(m=>!named.has(m));
    // (Or the numbers between those of the marks round them, as many as the groups: В10, В11 between В9 and В12.)
    const num=v=>{const m=/^(\D+)(\d+)$/u.exec(v||"");return m&&{a:m[1],n:Number(m[2])}},p=num(before),q=num(after);
-   const gap=p&&q&&p.a===q.a&&q.n-p.n-1===ai-bi-1?Array.from({length:ai-bi-1},(_,k)=>p.a+(p.n+k+1)).filter(m=>!named.has(m)):[];
+   // (At an end of the table, the numbers next to the one mark round them, when «Требуется» lists them all: П45…П49 above
+   // П50, П58 after П57.)
+   const n=ai-bi-1,lists=ms=>ms.every(m=>order.includes(m)&&!named.has(m));
+   const gap=p&&q&&p.a===q.a&&q.n-p.n-1===n?Array.from({length:n},(_,k)=>p.a+(p.n+k+1)).filter(m=>!named.has(m))
+    :!p&&q&&bi<0&&q.n-n>0&&lists(Array.from({length:n},(_,k)=>q.a+(q.n-n+k)))?Array.from({length:n},(_,k)=>q.a+(q.n-n+k))
+    :p&&!q&&ai>=seq.length&&lists(Array.from({length:n},(_,k)=>p.a+(p.n+k+1)))?Array.from({length:n},(_,k)=>p.a+(p.n+k+1)):[];
    const mark=free.length===ai-bi-1?free[i-bi-1]:gap.length===ai-bi-1?gap[i-bi-1]:null;if(!mark)return;
    const e=u.base?{mark,profile:u.base.profile,length_mm:u.base.length_mm,mass_kg:u.mass,same:u.back,ocr:true,by_order:true}
     :{mark,profile:u.best?normProfile(u.best.sec):"",length_mm:u.best?.len||null,mass_kg:u.mass,same:u.back,ocr:true,by_order:true,lost:u.lost};
