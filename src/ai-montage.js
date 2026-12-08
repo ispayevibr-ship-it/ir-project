@@ -462,7 +462,7 @@ const KIND_NAME={columns:"Колонна",fahwerk:"Стойка фахверка
 const TRUSS_KEYS=["span_mm","flip","base_mm","members","gusset_mm","panel","support","supports","post_pad_mm"];
 const trussOut=t=>{const o={};for(const k of TRUSS_KEYS)if(t[k]!==undefined&&t[k]!==null)o[k]=t[k];return o};
 const DRAWING_DETAILS=["joint","truss","nodes","base","column","parts","plates","cuts","drill","place","bevels","cross"];
-const ANALYZER="2026-12-08.3";
+const ANALYZER="2026-12-08.4";
 // АР (architecture) and ТХ (technology) sheets are read for context: Claude places what of them is mounted.
 // (КМД — one kind: the program tells its montage and assembly sheets apart, sheet by sheet — kmdSheetType; the two old
 // kinds of a file are still read, as the engineer's hint for its sheets that say nothing)
@@ -695,7 +695,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
  }
  // Everything the screen and the journal need, in one serialisable object.
  function view(oid,row,heights){
-  const data=row.data||{},plan=buildPlan(data,checkedResult(data),heights||data.heights||{},learned(data));
+  const data=row.data||{},plan=buildPlan(data,checkedResult(data),heights||data.heights||{},{...learned(data),kmFrames:kmFrames(oid)});
   const outdated=data.analyzer!==ANALYZER;
   if(outdated)plan.problems.unshift("Анализ выполнен старой версией правил распознавания — нажмите «Анализ» заново, чтобы применить обновление");
   const groups={};for(const e of plan.elements)groups[e.group_label]=(groups[e.group_label]||0)+1;
@@ -1273,6 +1273,23 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   saveDraft(oid,row,{heights:heights||{}});
   return view(oid,draftRow(oid,draftId),heights)
  }
+ // The frames of the КМ columns of the montage scheme by their sheet («КМ3 л.20–24»: the 6 columns К1 of the crane platform's
+ // tower), each corner by its nearest axis and offset: a КМД plan drawn without axes takes its place from them
+ // (seatOnKm in src/ai-montage-plan.js — 054-2026 КМД М1.4–М1.6).
+ function kmFrames(oid){
+  try{
+   const scheme=database.listEntity(oid,"scheme"),g=scheme.find(isGrid);if(!g)return[];
+   const ex=existingFrame(g.data),near=(v,pos)=>{let b=null;for(const [n,q] of pos){const o=v-q;if(!b||Math.abs(o)<Math.abs(b.off))b={ax:n,off:Math.round(o)}}return b};
+   const by=new Map();
+   for(const r of scheme){const d=r.data||{};if(!isElement(r)||d.geometry_type!=="column"||(d.source_section||"КМ")!=="КМ"||!d.source_sheet)continue;
+    const x=ex.posX.has(String(d.axis_x))?ex.posX.get(String(d.axis_x))+Number(d.offset_x_mm||0):Number(d.absolute_x_mm),y=ex.posY.has(String(d.axis_y))?ex.posY.get(String(d.axis_y))+Number(d.offset_y_mm||0):Number(d.absolute_y_mm);
+    if(!Number.isFinite(x)||!Number.isFinite(y))continue;const k=String(d.source_sheet);(by.get(k)||by.set(k,[]).get(k)).push([x,y])}
+   const out=[];
+   for(const [sheet,pts] of by){if(pts.length<3)continue;const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
+    out.push({sheet,x0:near(Math.min(...xs),ex.posX),x1:near(Math.max(...xs),ex.posX),y0:near(Math.min(...ys),ex.posY),y1:near(Math.max(...ys),ex.posY)})}
+   return out
+  }catch(_e){return[]}
+ }
  function existingFrame(gridData){
   const axesX=Array.isArray(gridData?.axes_x)?gridData.axes_x.map(String):[],axesY=Array.isArray(gridData?.axes_y)?gridData.axes_y.map(String):[];
   const spans=(list,count,total)=>Array.isArray(list)&&list.length===count&&list.every(v=>Number(v)>0)?list.map(Number):
@@ -1335,7 +1352,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
  const mounted=r=>{const st=String(r.data?.status||"planned");return st!=="planned"&&st!==""};
  function place(id,draftId,heights){
   const oid=assertUnlocked(id),row=draftRow(oid,draftId),data=row.data||{};
-  const plan=buildPlan(data,checkedResult(data),heights||data.heights||{},learned(data));
+  const plan=buildPlan(data,checkedResult(data),heights||data.heights||{},{...learned(data),kmFrames:kmFrames(oid)});
   if(!plan.ready)throw Error(plan.problems.join("; ")||"Нет элементов для расстановки");
   const scheme=database.listEntity(oid,"scheme");
   const gridRow=scheme.find(isGrid);

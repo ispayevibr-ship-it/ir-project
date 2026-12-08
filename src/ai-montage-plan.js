@@ -175,6 +175,38 @@ function mergeGrids(schemes){
   posX:new Map(gx.names.map((n,i)=>[n,gx.pos[i]])),posY:new Map(gy.names.map((n,i)=>[n,gy.pos[i]])),offsets,rejected}
 }
 
+// A plan drawn without axes and with no location plan of its own set (054-2026 КМД М1.4–М1.6: the tower of the crane platform
+// +2,700…+16,100, «разработан на основании чертежа …КМ3 л.20-л.24»): put on the frame of the КМ columns of the sheets its
+// note names (opts.kmFrames — from the montage scheme of the object, by axis and offset), of the same size ±6 % — as
+// drawn or turned a quarter —, centre to centre. Without sheets in the note, the frames of its КМ volume, then all.
+const sheetNums=t=>{const out=new Set();for(const m of String(t||"").matchAll(/л\.?\s*(\d{1,3})(?:\s*[-–]\s*(?:л\.?\s*)?(\d{1,3}))?/gu)){const a=+m[1],b=m[2]?+m[2]:a;for(let k=a;k<=Math.min(b,a+40);k++)out.add(k)}return out};
+function seatOnKm(merged,placed,draft,frames){
+ if(!Array.isArray(frames)||!frames.length)return;
+ const at=(pos,r)=>r&&pos.has(r.ax)?pos.get(r.ax)+r.off:null;
+ const boxes=frames.map(f=>{const x0=at(merged.posX,f.x0),x1=at(merged.posX,f.x1),y0=at(merged.posY,f.y0),y1=at(merged.posY,f.y1);
+  return[x0,x1,y0,y1].some(v=>v===null)?null:{...f,nums:sheetNums(f.sheet),vol:(/КМ\s*(\d)/u.exec(String(f.sheet))||[])[1]||"",x0,x1,y0,y1}}).filter(Boolean);
+ if(!boxes.length)return;
+ for(const c of placed){
+  const f=c.scheme.framed;if(!f||!merged.rejected.includes(c.scheme))continue;
+  const p=(draft.pages||[]).find(q=>q.page===c.info?.page),note=p?[...(p.details?.notes||[]).map(x=>x.text),p.context?.text||""].join(" "):"";
+  const ref=/основании\s+чертеж\S*\s+(?:шифра\s+)?\S*?КМ\s*(\d)((?:[\s,]*л\.?\s*\d{1,3}(?:\s*[-–]\s*(?:л\.?\s*)?\d{1,3})?)*)/u.exec(note);
+  const vol=ref?ref[1]:"",nums=ref?sheetNums(ref[2]):new Set();
+  const e=f.extent||{x0:0,x1:f.w_mm,y0:0,y1:f.h_mm},W=e.x1-e.x0,H=e.y1-e.y0;if(!(W>0&&H>0))continue;
+  const tol=v=>Math.max(300,v*0.06);
+  const fits=(list)=>{let best=null;for(const b of list){const w=b.x1-b.x0,h=b.y1-b.y0;
+   for(const turn of [false,true]){const [ww,hh]=turn?[H,W]:[W,H];if(Math.abs(w-ww)>tol(w)||Math.abs(h-hh)>tol(h))continue;
+    const err=Math.abs(w-ww)+Math.abs(h-hh);if(!best||err<best.err)best={b,turn,err}}}return best};
+  const named=boxes.filter(b=>vol&&b.vol===vol&&(!nums.size||[...b.nums].some(n=>nums.has(n))));
+  const best=fits(named)||(vol?fits(boxes.filter(b=>b.vol===vol)):null)||fits(boxes);
+  if(!best)continue;
+  const cx=(best.b.x0+best.b.x1)/2,cy=(best.b.y0+best.b.y1)/2,mx=(e.x0+e.x1)/2,my=(e.y0+e.y1)/2;
+  // turned: x' = −y + dx, y' = x + dy (frameOf with swap, fx −1)
+  const off=best.turn?{swap:true,fx:-1,fy:1,dx:Math.round(cx+my),dy:Math.round(cy-mx)}:{dx:Math.round(cx-mx),dy:Math.round(cy-my)};
+  merged.rejected.splice(merged.rejected.indexOf(c.scheme),1);merged.offsets.set(c.scheme,off);
+  c.framedOn={name:best.b.sheet,level:null,rects:[{x0:best.b.x0,x1:best.b.x1,y0:best.b.y0,y1:best.b.y1}],...best.b,byKm:true}
+ }
+}
+
 // A plan drawn without axes (a platform standing on its own: «Схема расположения балок на отм. +5,500; +11,100») goes
 // on the outline of the same size on the location plan («Схема расположения площадок, лестниц, крылец»), centre to
 // centre; of outlines of about the same size the one whose level the plan names first, then the closest in size.
@@ -2293,6 +2325,7 @@ function buildPlan(draft,ai=null,heights={},opts={}){
  for(const c of placed){if(c.info?.key==="claude"||c.scheme.kind==="elevation")continue;
   for(const ax of [c.scheme.axesX,c.scheme.axesY])(ax||[]).forEach((n,i)=>{measured.add(n);if(i){measured.add(ax[i-1]+"|"+n);measured.add(n+"|"+ax[i-1])}})}
  seatFramed(merged,placed,draft);
+ seatOnKm(merged,placed,draft,opts.kmFrames);
  // Marks placed as columns on plans (not elevations).
  const planColumns=new Set(placed.filter(c=>c.scheme.kind!=="elevation").flatMap(c=>(c.scheme.placements||[]).filter(p=>p.geometry_type==="column").map(p=>p.mark)));
  // How many marks of an index («ФП1»…) the sheets of the set know.
@@ -3490,4 +3523,4 @@ function seatTrusses(elements,catalog){
   e.note=[e.note,"Ферма по геометрической схеме"+(moved?", отметка низа — как у соседних ферм":"")+" — проверьте"].filter(Boolean).join("; ")
  }
 }
-module.exports={msSchemes,symbolTurn,kmdApart,bareMarkOf,bareLetters,withBareMarks,kmdByPlace,tierParts,stampMarks,arScheme,snapBand,overRun,arTrims,frameProfiles,depthOf,instanceStatus,sheetNodes,jointNote,platesBySpec,gussetsBySpec,gussetHoles,typeFor,deckFrames,sectionHeight,seatFramed,seatColumnLattices,seatWallRails,buildPlan,buildCatalog,markKey,scopeOf,volumeOf,mergeGrids,groupFor,normMark,GROUPS,cumulative,seatBases,seatOnChords,raiseVerticalBraces,trimGuardPosts,sectionOutliers,roofProfiles,roofLine,roofOnColumns,purlinsOnBeams,hangTracks,relevelNeighbours,oneLadder};
+module.exports={seatOnKm,sheetNums,msSchemes,symbolTurn,kmdApart,bareMarkOf,bareLetters,withBareMarks,kmdByPlace,tierParts,stampMarks,arScheme,snapBand,overRun,arTrims,frameProfiles,depthOf,instanceStatus,sheetNodes,jointNote,platesBySpec,gussetsBySpec,gussetHoles,typeFor,deckFrames,sectionHeight,seatFramed,seatColumnLattices,seatWallRails,buildPlan,buildCatalog,markKey,scopeOf,volumeOf,mergeGrids,groupFor,normMark,GROUPS,cumulative,seatBases,seatOnChords,raiseVerticalBraces,trimGuardPosts,sectionOutliers,roofProfiles,roofLine,roofOnColumns,purlinsOnBeams,hangTracks,relevelNeighbours,oneLadder};

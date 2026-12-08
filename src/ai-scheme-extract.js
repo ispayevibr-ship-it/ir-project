@@ -498,14 +498,48 @@ function detectScale(xs,ys,texts){
  };
  scan(xs,"V");scan(ys,"H");
  let best=null;
+ // The same size written again in the same bay («1175» four times — the pitch of purlins between two axes, 054-2026 КМД
+ // М1.1) is one size, not three that agree: counted once per value and bay.
+ const one=list=>[...new Map(list.map(m=>[m.v+"|"+m.d.toFixed(1),m])).values()];
  for(const c of ratios){
-  const members=ratios.filter(o=>Math.abs(o.r-c.r)/c.r<0.015);
+  const members=one(ratios.filter(o=>Math.abs(o.r-c.r)/c.r<0.015));
   const span=new Set(members.map(m=>m.d.toFixed(1))).size;
   if(!best||span>best.span||span===best.span&&members.length>best.members.length)best={span,members}
  }
+ // A plan of one bay each way (054-2026 КМД М1.1–М1.3, in the axes 01–03, rows Ж–Л) seldom writes the bay itself: «7050»
+ // between 02 and 03 alone, or a chain «350 5650» across Ж–И, «150 1950» across 01–02. A single size or the sum of a run of
+ // a chain (on one line, around the bay) that falls on a scale of the standard row (1:50 — 17.64 mm per point) within
+ // 0.3 % gives it — a bay written whole before a run of a chain («1175 1175 1000…» of purlins may add up to a bay at
+ // another scale), then the scale found in both directions and in more bays. It also replaces a scale found by sizes of
+ // members inside the bays agreeing by chance («1950», «5600» of posts gave 16.4 for 17.64 on М1.2 «Схема расположения
+ // стоек»), when it holds both ways and that one is no standard scale.
+ const onStd=r=>STD_SCALES.find(n=>Math.abs(r/(n*PT_MM)-1)<=0.003);
+ const runs=[];
+ const chains=(lines,orient)=>{
+  for(let i=0;i+1<lines.length;i++){
+   const a=Math.min(lines[i],lines[i+1]),b=Math.max(lines[i],lines[i+1]),d=b-a;if(d<5)continue;
+   const list=texts.map(t=>{const v=numberValue(t.str),box=textBox(t);if(!(v>=50))return null;
+    const ok=orient==="V"?box.angle===0:box.angle!==0;if(!ok)return null;
+    const along=orient==="V"?box.cx:box.cy,across=orient==="V"?box.cy:box.cx;
+    return along>a-d*0.25&&along<b+d*0.25?{v,along,across}:null}).filter(Boolean);
+   const rows=[];for(const t of list){const r=rows.find(r=>Math.abs(r[0].across-t.across)<3);if(r)r.push(t);else rows.push([t])}
+   for(const r of rows){r.sort((p,q)=>p.along-q.along);
+    for(let j=0;j<r.length;j++){let sum=0;for(let k=j;k<Math.min(r.length,j+4);k++){sum+=r[k].v;
+     // the run lies over the bay: its middle inside it
+     const mid=(r[j].along+r[k].along)/2;if(mid<a||mid>b||sum<1000)continue;
+     const n=onStd(sum/d);if(n)runs.push({n,orient,bay:orient+i,v:sum,whole:k===j})}}}
+  }
+ };
+ chains(xs,"V");chains(ys,"H");
+ const byScale=new Map();for(const c of runs){const e=byScale.get(c.n)||{n:c.n,bays:new Set(),dirs:new Set(),whole:new Set(),v:0};e.bays.add(c.bay);if(c.whole)e.whole.add(c.bay);e.dirs.add(c.orient);e.v=Math.max(e.v,c.v);byScale.set(c.n,e)}
+ const std=[...byScale.values()].sort((p,q)=>q.whole.size-p.whole.size||q.dirs.size-p.dirs.size||q.bays.size-p.bays.size||q.v-p.v)[0];
  // One matching dimension could be a coincidence; require it to repeat.
- return best&&(best.span>=2||best.members.length>=3)?median(best.members.map(m=>m.r)):NaN
+ if(best&&(best.span>=2||best.members.length>=3)){const r=median(best.members.map(m=>m.r));
+  return std&&std.dirs.size>=2&&!onStd(r)&&Math.abs(r/(std.n*PT_MM)-1)>0.015?std.n*PT_MM:r}
+ return std?std.n*PT_MM:NaN
 }
+// Scales of drawings (ГОСТ 2.302) and a point of a PDF in millimetres.
+const STD_SCALES=[10,20,25,40,50,75,100,150,200,250,300,400,500,800,1000],PT_MM=25.4/72;
 
 function spansFor(lines,orient,texts,scale){
  const spans=[],notes=[],rows=[];
@@ -556,7 +590,9 @@ function spansFor(lines,orient,texts,scale){
    const all=sizes(a,b).filter(c=>c.v>geo*1.02&&c.v<=geo*2.5&&Math.abs(c.along-(a+b)/2)<=d*0.3&&!ofRun(c));
    const onRow=all.filter(c=>rows.some(r=>Math.abs(c.across-r)<3));
    if(onRow.length===1)written=onRow[0].v;
-   else if(!rows.length){
+   // (not a bay that at a standard scale lands on a 50 mm step: that drawing is to scale, the size alone is of a member
+   // in it — 054-2026 КМД М1.2 «3020» of the deck in 01–02 of 2100 at 1:50)
+   else if(!rows.length&&!(STD_SCALES.some(n=>Math.abs(scale/(n*PT_MM)-1)<=0.003)&&Math.abs(geo-Math.round(geo/50)*50)<=Math.max(5,geo*0.002))){
     const inBay=sizes(a,b),alone=all.filter(c=>inBay.filter(o=>Math.abs(o.across-c.across)<3).length===1);
     if(alone.length)written=Math.max(...alone.map(c=>c.v))
    }
@@ -2217,4 +2253,4 @@ function titleFor(titles,bbox){
  return best?.str||"Схема без названия"
 }
 
-module.exports={extractScheme,planSymbols,partIndexOf,joinSplitMarks,fixReadSizes,leaderTarget,buildIndex,findBubble,markIndexOf,axisFromBubble,dimensionScale,dimensionsOf,flightsOf,climbOf,levelMarksNear,nodeBoxes,titleLevels,columnSymbol,textBox,textFrame,memberLine,buildLineIndex,DEFAULT_KINDS,KIND_NAMES,notMark,aMarksOn};
+module.exports={detectScale,extractScheme,planSymbols,partIndexOf,joinSplitMarks,fixReadSizes,leaderTarget,buildIndex,findBubble,markIndexOf,axisFromBubble,dimensionScale,dimensionsOf,flightsOf,climbOf,levelMarksNear,nodeBoxes,titleLevels,columnSymbol,textBox,textFrame,memberLine,buildLineIndex,DEFAULT_KINDS,KIND_NAMES,notMark,aMarksOn};
