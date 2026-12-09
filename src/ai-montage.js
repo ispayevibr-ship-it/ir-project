@@ -1877,6 +1877,15 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
      kmdCopy(m,{mark:list[i].mark,doc:list[i].doc||list[j].doc});n++}}
    return n};
   let kmCols=null,girtFit=0;
+  // (a piece with no row of the register and no work of its own — the columns of the axis 08 «П30-1, П30-2», П34–П40 of 053
+  // МС л.1.5 placed by the КМ «ждёт сборочный лист» — goes to the work type of its own drawing: by the file, else by the
+  // set's code «053-2026 КМД»; it stood under «Без вида работ» 56,4 т in «Ведомость металла» — the engineer 09.12.2026
+  // «это что?»)
+  const kmdDocWork=k=>{const f=String(k.file||""),dw=k.doc&&docWork.get(String(k.doc));if(dw&&dw.length)return String(dw[0]);
+   const own=sourceDocs.find(x=>x.name&&x.work.length&&(x.name===f||f.startsWith(x.name.replace(/\.pdf$/iu,""))));if(own)return String(own.work[0]);
+   const code=/(\d{2,4})\s*-\s*\d{4}\s*КМД/iu.exec(f);if(!code)return"";
+   const same=sourceDocs.filter(x=>x.work.length&&new RegExp("(^|\\D)"+code[1]+"\\s*-\\s*\\d{4}\\s*КМД","iu").test(x.name)).map(x=>String(x.work[0]));
+   return same.length&&same.every(w=>w===same[0])?same[0]:""};
   const kmdCopy=(kmRec,k)=>{
    const src=(database.getEntity(oid,"scheme",kmRec.id)||kmRec).data||{},row=kmdRowOf(k.mark),key=copyKey(kmRec.id,k.mark)+(k.clip?"|"+k.clip.join("-"):"");
    // (the same mark on the same member of the КМ from a plan and from a view of the mounting scheme — once, the plan's;
@@ -1904,7 +1913,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
      hs.push({lo,hi,cl,key});heightsOn.set(String(kmRec.id),hs)}}
    copiesNow.add(key);
    const d={...src,mark:row?(row.mark||row.title||k.mark):k.mark,kmd_mark:k.mark,kmd_copy:true,kmd_of:String(kmRec.id),km_mark:src.mark,source_section:"КМД",
-    kmd_file:k.file||undefined,kmd_sheet:k.sheet||undefined,kmd_doc:k.doc||undefined,mark_id:row?String(row.id):(k.mark_id||""),work_type_id:row?String(row.work_type_id||""):(k.work||""),mark_name:row?.name||k.mark_name||src.mark_name,
+    kmd_file:k.file||undefined,kmd_sheet:k.sheet||undefined,kmd_doc:k.doc||undefined,mark_id:row?String(row.id):(k.mark_id||""),work_type_id:row?String(row.work_type_id||""):(k.work||kmdDocWork(k)),mark_name:row?.name||k.mark_name||src.mark_name,
     status:"planned",mounted:undefined,engineer_edited:undefined,engineer_confirmed:undefined,missing_in_analysis:undefined,pdf_new:undefined,split_of:undefined,km_work_type_id:undefined,kmd_by_km:k.byKm?true:undefined,kmd_note:k.wait?"по КМ, ждёт сборочный лист":k.byKm?"по КМ, ждёт монтажную схему":undefined,import_batch:batch,
     // its own drawing and sheet — of the КМД (the engineer 07.12.2026 «почему листы км, если это кмд», «там все элементы
     // будто км»: the copies showed «КМ1–КМ3, КМ1 л.11»); those of the КМ kept beside, the place by the КМ said in its sources

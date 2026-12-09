@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=147;
+ var MODEL_BUILD=148;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -1883,9 +1883,18 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
   // The plane of the gussets of each brace: of the braces it crosses or meets at a point — a bracing in the slope of a roof
   // lies in the slope (Сгф1 along sloped bottom chords, 2 m over 7 m: drawn upright, its pairs of angles went into each
   // other at the crossing). A crossing is in the run of one of them at least: two ending at one point are the ends' case.
-  var bracePlane=new Map(),slopeEnds=new Map();
+  var bracePlane=new Map(),slopeEnds=new Map(),colStrutN=0,asmNow=[];
   function bracePlanes(list){
-   bracePlane.clear();slopeEnds.clear();purlinPlane.forEach(function(n,id){bracePlane.set(id,n)});var upright=new Set(),lines=[],ends=new Map(),cells=new Map(),C=3,Q=function(v){return Math.round(v.x*20)+","+Math.round(v.y*20)+","+Math.round(v.z*20)};
+   bracePlane.clear();slopeEnds.clear();colStrutN=0;purlinPlane.forEach(function(n,id){bracePlane.set(id,n)});var upright=new Set(),lines=[],ends=new Map(),cells=new Map(),C=3,Q=function(v){return Math.round(v.x*20)+","+Math.round(v.y*20)+","+Math.round(v.z*20)};
+   // (a level strut of one angle between two columns with no node of its own — the same upright gusset in its line on each
+   // column: П53 L140×10 053 КМД л.30.2 along 08 Б–В at +8,200 — its sheet gives the angle only, the column П25 waits
+   // for its assembly sheet; it lay on a level plate 300 long butting the flange, no bolt, nothing holding it — the
+   // engineer 09.12.2026 «также висит в воздухе»; a strut in a bracing bay has that plane anyway)
+   var colTops=list.filter(function(k){return role(k)==="columns"&&!k.ft}).map(function(k){var q=memberPoints(k);return q.length===2?q:null}).filter(Boolean);
+   var nearCol=function(P){return colTops.some(function(q){var lo=Math.min(q[0].y,q[1].y),hi=Math.max(q[0].y,q[1].y);return P.y>lo-.05&&P.y<hi+.05&&Math.hypot(P.x-q[0].x,P.z-q[0].z)<.75})};
+   var colStrut=function(c,p){return!c.joint&&role(c)==="ties"&&/^L\d/.test(String(c.profile_name||c.profile||"").replace(/\s/g,""))&&(c.type_key==="spacer"||/распорк/i.test(nameOf(c)))&&nearCol(p[0])&&nearCol(p[1])&&!p.some(function(P){return bEnds.some(function(B){return Math.abs(B.y-P.y)<.6&&Math.hypot(B.x-P.x,B.z-P.z)<.8})})};
+   // (a bay with a brace ending at that node: the brace's gusset is the node's — П54/П55 at П56)
+   var bEnds=[];list.concat(asmNow).forEach(function(k){if(k.geometryType!=="brace"||k.ft)return;var q=memberPoints(k);if(q.length===2&&Math.abs(q[0].y-q[1].y)>.3)bEnds.push(q[0],q[1])});
    list.forEach(function(c){
     if(!c.id||c.ft||c.truss||c.cross||!(c.geometryType==="brace"||role(c)==="ties")||slight(c))return;
     var p=memberPoints(c);if(p.length!==2)return;var u=p[1].clone().sub(p[0]),L=u.length();if(L<.5)return;u.divideScalar(L);
@@ -1896,7 +1905,7 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
     // 8, 11, разрезы 13-13, 15-15: the gusset t16 С345 upright on the column, in the line of the strut, 5 bolts М20 through
     // the upright leg, 60 apart; with no brace crossing it to give a plane it lay on a level plate with no bolt — the
     // engineer, КМ3.docx 12.11.2026, remark 12: «неверный узел крепления»)
-    else if(c.joint&&c.joint.upright===true&&Math.abs(u.y)<.05){var sn2=u.clone().cross(new T.Vector3(0,1,0));if(sn2.lengthSq()>1e-6){bracePlane.set(it.id,sn2.normalize());upright.add(it.id)}}
+    else if((c.joint&&c.joint.upright===true||colStrut(c,p))&&Math.abs(u.y)<.05){var sn2=u.clone().cross(new T.Vector3(0,1,0));if(sn2.lengthSq()>1e-6){bracePlane.set(it.id,sn2.normalize());upright.add(it.id);if(!(c.joint&&c.joint.upright)){colStrutN++;try{root.setAttribute("data-col-strut",String(colStrutN))}catch(e){}}}}
     // (a pair «┬» hung at an end under the top flange of a rolled beam — flangeAt: its gusset welded under the flange —: in
     // the plane of that flange, the beam's top — across the beam level, along it its slope. Рс-2 2L125×8 along О9 at
     // +5,900 under Б2 I50Ш1 falling 10 %, КМ2 л.12 узел 38: in the plane of the ends of the braces there — their ends
@@ -9910,7 +9919,7 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
    // (the bars of the lattices of two-plane braces — no pass of the braces sees them; drawn after the members, latticeBarPart)
    var latticeBars=elems.filter(latticeBar);if(latticeBars.length)elems=elems.filter(function(c){return!latticeBar(c)});
    // (a brace of the КМД by its assembly sheet — a cross of lattice trusses or of paired angles: drawn whole after the members, braceAsmDraw)
-   var asmBraces=elems.filter(asmSpec);if(asmBraces.length)elems=elems.filter(function(c){return!asmSpec(c)});
+   var asmBraces=elems.filter(asmSpec);asmNow=asmBraces;if(asmBraces.length)elems=elems.filter(function(c){return!asmSpec(c)});
    // (a narrow wall panel — up to 0,5 m — that a roof of another part crosses at its height: it ends at the edge of that
    // roof — Пс-110 of 325 mm on the wall of the shop ММА by О1 stood 144 mm into the roof Пк-17 of the brick annex
    // 01–01/1 and stuck out over it, the engineer, 14.11.2026, «кусок Пс-110 торчит сверху» — roofCrossed)
@@ -12888,7 +12897,11 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
        var su=E.clone().sub(O).dot(U),gu=(face-su)*(du<0?-1:1);if(gu<-.05||gu>.6)return;
        // (a strut coming to that column at this node — П54/П55 at +8,200, +13,300, +18,400 —: its gusset is the node's one)
        var fp=O.clone().add(U.clone().multiplyScalar(face)).add(W.clone().multiplyScalar(k.w));
-       if(elems.some(function(m){if(m===own||m.geometryType==="column")return false;var p=memberPoints(m);if(p.length<2||Math.abs(p[0].y-p[1].y)>.05)return false;
+       // (a steel strut of its own layer, its end at the brace's end — not a trim or a wall of the АР lying on the floor by
+       // the column, not a strut of the КМ hidden under the КМД, not one 0,35 m over the end whose gusset the diagonal
+       // never reaches: П45 053 КМД л.30.1 at 03/К–Л — three of its four ends butted the columns with no gusset, «почему
+       // они висят в воздухе», the engineer 09.12.2026 — `asmGusAll`)
+       if(elems.some(function(m){if(m===own||m.geometryType==="column"||m.ft||secOf(m)!==secOf(own)||role(m)!=="ties")return false;var p=memberPoints(m);if(p.length<2||Math.abs(p[0].y-p[1].y)>.05)return false;
         return p.some(function(e){return Math.abs(e.y-E.y)<.6&&Math.hypot(e.x-fp.x,e.z-fp.z)<.8})}))return;var back=dir.clone().negate(),lu=Math.max(0,gu)+.25*Math.abs(du)+.03,h=.25*Math.abs(back.y)+endW,
         org=O.clone().add(U.clone().multiplyScalar(face)).add(W.clone().multiplyScalar(k.w)).setY(E.y+back.y*.125);
        asmPrism({shape:"plate",h:h*1000,b:gap*1000,s:gap*1000,t:gap*1000},org,W,UP,U.clone().multiplyScalar(du<0?1:-1),lu,own,id,"фасонка связи","−"+Math.round(h*1000)+"×"+Math.round(gap*1000));asmParts++;asmGus++})})}
@@ -22872,7 +22885,8 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    var layOfWork=function(id){var m=lay.get(id),b="",n=-1;if(m)m.forEach(function(v,k){if(v>n){n=v;b=k}});return b};
    works=works.filter(function(w){var k=layOfWork(w.id);return!(k&&secOff.has(k))});
    var out=works.map(function(w){var rows=by[w.id]||{},kg=Object.keys(rows).reduce(function(s,k){return s+rows[k]},0),sp=specFor(w.label,new Set([w.id]));
-    var tag=workShort(w.label),vol=workVolume(w.label)||(sp[0]&&sp[0].volume)||"",short=tag||vol||String(w.label).split("·")[0].trim()||"Без вида работ",isKmd=/^КМД/.test(tag);
+    var tag=workShort(w.label);if(tag==="КМД"){var nc=new Map();allElems.forEach(function(c){if(!c||String(c.work||"")!==w.id)return;var m=/(\d{2,4})\s*-\s*\d{4}\s*КМД/i.exec(String(c.source_file||c.sheet||""));if(m)nc.set(m[1],(nc.get(m[1])||0)+1)});var nb="";nc.forEach(function(n,k){if(!nb||n>nc.get(nb))nb=k});if(nb)tag="КМД "+nb}
+    var vol=workVolume(w.label)||(sp[0]&&sp[0].volume)||"",short=tag||vol||String(w.label).split("·")[0].trim()||"Без вида работ",isKmd=/^КМД/.test(tag);
     // (a work type of the КМД — its own layer: its members against the specifications of its sheets КМД, not the КМ)
     if(isKmd){var K=kmdMetal(new Set([w.id]));return{id:w.id,label:w.label,short:short,rows:rows,kg:kg,specs:[],kmd:K,ord:1}}
     if(/^АР/.test(short)||layOfWork(w.id)==="АР"){var A=arSheet(new Set([w.id]));return{id:w.id,label:w.label,short:short||"АР",rows:{},kg:0,specs:[],ar:A,ord:3}}
