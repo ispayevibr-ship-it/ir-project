@@ -374,4 +374,109 @@ function msCuts(geometry){
   out.push({name:n+"-"+n,fixed:pair.across==="row"?"row":"axis",near:near.sort((a,b)=>a.d-b.d).slice(0,2)})}
  return out}
 
-module.exports={columnTops,extractMsElevations,msViews,msCuts,axisRows,axisCols,memberAt,axName};
+
+// Sections of a КМД montage scheme drawn with no axis circles, only their levels — a tower of stairs (054-2026 КМД М1.6
+// «Разрезы. Узлы.»: «7 - 7», «8 - 8», «9 - 9» across the tower, 2400 wide, «6 - 6» along it with the cuts 7, 8, 9 on it and
+// 8600 / 3630 between them; columns «161-1»…«166-2» up the column lines, parted at «+12,000 м.с.», a beam's number over
+// its level line, a cross's number in its bay along a diagonal). Neither the program nor Claude read the sheet: the
+// columns and braces of the tower were never placed, В120 hung in the air (the engineer 09.12.2026 «где остальное»).
+// Each view: its title's number (the cut), its levels (text → line), the outer column lines, the cuts drawn on it, and
+// every bare number on it — a column (upright text by a column line: its side, its tier), a beam (flat text over a
+// level line: that level, between the lines around it), a brace (sloped text in a bay: the bay; in its middle with no
+// other number there — a cross, else one diagonal by the slope of the text). In sheet points turned to mm of the view
+// (from its left line, up from ±0); placement puts it on the frame of the plan (claudeLocal in src/ai-montage-plan.js).
+// The lines drawn in a bay of a plane view (x a…b, y a…b of the page): sloped strokes, dashes of one line joined.
+function bayLines(segs,xa,xb,ya,yb){
+ const pad=3,S=segs.filter(s=>(s.w||0)>=0.9&&Math.abs(s.b.x-s.a.x)>2&&Math.abs(s.b.y-s.a.y)>2&&Math.min(s.a.x,s.b.x)>=xa-pad&&Math.max(s.a.x,s.b.x)<=xb+pad&&Math.min(s.a.y,s.b.y)>=ya-pad&&Math.max(s.a.y,s.b.y)<=yb+pad);
+ const groups=[];
+ for(const s of S){const ang=Math.atan2(s.b.y-s.a.y,s.b.x-s.a.x),d0=((ang%Math.PI)+Math.PI)%Math.PI,nx=-Math.sin(d0),ny=Math.cos(d0),off=s.a.x*nx+s.a.y*ny;
+  let g=groups.find(g=>Math.abs(g.d-d0)<0.035&&Math.abs(g.off-off)<1.5);if(!g)groups.push(g={d:d0,off,ts:[]});
+  const ux=Math.cos(d0),uy=Math.sin(d0);g.ts.push([s.a.x*ux+s.a.y*uy,s.b.x*ux+s.b.y*uy].sort((p,q)=>p-q))}
+ const out=[];
+ for(const g of groups){const ux=Math.cos(g.d),uy=Math.sin(g.d),nx=-uy,ny=ux;g.ts.sort((p,q)=>p[0]-q[0]);
+  let cur=null;const runs=[];for(const t of g.ts){if(cur&&t[0]<=cur[1]+15)cur[1]=Math.max(cur[1],t[1]);else runs.push(cur=[...t])}
+  for(const r of runs){const len=r[1]-r[0];if(len<Math.hypot(xb-xa,yb-ya)*0.2)continue;
+   const P=t=>({x:t*ux+g.off*nx,y:t*uy+g.off*ny});out.push({a:P(r[0]),b:P(r[1]),len})}}
+ return out.sort((p,q)=>q.len-p.len)
+}
+function planeViews(g){
+ const seen=new Set(),texts=(g.texts||[]).map(t=>({...t,s:String(t.str||"").trim(),angle:Math.abs(t.angle||0)<3?0:t.angle})).filter(t=>{const k=t.s+"|"+Math.round(t.x)+"|"+Math.round(t.y);if(!t.s||seen.has(k))return false;seen.add(k);return true}),segs=g.segments||[];
+ const TITLE=/^(\d{1,2})\s*-\s*(\d{1,2})$/u,LV=/^([+−-]?)(\d{1,2})[,.](\d{3})$/u;
+ const titles=texts.filter(t=>!t.angle&&TITLE.test(t.s)&&TITLE.exec(t.s)[1]===TITLE.exec(t.s)[2]);if(titles.length<2)return[];
+ const lvz=t=>{const m=LV.exec(t.s);return m?(m[1]&&m[1]!=="+"?-1:1)*(Number(m[2])*1000+Number(m[3])):null};
+ // the joint of tiers: a level with «м.с.» beside it
+ const isJoint=t=>texts.some(o=>/^м\.?\s*с\.?$/u.test(o.s)&&Math.abs(o.y-t.y)<25&&o.x>t.x-40&&o.x<t.x+80);
+ const lv=texts.filter(t=>!t.angle&&LV.test(t.s));
+ const cols=[];for(const t of lv.filter(t=>!isJoint(t)).sort((a,b)=>a.x-b.x)){let c=cols.find(c=>Math.abs(c.x-t.x)<15);if(!c)cols.push(c={x:t.x,list:[]});c.list.push(t)}
+ const views=[];
+ for(const c of cols){if(c.list.length<3)continue;
+  const ti=titles.filter(t=>t.x>c.x-60&&t.x<c.x+500&&t.y<Math.min(...c.list.map(q=>q.y))).sort((a,b)=>a.x-b.x)[0];if(!ti)continue;
+  const L=[...new Map(c.list.map(t=>[lvz(t),t])).values()].sort((a,b)=>a.y-b.y);
+  // (the scale by the levels: mm → pt)
+  const zs=L.map(lvz),ys=L.map(t=>t.y),n=zs.length,mz=zs.reduce((a,b)=>a+b)/n,my=ys.reduce((a,b)=>a+b)/n;
+  const k=-zs.reduce((a,z,i)=>a+(z-mz)*(ys[i]-my),0)/zs.reduce((a,z)=>a+(z-mz)**2,0);if(!(k>0.005&&k<1))continue;
+  views.push({title:ti.s.replace(/\s+/gu," "),cut:TITLE.exec(ti.s)[1],lx:c.x,levels:L.map(t=>({z:lvz(t),ty:t.y})),k,top:Math.min(...ys),bot:Math.max(...ys)})}
+ if(views.length<2)return[];
+ views.sort((a,b)=>a.lx-b.lx);
+ const out=[];
+ views.forEach((v,i)=>{
+  const xEnd=i+1<views.length?views[i+1].lx-20:(g.widthPt||1e9);
+  // the level lines: a horizontal stroke just under each level's text (the shelf), the same distance for all
+  const dl=[];for(const l of v.levels){const s=segs.filter(s=>horiz(s)&&s.a.y>l.ty-1&&s.a.y<l.ty+16&&Math.min(s.a.x,s.b.x)<v.lx+60&&Math.max(s.a.x,s.b.x)>v.lx+40).map(s=>s.a.y-l.ty).sort((a,b)=>a-b);if(s.length)dl.push(s[0])}
+  const d=dl.length?dl.sort((a,b)=>a-b)[dl.length>>1]:8,lines=v.levels.map(l=>({z:l.z,y:l.ty+d})).sort((a,b)=>a.y-b.y);
+  const y0=lines[0].y,y1=lines[lines.length-1].y,H=y1-y0;
+  // the outer column lines: long uprights in the view
+  const up=segs.filter(s=>vert(s)&&s.a.x>v.lx+40&&s.a.x<xEnd&&Math.abs(s.b.y-s.a.y)>H*0.25&&Math.min(s.a.y,s.b.y)<y1+5&&Math.max(s.a.y,s.b.y)>y0-5&&(s.w||0)>=0.4);
+  const xsU=[...new Set(up.map(s=>Math.round(s.a.x)))].sort((a,b)=>a-b);if(xsU.length<2)return;
+  // (the lines with the most height drawn: the columns, not a dimension's extension)
+  const cover=x=>up.filter(s=>Math.abs(s.a.x-x)<1.5).reduce((a,s)=>a+Math.abs(s.b.y-s.a.y),0);
+  // (not a dimension line: a number written upright just beside it)
+  const dimLine=x=>texts.some(t=>Math.abs(Math.abs(t.angle)-90)<3&&/^\d{3,5}$/u.test(t.s)&&x-t.x>=0&&x-t.x<=10&&t.y>y0-40&&t.y<y1+40);
+  const strong=xsU.filter(x=>cover(x)>H*0.6&&!dimLine(x));if(strong.length<2)return;
+  // (the column lines: with an upright tier mark beside them; else the outer strong lines)
+  const colL=strong.filter(x=>texts.some(t=>Math.abs(Math.abs(t.angle)-90)<3&&/^\d{2,3}-\d{1,2}$/u.test(t.s)&&Math.abs(t.x-x)<30&&t.y>y0-40&&t.y<y1+40));
+  const xs2=colL.length>=2?colL:strong,x0=xs2[0],x1=xs2[xs2.length-1];
+  const zAt=y=>{for(let j=0;j+1<lines.length;j++){const a=lines[j],b=lines[j+1];if(y>=a.y-0.5&&y<=b.y+0.5)return a.z+(b.z-a.z)*(y-a.y)/(b.y-a.y)}return y<y0?lines[0].z+(y0-y)/v.k:lines[lines.length-1].z-(y-y1)/v.k};
+  const mm=x=>Math.round((x-x0)/v.k);
+  const joints=lv.filter(t=>isJoint(t)&&t.x>v.lx+40&&t.x<xEnd+60&&t.y>y0-30&&t.y<y1+30).map(lvz);
+  // the cuts drawn on the view: the numbers of the other views at its top and bottom
+  const others=new Set(views.filter(o=>o!==v).map(o=>o.cut));
+  const cutT=texts.filter(t=>!t.angle&&others.has(t.s)&&t.x>v.lx-30&&t.x<xEnd&&(t.y<y0-5||t.y>y1+5));
+  const cuts=[];for(const t of cutT){const c=cuts.find(c=>c.name===t.s);const x=cx(t);if(c)c.xs.push(x);else cuts.push({name:t.s,xs:[x]})}
+  // (a cut's line: the column line nearest its numbers)
+  const cutsMm=cuts.filter(c=>c.xs.length>=2).map(c=>{const m=c.xs.reduce((a,b)=>a+b)/c.xs.length,x=strong.reduce((b,q)=>Math.abs(q-m)<Math.abs(b-m)?q:b,strong[0]);return{name:c.name,u:mm(Math.abs(x-m)<80?x:m)}}).sort((a,b)=>a.u-b.u);
+  const frames=cutsMm.length>=2?cutsMm.map(c=>c.u):[0,mm(x1)];
+  const between=u=>{for(let j=0;j+1<frames.length;j++)if(u>=frames[j]-50&&u<=frames[j+1]+50)return[frames[j],frames[j+1]];return null};
+  const members=[];
+  const cand=texts.filter(t=>/^\d{3}(?:-\d{1,2})?$/u.test(t.s)&&t.x>v.lx+30&&t.x<xEnd&&t.y>y0-40&&t.y<y1+40),sz={};for(const t of cand)sz[Math.round((t.size||0)*2)]=(sz[Math.round((t.size||0)*2)]||0)+1;
+  const msz=Number(Object.entries(sz).sort((a,b)=>b[1]-a[1])[0]?.[0]||0)/2;
+  const marks=cand.filter(t=>Math.abs((t.size||0)-msz)<1&&/^\d{2,3}(?:-\d{1,2})?$/u.test(t.s)&&!others.has(t.s)&&t.x>v.lx+30&&t.x<xEnd&&t.y>y0-40&&t.y<y1+40&&!ringAround(segs,{x:cx(t),y:t.y-(t.size||10)*0.35},4,14));
+  const ctr=t=>{const a=(t.angle||0)*Math.PI/180,w=t.width||0,h=(t.size||8)*0.35;return{x:t.x+w/2*Math.cos(a)+h*Math.sin(a),y:t.y-w/2*Math.sin(a)-h*Math.cos(a)}};
+  const braces=marks.filter(t=>t.angle&&Math.abs(Math.abs(t.angle)-90)>10);
+  for(const t of marks){const c=ctr(t),u=mm(c.x),a=t.angle||0;
+   if(Math.abs(Math.abs(a)-90)<=10){const side=strong.reduce((b,q)=>Math.abs(q-c.x)<Math.abs(b-c.x)?q:b,strong[0]);if(Math.abs(side-c.x)>30)continue;
+    const tier=/-(\d+)$/u.exec(t.s);members.push({mark:t.s,kind:"column",u:mm(side),zAt:Math.round(zAt(c.y)),tier:tier?Number(tier[1]):0});continue}
+   const span=between(u);if(!span)continue;
+   if(!a){// a beam: the level line just under its number
+    const ln=lines.filter(l=>l.y>=c.y-2&&l.y<=c.y+22).sort((p,q)=>p.y-q.y)[0]||lines.reduce((b,l)=>Math.abs(l.y-c.y)<Math.abs(b.y-c.y)?l:b,lines[0]);
+    members.push({mark:t.s,kind:"beam",u0:span[0],u1:span[1],z:ln.z});continue}
+   // a brace: the bay between the level lines around it, its members as drawn there (a cross, one diagonal, a knee)
+   let lo=null,hi=null,ya=0,yb=0;for(let j=0;j+1<lines.length;j++)if(c.y>=lines[j].y&&c.y<=lines[j+1].y){hi=lines[j].z;lo=lines[j+1].z;ya=lines[j].y;yb=lines[j+1].y}if(lo===null)continue;
+   const xa=x0+span[0]*v.k,xb=x0+span[1]*v.k,bay=braces.filter(o=>{const q=ctr(o);return q.y>=ya&&q.y<=yb&&between(mm(q.x))?.[0]===span[0]});
+   const ln=bayLines(segs,xa,xb,ya,yb),rise=l=>(l.b.y-l.a.y)/(l.b.x-l.a.x)<0,diag=Math.hypot(xb-xa,yb-ya);// (y down: rising to the right)
+   // (each slope by its longest stroke, drawn to the edges of the bay, its ends on a column, the middle or a level)
+   const sw=span[1]-span[0],snapU=u=>[span[0],span[1],(span[0]+span[1])/2].reduce((b,q)=>Math.abs(q-u)<Math.abs(b-u)?q:b),snapZ=z=>[lo,hi,(lo+hi)/2].reduce((b,q)=>Math.abs(q-z)<Math.abs(b-z)?q:b);
+   const lineOf=up=>{const l=ln.find(l=>rise(l)===up);if(!l)return null;const p=pt0(l.a),q=pt0(l.b),du=q.u-p.u,dz=q.z-p.z;if(!du||!dz)return null;
+    const at=z=>p.u+du*(z-p.z)/dz,zu=u=>p.z+dz*(u-p.u)/du;
+    const ends=[[at(lo),lo],[at(hi),hi],[span[0],zu(span[0])],[span[1],zu(span[1])]].filter(([u,z])=>u>=span[0]-1&&u<=span[1]+1&&z>=lo-1&&z<=hi+1).map(([u,z])=>[Math.round(Math.abs(snapU(u)-u)<sw*0.18?snapU(u):u),Math.round(Math.abs(snapZ(z)-z)<(hi-lo)*0.15?snapZ(z):z)]);
+    if(ends.length<2)return null;ends.sort((p,q)=>p[1]-q[1]);const A=ends[0],B=ends[ends.length-1];return{u0:A[0],z0:A[1],u1:B[0],z1:B[1]}};
+   const pt0=P=>({u:mm(P.x),z:zAt(P.y)});
+   const tot=up=>ln.filter(l=>rise(l)===up).reduce((a,l)=>a+l.len,0);
+   const mine=a>0,both=bay.length<2&&tot(true)>=diag*0.25&&tot(false)>=diag*0.25;
+   const segsMm=(both?[mine,!mine]:[mine]).map(lineOf).filter(m=>m&&Math.hypot(m.u1-m.u0,m.z1-m.z0)>300);
+   if(!segsMm.length)segsMm.push(mine?{u0:span[0],z0:lo,u1:span[1],z1:hi}:{u0:span[1],z0:lo,u1:span[0],z1:hi});
+   members.push({mark:t.s,kind:"brace",u0:span[0],u1:span[1],z0:lo,z1:hi,lines:segsMm,...(both?{cross:true}:{})})}
+  out.push({title:v.title,cut:v.cut,levels:lines.map(l=>l.z).sort((a,b)=>a-b),joints,width_mm:mm(x1),cuts:cutsMm,members})});
+ return out}
+
+module.exports={planeViews,columnTops,extractMsElevations,msViews,msCuts,axisRows,axisCols,memberAt,axName};

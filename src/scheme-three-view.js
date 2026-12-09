@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=148;
+ var MODEL_BUILD=150;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -14256,13 +14256,22 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
     if(!ends.some(function(v){return Math.min(Math.abs(a0-v),Math.abs(a1-v))<=800}))return;
     if(u0<lo&&u0>c0-1000)lo=u0-t/2;if(u0>hi&&u0<c1+1000)hi=u0+t/2});
    return [lo,hi]}
+  function existingRoofAt(x,y){var top=0;((typeof allElems!=="undefined"&&allElems&&allElems.length)?allElems:elems).forEach(function(e){var b=e&&e.ft==="building"&&e.lay&&e.lay.building;if(!b||!Array.isArray(b.parts)||!Array.isArray(b.across))return;
+    var ax=b.along!=="y",a=ax?x:y,u=ax?y:x,c0=Math.min(b.across[0],b.across[1]),c1=Math.max(b.across[0],b.across[1]);if(u<c0||u>c1)return;
+    b.parts.forEach(function(q){var a0=number(q.a0),a1=number(q.a1),ev=number(q.eaves),rg=Math.max(ev,number(q.ridge)),ra=q.ridge_at!==undefined?Math.max(c0,Math.min(c1,number(q.ridge_at))):(c0+c1)/2;
+     if(a<Math.min(a0,a1)||a>Math.max(a0,a1)||ev<=0)return;var h=u<=ra?ev+(rg-ev)*(u-c0)/((ra-c0)||1):ev+(rg-ev)*(c1-u)/((c1-ra)||1);if(h>top)top=h})});
+   return Math.round(top)}
   function existingBuilding(c,id){
    // A column of the building beside, read off a view of the КМД («Колонна сущ. цеха ММА» of 055 М1.5 at its axis «К»):
    // a concrete box of its width on its place, from its foot to its top — only to see what the girts of the КМД meet,
    // not metal, out of the weights, marks and checks (the engineer, 07.12.2026: «как бетонную, только в кмд … только
    // визуально»).
    var col=c.lay&&c.lay.column;
-   if(col){var w=Math.max(100,number(col.w_mm)||400),d=Math.max(100,number(col.d_mm)||w),z0=number(c.z0),z1=number(c.z1);if(!(z1>z0))return;
+   if(col){var w=Math.max(100,number(col.w_mm)||400),d=Math.max(100,number(col.d_mm)||w),z0=number(c.z0),z1=number(c.z1);
+    // (no higher than the roof of the building it stands in: the view read its outline up to +23,670 — the column of the
+    // shop ММА at 01/В, 01/К stood 3,6 m over the eaves +20,080 of the building, the engineer 09.12.2026 «это что за бред?»)
+    var roofTop=existingRoofAt(number(c.x),number(c.y));if(roofTop>z0+1000&&z1>roofTop)z1=roofTop;
+    if(!(z1>z0))return;
     var cx=number(c.x),cy=number(c.y),p0=toWorld(cx,cy,z0),p1=toWorld(cx+w/2,cy+d/2,z1),p2=toWorld(cx-w/2,cy-d/2,z1);
     var geo=new T.BoxGeometry(Math.abs(p1.x-p2.x)||w/1000,Math.abs(p1.y-p0.y),Math.abs(p1.z-p2.z)||d/1000),m=new T.Mesh(geo,stoneWallMat);
     m.position.set((p1.x+p2.x)/2,(p0.y+p1.y)/2,(p1.z+p2.z)/2);m.userData.memberId=id;m.userData.fixed=true;m.userData.footing=true;m.userData.masonry=true;m.userData.concrete=true;

@@ -714,8 +714,60 @@ function panelOf(key,z0,z1,width){
 // the crane platform) were dropped — their axes are on no grid (09.12.2026: of the 37 marks В1–В37 of the two platforms
 // none was placed right). One scheme per structure, in the mm of its frame (the sheets of one frame together); seatOnKm
 // puts it on the frame of the КМ columns of the same size, on each of them (КМ3 л.12–15: the two platforms).
+// The sections of the structure the program read on its sheet (msPlanes — 054 КМД М1.6 «6-6»…«9-9», the tower of the crane
+// platform: Claude gave none of М1.6, the columns В161–В166, beams В112–В124, braces В121–В153 were missing — the engineer
+// 09.12.2026 «В120 висит в воздухе», «где остальное»): each member in the mm of Claude's frame of the structure (W × H, its
+// columns pts). The long view (with the cuts of the others on it) runs along the frame by its cuts on the columns' rows;
+// its face is the side where Claude put the marks of that view (В129, В137 at x 2400), else x W; a section stands in the
+// plane of its cut, its column seen also in the long view on that face. A cross — two diagonals, the second one half of
+// the same piece (`v_half`); a mark Claude placed there already is not added again.
+function planeMembers(pages,W,H,pts,have){
+ const out=[];
+ for(const p of pages||[]){const views=p.msPlanes||[];if(views.length<2)continue;
+  const long=views.find(v=>(v.cuts||[]).length>=2);if(!long)continue;const secs=views.filter(v=>v!==long);
+  const rowsOf=vs=>{const out=[];for(const v of [...vs].sort((a,b)=>a-b))if(!out.length||v-out[out.length-1]>150)out.push(v);return out.map(Math.round)},rowsY=rowsOf(pts.map(q=>q[1])),rowsX=rowsOf(pts.map(q=>q[0]));
+  // (the long view along y or x: its cuts as many as the rows and spaced alike, as drawn or turned)
+  const fitAxis=rows=>{const cu=long.cuts.map(c=>c.u);if(cu.length!==rows.length||rows.length<2)return null;
+   const span=cu[cu.length-1]-cu[0],R=rows[rows.length-1]-rows[0];if(!(span>0&&R>0)||Math.abs(span-R)>R*0.08)return null;
+   const err=list=>cu.reduce((a,u,i)=>a+Math.abs((u-cu[0])/span-(list[i]-list[0])/(list[list.length-1]-list[0])),0);
+   const rev=[...rows].reverse(),e1=err(rows),e2=err(rev);return{rows:e2<e1?rev:rows,err:Math.min(e1,e2)}};
+  const ay=fitAxis(rowsY),ax=fitAxis(rowsX),along=ay&&(!ax||ay.err<=ax.err)?"y":ax?"x":null;if(!along)continue;
+  const rows=(along==="y"?ay:ax).rows,across=along==="y"?W:H,cu=long.cuts.map(c=>c.u);
+  if(secs.some(v=>Math.abs((v.width_mm||0)-across)>across*0.08))continue;
+  const at=u=>{for(let i=0;i+1<cu.length;i++)if(u<=cu[i+1]+1||i+2===cu.length)return Math.round(rows[i]+(rows[i+1]-rows[i])*(u-cu[i])/(cu[i+1]-cu[i]));return rows[0]};
+  // (the mark as the stamp gives it: the letter of Claude's marks of the structure — «В»)
+  const pre={};for(const q of have){const m=/^([^\d\s-]+)\d/u.exec(String(q.mark||""));if(m)pre[m[1]]=(pre[m[1]]||0)+1}
+  const L=Object.entries(pre).sort((a,b)=>b[1]-a[1])[0]?.[0]||"",mk=m=>/^\d/u.test(m)?L+m:m;
+  const longMarks=new Set(long.members.map(m=>mk(m.mark).replace(/-\d+$/u,"")));
+  const ac=q=>along==="y"?[(q.x_mm+(q.x2_mm??q.x_mm))/2]:[(q.y_mm+(q.y2_mm??q.y_mm))/2];
+  const votes=have.filter(q=>longMarks.has(String(q.mark).replace(/-\d+$/u,""))).map(q=>ac(q)[0]),F=votes.length?(votes.reduce((a,b)=>a+b)/votes.length<across/2?0:across):across;
+  const xy=(a,b)=>along==="y"?[a,b]:[b,a];// (a across, b along)
+  const lv=[...long.levels].sort((a,b)=>a-b),zBot=lv[0],zTop=lv[lv.length-1],joint=(long.joints||[])[0];
+  const colZ=t=>t===1&&joint?[zBot,joint]:t===2&&joint?[joint,zTop]:[zBot,zTop];
+  const kinds={column:ST.byKey.get("column"),beam:ST.byKey.get("beam"),brace:ST.byKey.get("brace_vertical")};
+  const add=(m,view,g,extra={})=>{const type=kinds[m.kind],mark=mk(m.mark);
+   const mid=[(g.x+(g.x2??g.x))/2,(g.y+(g.y2??g.y))/2,(g.z0+g.z1)/2];
+   if(!extra.v_half&&have.concat(out).some(q=>String(q.mark)===mark&&Math.hypot((q.x_mm+(q.x2_mm??q.x_mm))/2-mid[0],(q.y_mm+(q.y2_mm??q.y_mm))/2-mid[1])<400&&Math.abs((q.z0_mm+q.z1_mm)/2-mid[2])<400))return;
+   out.push({mark,name:type?.name||"",type_key:type?.key||"",...(type?{scheme_group:type.group}:{}),geometry_type:m.kind,x_mm:g.x,y_mm:g.y,...(m.kind==="column"?{}:{x2_mm:g.x2,y2_mm:g.y2}),
+    z0_mm:g.z0,z1_mm:g.z1,levels_from:"разрез "+view.title.replace(/\s+/gu,"")+" КМД",confidence:"medium",axis_x:"▯1",axis_y:"▯А",sheet:String(p.sheet?.name||p.sheet||"")||undefined,...extra,
+    notes:["Разрез "+view.title.replace(/\s+/gu,"")+(p.file?" · "+p.file:"")+" · по колоннам КМ того же размера"]})};
+  const place=(view,toA,toB)=>{// toA: u → across (or along for the long view)
+   for(const m of view.members){
+    if(m.kind==="column"){const [a,b]=toA(m.u),[z0,z1]=colZ(m.tier);const [x,y]=xy(a,b);add(m,view,{x,y,z0,z1});continue}
+    if(m.kind==="beam"){const [a0,b0]=toA(m.u0),[a1,b1]=toA(m.u1),[x,y]=xy(a0,b0),[x2,y2]=xy(a1,b1);add(m,view,{x,y,x2,y2,z0:m.z,z1:m.z});continue}
+    (m.lines||[]).forEach((l,i)=>{const [a0,b0]=toA(l.u0),[a1,b1]=toA(l.u1),[x,y]=xy(a0,b0),[x2,y2]=xy(a1,b1);
+     add(m,view,{x,y,x2,y2,z0:l.z0,z1:l.z1},i?{v_half:true,split_from:"X "+normMark(mk(m.mark))}:{})})}};
+  place(long,u=>[F,at(u)]);
+  for(const v of secs){const c=long.cuts.find(c=>c.name===v.cut);if(!c)continue;const b=at(c.u),w=v.width_mm||across;
+   // (the side of the section on the long view's face: its column that the long view shows too)
+   const cols=v.members.filter(m=>m.kind==="column"),onF=cols.find(m=>longMarks.has(mk(m.mark).replace(/-\d+$/u,"")));
+   const uF=onF?(onF.u>w/2?w:0):w;
+   place(v,u=>{const r=Math.max(0,Math.min(1,uF?u/w:1-u/w));return[Math.round(F===across?r*across:(1-r)*across),b]})}
+ }
+ return out
+}
 const LOCAL_AX=/^▯/u;
-function claudeLocal(ai){
+function claudeLocal(ai,pages=[]){
  const at=n=>/^▯[1АA]$/u.test(String(n||"").trim())?0:null;
  // (a column Claude gave without its mark — «Колонна лестничной башни» of М1.4 — frames the structure, it is not placed)
  const list=(ai?.elements||[]).filter(e=>e&&(e.mark||e.geometry_type==="column")&&["column","beam","brace"].includes(e.geometry_type)&&LOCAL_AX.test(String(e.axis_x||""))&&LOCAL_AX.test(String(e.axis_y||"")));
@@ -742,6 +794,16 @@ function claudeLocal(ai){
   if(host){host.sheets.push(...g.sheets);host.pls.push(...g.pls);g.pls=[]}}
  return groups.filter(g=>g.cols&&g.pls.some(p=>p.mark)).map(g=>{const c=g.cols,W=c.x1-c.x0,H=c.y1-c.y0;if(!(W>=500&&H>=500))return null;
   const pls=g.pls.filter(p=>p.mark).map(p=>({...p,x_mm:p.x_mm-c.x0,y_mm:p.y_mm-c.y0,...(p.x2_mm!==undefined?{x2_mm:p.x2_mm-c.x0,y2_mm:p.y2_mm-c.y0}:{})}));
+  const fromPlanes=planeMembers(pages,W,H,g.pts.map(p=>[p[0]-c.x0,p[1]-c.y0]),pls);
+  // (a beam of Claude beside a beam of the sections — within 600 mm, the same level, along it — is that beam read wrong:
+  // В167 «Площадка лестницы» 500 mm off the beams В112/В116 of 8-8, 9-9 took their place)
+  const beside=(q,b)=>{if(q.geometry_type!=="beam"||b.geometry_type!=="beam"||q.mark===b.mark||Math.abs(q.z0_mm-b.z0_mm)>300)return false;
+   const dx=b.x2_mm-b.x_mm,dy=b.y2_mm-b.y_mm,L=Math.hypot(dx,dy);if(L<500)return false;const ux=dx/L,uy=dy/L;
+   const t=(x,y)=>(x-b.x_mm)*ux+(y-b.y_mm)*uy,n=(x,y)=>Math.abs(-(x-b.x_mm)*uy+(y-b.y_mm)*ux);
+   const t0=t(q.x_mm,q.y_mm),t1=t(q.x2_mm,q.y2_mm),ov=Math.min(L,Math.max(t0,t1))-Math.max(0,Math.min(t0,t1));
+   return n(q.x_mm,q.y_mm)<=600&&n(q.x2_mm,q.y2_mm)<=600&&ov>=Math.abs(t1-t0)*0.6};
+  if(fromPlanes.length)for(let i=pls.length-1;i>=0;i--)if(fromPlanes.some(b=>beside(pls[i],b)))pls.splice(i,1);
+  pls.push(...fromPlanes);
   const e=boxOf(pls),levels=[...new Set(pls.flatMap(p=>[p.z0_mm,p.z1_mm]).filter(z=>z>0))].sort((a,b)=>a-b);
   const sheets=g.sheets.filter(Boolean).join(", ");
   return{kind:"claude",local:true,title:"Элементы по данным Claude"+(sheets?" · "+sheets:"")+" (план без осей)",docType:"КМД монтажные",
@@ -2409,7 +2471,7 @@ function buildPlan(draft,ai=null,heights={},opts={}){
  }
  // Members Claude found that the geometry did not: a scheme of their own, on Claude's grid (merged by axis names).
  // Walls of panels the АР sheets placed are not taken from Claude again.
- const localClaude=ver?[]:claudeLocal(ai);
+ const localClaude=ver?[]:claudeLocal(ai,draft.pages||[]);
  localClaude.forEach((s,i)=>{const key="claude-local-"+(i+1);
   const info={key,page:0,index:key,title:s.title,file:"",sheet:"",count:s.placements.length,
    place:typeof heights[key]?.place==="boolean"?heights[key].place:true,reason:"Определено Claude по листу без осей здания — на колоннах КМ того же размера, проверьте",docType:s.docType,manual:false,z0_mm:null,z1_mm:null};
@@ -2795,6 +2857,23 @@ function buildPlan(draft,ai=null,heights={},opts={}){
    if(e.geometry_type!=="column"||e.fitting_type||e.column||Number(e.rotation_deg)||e.section_cross||[...ver].some(k=>String(e.key||"").startsWith(k)))continue;
    let best=null;for(const q of syms){const d=Math.hypot(q.x-e.x_mm,q.y-e.y_mm);if(d<=250&&(!best||d<best.d))best={d,q}}
    if(!best)continue;if(best.q.turn)e.rotation_deg=90;if(best.q.cross)e.section_cross=true}}
+ // The columns of the building beside drawn on a plan of the set with no mark — the I's on the axes of that building
+ // («К», «К/1», «12») or on its rows («1», «2», «3»): 055-2026 КМД М1.1 ИР-71535, the shop ММА at «Й»/«К» rows 1…3 and
+ // «К/1» rows 1Б…2Б (the engineer 09.12.2026 «это колонны сущ цеха»). Each — a column of that building (existing_column:
+ // not metal, out of the weights, marks and checks, drawn as concrete under the roof of the building it stands in), one
+ // per place, not where a marked column of the set or such a column already stands.
+ {const ex=unique.filter(e=>e.type_key==="existing_column"),proto=ex[0],add=[];
+  for(const c of placed){if(c.scheme.kind==="verified"||!(c.scheme.column_symbols||[]).length)continue;const off=merged.offsets.get(c.scheme);if(!off)continue;
+   const oa=c.scheme.otherAxes?.axes||[],V=oa.filter(a=>a.orient==="V"),H=oa.filter(a=>a.orient==="H");if(!oa.length)continue;
+   for(const q of c.scheme.column_symbols){const v=V.find(a=>Math.abs(a.mm-q.x_mm)<=60),h=H.find(a=>Math.abs(a.mm-q.y_mm)<=60);if(!v&&!h)continue;
+    const [x,y]=frameOf(off,q.x_mm,q.y_mm);
+    if(unique.some(e=>e.geometry_type==="column"&&Math.hypot(e.x_mm-x,e.y_mm-y)<=600)||add.some(e=>Math.hypot(e.x_mm-x,e.y_mm-y)<=300))continue;
+    const z0=proto?Number(proto.z0_mm)||0:-100,z1=proto?Math.max(...ex.map(e=>Number(e.z1_mm)||0)):6000;
+    add.push({mark:proto?.mark||"Колонна сущ.",name:proto?.name||"Колонна существующего здания (условно, бетон)",type_key:"existing_column",fitting_type:"building",geometry_type:"column",
+     page:c.info.page,source_page:c.info.page,...(()=>{const pg=(draft.pages||[]).find(o=>o.page===c.info.page);return pg?{file:pg.sourceName||"",source_file:pg.sourceName||"",sheet:String(pg.pdfPage||pg.page)}:{}})(),sheet_point_pt:q.sheet_point_pt,x_mm:Math.round(x),y_mm:Math.round(y),z0_mm:z0,z1_mm:z1,
+     axis_x:v?.name||"",axis_y:h?.name||"",confidence:"medium",layout:{column:{w_mm:400,d_mm:400}},key:"exsym:"+c.info.page+":"+Math.round(x)+":"+Math.round(y),
+     notes:["План КМД: колонна соседнего здания без марки"+(v?" по оси «"+v.name+"»":"")+(h?" в ряду «"+h.name+"»":"")+" — условно, бетон, до кровли своего здания, не металл, вне веса и проверок"]})}}
+  if(add.length)unique.push(...add)}
  const byPlace=kmdByPlace(unique,draft,merged);
  // КМ и КМД — два отдельных слоя схемы (решение инженера 05.12.2026: «разделим и сделаем отдельно КМ и КМД», «не только
  // в ведомости, а всю схему саму», «отключаю АР и КМ, показывается только КМД»): лист КМД, найденный по месту на элементе
@@ -3591,7 +3670,7 @@ function raiseVerticalBraces(elements){
  const VERTICAL=/^(?:Св|Свк|Вс|СВ|ВС)(?!ф)/u;
  for(const e of elements){
   if(e.geometry_type==="column"||e.truss||e.x2_mm===undefined||!(e.type_key==="brace_vertical"||VERTICAL.test(String(e.mark||"").replace(/\s+/g,"")))||/^Свф/u.test(e.mark))continue;
-  if(["Claude","развёртка","проверено инженером"].includes(e.levels)||/поясу фермы|^монтажная схема/u.test(e.levels||""))continue;
+  if(["Claude","развёртка","проверено инженером"].includes(e.levels)||/поясу фермы|^монтажная схема|^разрез \S+ КМД/u.test(e.levels||""))continue;
   const L=Math.hypot(e.x2_mm-e.x_mm,e.y2_mm-e.y_mm);if(L<1000)continue;
   const ux=(e.x2_mm-e.x_mm)/L,uy=(e.y2_mm-e.y_mm)/L,z=(e.z0_mm+e.z1_mm)/2,levels=[];
   const ends=[{x:e.x_mm,y:e.y_mm},{x:e.x2_mm,y:e.y2_mm}];

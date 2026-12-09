@@ -11,6 +11,18 @@ const {claudeLocal,buildPlan,buildCatalog,markKey,normMark,cumulative,volumeOf,k
 const {createProjectKnowledge,cardsFromPages,gradeOf}=require("./ai-project-kb");
 const AUDIT=require("./ai-sheet-audit");
 const DETAILS=require("./ai-sheet-details");
+// The kind of a section written with no size: «Уголок», «L», «Швеллер», «[» (nothing else, no digits).
+const bareKind=p=>{const t=String(p||"").trim();return/^(?:Уголок|Уг\.?|L|∟)(?:\s*равнополочный)?$/iu.test(t)?"angle":/^(?:Швеллер|Шв\.?|\[)$/iu.test(t)?"channel":""};
+let massTables=null;
+// The nearest section of the table by mass per metre (equal angles ГОСТ 8509, channels ГОСТ 8240), within 15 %.
+const profileByMass=(kind,kgm)=>{
+ if(!massTables){massTables={angle:[],channel:[]};try{const fs=require("node:fs"),path=require("node:path"),dir=require("./ai-global-kb").GLOBAL_DIR;
+  const rd=f=>{try{return JSON.parse(fs.readFileSync(path.join(dir,f),"utf8")).records||[]}catch{return[]}};
+  massTables.angle=rd("profiles-angles.json").filter(r=>r.status==="confirmed"&&r.mass_kg_m>0).map(r=>({name:"L"+r.b_mm+"x"+r.t_mm,m:r.mass_kg_m,thin:r.t_mm<5}));
+  massTables.channel=rd("profiles-channels.json").filter(r=>r.status==="confirmed"&&r.mass_kg_m>0&&/[УП]$/u.test(r.id)).map(r=>({name:"["+String(r.id).replace(/^channel-/,""),m:r.mass_kg_m}))}catch{}}
+ // (of angles, a leg of 5 mm and more first — a brace is not of L63×4 when L56×5 weighs as much)
+ let best=null;for(const thin of[false,true]){for(const r of massTables[kind]||[]){if(!!r.thin!==thin)continue;const d=Math.abs(r.m-kgm)/kgm;if(d<=0.15&&(!best||d<best.d))best={d,name:r.name}}if(best)break}
+ return best?.name||""};
 const AUTO_WORK="Монтаж металлоконструкций (из PDF)";
 // One element read again by a new placement: the same mark — with or without a dash between its letters and number
 // (Т-23 and Т23, П-16А and П16А: Claude writes either, the sheets too) — and the same kind; a ladder is a ladder whether
@@ -95,10 +107,78 @@ function kmdOwnSection(ownRaw,kmRaw){
  const a=kind(own),b=kind(sp);
  if(a&&b&&(a!==b||(!/\d/.test(sp)&&/\d/.test(own))))return own.replace(/(\d)\s*[хx]\s*(\d)/giu,"$1×$2");
  return null}
+// The vertical brace between two trusses drawn on its own assembly sheet of the КМД by the struts of the КМ («Вертикальная
+// связь по фермам» 055-2026 КМД л.41–43 ИР-71535: У126, У127, У128 — the top strut «-1» and the bottom one «-2» L63×5
+// 5860, the diagonals «-3», «-4» (обр.) from the top ends to the plate in the middle of the bottom strut — the panel of the
+// struts Рс-3 / Рс-4 of the КМ2 between the trusses Ф-1 at 02–03): the КМД names that node of the КМ, the panel is taken
+// from it (the engineer 09.12.2026 «если в кмд указан узел из км бери его»). Claude gave the pieces anywhere in the bay —
+// У126-2 on the top strut, У126-4 from 9 150 (past the truss) down to 5 100, У127 in one bay of two, the rest hanging in
+// the air («висит в воздухе», «это что висит?»). Each bay of the КМ with a strut over a strut where a piece of the family
+// lies — and the bays of the same struts (span and height) the register still has pieces for — gets the whole panel:
+// «-1» on the top strut, «-2» on the bottom one, «-3», «-4» from the top ends to the middle of the bottom one.
+function kmdStrutPanels(payloads,imported,qtyOf){
+ const seg=d=>{const v=[d.absolute_x_mm,d.absolute_y_mm,d.absolute_x2_mm??d.absolute_x_mm,d.absolute_y2_mm??d.absolute_y_mm].map(Number);return v.every(Number.isFinite)?v:null};
+ const zz=d=>[Number(d.z0_mm)||0,Number(d.end_z_mm??d.z1_mm??d.z0_mm)||0];
+ const struts=[];imported.forEach(r=>{const d=r.data||{};if((d.source_section||"КМ")!=="КМ"||d.truss||d.geometry_type==="column")return;const g=seg(d);if(!g)return;
+  const L=Math.hypot(g[2]-g[0],g[3]-g[1]),[a,b]=zz(d);if(L<2500||L>13000||Math.abs(a-b)>30||!/^(?:\d*\s*)?L|уголок/iu.test(String(d.profile_name||d.profile||"")))return;
+  if(/railing|guard|огражд|purlin|прогон/iu.test(String(d.type_key||"")+" "+String(d.mark_name||"")))return;struts.push({g,L,z:a})});
+ const same=(p,q)=>Math.hypot(p.g[0]-q.g[0],p.g[1]-q.g[1])<=60&&Math.hypot(p.g[2]-q.g[2],p.g[3]-q.g[3])<=60||Math.hypot(p.g[0]-q.g[2],p.g[1]-q.g[3])<=60&&Math.hypot(p.g[2]-q.g[0],p.g[3]-q.g[1])<=60;
+ // (the bays: two struts of one line, one over the other 1,5…4,5 m — the nearest pair)
+ const bays=[];for(const t of struts)for(const b of struts){if(b===t||!same(t,b)||t.z-b.z<1500||t.z-b.z>4500)continue;if(struts.some(o=>o!==t&&o!==b&&same(o,t)&&o.z<t.z&&o.z>b.z))continue;if(!bays.some(q=>q.top===t&&q.bot===b))bays.push({top:t,bot:b,g:t.g,L:t.L,h:t.z-b.z})}
+ if(!bays.length)return 0;
+ const fam=new Map();payloads.forEach((pl,i)=>{const d=pl.data;if(d.source_section!=="КМД"||!/brace|beam|strut/u.test(String(d.geometry_type||"")))return;const m=/^(.+)-([1-4])$/u.exec(normMark(d.mark));if(!m)return;
+  if(!/связ/iu.test(String(d.mark_name||""))&&!/brace|strut/u.test(String(d.type_key||"")))return;
+  const f=fam.get(m[1])||{n:new Map(),idx:[]};f.idx.push(i);if(!f.n.has(m[2]))f.n.set(m[2],i);fam.set(m[1],f)});
+ const inBay=(d,b)=>{const g=seg(d);if(!g)return false;const L=b.L,u=[(b.g[2]-b.g[0])/L,(b.g[3]-b.g[1])/L],off=(x,y)=>Math.abs((x-b.g[0])*u[1]-(y-b.g[1])*u[0]),t=(x,y)=>(x-b.g[0])*u[0]+(y-b.g[1])*u[1];
+  const [z0,z1]=zz(d);return off(g[0],g[1])<=250&&off(g[2],g[3])<=250&&Math.min(t(g[0],g[1]),t(g[2],g[3]))>=-1500&&Math.max(t(g[0],g[1]),t(g[2],g[3]))<=L+1500&&Math.min(z0,z1)>=b.bot.z-600&&Math.max(z0,z1)<=b.top.z+600};
+ const taken=new Set();let made=0;const drop=new Set(),add=[];
+ for(const [base,f] of fam){if(!f.n.has("1")||!f.n.has("2")||f.n.size<3)continue;
+  const own=bays.filter(b=>!taken.has(b)&&f.idx.some(i=>inBay(payloads[i].data,b)));if(!own.length)continue;
+  const sig=b=>Math.round(b.L/50)+":"+Math.round(b.h/50),sigs=new Set(own.map(sig));
+  const want=Math.max(own.length,...[...f.n.keys()].map(k=>Number(qtyOf(base+"-"+k))||0));
+  const more=bays.filter(b=>!taken.has(b)&&!own.includes(b)&&sigs.has(sig(b))&&!payloads.some((pl,i)=>!f.idx.includes(i)&&pl.data.source_section==="КМД"&&inBay(pl.data,b)));
+  const use=[...own,...more].slice(0,Math.max(own.length,want));
+  for(const b of use){taken.add(b);const [x0,y0,x1,y1]=b.g,mx=(x0+x1)/2,my=(y0+y1)/2;
+   const pieces={"1":[x0,y0,b.top.z,x1,y1,b.top.z],"2":[x0,y0,b.bot.z,x1,y1,b.bot.z],"3":[x0,y0,b.top.z,mx,my,b.bot.z],"4":[x1,y1,b.top.z,mx,my,b.bot.z]};
+   for(const [k,c] of Object.entries(pieces)){const i=f.n.get(k)??f.n.get(k==="4"?"3":k==="3"?"4":k);if(i===undefined)continue;const pl=payloads[i],d=pl.data;
+    const mark=f.n.has(k)?d.mark:String(d.mark).replace(/-\d+$/u,"-"+k);
+    const nd={...d,mark,absolute_x_mm:Math.round(c[0]),absolute_y_mm:Math.round(c[1]),z0_mm:c[2],absolute_x2_mm:Math.round(c[3]),absolute_y2_mm:Math.round(c[4]),end_z_mm:c[5],z1_mm:c[5],
+     offset_x_mm:Number(d.offset_x_mm)+Math.round(c[0])-Number(d.absolute_x_mm),offset_y_mm:Number(d.offset_y_mm)+Math.round(c[1])-Number(d.absolute_y_mm),
+     end_offset_x_mm:d.end_offset_x_mm===undefined?undefined:Number(d.end_offset_x_mm)+Math.round(c[3])-Number(d.absolute_x2_mm),end_offset_y_mm:d.end_offset_y_mm===undefined?undefined:Number(d.end_offset_y_mm)+Math.round(c[4])-Number(d.absolute_y2_mm),
+     length_mm:Math.round(Math.hypot(c[3]-c[0],c[4]-c[1],c[5]-c[2])),geometry_type:c[2]===c[5]?"beam":"brace",v_half:undefined,split_from:undefined,
+     source_import_key:String(d.source_import_key||"")+":panel:"+Math.round(mx)+":"+Math.round(my)+":"+k,
+     param_sources:{...(d.param_sources||{}),position:"сборочный лист КМД по узлу КМ: стойки "+Math.round(b.top.z)+" / "+Math.round(b.bot.z),levels:"узел КМ"}};
+    add.push({...pl,claude:false,data:nd});made++}}
+  f.idx.forEach(i=>drop.add(i))}
+ if(!made)return 0;
+ const keep=payloads.filter((p,i)=>!drop.has(i));payloads.splice(0,payloads.length,...keep,...add);return made}
+// A brace of the КМД on its own sheet lying on a brace of the КМ of its section — both ends within half a metre — takes
+// the place and the node of that brace of the КМ when its sheet gives no node of its own: У89, У90 2L110×8 of the 055
+// КМД л.7-18 on the Сг-10 of the КМ2 at 02–03 (the pair «┬» under the bottom chord of Ф-1 on the plate −t14, КМ2 л.6
+// узел 10) stood 100…200 mm short of the trusses, their ends beside the chords (the engineer 09.12.2026 «висит в
+// воздухе», «если в кмд указан узел из км бери его»).
+function kmdKmNodes(payloads,imported){
+ const seg=d=>{const v=[d.absolute_x_mm,d.absolute_y_mm,d.absolute_x2_mm,d.absolute_y2_mm].map(Number);return v.every(Number.isFinite)?v:null};
+ const zz=d=>[Number(d.z0_mm)||0,Number(d.end_z_mm??d.z1_mm??d.z0_mm)||0];
+ const km=[];imported.forEach(r=>{const d=r.data||{};if((d.source_section||"КМ")!=="КМ"||d.truss||d.geometry_type==="column"||!d.joint)return;const g=seg(d);if(!g)return;if(Math.hypot(g[2]-g[0],g[3]-g[1])<1000)return;km.push({d,g,z:zz(d)})});
+ let n=0;
+ payloads.forEach(pl=>{const d=pl.data;if(d.source_section!=="КМД"||d.geometry_type!=="brace"&&d.geometry_type!=="beam"||d.truss||d.kmd_of)return;const g=seg(d);if(!g)return;const z=zz(d);
+  if(z[0]===0&&z[1]===0)return;const j=d.joint||{};if(j.node||j.angles||j.hang||j.cleat||j.gusset_mm)return;
+  let best=null;for(const k of km){if(!sameSize(d.profile_name||pl.prof||"",k.d.profile_name||k.d.profile||""))continue;
+   for(const [a,b,za,zb] of [[0,2,0,1],[2,0,1,0]]){const e1=Math.hypot(g[a]-k.g[0],g[a+1]-k.g[1]),e2=Math.hypot(g[b]-k.g[2],g[b+1]-k.g[3]),dz=Math.max(Math.abs(z[za]-k.z[0]),Math.abs(z[zb]-k.z[1]));
+    if(e1<=500&&e2<=500&&dz<=300){const sc=e1+e2+dz;if(!best||sc<best.sc)best={sc,k}}}}
+  if(!best||best.sc<5)return;const k=best.k,kd=k.d;
+  const keep={};for(const [x,v] of Object.entries(j))if(v!==null&&v!==undefined&&!(Array.isArray(v)&&!v.length)&&!(x in (kd.joint||{})&&x!=="sheet"&&x!=="text"))keep[x]=v;
+  Object.assign(d,{absolute_x_mm:k.g[0],absolute_y_mm:k.g[1],absolute_x2_mm:k.g[2],absolute_y2_mm:k.g[3],z0_mm:k.z[0],end_z_mm:k.z[1],
+   offset_x_mm:Number(d.offset_x_mm)+k.g[0]-g[0],offset_y_mm:Number(d.offset_y_mm)+k.g[1]-g[1],
+   end_offset_x_mm:d.end_offset_x_mm===undefined?undefined:Number(d.end_offset_x_mm)+k.g[2]-g[2],end_offset_y_mm:d.end_offset_y_mm===undefined?undefined:Number(d.end_offset_y_mm)+k.g[3]-g[3],
+   joint:{...(kd.joint||{}),...keep,km_node:String(kd.mark||"")},param_sources:{...(d.param_sources||{}),position:"по узлу КМ "+String(kd.mark||"")+(kd.joint?.node?" — "+String(kd.joint.node).slice(0,60):""),levels:"узел КМ"}});
+  if(d.z1_mm!==undefined)d.z1_mm=k.z[1];n++});
+ return n}
 function kmdAlongKm(payloads,imported,kmdOf){
  const lin=t=>t==="beam"||t==="brace"||t==="bent"?"line":String(t||"");
  const out=new Map(),seg=d=>{const v=[d.absolute_x_mm,d.absolute_y_mm,d.absolute_x2_mm,d.absolute_y2_mm].map(Number);return v.every(Number.isFinite)?v:null};
- const km=[];imported.forEach((r,j)=>{const d=r.data||{};if((d.source_section||"КМ")!=="КМ"||d.entity_type==="grid")return;const g=seg(d);if(!g)return;const L=Math.hypot(g[2]-g[0],g[3]-g[1]);if(L>=300)km.push({j,g,L,u:[(g[2]-g[0])/L,(g[3]-g[1])/L],p:d.profile_name||d.profile||"",t:d.geometry_type,z:Number(d.z0_mm),z1:Number(d.end_z_mm??d.z1_mm??d.z0_mm),truss:Boolean(d.truss),h:d.truss?Math.max(0,...(d.truss.members||[]).flatMap(m=>[Number(m[1])||0,Number(m[3])||0])):0,m:normMark(d.mark),tie:(d.type_key==="tie_rod"||/тяж/iu.test(String(d.mark_name||"")))&&!/^[LITC]$/u.test(shapeOf(d.profile_name||d.profile))})});
+ const km=[];imported.forEach((r,j)=>{const d=r.data||{};if((d.source_section||"КМ")!=="КМ"||d.entity_type==="grid")return;const g=seg(d);if(!g)return;const L=Math.hypot(g[2]-g[0],g[3]-g[1]);if(L>=300)km.push({j,g,L,rail:/^Ог/u.test(String(d.mark||""))||/railing|guard|огражд/iu.test(String(d.type_key||"")+" "+String(d.mark_name||"")),u:[(g[2]-g[0])/L,(g[3]-g[1])/L],p:d.profile_name||d.profile||"",t:d.geometry_type,z:Number(d.z0_mm),z1:Number(d.end_z_mm??d.z1_mm??d.z0_mm),truss:Boolean(d.truss),h:d.truss?Math.max(0,...(d.truss.members||[]).flatMap(m=>[Number(m[1])||0,Number(m[3])||0])):0,m:normMark(d.mark),tie:(d.type_key==="tie_rod"||/тяж/iu.test(String(d.mark_name||"")))&&!/^[LITC]$/u.test(shapeOf(d.profile_name||d.profile))})});
  // (a tie of the КМ by its name only, with the section of an angle, an I, a channel or a tube, is a brace: the Сг-10 2L110×8
  // of the КМ2 at 01–03 named «Тяж покрытия» by an old placement — the crosses У92, У93 of the 055 М1.4 did not go onto them
  // and lay flat at +20,010 beside them, 07.12.2026)
@@ -118,7 +198,14 @@ function kmdAlongKm(payloads,imported,kmdOf){
   // (a tie is no brace: the halves У87 of the cross of the 055 М1.4 at the ridge went onto the ties Т1 of the КМ2 there and
   // showed as «Тяж» without a section, the engineer 07.12.2026 снимок У87)
   const tieD=d.type_key==="tie_rod"||/тяж/iu.test(String(d.mark_name||""));
+  const slopeD=noZ||d.param_sources?.levels!=="узел КМ"?null:(Number(d.end_z_mm??d.z1_mm??d.z0_mm)-Number(d.z0_mm))/L;
   for(const k of km){if(Math.abs(k.u[0]*da[1]-k.u[1]*da[0])>Math.sin(15*Math.PI/180))continue;if(!k.truss&&tieD!==k.tie)continue;
+   // (a diagonal is no strut under it: «-3», «-4» of the 055 У126 from the top strut to the bottom one went onto the
+   // bottom strut Рс-4 of their bay as flat halves, 09.12.2026 — the slopes alike)
+   if(slopeD!==null&&!k.truss&&Number.isFinite(k.z)&&Number.isFinite(k.z1)&&Math.abs(Math.abs(slopeD)-Math.abs((k.z1-k.z)/k.L))>0.2)continue;
+   // (a rail of a guard of the КМ is no beam of the КМД: В112, В115, В123 of the tower 054 М1.6 went onto the rails Ог1
+   // 175 mm over the beams Б1 of the КМ3 and stood at +2,775, +8,375 instead of the beams, 09.12.2026)
+   if(k.rail&&!/railing|guard|огражд/iu.test(String(d.type_key||"")+" "+String(d.mark_name||"")))continue;
    // A piece of a truss of the КМД (У125-3 — a half of the truss У125 of the КМ, its chords and lattice): to that truss
    // by its mark, within 1,5 m of its line (ИР-71535 КМД 055: eleven pieces of У125 drawn as bars through the truss).
    // (and any piece or set the КМД names a truss — «Ферма» У124, У125-1…У125-8 of the 055 КМД by the Ф-1 of the КМ2,
@@ -568,7 +655,7 @@ const KIND_NAME={columns:"Колонна",fahwerk:"Стойка фахверка
 const TRUSS_KEYS=["span_mm","flip","base_mm","members","gusset_mm","panel","support","supports","post_pad_mm"];
 const trussOut=t=>{const o={};for(const k of TRUSS_KEYS)if(t[k]!==undefined&&t[k]!==null)o[k]=t[k];return o};
 const DRAWING_DETAILS=["joint","truss","nodes","base","column","parts","plates","cuts","drill","place","bevels","cross"];
-const ANALYZER="2026-12-08.5";
+const ANALYZER="2026-12-09.1";
 // АР (architecture) and ТХ (technology) sheets are read for context: Claude places what of them is mounted.
 // (КМД — one kind: the program tells its montage and assembly sheets apart, sheet by sheet — kmdSheetType; the two old
 // kinds of a file are still read, as the engineer's hint for its sheets that say nothing)
@@ -1686,6 +1773,18 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    const inVolume=vol&&named.some(m=>m.volume)?named.filter(m=>m.volume===vol):named,sameName=inVolume.filter(m=>e.name&&m.name===e.name);
    const candidates=inVolume.length>1&&sameName.length?sameName:inVolume,mark=candidates.length===1||(his||locked)&&candidates.length?candidates[0]:null;
    if(mark)linked++;
+   // A section written by its kind only («Уголок», «Швеллер» — Claude's answer for a plan with no sizes, 054 КМД М1.5 В158):
+   // its size by the mass of one piece in his register over the length of the element — the nearest of the table, ±15 %.
+   // Without it the 3D drew a conventional beam: «ты из балок собрал связи, она весит всего 13 кг одна связь»
+   // (the engineer 09.12.2026; В158 0,013 t on 3 222 mm = 4,0 kg/m — L56×5 4,25).
+   // (no section at all — Claude gave a horizontal brace with none: a brace or a tie by its kind is of an angle)
+   {const bare=bareKind(e.profile)||(!String(e.profile||"").trim()&&/^(?:brace|tie)/u.test(String(e.type_key||e0.type_key||e.geometry_type||""))?"angle":""),kg=Number(mark?.unit_volume)*1000,L=Number(e.length_mm)>0?Number(e.length_mm):Math.hypot((e.x2_mm??e.x_mm)-e.x_mm,(e.y2_mm??e.y_mm)-e.y_mm,(e.z1_mm??0)-(e.z0_mm??0));
+    // The mass of a piece of a mark is with its plates (≈15 %); one element is one piece (the register counts the
+    // diagonals of a cross each: В121 054 М1.6 — 8 pieces, 8 elements).
+    // (a cross drawn as one piece — its second diagonal `v_half` — weighs as both diagonals: the length twice)
+    const halves=e.v_half||plan.elements.some(o=>o.v_half&&o.split_from&&o!==e00&&normMark(o.mark)===normMark(e.mark)&&Math.hypot(((o.x_mm+o.x2_mm)-(e.x_mm+(e.x2_mm??e.x_mm)))/2,((o.y_mm+o.y2_mm)-(e.y_mm+(e.y2_mm??e.y_mm)))/2,((o.z0_mm+o.z1_mm)-(e.z0_mm+e.z1_mm))/2)<300)?2:1;
+    const pick=bare&&kg>0&&L>300?profileByMass(bare,kg*0.85/(halves*L/1000)):null;
+    if(pick)e={...e,profile:pick,profile_by_mass:Math.round(kg*10)/10+" кг на "+Math.round(L)+" мм — ведомость марок"}}
    const [ax,axPos]=closest(x,frame.posX),[ay,ayPos]=closest(y,frame.posY),column=e.geometry_type==="column"||e.geometry_type==="shell"||e.geometry_type==="plate",round=e.geometry_type==="shell"||e.geometry_type==="plate";
    const endX=column?null:closest(x2,frame.posX),endY=column?null:closest(y2,frame.posY);
    // A beam broken at the ridge keeps its ridge point; any other element clears one left from earlier.
@@ -1698,7 +1797,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    // Where each parameter comes from, by section and sheet: shown in the element's card.
    const cat=plan.catalog?.get?.(markKey(e.doc||"КМД",e.mark));
    const sources={position:sectionOf(e)+(e.page>0?" · "+(e.file||data.source?.name||"PDF")+", лист "+(e.sheet||e.page):"")+(e.scheme?" · «"+String(e.scheme).slice(0,60)+"»":""),levels:String(e.levels||""),
-    ...(e.profile?{profile:cat?.profile===e.profile&&cat.profileFrom?cat.profileFrom:"схема листа"}:{}),...(cat?.lengthFrom?{size:cat.lengthFrom}:{}),
+    ...(e.profile?{profile:e.profile_by_mass?"по массе: "+e.profile_by_mass:cat?.profile===e.profile&&cat.profileFrom?cat.profileFrom:"схема листа"}:{}),...(cat?.lengthFrom?{size:cat.lengthFrom}:{}),
     ...(cat?.profile_other&&cat.profile===e.profile?{profile_other:cat.profile_other.value+" — "+cat.profile_other.from}:{}),
     // The name of the mark: the register of the program first (the engineer, 26.10.2026: «если есть ведомость в программе,
     // то она в приоритете»), the drawing's when it has none; a different name of the drawing is shown beside it.
@@ -1713,7 +1812,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
     absolute_x2_mm:column?undefined:x2,absolute_y2_mm:column?undefined:y2,
     end_axis_x:column?undefined:endX[0],end_axis_y:column?undefined:endY[0],
     end_offset_x_mm:column?undefined:x2-endX[1],end_offset_y_mm:column?undefined:y2-endY[1],
-    end_z_mm:column?undefined:e.z1_mm,...mid,radius_mm:round?e.radius_mm:undefined,inner_radius_mm:round&&e.inner_radius_mm>0?e.inner_radius_mm:undefined,shell_open:round&&e.shell_open?true:undefined,sector_start_deg:round&&e.sector_deg>0?e.sector_start_deg:undefined,sector_deg:round&&e.sector_deg>0?e.sector_deg:undefined,cone_rise_mm:round&&e.cone_rise_mm?e.cone_rise_mm:undefined,fitting_type:e.fitting_type||undefined,layout:e.layout||undefined,truss:e.truss?trussOut(e.truss):undefined,base:e.base||undefined,rotation_deg:Number(e.rotation_deg)||undefined,section_cross:e.section_cross?true:undefined,joint:e.joint||undefined,drill:e.drill||undefined,cuts:e.cuts||undefined,parts:e.parts||undefined,plates:e.plates||undefined,place:e.place||undefined,bevels:e.bevels||undefined,nodes:e.nodes||undefined,cross:e.cross||undefined,flat:e.flat?true:undefined,column:e.column||undefined,type_key:e.type_key||undefined,type_name:e.type_name||undefined,diameter_mm:e.fitting_type&&e.diameter_mm>0?e.diameter_mm:undefined,z0_mm:e.z0_mm,z1_mm:e.z1_mm,section_type:sectionType(e.profile),profile_name:e.profile||"",profile_standard:e.profile_standard||undefined,steel:e.steel||undefined,
+    end_z_mm:column?undefined:e.z1_mm,...mid,radius_mm:round?e.radius_mm:undefined,inner_radius_mm:round&&e.inner_radius_mm>0?e.inner_radius_mm:undefined,shell_open:round&&e.shell_open?true:undefined,sector_start_deg:round&&e.sector_deg>0?e.sector_start_deg:undefined,sector_deg:round&&e.sector_deg>0?e.sector_deg:undefined,cone_rise_mm:round&&e.cone_rise_mm?e.cone_rise_mm:undefined,fitting_type:e.fitting_type||undefined,layout:e.layout||undefined,truss:e.truss?trussOut(e.truss):undefined,base:e.base||undefined,rotation_deg:Number(e.rotation_deg)||undefined,section_cross:e.section_cross?true:undefined,joint:e.joint||undefined,drill:e.drill||undefined,cuts:e.cuts||undefined,parts:e.parts||undefined,plates:e.plates||undefined,place:e.place||undefined,bevels:e.bevels||undefined,nodes:e.nodes||undefined,cross:e.cross||undefined,flat:e.flat?true:undefined,column:e.column||undefined,type_key:e.type_key||undefined,type_name:e.type_name||undefined,diameter_mm:e.fitting_type&&e.diameter_mm>0?e.diameter_mm:undefined,z0_mm:e.z0_mm,z1_mm:e.z1_mm,...(e.v_half?{v_half:true,split_from:e.split_from||"X "+normMark(e.mark)}:{}),section_type:sectionType(e.profile),profile_name:e.profile||"",profile_standard:e.profile_standard||undefined,steel:e.steel||undefined,
     scheme_group:e.group,scheme_group_label:e.group_label,source_import_key:e.key,source_section:sectionOf(e),source_sheet:String(e.source_sheet||"").slice(0,120)||undefined,source_file:e.page>0?String(e.file||data.source?.name||"").slice(0,160)||undefined:undefined,param_sources:sources,
     instance_status:status,instance_reasons:reasons.length?reasons:undefined,preliminary:!SURE.has(status),missing_in_analysis:undefined,
     source_import_doc:e.page>0?(e.file||data.source?.name||"PDF")+" · лист "+(e.sheet||e.page):/база знаний/.test(e.levels||"")||data.ai?.source==="knowledge"?"база знаний":/^листы/u.test(e.levels||"")?"листы КМД комплекта":"по данным Claude",import_requires_verification:false,check_note:String(e.note||"").split("; ").filter(x=>/проверьте/iu.test(x)).join("; ")||undefined,import_batch:batch}})
@@ -1984,6 +2083,8 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    const row2=database.createEntity(oid,"scheme",{record_type:kmRec.record_type||"scheme_column",title:position,data:{...d,position}});
    if(row2){created++;kmdMerged++;copyBy.set(key,row2);createdNow.add(key);copyTouched.add(String(row2.id))}};
   const detailsOf=pd=>{const o={};for(const x of KMD_DETAILS)if(pd[x])o[x]=pd[x];return o};
+  kmdKmNodes(payloads,imported);
+  kmdStrutPanels(payloads,imported,m=>{const r=(byName.get(normMark(m))||[])[0];return r?Number(r.quantity??r.qty??r.count)||0:0});
   kmdBetweenAxes(payloads,imported,frame);
   const {matchOf,taken}=matchPlaced(payloads,imported,edited);
   // A mark of the КМ written on a montage sheet of the КМД that the КМД has no sheet for — no section, length, holes or
@@ -2264,6 +2365,14 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    const position="PDF-"+batch.slice(4)+"-"+String(created+1).padStart(4,"0");
    if(database.createEntity(oid,"scheme",{record_type:"scheme_column",title:position,data:{...p.data,position,status:"planned"}}))created++
   });
+  // (a copy of the КМД without a sheet of its own — «база знаний», Claude's guess — on a member of another mark of the КМ
+  // than the copies of the same mark placed by its own sheet: the truss У125 of 055 КМД М1.4 on the Ф-1 at 08 and, by the
+  // knowledge base, twice on the Фс2 of the main building at 03 — 6200…54200, +18,990…+24,075, out of the 055; removed,
+  // unless the engineer changed, confirmed or mounted it — `foreignKm`)
+  {const by=new Map();for(const r of database.listEntity(oid,"scheme")){const d=r.data||{};if(!d.kmd_of||d.source_section!=="КМД")continue;const g=normMark(d.kmd_mark||d.mark);(by.get(g)||by.set(g,[]).get(g)).push(r)}
+   for(const list of by.values()){const own=list.filter(r=>r.data.kmd_file);if(!own.length)continue;const kms=new Set(own.map(r=>normMark(r.data.km_mark||"")));
+    for(const r of list){const d=r.data;if(d.kmd_file||kms.has(normMark(d.km_mark||""))||edited.get(String(r.id))||d.engineer_confirmed||mounted(r))continue;
+     if(database.deleteEntity(oid,"scheme",r.id))removed.push({id:r.id,record_type:r.record_type,title:r.title,data:d})}}}
   // (copies of the КМД on a member of the КМ left from earlier placements at the very place of a copy made or kept now —
   // same member, same mark, ends and levels within 50 mm — are the same piece again: removed, unless the engineer changed,
   // confirmed or mounted it)
