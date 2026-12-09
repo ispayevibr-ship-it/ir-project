@@ -1363,16 +1363,35 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
  // tower), each corner by its nearest axis and offset: a КМД plan drawn without axes takes its place from them
  // (seatOnKm in src/ai-montage-plan.js — 054-2026 КМД М1.4–М1.6).
  function kmFrames(oid){
+  try{return kmFramesOf(database.listEntity(oid,"scheme"))}catch(_e){return[]}
+ }
+ function kmFramesOf(scheme){
   try{
-   const scheme=database.listEntity(oid,"scheme"),g=scheme.find(isGrid);if(!g)return[];
+   const g=scheme.find(isGrid);if(!g)return[];
    const ex=existingFrame(g.data),near=(v,pos)=>{let b=null;for(const [n,q] of pos){const o=v-q;if(!b||Math.abs(o)<Math.abs(b.off))b={ax:n,off:Math.round(o)}}return b};
-   const by=new Map();
-   for(const r of scheme){const d=r.data||{};if(!isElement(r)||d.geometry_type!=="column"||(d.source_section||"КМ")!=="КМ"||!d.source_sheet)continue;
+   const by=new Map(),all=new Map();
+   for(const r of scheme){const d=r.data||{};if(!isElement(r)||(d.source_section||"КМ")!=="КМ"||!d.source_sheet)continue;const k=String(d.source_sheet);
+    // every member of the sheet (its stair beside the columns) — where the structure reaches past its columns
+    const seg=[d.absolute_x_mm,d.absolute_y_mm,d.absolute_x2_mm??d.absolute_x_mm,d.absolute_y2_mm??d.absolute_y_mm].map(Number);
+    if(seg.every(Number.isFinite))(all.get(k)||all.set(k,[]).get(k)).push(seg);
+    // (columns from the ground only: the posts of a guard on the deck +4,700, of a stair landing are not its frame)
+    if(d.geometry_type!=="column")continue;const z0=Math.min(Number(d.z0_mm),Number(d.z1_mm)),z1=Math.max(Number(d.z0_mm),Number(d.z1_mm));
+    if(Number.isFinite(z0)&&Number.isFinite(z1)&&(z0>300||z1-z0<1500))continue;
     const x=ex.posX.has(String(d.axis_x))?ex.posX.get(String(d.axis_x))+Number(d.offset_x_mm||0):Number(d.absolute_x_mm),y=ex.posY.has(String(d.axis_y))?ex.posY.get(String(d.axis_y))+Number(d.offset_y_mm||0):Number(d.absolute_y_mm);
-    if(!Number.isFinite(x)||!Number.isFinite(y))continue;const k=String(d.source_sheet);(by.get(k)||by.set(k,[]).get(k)).push([x,y])}
-   const out=[];
-   for(const [sheet,pts] of by){if(pts.length<3)continue;const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
-    out.push({sheet,x0:near(Math.min(...xs),ex.posX),x1:near(Math.max(...xs),ex.posX),y0:near(Math.min(...ys),ex.posY),y1:near(Math.max(...ys),ex.posY)})}
+    if(!Number.isFinite(x)||!Number.isFinite(y))continue;(by.get(k)||by.set(k,[]).get(k)).push([x,y])}
+   // (the axes of the scheme with the frames: a frame whose corner axes the analysed sheets lack — rows М, Н of КМ3 л.12–15
+   // beside the КМД grid — is put by its place from any axis both have)
+   const out=[],grid={x:[...ex.posX],y:[...ex.posY]};
+   for(const [sheet,pts0] of by){
+    // One sheet, several structures (КМ3 л.12–15: two platforms 4600 × 9000, 53 m apart): a frame each — columns
+    // within 13 m of one another together.
+    const groups=[];for(const p of pts0){const hit=groups.filter(g=>g.some(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<=13000));
+     const g=[p,...hit.flat()];hit.forEach(h=>groups.splice(groups.indexOf(h),1));groups.push(g)}
+    for(const pts of groups){if(pts.length<3)continue;const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
+     const b={x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys)},m={l:0,r:0,b:0,t:0};
+     for(const s of all.get(sheet)||[])for(const [x,y] of [[s[0],s[1]],[s[2],s[3]]]){if(x<b.x0-3000||x>b.x1+3000||y<b.y0-3000||y>b.y1+3000)continue;
+      m.l=Math.max(m.l,b.x0-x);m.r=Math.max(m.r,x-b.x1);m.b=Math.max(m.b,b.y0-y);m.t=Math.max(m.t,y-b.y1)}
+     out.push({sheet,x0:near(b.x0,ex.posX),x1:near(b.x1,ex.posX),y0:near(b.y0,ex.posY),y1:near(b.y1,ex.posY),ext:{l:Math.round(m.l),r:Math.round(m.r),b:Math.round(m.b),t:Math.round(m.t)},cols:pts.map(p=>[Math.round(p[0]-b.x0),Math.round(p[1]-b.y0)]),abs:b,grid})}}
    return out
   }catch(_e){return[]}
  }
@@ -2591,7 +2610,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   }
   return null
  }
- return{latest,documentSheets,analyze,control,process,pending,sheetComments,sheetCommentSave,skipAI,preview,place,undo,clearScheme,restoreScheme,schemeSnapshot,elementCard,placedInfo,placedDrafts:id=>placedDrafts(object(id)).map(d=>d.row.id),replaceAll,busy:()=>gates.size>0,nodeView,assertUnlocked,schemeLocked:id=>Boolean(schemeLock(object(id)))};
+ return{latest,documentSheets,analyze,control,process,pending,sheetComments,sheetCommentSave,skipAI,preview,place,undo,clearScheme,restoreScheme,schemeSnapshot,elementCard,placedInfo,placedDrafts:id=>placedDrafts(object(id)).map(d=>d.row.id),replaceAll,busy:()=>gates.size>0,nodeView,assertUnlocked,schemeLocked:id=>Boolean(schemeLock(object(id))),kmFramesOf};
 }
 // The tiers of a column family on its assembly sheets (catalog by mark: plates.length_mm, plates.top_mm) — two or more
 // in a row from -1 — and the levels of their joints on a column of the КМ lo…hi (see place: tiers by the sheet).
