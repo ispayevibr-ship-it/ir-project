@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=151;
+ var MODEL_BUILD=152;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -11794,13 +11794,18 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
     A.a.forEach(function(a){B.a.forEach(function(b){var x=a.clone().cross(b);if(x.lengthSq()>1e-8)axes.push(x.normalize())})});
     for(var i=0;i<axes.length;i++){var L=axes[i],ra=0,rb=0;for(var k=0;k<3;k++){ra+=A.h[k]*Math.abs(A.a[k].dot(L));rb+=B.h[k]*Math.abs(B.a[k].dot(L))}var o=ra+rb-Math.abs(d.dot(L));if(o<best)best=o;if(best<=.0015)return best}return best};
    var bx=new T.Box3(),boxes=mine.map(function(m){return{m:m,b:new T.Box3().setFromObject(m),o:obbOf(m)}}),all=new T.Box3();boxes.forEach(function(q){all.union(q.b)});
-   var others=[];allMeshes.forEach(function(m){var u=m.userData;if(!u||u.kmd||!m.parent||!m.geometry||!m.isMesh||u.bolt||u.nut||u.washer||u.weld||u.edges||u.seam||u.screw||u.anchor||u.wood)return;
+   var others=[],asmG=[];allMeshes.forEach(function(m){var u=m.userData;if(u&&u.asmGus&&m.parent){asmG.push(m);return}if(!u||u.kmd||!m.parent||!m.geometry||!m.isMesh||u.bolt||u.nut||u.washer||u.weld||u.edges||u.seam||u.screw||u.anchor||u.wood)return;
     var c=dataById.get(String(u.memberId));if(!c||(c.ft||"")!=="")return;bx.setFromObject(m);if(!bx.intersectsBox(all))return;others.push({m:m,b:bx.clone(),id:String(u.memberId)})});
    var gone=[];boxes.forEach(function(q){var id=String(q.m.userData.memberId);
     // (and into a part of its own member the КМ builds — a gusset of a brace, not the body, whose box is not its shape:
     // the sheet of the tier 2 «Колонна П9-2» on the upper part at 05/Е put its plate into the gusset of the brace at the
     // web, 7,5 mm — 6 clashes on the stand 30.11.2026; one part is drawn once, the КМ wins)
     if(others.some(function(r){if(r.id===id&&!r.m.userData.part||!r.b.intersectsBox(q.b))return false;return depth(q.o,r.o||(r.o=obbOf(r.m)))>.0015}))gone.push(q.m)});
+   // (a gusset the 3D puts at the end of a cross of an assembly sheet at a column — asmGus — where the sheet of that column
+   // has its own plate there: the plate of the sheet stays, the gusset goes — У81 055 КМД under У83 +12,070 at У102-2,
+   // У103-2: the column's plate went for the gusset, У83 short of the columns, in the air, 09.12.2026)
+   var asmOut=0;asmG.forEach(function(g){var go=obbOf(g),gb=new T.Box3().setFromObject(g);if(boxes.some(function(q){return gone.indexOf(q.m)<0&&q.b.intersectsBox(gb)&&depth(go,q.o)>.0015})){dropPiece(g);asmOut++}});
+   root.setAttribute("data-asm-gus-out",String(asmOut));
    // (a part of a sheet laid on a piece of its member — span_mm, the tier 2 on the upper part — that comes out of the
    // piece: the gussets of «Колонна П1-2» 13 240…18 815 stood at +19,662, 7,6 mm in the I50Ш3, 4 clashes on the stand)
    var spanOut=0;boxes.forEach(function(q){if(gone.indexOf(q.m)>=0)return;var c=dataById.get(String(q.m.userData.memberId));if(!c)return;
@@ -12942,11 +12947,13 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
        // (a steel strut of its own layer, its end at the brace's end — not a trim or a wall of the АР lying on the floor by
        // the column, not a strut of the КМ hidden under the КМД, not one 0,35 m over the end whose gusset the diagonal
        // never reaches: П45 053 КМД л.30.1 at 03/К–Л — three of its four ends butted the columns with no gusset, «почему
-       // они висят в воздухе», the engineer 09.12.2026 — `asmGusAll`)
+       // они висят в воздухе», the engineer 09.12.2026 — `asmGusAll`; the strut's end within 0,25 m of the brace's end — its gusset 0,3 m tall holds it: П45/П46/П47 053 КМД
+       // л.30.1 at 03/Б–В under П48 +6,700 — the top ends 0,3…0,45 m under the strut, no gusset, «связи так и висят в воздухе»,
+       // the engineer 09.12.2026; П56 under П54/П55 0,24 m — the strut's gusset)
        if(elems.some(function(m){if(m===own||m.geometryType==="column"||m.ft||secOf(m)!==secOf(own)||role(m)!=="ties")return false;var p=memberPoints(m);if(p.length<2||Math.abs(p[0].y-p[1].y)>.05)return false;
-        return p.some(function(e){return Math.abs(e.y-E.y)<.6&&Math.hypot(e.x-fp.x,e.z-fp.z)<.8})}))return;var back=dir.clone().negate(),lu=Math.max(0,gu)+.25*Math.abs(du)+.03,h=.25*Math.abs(back.y)+endW,
+        return p.some(function(e){if(!(Math.hypot(e.x-fp.x,e.z-fp.z)<.8))return false;return Math.abs(e.y-E.y)<.25})}))return;var back=dir.clone().negate(),lu=Math.max(0,gu)+.25*Math.abs(du)+.03,h=.25*Math.abs(back.y)+endW,
         org=O.clone().add(U.clone().multiplyScalar(face)).add(W.clone().multiplyScalar(k.w)).setY(E.y+back.y*.125);
-       asmPrism({shape:"plate",h:h*1000,b:gap*1000,s:gap*1000,t:gap*1000},org,W,UP,U.clone().multiplyScalar(du<0?1:-1),lu,own,id,"фасонка связи","−"+Math.round(h*1000)+"×"+Math.round(gap*1000));asmParts++;asmGus++})})}
+       var gm=asmPrism({shape:"plate",h:h*1000,b:gap*1000,s:gap*1000,t:gap*1000},org,W,UP,U.clone().multiplyScalar(du<0?1:-1),lu,own,id,"фасонка связи","−"+Math.round(h*1000)+"×"+Math.round(gap*1000));if(gm)gm.userData.asmGus=true;asmParts++;asmGus++})})}
      trusses.forEach(function(tr){
       var P=tr[0],Dd=tr[1],len=tr[2],N=Dd.clone().cross(W).normalize();
       planes.forEach(function(wc){
@@ -23043,9 +23050,13 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    elems.forEach(function(c){if(!c||c.ft||c.id==null||secHidden(c.id)||only&&!only.has(String(c.work||"")))return;var id=String(c.id),mk=String(c.mark||"—");
     var R=M.get(mk)||{mark:mk,name:String(c.mark_name||c.title||""),prof:String(c.profile_name||c.profile||""),sheet:"",n:0,sc:0,one:0};M.set(mk,R);
     R.n++;var k=kg.get(id)||0;R.sc+=k/1000;all+=k;
+    if(c.geometryType==="column"){(R.cols||(R.cols=[])).push([number(c.x),number(c.y),Math.min(number(c.z0),number(c.z1)),Math.max(number(c.z0),number(c.z1))])}
     if(!R.sheet)R.sheet=String(c.sheet||file(c.parts)||file(c.plates)||file(c.place)||c.source_file||"");
-    if(!R.one){var mm=number(c.mass_kmd);if(mm>0)R.one=mm;else{var pr=c.parts&&Array.isArray(c.parts.rows)?c.parts.rows:null,sh=file(c.parts);
+    if(!R.one){var mm=number(c.mass_kmd);if(mm>0){R.one=mm;R.reg=true}else{var pr=c.parts&&Array.isArray(c.parts.rows)?c.parts.rows:null,sh=file(c.parts);
      if(pr&&pr.length&&sheetMarks.get(sh)&&sheetMarks.get(sh).size===1&&pr.every(function(x){return number(x.mass_kg)>0&&number(x.count)>0}))R.one=pr.reduce(function(a,x){return a+number(x.mass_kg)*number(x.count)},0)}}});
+   // (a lattice column of one mark is one piece: its two branches within 1,6 m and the [30П, L100×7 of its lattice — П1-1
+   // 053 КМД л.1-6 stood «33 шт.», the register КМД has 1; the engineer, 09.12.2026, «нет тут ничего по кмд»)
+   M.forEach(function(R){if(!R.cols||!R.cols.length)return;var g=[];R.cols.forEach(function(p){var hit=g.find(function(q){return q.some(function(o){return Math.hypot(o[0]-p[0],o[1]-p[1])<=1600&&o[2]<p[3]-1&&p[2]<o[3]-1})});if(hit)hit.push(p);else g.push([p])});R.n=g.length;R.cols=null});
    var marks=Array.from(M.values()).sort(function(a,b){return a.mark.localeCompare(b.mark,"ru",{numeric:true})});
    return{rows:rows,marks:marks,node:Array.from(node.values()),kg:all}
   }
@@ -23055,8 +23066,11 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    var html='<table class="ir-metal-t"><thead><tr><th>Марка</th><th>Наименование</th><th>Сечение</th><th>Лист КМД</th><th>Шт.</th><th>Масса 1 шт. по КМД, кг</th><th>По схеме, т</th><th>По КМД, т</th><th>Разница, т</th></tr></thead><tbody>';
    // (a mass of one piece three times off the piece of the scheme — the specification of a sheet of several marks summed up
    // for one, П1-1 371 971 kg — is shown with ⚠ and not counted)
-   K.marks.forEach(function(R){var per=R.n?R.sc*1000/R.n:0;R.bad=R.one>0&&per>0&&(R.one>per*3||R.one<per/3);var km=R.one>0&&!R.bad?R.one*R.n/1000:null,d=km==null?null:R.sc-km,cl=km==null?"":Math.abs(d)<.0005?"eq":d<0?"lo":"hi";sS+=R.sc;if(km!=null){sK+=km;nK++}
-    html+='<tr class="'+cl+'"><td>'+escapeHtml(R.mark)+'</td><td>'+escapeHtml(R.name)+'</td><td>'+escapeHtml(R.prof)+'</td><td>'+escapeHtml(short(R.sheet))+'</td><td>'+R.n+'</td><td>'+(R.one>0?(Math.round(R.one*10)/10).toLocaleString("ru-RU")+(R.bad?' <small title="Масса с листа не сходится с элементом схемы больше чем втрое — не считается">⚠ не сходится</small>':''):'<small>нет массы</small>')+'</td><td>'+t3(R.sc)+'</td><td>'+(km==null?"—":t3(km))+'</td><td class="d">'+(d==null?"":Math.abs(d)<.0005?"0":(d>0?"+":"−")+t3(Math.abs(d)))+'</td></tr>'});
+   // (the mass of the marks list is the engineer's and always counted — В12, В19, В24, У81 «⚠ не сходится» with no mass in
+   // «По КМД» while the register gives it; the member of the scheme so far off is shown «⚠ в схеме N кг», the engineer
+   // 09.12.2026 «в ведомости марок тоже стоит 579 кг»)
+   K.marks.forEach(function(R){var per=R.n?R.sc*1000/R.n:0;R.bad=!R.reg&&R.one>0&&per>0&&(R.one>per*3||R.one<per/3);R.far=R.reg&&R.one>0&&per>0&&(R.one>per*3||R.one<per/3);var km=R.one>0&&!R.bad?R.one*R.n/1000:null,d=km==null?null:R.sc-km,cl=km==null?"":Math.abs(d)<.0005?"eq":d<0?"lo":"hi";sS+=R.sc;if(km!=null){sK+=km;nK++}
+    html+='<tr class="'+cl+'"><td>'+escapeHtml(R.mark)+'</td><td>'+escapeHtml(R.name)+'</td><td>'+escapeHtml(R.prof)+'</td><td>'+escapeHtml(short(R.sheet))+'</td><td>'+R.n+'</td><td>'+(R.one>0?(Math.round(R.one*10)/10).toLocaleString("ru-RU")+(R.bad?' <small title="Масса с листа не сходится с элементом схемы больше чем втрое — не считается">⚠ не сходится</small>':'')+(R.far?' <small title="Масса по ведомости марок; элемент в схеме по массе другой — проверить его сечение и длину">⚠ в схеме '+Math.round(per).toLocaleString("ru-RU")+' кг</small>':''):'<small>нет массы</small>')+'</td><td>'+t3(R.sc)+'</td><td>'+(km==null?"—":t3(km))+'</td><td class="d">'+(d==null?"":Math.abs(d)<.0005?"0":(d>0?"+":"−")+t3(Math.abs(d)))+'</td></tr>'});
    html+='</tbody><tfoot><tr><td colspan="4">Всего марок КМД: '+K.marks.length+'</td><td>'+K.marks.reduce(function(a,r){return a+r.n},0)+'</td><td></td><td>'+t3(sS)+'</td><td>'+(nK?t3(sK)+(nK<K.marks.length?' <small>у '+nK+' из '+K.marks.length+' марок</small>':''):"—")+'</td><td class="d"></td></tr></tfoot></table>';
    try{root.setAttribute("data-metal-kmd",K.marks.length+"/"+K.marks.reduce(function(a,r){return a+r.n},0)+"/"+nK)}catch(e){}
    return{html:html,s:sS,k:nK===K.marks.length?sK:0,part:nK<K.marks.length?sK:0}

@@ -1755,6 +1755,10 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
  function sheetOfRecord(c){return String(c.parts?.sheet||c.plates?.sheet||c.cuts?.sheet||c.joint?.fasteners_sheet||c.source_import_doc||"")}
  // The mass of the mark by the КМД: of the register, else of the specification when it gives every part's.
  function markMass(c,linked){
+  // (a member of two marks of one place — «П25-1, П25-2», the column of the axis 08 by the КМ waiting for its assembly
+  // sheet —: the masses of both marks of the register summed; it stood «нет массы», the engineer 09.12.2026)
+  if(!linked&&/,/.test(String(c.mark||""))){const w=recordWorkId(c),ms=String(c.mark).split(/\s*,\s*/).filter(Boolean).map(mk=>{const l=marksByWorkName.get(markLookupKey(w,mk))||[];return l.length===1?markMass({},l[0]):null});
+   if(ms.length>1&&ms.every(v=>v>0))return Math.round(ms.reduce((a,v)=>a+v,0)*10)/10}
   const m=num(linked?.mass_kg);if(m>0)return m;
   // (the mass of one piece from the engineer's register of marks — «Вес в кг, ед.» of the «Ведомость отправочных марок»
   // 054 КМД, kept as «1 ед.» in the unit of the work type: т → ×1000; the КМД tab stood «нет массы» for every mark of
