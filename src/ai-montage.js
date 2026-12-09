@@ -64,6 +64,25 @@ function sameKindOfSection(a,b){const sa=shapeOf(a),sb=shapeOf(b);if(!sa||!sb)re
  const na=firstNum(a),nb=firstNum(b);return!na||!nb||na.startsWith(nb)||nb.startsWith(na)}
 // (a section as written, for «the very same»: «I35Б2», «Двутавр 35Б2», «35 Б 2» alike)
 const nProf=p=>String(p||"").replace(/^\s*(?:двутавр|I)\s*/iu,"").replace(/[\s.]/gu,"").replace(/[хx*]/gu,"×").toUpperCase();
+// A deck panel of the КМД («Настил» В96…В108 of the 054 КМД М1.2 «Схема расположения настила +0,700», Claude gives each as
+// a line along the panel at its middle, no section) over a deck of the КМ (Н1 −Риф.5 of the fake floor +0,700 КМ3 л.49): a
+// deck plate of that section at that level, as wide as the step between its rows — not a copy of the б1 angle under it (the
+// engineer 09.12.2026 снимки В101 «Настил» как уголок) — `kmdDeck`
+function kmdDeck(payloads,imported){
+ const seg=d=>{const v=[d.absolute_x_mm,d.absolute_y_mm,d.absolute_x2_mm,d.absolute_y2_mm].map(Number);return v.every(Number.isFinite)?v:null};
+ const decks=[];imported.forEach(r=>{const d=r.data||{};if((d.source_section||"КМ")!=="КМ"||d.fitting_type!=="deck")return;const g=seg(d),w=Number(d.diameter_mm);if(!g||!(w>0))return;
+  const L=Math.hypot(g[2]-g[0],g[3]-g[1]);if(L<100)return;decks.push({g,L,u:[(g[2]-g[0])/L,(g[3]-g[1])/L],w,z:Number(d.z0_mm),p:d.profile_name||d.profile||""})});
+ const pieces=[];payloads.forEach(pl=>{const d=pl.data;if(d.source_section!=="КМД"||d.geometry_type!=="beam"||d.fitting_type)return;
+  if(!/^настил/iu.test(String(d.mark_name||d.name||"").trim()))return;
+  const g=seg(d);if(!g)return;const L=Math.hypot(g[2]-g[0],g[3]-g[1]);if(L<200)return;const m=[(g[0]+g[2])/2,(g[1]+g[3])/2],z=Number(d.z0_mm);
+  const k=decks.find(k=>{const t=(m[0]-k.g[0])*k.u[0]+(m[1]-k.g[1])*k.u[1],o=Math.abs((m[0]-k.g[0])*k.u[1]-(m[1]-k.g[1])*k.u[0]);return t>=-200&&t<=k.L+200&&o<=k.w/2+200&&(!Number.isFinite(z)||Math.abs(z-k.z)<=300)});
+  if(k)pieces.push({d,k,u:[(g[2]-g[0])/L,(g[3]-g[1])/L],m})});
+ for(const q of pieces){const n=[-q.u[1],q.u[0]],me=q.m[0]*n[0]+q.m[1]*n[1];
+  const rows=[...new Set(pieces.filter(o=>o.k===q.k&&Math.abs(o.u[0]*q.u[1]-o.u[1]*q.u[0])<.1).map(o=>Math.round(o.m[0]*n[0]+o.m[1]*n[1])))].filter(v=>Math.abs(v-me)>=300);
+  const gap=rows.length?Math.min(...rows.map(v=>Math.abs(v-me))):750,w=Math.min(1500,gap);
+  Object.assign(q.d,{fitting_type:"deck",diameter_mm:w,profile_name:q.k.p,z0_mm:q.k.z,z1_mm:q.k.z,end_z_mm:q.k.z,
+   param_sources:{...(q.d.param_sources||{}),profile:"по настилу КМ "+q.k.p,levels:"по настилу КМ"}})}
+ return pieces.length}
 function kmdAlongKm(payloads,imported,kmdOf){
  const lin=t=>t==="beam"||t==="brace"||t==="bent"?"line":String(t||"");
  const out=new Map(),seg=d=>{const v=[d.absolute_x_mm,d.absolute_y_mm,d.absolute_x2_mm,d.absolute_y2_mm].map(Number);return v.every(Number.isFinite)?v:null};
@@ -78,7 +97,7 @@ function kmdAlongKm(payloads,imported,kmdOf){
  // л.1.2 1-1 on the Рп1 of the row Б 03–04, the halves of the brace-truss П144 +18,940 on the Св4-1 — is that member: drawn
  // by the view's axis О3 (9 150, the column at 03 + 170) they stood 270 mm into the column П21 beside the КМ ones, П144 as
  // two bars instead of the truss; only at its own levels — never at another height, 07.12.2026)
- payloads.forEach((pl,i)=>{const d=pl.data;if(pl.kmRef||d.source_section!=="КМД"||kmdOf.has(i))return;const ms=fromMsView(d);const a=seg(d);if(!a)return;const L=Math.hypot(a[2]-a[0],a[3]-a[1]);if(L<300)return;
+ payloads.forEach((pl,i)=>{const d=pl.data;if(pl.kmRef||d.source_section!=="КМД"||kmdOf.has(i)||d.fitting_type==="deck")return;const ms=fromMsView(d);const a=seg(d);if(!a)return;const L=Math.hypot(a[2]-a[0],a[3]-a[1]);if(L<300)return;
   const da=[(a[2]-a[0])/L,(a[3]-a[1])/L],pa=d.profile_name||pl.prof||"",base=normMark(d.mark).replace(/-\d+$/u,""),setTruss=trussSets.has(base);let best=null;
   // (a tie is no brace: the halves У87 of the cross of the 055 М1.4 at the ridge went onto the ties Т1 of the КМ2 there and
   // showed as «Тяж» without a section, the engineer 07.12.2026 снимок У87)
@@ -1869,6 +1888,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   const kmRef=new Set();payloads.forEach((p,i)=>{const d=p.data;if(d.source_section==="КМД"&&kmMarksR.has(bareR(d.mark))&&!String(d.profile_name||"").trim()&&!d.drill&&!d.parts&&!d.plates&&!d.place&&!p.claude)kmRef.add(i)});
   for(const i of kmRef){matchOf.delete(i);payloads[i].kmRef=true}
   const kmdOf=kmdOverKm(payloads,imported,matchOf,taken);
+  kmdDeck(payloads,imported);
   const alongOf=kmdAlongKm(payloads,imported,kmdOf);
   // (a guess of Claude on a member of the КМ a mark read from the sheets went onto too: not drawn a second time on it —
   // П135 I35Б2 by Claude on the Тб1 of row Б 07–08 the П134 of the 053 МС л.1.2 lies on, through it, 08.12.2026 — `clDup`)
@@ -2632,4 +2652,4 @@ function sheetGirtOf(det){if(!det)return null;const n=v=>Number.isFinite(Number(
  const hs=v.holes.filter(h=>Array.isArray(h)&&Number.isFinite(Number(h[0]))&&!Number(h[3])).map(h=>Number(h[0])).sort((a,b)=>a-b),gs=[];
  for(const h of hs){const last=gs[gs.length-1];if(last&&h-last.hi<=400){last.hi=h;last.n++}else gs.push({lo:h,hi:h,n:1})}
  return{Ls,groups:gs.map(q=>(q.lo+q.hi)/2)}}
-module.exports={sheetTiersOf,tierRoomOf,stepForTier,sheetSpanFit,sheetGirtOf,tierCutsOf,sameElement,markParts,createMontage,SCHEMA,SYSTEM,mergeParts,mergeMarks,sameElementKey,matchPlaced,kmdOverKm,kmdAlongKm,kmdOnKmLine,kmdOffFrame,kmdPartsInWhole,kmdByKmSpec,capPreliminary,sameKindOfSection,kmdBetweenAxes};
+module.exports={kmdDeck,sheetTiersOf,tierRoomOf,stepForTier,sheetSpanFit,sheetGirtOf,tierCutsOf,sameElement,markParts,createMontage,SCHEMA,SYSTEM,mergeParts,mergeMarks,sameElementKey,matchPlaced,kmdOverKm,kmdAlongKm,kmdOnKmLine,kmdOffFrame,kmdPartsInWhole,kmdByKmSpec,capPreliminary,sameKindOfSection,kmdBetweenAxes};

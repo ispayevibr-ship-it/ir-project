@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=144;
+ var MODEL_BUILD=145;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -12793,7 +12793,7 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
    if(!sec||!(len>.005))return null;var Z=X.clone().cross(Y),org=o.clone();if(Z.dot(Zdir)<0)org.add(Zdir.clone().multiplyScalar(len));
    var m=new T.Mesh(realGeometry(T,meshGeo,sec),baseMaterial(c));m.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(X,Y,Z.normalize()));m.position.copy(org);m.scale.z=len;
    m.userData.body=true;keepPart(partTag(m,name,label),id);return m}
-  var asmN=0,asmParts=0,asmStack=0,asmClip=0,asmMid=0,asmEnd=0;
+  var asmN=0,asmParts=0,asmStack=0,asmClip=0,asmMid=0,asmEnd=0,asmGus=0;
   // The faces of the columns at the two ends of a cross of an assembly sheet, along its run U: the nearest face of a
   // column (of any layer) standing within 0,8 m of each end, at the height of the cross (null — none).
   function asmFaces(O,U,W,k){var lo=null,hi=null,zm=(k.z0+k.z1)/2;
@@ -12857,6 +12857,18 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
       [[0,fc.lo,1],[tr[2],fc.hi,-1]].forEach(function(q){if(q[1]==null)return;var E=P.clone().add(Dd.clone().multiplyScalar(q[0])),su=E.clone().sub(O).dot(U),gu=q[2]*(su-q[1])-sq-.0005;
        var dir=Dd.clone().multiplyScalar(q[0]?1:-1);if(gu<.002||gu>.6||q[2]*dir.dot(U)>0)return;var gd=gu/Math.abs(du),len=gd+.25;
        planes.forEach(function(wc){asmPrism({shape:"plate",h:endW*1000,b:endPl*1000,s:endPl*1000,t:endPl*1000},E.clone().add(W.clone().multiplyScalar(wc)).add(dir.clone().multiplyScalar(gd)),W,N,dir.clone().negate(),len,own,id,"фасонка связи","−"+Math.round(endW*1000)+"×"+Math.round(endPl*1000));asmParts++});asmEnd++})});
+     // (a cross of one plane of paired angles: at each end at the face of a column a gusset in the gap of the pair, from the
+     // face over the last 0,25 m of the diagonal — the end stood 10 mm short of the column with nothing at it, П56 053 КМД
+     // л.30-32 at 08/Д–Ж, the column of the КМ by its sheet-less tier, the engineer 08.12.2026 «где узлы» — `asmGus`)
+     if(S.planes!==2&&S.pair===2){var UP=new T.Vector3(0,1,0);trusses.forEach(function(tr){var P=tr[0],Dd=tr[1];
+      [[0,-1],[tr[2],1]].forEach(function(q){var E=P.clone().add(Dd.clone().multiplyScalar(q[0])),dir=Dd.clone().multiplyScalar(q[1]),du=dir.dot(U),face=du<0?fc.lo:fc.hi;if(face==null||Math.abs(du)<.05)return;
+       var su=E.clone().sub(O).dot(U),gu=(face-su)*(du<0?-1:1);if(gu<-.05||gu>.6)return;
+       // (a strut coming to that column at this node — П54/П55 at +8,200, +13,300, +18,400 —: its gusset is the node's one)
+       var fp=O.clone().add(U.clone().multiplyScalar(face)).add(W.clone().multiplyScalar(k.w));
+       if(elems.some(function(m){if(m===own||m.geometryType==="column")return false;var p=memberPoints(m);if(p.length<2||Math.abs(p[0].y-p[1].y)>.05)return false;
+        return p.some(function(e){return Math.abs(e.y-E.y)<.6&&Math.hypot(e.x-fp.x,e.z-fp.z)<.8})}))return;var back=dir.clone().negate(),lu=Math.max(0,gu)+.25*Math.abs(du)+.03,h=.25*Math.abs(back.y)+endW,
+        org=O.clone().add(U.clone().multiplyScalar(face)).add(W.clone().multiplyScalar(k.w)).setY(E.y+back.y*.125);
+       asmPrism({shape:"plate",h:h*1000,b:gap*1000,s:gap*1000,t:gap*1000},org,W,UP,U.clone().multiplyScalar(du<0?1:-1),lu,own,id,"фасонка связи","−"+Math.round(h*1000)+"×"+Math.round(gap*1000));asmParts++;asmGus++})})}
      trusses.forEach(function(tr){
       var P=tr[0],Dd=tr[1],len=tr[2],N=Dd.clone().cross(W).normalize();
       planes.forEach(function(wc){
@@ -12887,7 +12899,7 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
      if(S.cross&&S.pair===2)planes.forEach(function(wc){var L=S.cross.L/1000,w=S.cross.w/1000,ax=S.cross.along?d2:up,Yp=S.cross.along?d2.clone().cross(W).normalize():U;
       asmPrism({shape:"plate",h:w*1000,b:S.cross.t,s:S.cross.t,t:S.cross.t},M.clone().add(W.clone().multiplyScalar(wc)).sub(ax.clone().multiplyScalar(L/2)),W,Yp,ax,L,own,id,"фасонка пересечения","−"+S.cross.w+"×"+S.cross.t);asmParts++});
      dataById.set(id,own);asmN++})});
-   try{root.setAttribute("data-brace-asm",asmN+"/"+asmParts);root.setAttribute("data-asm-stack",String(asmStack));root.setAttribute("data-asm-clip",String(asmClip));root.setAttribute("data-asm-mid",String(asmMid));root.setAttribute("data-asm-end",String(asmEnd));root.setAttribute("data-leader-inside",String(leaderInside));root.setAttribute("data-face-snap",String(faceSnap));root.setAttribute("data-kmd-self-out",String(kmdSelfOut))}catch(e){}
+   try{root.setAttribute("data-brace-asm",asmN+"/"+asmParts);root.setAttribute("data-asm-stack",String(asmStack));root.setAttribute("data-asm-clip",String(asmClip));root.setAttribute("data-asm-mid",String(asmMid));root.setAttribute("data-asm-end",String(asmEnd));root.setAttribute("data-asm-gus",String(asmGus));root.setAttribute("data-leader-inside",String(leaderInside));root.setAttribute("data-face-snap",String(faceSnap));root.setAttribute("data-kmd-self-out",String(kmdSelfOut))}catch(e){}
   }
   function branchLattice(c,id,L){
    var sec=sectionOf(c.profile_name||c.profileName,c.profile_standard);if(!sec||sec.shape!=="channel"&&sec.shape!=="angle"||sec.bent)return false;
