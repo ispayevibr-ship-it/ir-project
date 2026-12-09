@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=145;
+ var MODEL_BUILD=147;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -2728,6 +2728,11 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
     var n=nums[i];
     if(n===null){var a=-1,b=-1,j;for(j=i-1;j>=0;j--)if(nums[j]!==null){a=j;break}for(j=i+1;j<rows.length;j++)if(nums[j]!==null){b=j;break}
      var base=a>=0?nums[a]:0;n=base+(i-a);if(b>=0&&nums[b]-base!==b-a)n=null}
+    // (a plate whose width lost its digits in reading — «00х10» L620 19,5 kg of 055 КМД л.19-22 У104-1 «11», −400×10 —: the
+    // width by its mass, length and thickness, to 10 mm; not drawn, its bolts stood in the web holding nothing — the engineer
+    // 09.12.2026 «болты которые ничего не держат» — `massWidth`)
+    if(r&&!partShape(r.section)){var mw=/^\s*[-−–]?\s*0*\s*[хХxX×*]\s*(\d{1,2})\s*$/.exec(String(r.section||"")),kg=number(r.mass_kg),lm=number(r.length_mm);
+     if(mw&&kg>0&&lm>0){var tw=+mw[1],bw=Math.round(kg/(lm/1000*tw/1000*7850)*100)*10;if(tw>=3&&bw>=3*tw&&bw<=2000){r=Object.assign({},r,{section:"−"+bw+"х"+tw});massWidth++}}}
     if(n!==null&&r&&!out.has(String(n)))out.set(String(n),r)
    });
    return out
@@ -2777,7 +2782,7 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
   function onBend(f,m){if(!f||!f.bend)return m;var t=m.position.clone().sub(f.p[0]).dot(f.d),k=Math.abs(t-f.bend.at)<=.015?.5:t>f.bend.at?1:0;if(!k)return m;
    var q=k<1?new T.Quaternion().slerp(f.bend.turn,k):f.bend.turn;m.position.sub(f.bend.pivot).applyQuaternion(q).add(f.bend.pivot);m.quaternion.premultiply(q);return m}
   // Each placed part of a member: its box in the member's frame (m, from the middle along; across X and Y) and its row.
-  var leaderInside=0,faceSnap=0,kmdSelfOut=0;
+  var leaderInside=0,faceSnap=0,kmdSelfOut=0,massWidth=0;
   function ownAngle(sh,mine,row,f0){return sh.kind==="angle"&&mine&&mine.shape==="angle"&&Math.abs(Math.max(sh.a,sh.b)-Math.max(mine.h,number(mine.b)))<1&&Math.abs(sh.t-number(mine.t))<1&&number(row.length_mm)>=f0.L*600}
   function trussSheet(spec,mine,L){
    var own=0,other=0;spec.forEach(function(row){var sh=partShape(row.section);if(!sh||sh.kind!=="angle")return;var ln=number(row.length_mm)/1000;
@@ -2804,7 +2809,12 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
     if(Math.min(dh,db)<=Math.max(40,Math.abs(mine.h-wfV)/3))viewFace[r.view]=dh<db?"web":"flange"});
     // (the other views of the mark, upright the other way: the other face — «Вид Б» by the main view of the web)
     var mainF=rows.filter(function(r){return r.main&&viewFace[r.view]}).map(function(r){return viewFace[r.view]})[0];
-    if(mainF)rows.forEach(function(r){if(!r.main&&!r.cut&&!viewFace[r.view])viewFace[r.view]=mainF==="web"?"flange":"web"})}
+    if(mainF)rows.forEach(function(r){if(!r.main&&!r.cut&&!viewFace[r.view])viewFace[r.view]=mainF==="web"?"flange":"web"});
+    // (no body drawn on the main view, the other views all read as of the flange — «Вид А», «Вид Б» of 053 КМД л.7-9 П1-2…П8-2,
+    // the body ±151 on them, I50Ш3 300 wide —: the main view is of the web; taken for the flange the brackets «6», «7» stood
+    // 110 off the column, hanging — the engineer 09.12.2026 — `viewFace`)
+    else{var oth=rows.filter(function(r){return!r.main&&!r.cut&&(r.face==="flange"||r.face==="web")}).map(function(r){return r.face});
+     if(oth.length&&oth.every(function(f){return f===oth[0]}))rows.forEach(function(r){if(r.main&&!r.cut&&!r.face&&!viewFace[r.view])viewFace[r.view]=oth[0]==="web"?"flange":"web"})}}
    // (the sheet of a truss laid on one bar of the КМ — П104 of 053 КМД л.65: chords L160×10 7410 ×4 and the lattice
    // L110×8 on the chord 2L160×10 11,5 m of Рпк3 —: its parts are not placed on that bar; drawn on it, the spacers and
    // plates of the whole truss went through its own angles, 44 times — `trussSheet`)
@@ -2964,10 +2974,15 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
     // (a part with no outline of its own along, placed by its leader alone, not out past the ends of its view: within it —
     // the leader ends on the balloon by the end, «20» of П55 053 КМД л.30-32 — `leaderInside`)
     if(!drawn(r)&&!rib&&capAt===null&&len>0&&sz[0]>0&&sz[0]<=len+1){var ca0=ca;ca=Math.max(sz[0]/2,Math.min(len-sz[0]/2,ca));if(ca!==ca0)leaderInside++}
+    // (and across: a small part with no outline, its leader ending out past the member's section by more than the part —
+    // the stops «4» −50×25 of 053 КМД л.26-29 П33-1 on «Вид А», the leader's end 594 off the axis of a flange 600 wide, hung
+    // in the air beside the column —: on the member, at the edge of its section on that side; on the face of a flange
+    // the view looks at — `leaderInside`)
+    var inX=false;if(!drawn(r)&&!rib&&capAt===null&&capC===null&&acrossX&&mine&&mine.shape==="ibeam"&&sh.kind==="plate"&&hw>0&&sz[1]>0&&sz[1]<=hw&&Math.abs(cc)-sz[1]/2>hw+5){cc=(cc>0?1:-1)*(hw-sz[1]/2);inX=true;leaderInside++}
     // (a plate or an angle drawn out from a face of an I a few mm off it or into it — the rib «3» of 053 КМД л.29 «Вид А»
     // 8 off the flange, 300 long centred on a 279 outline 2 mm into it; П3-2 л.17.1 «6» 300 on a 246 outline 13 mm into the
     // flange —: from that face, as welded to it — `faceSnap`)
-    var onF=function(v,s,h){if(!(h>0)||!(s>0)||Math.abs(v)<=h)return v;var inn=Math.abs(v)-s/2;return inn>=h-15&&inn<=h+15?(v>0?1:-1)*(h+s/2):v};
+    var onF=function(v,s,h){if(!(h>0)||!(s>0)||Math.abs(v)<=h)return v;var inn=Math.abs(v)-s/2;return inn>=h-15&&inn<=h+30?(v>0?1:-1)*(h+s/2):v};
     // (by the web, drawn a mm or few into it — 053 КМД л.29 П42 «5» −180×8 at +13,630, +15,600 —: by its face)
     var onW=function(v,s){var hs=(number(mine.s)||8)/2,inn=Math.abs(v)-s/2;return s>0&&inn>=-hs-4&&inn<hs-.05?(r.web_side&&Math.abs(v)<hs+s/2?r.web_side:v>0?1:-1)*(hs+s/2+.5):v};
     if(!rib&&capAt===null&&lie===null&&(sh.kind==="plate"||sh.kind==="angle")&&mine&&mine.shape==="ibeam"&&drawn(r)){var cc0=cc;cc=onF(cc,sz[1],hw);if(acrossX&&cc===cc0)cc=onW(cc,sz[1]);if(cc!==cc0)faceSnap++}
@@ -2998,7 +3013,7 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
     // one side by its arrow on the main view: on the outer face of the flange on that side — the splice plate «2» −460×20 of
     // 053 КМД л.17.1 on «Вид А», 1 330 of it under П3-2 on П3-1; the plate «10» −200×40 on «Вид Б» — `near` of
     // src/ai-parts-place.js; it stood in the plane of the flange, not drawn)
-    if(!dep&&!rib&&(r.near===1||r.near===-1)&&acrossX&&sh.kind==="plate"&&best.k[2]===2&&mine&&mine.shape==="ibeam"&&Math.abs(box.c)<box.sc/2){box.d=-r.near*(mine.h/2+sz[2]/2+.5)/1000;box.dk=true;box.nearFace=true;faceSnap++}
+    if(!dep&&!rib&&(r.near===1||r.near===-1||inX)&&acrossX&&sh.kind==="plate"&&best.k[2]===2&&mine&&mine.shape==="ibeam"&&(Math.abs(box.c)<box.sc/2||inX)){box.d=-(r.near===-1?-1:1)*(mine.h/2+sz[2]/2+.5)/1000;box.dk=true;box.nearFace=true;faceSnap++}
     if(!dep&&!rib&&r.web_side&&!acrossX&&(sh.kind==="plate"||sh.kind==="angle")&&mine&&mine.shape==="ibeam"){box.d=r.web_side*((number(mine.s)||8)/2+sz[2]/2+.5)/1000;box.dk=true;box.webSide=true;faceSnap++}
     // (a plate across in a cut, its outline cut to a shape — ГПЭС В112 «5» at the ridge, its corners off on the side out
     // past the flange —: that outline across and into the view, to the sizes of its row, its thickness along)
@@ -3078,9 +3093,15 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
    // drawn; metal never goes through metal — `kmdSelfOut`)
    if(col&&mine&&mine.shape==="ibeam"){var H0=mine.h/2000,B0=Math.max(mine.b,number(mine.b1))/2000,T0=(number(mine.t)||10)/1000,S0=(number(mine.s)||8)/2000;
     var rects=[[H0-T0,H0,-B0,B0],[-H0,-H0+T0,-B0,B0],[-H0+T0,H0-T0,-S0,S0]];
+    // (a plate over the whole section at an end of the column, its thickness along — the cap «12» −620×30 640 of 053 КМД
+    // П4-2 at +18,815, the sheet drawing it on the end of the I —: the cap, the body stops under it — `capTop` in
+    // `bodyCut`; the foot keeps its own plates; the engineer, 09.12.2026: «оголовок по сборочному»)
+    var halfL=f0&&f0.L&&col?f0.L/2:0,capTop=null;
     var bodyL=out.body;out=out.filter(function(o){var hc=o.acrossX?o.d:o.c,hs=o.acrossX?o.sd:o.sc,bc=o.acrossX?o.c:o.d,bs=o.acrossX?o.sc:o.sd;
+     if(halfL&&o.sh&&o.sh.kind==="plate"&&o.sa<=.06&&hs>=1.6*H0&&bs>=1.6*B0&&Math.abs(hc)<=hs/2-H0*.8&&Math.abs(bc)<=bs/2-B0*.8){
+      if(o.a>0&&o.a+o.sa/2>=halfL-.02){o.a=Math.min(o.a,halfL-o.sa/2);capTop=capTop===null?o.a-o.sa/2:Math.min(capTop,o.a-o.sa/2);return true}}
      var deep=rects.some(function(q){return Math.min(q[1],hc+hs/2)-Math.max(q[0],hc-hs/2)>.003&&Math.min(q[3],bc+bs/2)-Math.max(q[2],bc-bs/2)>.003});
-     if(deep)kmdSelfOut++;return!deep});if(bodyL!==undefined)out.body=bodyL}
+     if(deep)kmdSelfOut++;return!deep});if(bodyL!==undefined)out.body=bodyL;if(capTop!==null)out.capTop=capTop}
    var count=new Map();out.forEach(function(o){count.set(o.pos,(count.get(o.pos)||0)+1)});
    var more=function(o){return number(o.row.count)>count.get(o.pos)};
    // (a plate across the whole end of a member not a column, its thickness along — the flanges «11» −300×28 920 of ГПЭС
@@ -3125,6 +3146,8 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
     if(sec&&(Math.abs(o.c)-o.sc/2>=hx-.005||Math.abs(o.d)-o.sd/2>=hy-.005)){
      if(hi<=.06&&Lb>.3){var cut=f.L-Lb-basePlateT(c,sec)/1000;if(cut>.05){out.top=Math.max(out.top,cut);out.beside=true}}return}
     if(hi<=.06)out.top=Math.max(out.top,f.L/2-(o.a-o.sa/2)+.01);else if(lo<=.06)out.foot=Math.max(out.foot,o.a+o.sa/2+f.L/2+.01)});
+   // (a cap plate placed on the top end — `capTop` in `placedOf`: the body under it)
+   if(list.capTop!==undefined&&f.L/2-list.capTop+.0005>out.top){out.capT=f.L/2-list.capTop+.0005-out.top;out.top+=out.capT}
    return out
   }
   // The thickness of the base plate of a column by its specification: a plate of one piece larger than the section both
@@ -3142,7 +3165,7 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
   // +4,812 under the cap, the table «7» at +4,570, not 1.8 m higher by the tube's top.
   function startOf(c,v,len,mid){
    var lv=v&&v.top_mm!==undefined&&v.top_mm!==null&&isFinite(Number(v.top_mm))?Number(v.top_mm):null;if(lv!==null)return lv-mid.y*1000;
-   var f=partFrame(c),cut=f?bodyCut(c):null;if(!cut||!(cut.top>0))return len/2;
+   var f=partFrame(c),cut=f?bodyCut(c):null;if(cut&&cut.capT)cut=Object.assign({},cut,{top:cut.top-cut.capT});if(!cut||!(cut.top>0))return len/2;
    var Lb=f.L-cut.top-cut.foot;return Math.abs(len/1000-Lb)<Math.abs(len/1000-f.L)?(f.L/2-cut.top)*1000:len/2
   }
   // The rolled part standing on the top of a column (bodyCut): the highest of them.
@@ -7861,7 +7884,7 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
    list.forEach(function(c){
     if(c.geometryType!=="column"||!c.id||c.ft||number(c.r)>0||latticed(c)||slight(c)||hangerOf(c))return;
     // (a column with a part of another section on its top — a tube on an I: the beams there end at its sides)
-    if(c.place&&bodyCut(c).top>0)return;
+    if(c.place){var bcT=bodyCut(c);if(bcT.top-(bcT.capT||0)>0)return}
     var k=Math.floor(number(c.x)/C)+","+Math.floor(number(c.y)/C);(cells.get(k)||cells.set(k,[]).get(k)).push(c)
    });
    chordTops(list,cells,C);
@@ -9794,7 +9817,7 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
     if(c.geometryType==="column"&&segments.length===1){var bc=bodyCut(c),sg=segments[0],du=sg[1].clone().sub(sg[0]).normalize();
      if(bc.top>0||bc.foot>0){segments=[[sg[0].clone().add(du.clone().multiplyScalar(bc.foot)),sg[1].clone().sub(du.clone().multiplyScalar(bc.top))]];
       var topCut=bc.beside?endCuts(c).filter(function(q){return q.end===1})[0]:null;if(topCut)cutTop=segments[0][1].clone().add(du.clone().multiplyScalar(topCut.t/1000));
-      [[bc.top,segments[0][1],-1],[bc.foot,segments[0][0],1]].forEach(function(e){if(!(e[0]>0)||e[2]<0&&bc.beside||bc.mid)return;var hs=halfSection(c),jp=new T.Mesh(shared("plate:box",function(){return new T.BoxGeometry(1,1,1)}),baseMaterial(c));
+      [[bc.top,segments[0][1],-1],[bc.foot,segments[0][0],1]].forEach(function(e){if(!(e[0]>0)||e[2]<0&&(bc.beside||bc.capT)||bc.mid)return;var hs=halfSection(c),jp=new T.Mesh(shared("plate:box",function(){return new T.BoxGeometry(1,1,1)}),baseMaterial(c));
        jp.quaternion.copy(bodyQuat(c,du));jp.scale.set(2*hs.b+.04,2*hs.h+.04,.01);jp.position.copy(e[1]).add(du.clone().multiplyScalar(-e[2]*.005));jp.userData.plate=true;extra.push(partTag(jp,"плита стыка (условно)"))})}}
     // (a member with its joints' plates past the ends of its body: the body cut to its length, ends already cut counted)
     if(c.geometryType!=="column"&&segments.length===1&&c.place){var bk=bodyCut(c);
@@ -12899,7 +12922,7 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
      if(S.cross&&S.pair===2)planes.forEach(function(wc){var L=S.cross.L/1000,w=S.cross.w/1000,ax=S.cross.along?d2:up,Yp=S.cross.along?d2.clone().cross(W).normalize():U;
       asmPrism({shape:"plate",h:w*1000,b:S.cross.t,s:S.cross.t,t:S.cross.t},M.clone().add(W.clone().multiplyScalar(wc)).sub(ax.clone().multiplyScalar(L/2)),W,Yp,ax,L,own,id,"фасонка пересечения","−"+S.cross.w+"×"+S.cross.t);asmParts++});
      dataById.set(id,own);asmN++})});
-   try{root.setAttribute("data-brace-asm",asmN+"/"+asmParts);root.setAttribute("data-asm-stack",String(asmStack));root.setAttribute("data-asm-clip",String(asmClip));root.setAttribute("data-asm-mid",String(asmMid));root.setAttribute("data-asm-end",String(asmEnd));root.setAttribute("data-asm-gus",String(asmGus));root.setAttribute("data-leader-inside",String(leaderInside));root.setAttribute("data-face-snap",String(faceSnap));root.setAttribute("data-kmd-self-out",String(kmdSelfOut))}catch(e){}
+   try{root.setAttribute("data-brace-asm",asmN+"/"+asmParts);root.setAttribute("data-asm-stack",String(asmStack));root.setAttribute("data-asm-clip",String(asmClip));root.setAttribute("data-asm-mid",String(asmMid));root.setAttribute("data-asm-end",String(asmEnd));root.setAttribute("data-asm-gus",String(asmGus));root.setAttribute("data-leader-inside",String(leaderInside));root.setAttribute("data-face-snap",String(faceSnap));root.setAttribute("data-kmd-self-out",String(kmdSelfOut));root.setAttribute("data-mass-width",String(massWidth))}catch(e){}
   }
   function branchLattice(c,id,L){
    var sec=sectionOf(c.profile_name||c.profileName,c.profile_standard);if(!sec||sec.shape!=="channel"&&sec.shape!=="angle"||sec.bent)return false;

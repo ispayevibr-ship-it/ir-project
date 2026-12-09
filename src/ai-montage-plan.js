@@ -521,7 +521,7 @@ function buildCatalog(draft,ai=null){
   const sheet=p.sheet||{};if(p.docType!=="КМД сборочные"||!sheet.place?.length)continue;scope=scopeAt(p);
   for(const m of sheet.place){const e=entry(m.mark);if(e.place)continue;
    if(pass===0?e.parts&&e.parts.sheet!==where(p):!e.parts||fileOf(e.parts.sheet)!==fileOf(where(p))||(sheet.spec||[]).some(r=>r.mark===m.mark&&(r.parts||[]).length))continue;
-   e.place={sheet:where(p),rows:m.rows.slice(0,200)}}
+   e.place={sheet:where(p),rows:m.rows.slice(0,200)};if(pass===1)e.place.rows=onTopFit(e.place.rows,e.parts.rows)}
  }
  // The ends of each mark cut aslant on its main view (sheet.bevels, src/ai-parts-place.js sheetBevels: a tube cut over
  // its seat, the cap inside) of the assembly sheet its specification is read from.
@@ -3146,6 +3146,20 @@ function instanceStatus(e){
 // "parts" (the specification of the assembly sheet, src/ai-parts-place.js) goes with the place: without it the КМД copy
 // of a column drew none of the details its place rows put (58 columns on the engineer's scheme 08.12.2026, П1-2…П12-2)
 const KMD_KEYS=["drill","cuts","plates","place","bevels","parts"];
+// A plate on top of another part on a sheet of views whose table is on the next sheet of the file (053 КМД л.17-20:
+// П4-2 — the views on sheet 3, the table on sheet 4): the sheet gave it no thickness (src/ai-parts-place.js fitCuts reads
+// it from the sheet's own table), at_mm a point, and the 3D drew no cap plate «12» −620×30 at +18,815 (the engineer
+// 09.12.2026, the sheet П1-2/П2-2 beside the bare column): its thickness from the table's row of its position, toward the
+// level, the part under it as long as the table has it about its drawn middle — as fitCuts. Rows with a thickness stay.
+function onTopFit(rows,parts){
+ const dims=s=>{const m=/^(?:[−–-]|L)\s*(\d+(?:[,.]\d)?)\s*[хx×]\s*(\d+(?:[,.]\d)?)$/u.exec(String(s||"").trim());return m?[m[1],m[2]].map(v=>Number(v.replace(",","."))):null};
+ return (rows||[]).map(r=>{if(!r||!r.on_top||!Array.isArray(r.at_mm)||r.at_mm[0]!==r.at_mm[1]||!Number.isFinite(r.at_mm[0]))return r;
+  const p=(parts||[]).find(q=>String(q.pos)===String(r.pos)),pl=/^[−–-]/u.test(String(p?.section||"").trim())?dims(p.section):null,t=pl?Math.min(...pl):0;if(!(t>0))return r;
+  let a=r.at_mm[0];const u=r.on_top_of,up=u&&(parts||[]).find(q=>String(q.pos)===String(u.pos)),ud=dims(up?.section);
+  if(ud&&Array.isArray(u.at)&&u.at.every(Number.isFinite)){const lo=Math.min(...u.at),hi=Math.max(...u.at),dr=hi-lo,L=ud.slice().sort((x,y)=>Math.abs(x-dr)-Math.abs(y-dr))[0];
+   if(Math.abs(L-dr)<=0.15*L){const mid=(lo+hi)/2;if(Math.abs(a-lo)<=1)a=mid-L/2;else if(Math.abs(a-hi)<=1)a=mid+L/2}}
+  return {...r,at_mm:r.on_top>0?[a-t,a]:[a,a+t]}})
+}
 function stampMarks(name){
  const out=new Set(),str=String(name||"").replace(/[–—]/gu,"-");
  for(const m of str.matchAll(/([А-ЯЁA-Z]{1,3})(\d{1,4})\s*-\s*(?:([А-ЯЁA-Z]{1,3})(\d{1,4})|(\d{1,2}))/gu)){
@@ -3659,4 +3673,4 @@ function seatTrusses(elements,catalog){
   e.note=[e.note,"Ферма по геометрической схеме"+(moved?", отметка низа — как у соседних ферм":"")+" — проверьте"].filter(Boolean).join("; ")
  }
 }
-module.exports={claudeLocal,seatOnKm,sheetNums,msSchemes,symbolTurn,kmdApart,bareMarkOf,bareLetters,withBareMarks,kmdByPlace,tierParts,stampMarks,arScheme,snapBand,overRun,arTrims,frameProfiles,depthOf,instanceStatus,sheetNodes,jointNote,platesBySpec,gussetsBySpec,gussetHoles,typeFor,deckFrames,sectionHeight,seatFramed,seatColumnLattices,seatWallRails,buildPlan,buildCatalog,markKey,scopeOf,volumeOf,mergeGrids,groupFor,normMark,GROUPS,cumulative,seatBases,seatOnChords,raiseVerticalBraces,trimGuardPosts,sectionOutliers,roofProfiles,roofLine,roofOnColumns,purlinsOnBeams,hangTracks,relevelNeighbours,oneLadder};
+module.exports={onTopFit,claudeLocal,seatOnKm,sheetNums,msSchemes,symbolTurn,kmdApart,bareMarkOf,bareLetters,withBareMarks,kmdByPlace,tierParts,stampMarks,arScheme,snapBand,overRun,arTrims,frameProfiles,depthOf,instanceStatus,sheetNodes,jointNote,platesBySpec,gussetsBySpec,gussetHoles,typeFor,deckFrames,sectionHeight,seatFramed,seatColumnLattices,seatWallRails,buildPlan,buildCatalog,markKey,scopeOf,volumeOf,mergeGrids,groupFor,normMark,GROUPS,cumulative,seatBases,seatOnChords,raiseVerticalBraces,trimGuardPosts,sectionOutliers,roofProfiles,roofLine,roofOnColumns,purlinsOnBeams,hangTracks,relevelNeighbours,oneLadder};
