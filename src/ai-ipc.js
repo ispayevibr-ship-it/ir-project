@@ -16,6 +16,10 @@ function register(deps){
  }
 }
 function registerAll({ipcMain,getUserDataPath,safeStorage,netFetch,dialog:nativeDialog,shell,database,getWindow,checkAdmin:checkAdminPassword}){
+ // (the connection of the program waits up to 8 s for the placement thread's writes instead of «database is locked»:
+ // the installed src/database.js opens it without a wait — opened again here, at the start, with it)
+ try{if(typeof database?.closeDatabase==="function"&&typeof database.openDatabase==="function"){database.closeDatabase();database.openDatabase()?.exec?.("PRAGMA busy_timeout=8000")}}
+ catch(error){console.warn("IR Project: database wait",error?.message);try{database.getObject?.(0)}catch(_e){try{database.openDatabase()}catch(_e2){}}}
  // Windows names the notification by the program's id: without it the header reads "electron.app.IR Project".
  // The installer's shortcut carries appId com.irproject.app (package.json), so the header becomes "IR Project".
  try{if(process.platform==="win32")require("electron").app.setAppUserModelId("com.irproject.app")}catch(_){}
@@ -212,6 +216,35 @@ handle("ai-settings:clipboard-write",(_e,p)=>{try{const t=String(p&&p.text||""),
  const idleNow=()=>{try{return require("electron").powerMonitor.getSystemIdleTime()>=120}catch(_e){return true}};
  const whenIdle=async()=>{await wait(1500);while(!idleNow())await wait(30e3)};
  let rulesOn=null,handOn=null;
+ // The placement in a thread of its own (src/ai-place-worker.js): in the main process it held every window — on the
+ // engineer's base 09.12.2026 72 s, then 11 s, «если свернуть окно все время расстановки, то все, программа не отвечает».
+ // One at a time; a thread that cannot start — the placement here, as before.
+ let placeChain=Promise.resolve();
+ const placeHere=(objectId,draftId,heights)=>montage.place(objectId,draftId,heights);
+ const placeThread=(objectId,draftId,heights)=>new Promise((resolve,reject)=>{
+  let w=null,ready=false,done=false;
+  const here=()=>{if(done)return;done=true;try{w?.terminate()}catch(_e){}try{resolve(placeHere(objectId,draftId,heights))}catch(e){reject(e)}};
+  try{w=new (require("node:worker_threads").Worker)(require("node:path").join(__dirname,"ai-place-worker.js"),{workerData:{userData:getUserDataPath(),dataDir,version:appVersion(),rules:schemePack?.rulesInfo?.()||null}})}
+  catch(error){console.warn("IR Project: placement thread",error?.message);return here()}
+  w.on("message",m=>{
+   if(m?.progress){try{montageArgs.onProgress(m.progress)}catch(_e){}return}
+   if(m?.failed){console.warn("IR Project: placement thread",m.failed);return here()}
+   if(m?.ready){ready=true;w.postMessage({objectId,draftId,heights});return}
+   if(m?.done){done=true;try{w.terminate()}catch(_e){}m.ok?resolve(m.result):reject(Error(m.error||"Расстановка не удалась"))}});
+  w.on("error",error=>{console.warn("IR Project: placement thread",error?.message);if(!ready)return here();if(!done){done=true;reject(error)}});
+  w.on("exit",()=>{if(!ready)return here();if(!done){done=true;reject(Error("Расстановка прервалась — повторите"))}});
+ });
+ const placeOff=(objectId,draftId,heights)=>{const run=placeChain.then(()=>placeThread(objectId,draftId,heights));placeChain=run.catch(()=>{});return run};
+ const replaceOff=async(objectId,{between=null}={})=>{
+  const ids=montage.placedDrafts(objectId),out={object:objectId,drafts:ids.length,created:0,updated:0,errors:[]};
+  for(const [i,id] of ids.entries()){
+   if(i&&between)await between();
+   if(montage.busy?.()){out.errors.push("У объекта начался анализ — остальное позже");break}
+   try{const v=await placeOff(objectId,id),p=v?.placed||{};out.created+=Number(p.created)||0;out.updated+=Number(p.updated)||0}
+   catch(error){out.errors.push(String(error?.message||error).slice(0,300))}
+  }
+  return out
+ };
  const placeByRules=async(rules,note)=>{
   if(montage.busy?.())return new Promise(r=>setTimeout(r,60e3)).then(()=>placeByRules(rules,note));
   await whenIdle();if(montage.busy?.())return placeByRules(rules,note);
@@ -227,7 +260,7 @@ handle("ai-settings:clipboard-write",(_e,p)=>{try{const t=String(p&&p.text||""),
    while(handOn)await wait(5e3);
    if(schemePack?.placedFor?.(o.id))continue;
    rulesOn=o.id;
-   try{const r=await montage.replaceAll(o.id,{between:whenIdle});note(o.id,{drafts:r.drafts,created:r.created,updated:r.updated,errors:r.errors})}
+   try{const r=await replaceOff(o.id,{between:whenIdle});note(o.id,{drafts:r.drafts,created:r.created,updated:r.updated,errors:r.errors})}
    catch(error){note(o.id,{errors:[String(error?.message||error).slice(0,300)]});all=false}
    finally{rulesOn=null}
    for(const w of require("electron").BrowserWindow.getAllWindows())try{if(!w.isDestroyed())w.webContents.send("ai-montage:progress",{objectId:o.id,step:"rules",state:"placed",version:rules.version})}catch{}
@@ -251,7 +284,7 @@ handle("ai-settings:clipboard-write",(_e,p)=>{try{const t=String(p&&p.text||""),
    let ids=[];try{ids=montage.placedDrafts(objectId)}catch(_e){}
    if(!ids.length)return{...schemePack.status(objectId),note:"у объекта нет расстановки по чертежам"};
    if(!rulesOn)reloadMontage();
-   handOn=objectId;let res;try{res=await montage.replaceAll(objectId,{})}finally{handOn=null}
+   handOn=objectId;let res;try{res=await replaceOff(objectId,{})}finally{handOn=null}
    schemePack.notePlaced(objectId,{drafts:res.drafts,created:res.created,updated:res.updated,errors:res.errors});
    return{...schemePack.status(objectId),placedNow:{created:res.created||0,updated:res.updated||0,errors:res.errors||[]}}}
   // («check-now» — the button «Обновить схему» of the window: at once, not once in 2 minutes)
@@ -266,7 +299,7 @@ handle("ai-settings:clipboard-write",(_e,p)=>{try{const t=String(p&&p.text||""),
  handle("ai-montage:process",async(_e,{objectId,draftId,restart,comment,redo,finish})=>{const r=await montage.process(objectId,draftId,{restart:restart===true,finish:finish===true,comment:typeof comment==="string"?comment:undefined,redo:Array.isArray(redo)?redo.slice(0,2000).map(Number).filter(Number.isFinite):undefined});github.schedule("ответ Claude");return r});
  handle("ai-montage:skip-ai",(_e,{objectId,draftId})=>montage.skipAI(objectId,draftId));
  handle("ai-montage:preview",(_e,{objectId,draftId,heights})=>montage.preview(objectId,draftId,heights));
- handle("ai-montage:place",(_e,{objectId,draftId,heights})=>montage.place(objectId,draftId,heights));
+ handle("ai-montage:place",(_e,{objectId,draftId,heights})=>placeOff(objectId,draftId,heights));
  // Вырез листа у замечания окна «Итог расстановки» (инженер 04.12.2026, вариант «Вкладки»: «прям скриншоты (фото)
  // показывай где и что не так … указывай прям лист какой»): строка марки в «Требуется изготовить» с запасом вокруг и весь
  // лист мелко, место обводит окно (ring — доля выреза). Листы рисуются по одному, ответы помнятся до закрытия программы.
