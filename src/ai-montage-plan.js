@@ -682,7 +682,11 @@ function claudeScheme(ai,candidates,{wallPanels=true}={}){
   // (a letter axis given as X and a digit one as Y: swapped)
   let e={...e00,axis_x:axName(e00.axis_x),axis_y:axName(e00.axis_y),axis_x2:axName(e00.axis_x2),axis_y2:axName(e00.axis_y2)};
   if(!px.has(e.axis_x)&&py.has(e.axis_x)&&px.has(e.axis_y))e={...e,axis_x:e.axis_y,axis_y:e.axis_x,dx_mm:e.dy_mm,dy_mm:e.dx_mm,axis_x2:e.axis_y2,axis_y2:e.axis_x2,dx2_mm:e.dy2_mm,dy2_mm:e.dx2_mm};
-  if(known.has(normMark(e.mark)))continue;
+  // A mark the geometry placed is held back: kept only when every element the sheets made of it has no levels of its
+  // own (054 КМД М1.2: «94» read once from «Схема расположения стоек», 0…18,815 «условно», while Claude listed the 33
+  // posts −0,100…+0,700 — the 33 were never placed; В91–В93 at +19,472 instead of +4,050). Decided after the levels
+  // (`heldByClaude`).
+  const held=known.has(normMark(e.mark));
   const x=px.get(String(e.axis_x)),y=py.get(String(e.axis_y));if(x===undefined||y===undefined)continue;
   const column=e.geometry_type==="column";
   const x2=column?undefined:px.get(String(e.axis_x2)),y2=column?undefined:py.get(String(e.axis_y2));
@@ -703,7 +707,7 @@ function claudeScheme(ai,candidates,{wallPanels=true}={}){
    ...(column?{}:{x2_mm:Math.round(x2+(Number(e.dx2_mm)||0)),y2_mm:Math.round(y2+(Number(e.dy2_mm)||0))}),
    z0_mm:panel?panel.z0:column?Math.min(z0,z1):z0,z1_mm:panel?panel.z1:column?Math.max(z0,z1):z1,levels_from:"Claude",confidence:"low",axis_x:String(e.axis_x),axis_y:String(e.axis_y),...(e.sheet?{sheet:String(e.sheet)}:{}),
    ...(/^(?:АР|ТХ)$/u.test(e.doc||"")?{section:e.doc}:{}),
-   notes:["Определено Claude"+(e.sheet?" · "+e.sheet:"")+(e.note?" · "+e.note:""),...(panel?.note?[panel.note]:[])]})
+   notes:["Определено Claude"+(e.sheet?" · "+e.sheet:"")+(e.note?" · "+e.note:""),...(panel?.note?[panel.note]:[])],...(held?{held:true}:{})})
  }
  // The same element written again from another view of the sheets (П42 30Ш1 four times — the plan, two sections and the
  // assembly sheet): once — the same mark, both ends within 300 mm, the levels within 300 mm.
@@ -2516,7 +2520,7 @@ function buildPlan(draft,ai=null,heights={},opts={}){
    // The ridge applies when the member in the section is as long as on the plan (not a beam cut across).
    const plan=Math.hypot(x2-x,y2-y),rg=geometry==="beam"&&local?.ridge&&Math.abs(local.ridge.len-plan)<=plan*0.25?local.ridge:null;
    const ridge=rg?{mid_x_mm:Math.round(x+(x2-x)*rg.t),mid_y_mm:Math.round(y+(y2-y)*rg.t),mid_z_mm:rg.z}:{};
-   elements.push({key:"p"+c.info.page+"s"+c.info.index+"e"+i,mark:pl.mark,name:pl.name||type?.name||markCode(pl.mark)?.name||"",type_key:type?.key||"",type_name:type?.name||"",geometry_type:rg?"bent":geometry,...ridge,
+   elements.push({...(pl.held?{claude_held:true}:{}),key:"p"+c.info.page+"s"+c.info.index+"e"+i,mark:pl.mark,name:pl.name||type?.name||markCode(pl.mark)?.name||"",type_key:type?.key||"",type_name:type?.name||"",geometry_type:rg?"bent":geometry,...ridge,
     x_mm:x,y_mm:y,x2_mm:point?undefined:x2,y2_mm:point?undefined:y2,...(geometry==="shell"||geometry==="plate"?{radius_mm:pl.radius_mm,inner_radius_mm:pl.inner_radius_mm,shell_open:pl.shell_open,...(pl.cone_rise_mm?{cone_rise_mm:pl.cone_rise_mm}:{}),...(pl.sector_deg>0?{sector_start_deg:pl.sector_start_deg,sector_deg:pl.sector_deg}:{})}:{}),...(pl.fitting_type?{fitting_type:pl.fitting_type,diameter_mm:pl.diameter_mm}:{}),...(pl.layout&&typeof pl.layout==="object"?{layout:pl.layout}:{}),
     z0_mm:geometry==="beam"&&!drawn&&!flightLevel?z1:z0,z1_mm:z1,group,group_label:GROUPS[group],
     // A verified scheme carries its own profiles and truss lattices.
@@ -2603,6 +2607,7 @@ function buildPlan(draft,ai=null,heights={},opts={}){
  // A truss with its geometric scheme is seated by it: the end over the column named at the left of the scheme (К1 of
  // «К1 … К2») is its left end, and the bottom chord there rests on the top of that column (or on the bottom chord of a
  // supporting truss). Trusses of the same direction whose ends name no column take the direction of their neighbours.
+ heldByClaude(elements);
  seatTrusses(elements,catalog);
  seatOnChords(elements);
  sectionOutliers(elements);
@@ -3022,6 +3027,19 @@ function relevelNeighbours(elements){
   e.z0_mm=z0??z1;e.z1_mm=z1??z0;
   if(e.levels!=="по соседним балкам"){e.levels="по соседним балкам";e.note=[String(e.note||"").replace(/Отметк[^;]*(;\s*)?/u,""),"Отметки по балкам, к которым примыкает"].filter(Boolean).join("; ")}
  }
+}
+// Claude's elements of a mark the sheets placed too (`claudeScheme` held): when every element the sheets made of that
+// mark stands without levels of its own («нет отметок» — typical, conditional), Claude's take its place; otherwise
+// Claude's are dropped, as before.
+function heldByClaude(elements){
+ const fromSheets=new Map(),held=new Set();
+ for(const e of elements){const k=normMark(e.mark);if(e.claude_held){held.add(k);continue}
+  if(/^Элементы по данным Claude/u.test(String(e.scheme||"")))continue;(fromSheets.get(k)||fromSheets.set(k,[]).get(k)).push(e)}
+ const swap=new Set([...held].filter(k=>{const g=fromSheets.get(k)||[];return g.length&&g.every(e=>e.levels==="нет отметок")}));
+ for(let i=elements.length-1;i>=0;i--){const e=elements[i],k=normMark(e.mark);
+  if(e.claude_held){if(swap.has(k))delete e.claude_held;else elements.splice(i,1)}
+  else if(swap.has(k)&&!/^Элементы по данным Claude/u.test(String(e.scheme||"")))elements.splice(i,1)}
+ return swap.size
 }
 function instanceStatus(e){
  if(e.levels==="проверено инженером")return{status:"confirmed",reasons:[]};

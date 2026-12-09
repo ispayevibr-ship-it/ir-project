@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=143;
+ var MODEL_BUILD=144;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -820,9 +820,9 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
   // farther than 1,5 m nor half the bar, to the first column of the КМД it meets and stops at its axis (the node and
   // the cut at its face are then drawn as at any end on a column). Not to a truss or a beam: their chords, plates and
   // seats are not cut for it — on the link 09.12.2026 У87 went 4…8 mm into the chords of У124/У125, 13 clashes more — `kmdReach`.
-  var kmdReachN=0,kmdHangN=0;
+  var kmdReachN=0,kmdHangN=0,kmdTopN=0;
   function kmdReach(list){
-   kmdReachN=0;kmdHangN=0;if(!Array.isArray(list))return list;
+   kmdReachN=0;kmdHangN=0;kmdTopN=0;if(!Array.isArray(list))return list;
    var isK=function(c){return c&&c.id&&(c.source_section==="КМД"||Number(c.kmd)===1||c.kmd===true)},nm=function(v){var n=Number(v);return isFinite(n)?n:NaN};
    var segOf=function(c){var x=nm(c.x),y=nm(c.y),z=nm(c.z0);if(!isFinite(x)||!isFinite(y)||!isFinite(z))return null;
     if(c.geometryType==="column"){var z1=nm(c.z1);if(!isFinite(z1)||z1===z)return null;return[[x,y,z],[x,y,z1]]}
@@ -862,6 +862,20 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
      var bt=hit.t,bd=dist([p[0]+u[0]*bt,p[1]+u[1]*bt,p[2]+u[2]*bt],hit.m);
      if(hit.col)for(var t2=hit.t+10;t2<=hit.t+hit.m.r+200;t2+=10){var d2=dist([p[0]+u[0]*t2,p[1]+u[1]*t2,p[2]+u[2]*t2],hit.m);if(d2<bd){bd=d2;bt=t2}else break}
      ends[k]=[Math.round(p[0]+u[0]*bt),Math.round(p[1]+u[1]*bt),Math.round(p[2]+u[2]*bt)];moved=true});
+    // (an end over the top of the КМД column it comes to — the column ends lower in its assembly sheet than in the КМ:
+    // 053 КМД л.17-20 П8-2/П4-2 top +18,815, plate t30 under the truss, the gusset of the brace поз. 9 on the face under the
+    // plate; П137 2L160×10 by Свк2 of the КМ came to +18,980 (the work point) through the plate, its own sheet ends the angles at
+    // +18,785 under the plate, the engineer 09.12.2026 «это как так», «П8-1, П8-2», the sheet П137): back along its own line
+    // to the underside of the plate — `kmdTop`
+    [0,1].forEach(function(k){var p=ends[k],o=ends[1-k];if(!(p[2]>o[2]+300))return;
+     // (a vertical brace only — steeper than 1:2; a bracing of the roof in its plane lies on the trusses over the column tops: П150)
+     if(p[2]-o[2]<.5*Math.hypot(p[0]-o[0],p[1]-o[1]))return;
+     S.forEach(function(m){if(m.c.geometryType!=="column")return;var a=m.g[0],b=m.g[1],top=Math.max(a[2],b[2]);
+      if(Math.hypot(p[0]-a[0],p[1]-a[1])>m.r+150||p[2]<=top+30||p[2]>top+600)return;
+      // (the tier over it goes on — П9-3 over П9-2 at 05/Е —: not the top of the column, П106 stays)
+      if(S.some(function(n){if(n===m||n.c.geometryType!=="column")return false;var lo=Math.min(n.g[0][2],n.g[1][2]);return Math.hypot(n.g[0][0]-a[0],n.g[0][1]-a[1])<150&&Math.abs(lo-top)<=60}))return;
+      var zt=top-30;if(!(o[2]<zt-100))return;var f=(p[2]-zt)/(p[2]-o[2]);
+      ends[k]=[Math.round(p[0]+(o[0]-p[0])*f),Math.round(p[1]+(o[1]-p[1])*f),Math.round(zt)];moved=true;kmdTopN++})});
     var hang=null;
     if(!moved&&!hang)return;
     var r=Object.assign({},c);
@@ -11731,7 +11745,7 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
     // «Колонна П11-2» 053 КМД л.19 at its top +23,455, 3,5 mm: the first stays)
     for(var j=0;j<i;j++){var r=boxes[j];if(gone.indexOf(r.m)>=0||sheetOf(r.m)!==sh||!r.b.intersectsBox(q.b))continue;
      if(depth(q.o,r.o)>.0015){gone.push(q.m);shared++;return}}});
-   gone.forEach(dropPiece);root.setAttribute("data-kmd-dupes",String(gone.length));root.setAttribute("data-kmd-shared",String(shared));root.setAttribute("data-kmd-reach",String(kmdReachN)+"/"+String(kmdHangN))}
+   gone.forEach(dropPiece);root.setAttribute("data-kmd-dupes",String(gone.length));root.setAttribute("data-kmd-shared",String(shared));root.setAttribute("data-kmd-reach",String(kmdReachN)+"/"+String(kmdHangN)+"/"+String(kmdTopN))}
   function platesInside(){
    // (a plate moved inside already — the model taken from the disk: it keeps its cut, the anchors drawn again by it, not at the
    // old place — К5 by В, the posts Ст1 of the openings by А, 5 bases different from the built model)
