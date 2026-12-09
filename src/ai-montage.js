@@ -146,7 +146,10 @@ function kmdAlongKm(payloads,imported,kmdOf){
    // 055 У109…У117 at the Рр/Рст of the row В); a half of a two-plane brace of the КМД 750 off the КМ one drawn on its
    // axis (П18, П19 at the Свк1 of the row Е) — ±250 mm (У110 +8,400 at the Рст +8,190), a brace ±300.
    const back=k.u[0]*da[0]+k.u[1]*da[1]<0,z0=Number(d.z0_mm),z1=Number(d.end_z_mm??d.z1_mm??d.z0_mm),kz0=back?k.z1:k.z,kz1=back?k.z:k.z1,
-    tol=d.geometry_type==="brace"?300:250,
+    // (a brace of a view of the МС up to 450 off in level — П46 of 053 МС л.1.4 4-4 +6,700…+13,630 on the Св1 of the КМ1
+    // +6,700…+13,240 at 03 + 170: it stood alone on the axis 03 by the view, 196 mm past the column Л, the engineer
+    // 09.12.2026 снимок П46; its own levels stay — `msLvl`)
+    tol=d.geometry_type==="brace"?(ms?450:300):250,
     // (an end of the КМД at the base of the column below ±0,000 — П19 of the 053 л.10-16 −0,600…+6,700 on the axis of
     // the row Е between the two planes of the Свк1 0…+6,700, through its lattice, 04.12.2026 — is the end of the КМ at the
     // top of the footing, up to 100 mm over ±0,000)
@@ -1920,6 +1923,9 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
     ...(k.file||k.sheet||k.doc?{source_file:k.file||undefined,source_sheet:k.sheet||undefined,source_import_doc:k.doc||undefined,km_file:src.source_file,km_sheet:src.source_sheet,km_doc:src.source_import_doc,
      param_sources:{...(src.param_sources||{}),position:"КМД · "+String(k.doc||k.file||"").replace(/\.pdf/iu,"")+" · место и сечение по элементу КМ"+(src.mark?" "+src.mark:"")+(k.wait?" (ждёт сборочный лист)":k.byKm?" (ждёт монтажную схему)":""),...(src.param_sources?.position?{position_km:src.param_sources.position}:{})}}:{})};
    for(const x of KMD_DETAILS){if(k.details&&k.details[x])d[x]=k.details[x]}
+   // (the kind by the name of its own sheet when it names one of the same geometry — П22-2/П23-2 «Колонна» of 053 КМД
+   // л.21, 22 on the К3 of the КМ, a gate post, showed «Ворота»; the engineer 09.12.2026 — `kmdOwnKind`)
+   {const nt=ST.typeByName(String(d.mark_name||""));if(nt&&nt.key!==d.type_key&&(src.geometry_type==="column")===(nt.geometry==="column")){d.km_type_key=d.type_key;d.type_key=nt.key;if(d.type_name)d.type_name=nt.name;if(nt.group)d.scheme_group=nt.group}}
    // (the second half of a «V» of one piece — not another piece of the mark, kmdChainFill v_half)
    if(k.from?.v_half){d.split_from=k.from.split_from;d.v_half=true}else{delete d.split_from;delete d.v_half}
    // (the section of its own sheet when it is another kind of profile than the member of the КМ under it — П43, П44 □180×5
@@ -2089,6 +2095,11 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
     if(ts0)zz=ts0.zz;else if(cuts.has(ps)){const it=cuts.get(ps);if(!it)continue;const [a,b]=it;zz=s1>=s0?{z0:a,z1:b}:{z0:b,z1:a}}
     // (a truss of the КМ taken by the pieces of a КМД truss — У125-1…У125-8 —: one copy, the mark of the set «У125»)
     const tm=before.truss?(()=>{const n=new Map();for(const q of ps){const f=String(q.mark||"").trim().replace(/\s*-\s*\d+$/u,"");n.set(f,(n.get(f)||0)+1)}return[...n].sort((x,y)=>y[1]-x[1])[0][0]})():null;
+    // (a brace of a view of the МС whose levels differ from the КМ one by 300…450 — its own levels, end to end — `msLvl`)
+    if(!zz.z0&&before.geometry_type!=="column"&&fromMsView(pd)){const z0=Number(pd.z0_mm),z1=Number(pd.end_z_mm??pd.z1_mm??pd.z0_mm),b0=Number(before.z0_mm),b1=Number(before.end_z_mm??before.z1_mm??before.z0_mm);
+     const P=[pd.absolute_x_mm,pd.absolute_y_mm,before.absolute_x_mm,before.absolute_y_mm,before.absolute_x2_mm,before.absolute_y2_mm].map(Number);
+     if([z0,z1,b0,b1,...P].every(Number.isFinite)){const same=Math.hypot(P[0]-P[2],P[1]-P[3])<=Math.hypot(P[0]-P[4],P[1]-P[5]),q0=same?z0:z1,q1=same?z1:z0;
+      if(Math.max(Math.abs(q0-b0),Math.abs(q1-b1))>300&&Math.max(Math.abs(q0-b0),Math.abs(q1-b1))<=450)zz={z0:q0,z1:q1}}}
     kmdCopy(old,{...zz,tiers:allT,clip:ps.span||undefined,from:pd,mark:tm||pd.mark,file:pd.source_file,sheet:pd.source_sheet,doc:ts0?.doc||pd.source_import_doc,details:Object.assign({},...ps.map(detailsOf).reverse()),mark_id:pd.mark_id,work:pd.work_type_id,mark_name:pd.mark_name,...(ts0?.wait?{wait:true,byKm:true}:{})})}
    for(const x of tierExtra){const f=String(x.doc).split(/,\s*лист/u)[0];
     kmdCopy(old,{...x.zz,tiers:allT,mark:x.mark,file:x.wait?x.pd.source_file:(/\.pdf$/iu.test(f)?f:x.pd.source_file),sheet:x.wait?x.pd.source_sheet:undefined,doc:x.doc||x.pd.source_import_doc,work:x.pd.work_type_id,...(x.wait?{wait:true,byKm:true}:{})})}
