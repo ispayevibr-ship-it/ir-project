@@ -566,10 +566,14 @@ function capPreliminary(payloads,marks,manual=[]){
  return out}
 // The parts «X-n» of the КМД lying within a member of the КМД placed whole under the mark X (its ends in the plan box of
 // the whole, ±0,4 m, and within its levels ±3 m — the height of a truss): their indices.
-function kmdPartsInWhole(payloads){
+function kmdPartsInWhole(payloads,kmOf){
  const seg=d=>{const v=[d.absolute_x_mm,d.absolute_y_mm,d.absolute_x2_mm,d.absolute_y2_mm,d.z0_mm,d.end_z_mm??d.z1_mm??d.z0_mm].map(Number);return v.slice(0,5).every(Number.isFinite)?v:null};
- const whole=new Map();payloads.forEach(p=>{const d=p.data||{};if(d.source_section!=="КМД"||d.geometry_type==="column")return;const k=normMark(d.mark);if(!k||/-\d+$/u.test(k))return;const v=seg(d);if(!v)return;if(!whole.has(k))whole.set(k,[]);whole.get(k).push(v)});
- const out=[];if(!whole.size)return out;
+ const whole=new Map();payloads.forEach((p,i)=>{const d=p.data||{};if(d.source_section!=="КМД"||d.geometry_type==="column")return;const k=normMark(d.mark);if(!k||/-\d+$/u.test(k))return;if(!whole.has(k))whole.set(k,[]);const v=seg(d);if(v)whole.get(k).push(v);
+  // (and where the whole one goes: the member of the КМ it was matched to — У124 055 КМД М1.4 on the Ф-1 of the КМ at 02, read
+  // elsewhere on its sheet; its parts У124-1, У124-3 of the section 1-1 М1.2 stood beside it in the air on the link,
+  // 09.12.2026 — the engineer, «и тут ничего не изменилось»)
+  const km=kmOf?.(i);if(km){const w=seg(km);if(w)whole.get(k).push(w)}});
+ const out=[];if(!whole.size)return out;for(const [k,v] of whole)if(!v.length)whole.delete(k);
  payloads.forEach((p,i)=>{const d=p.data||{};if(d.source_section!=="КМД"||d.geometry_type==="column")return;const k=normMark(d.mark),b=k.replace(/-\d+$/u,"");if(b===k||!whole.has(b))return;const v=seg(d);if(!v)return;
   const z1=Number.isFinite(v[5])?v[5]:v[4];
   if(whole.get(b).some(w=>{const x0=Math.min(w[0],w[2])-400,x1=Math.max(w[0],w[2])+400,y0=Math.min(w[1],w[3])-400,y1=Math.max(w[1],w[3])+400,wz=Number.isFinite(w[5])?w[5]:w[4],z0=Math.min(w[4],wz)-3000,zz=Math.max(w[4],wz)+3000;
@@ -2110,7 +2114,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   // (an erection part «У124-1», «У124-3» of the 055 М1.2 — the top chords L160×10 — inside the whole mark У124 placed on
   // the Ф-1 of the КМ by the М1.3: in the whole one, not a member of its own; both drawn, 28 clashes У124 × У124-1/-3 on
   // the stand — `kmdPartsInWhole`, counted with the parts of marks standing whole)
-  for(const i of kmdPartsInWhole(payloads))offFrame.add(i);
+  for(const i of kmdPartsInWhole(payloads,i=>{const j=alongOf.has(i)?alongOf.get(i):kmdOf.has(i)?kmdOf.get(i):matchOf.get(i);return j!=null?imported[j]?.data:null}))offFrame.add(i);
   // (a guess of Claude outside its set taken off even when it matched a member of the КМ there)
   for(const i of offFrame){if(payloads[i]?.claude||offFrame.vert?.has(i)){alongOf.delete(i);kmdOf.delete(i)}}
   const tieTwice=kmdTieLevels(payloads,imported,i=>onKm(i)||kmdOf.has(i)||alongOf.has(i)||offFrame.has(i));

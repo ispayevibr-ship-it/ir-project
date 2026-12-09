@@ -1329,7 +1329,10 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
    gridX:Object.fromEntries(axisXPos),gridY:Object.fromEntries(axisYPos),
    elements:members.map(c=>({...c,scheme_group:recordMarkGroup(c).key,role:recordRole(c),work:recordWorkId(c)||(frameMode?"":String(activeWorkId||""))})),
    // (the work types with their names: the page «Ведомость металла» of the 3D — a tab to each, beside its specification КМ)
-   works:enabledWorks().map(w=>({id:w.id,label:w.name+[w.code,w.data?.project_code_2].filter(x=>String(x||"").trim()).map(x=>" · "+String(x).trim()).join("")})),
+   // (one key: a second «works» further down, with the short title only, took its place — the tab of 054 stood «КМД» with
+   // no code, the tabs КМ found no specification, «По КМ — нет» — the engineer, 09.12.2026, «у кмд нет шифра», «где
+   // тоннаж по км»; name — the short title for the list of the new member)
+   works:enabledWorks().map(w=>({id:w.id,label:w.name+[w.code,w.data?.project_code_2].filter(x=>String(x||"").trim()).map(x=>" · "+String(x).trim()).join(""),name:workTitle(w)})),
    specs:specsKm,trimFixes:trimFixes(),removedTrims:removedTrimsNow(),
    selected:selectedId,
    maxZ:members.reduce((m,c)=>Math.max(m,num(c.z0),num(c.z2),num(c.mz)),0),
@@ -1339,7 +1342,7 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
    editGlobal:editOn,
    // Marks with their remaining quantity for placing new members by clicks.
    marks:addMarks().map(m=>{const q=markPlacement(m);return{id:m.id,title:markLabel(m),mark:m.mark||m.title,total:q.total,placed:q.placed,left:q.left,geometry:isTrimMark(m)?"trim":guessGeometry(m),panel:isPanelMark(m),work:markWork(m)}}),
-   works:enabledWorks().map(w=>({id:w.id,name:workTitle(w)})),porchMade,
+   porchMade,
    onColorModeChange:next=>changeColorMode(next),
    onSelect:id=>{selectedId=id;renderDetails()},
    // (the right click on a member: the actions of its card in a menu at the cursor — the engineer, 20.11.2026)
@@ -1753,6 +1756,10 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
  // The mass of the mark by the КМД: of the register, else of the specification when it gives every part's.
  function markMass(c,linked){
   const m=num(linked?.mass_kg);if(m>0)return m;
+  // (the mass of one piece from the engineer's register of marks — «Вес в кг, ед.» of the «Ведомость отправочных марок»
+  // 054 КМД, kept as «1 ед.» in the unit of the work type: т → ×1000; the КМД tab stood «нет массы» for every mark of
+  // 054 — the engineer, 09.12.2026, «в кмд нет весов»)
+  const uv=num(linked?.unit_volume??linked?.volume_one);if(uv>0){const u=String(linked?.unit||"").toLowerCase().trim();if(/кг/.test(u))return uv;if(/^т|тонн/.test(u))return Math.round(uv*1e4)/10;if(!u)return uv<60?Math.round(uv*1e4)/10:uv}
   const rows=Array.isArray(c.parts?.rows)?c.parts.rows:[];
   return rows.length&&rows.every(r=>num(r.mass_kg)>0&&num(r.count)>0)?Math.round(rows.reduce((a,r)=>a+num(r.mass_kg)*num(r.count),0)*10)/10:null
  }

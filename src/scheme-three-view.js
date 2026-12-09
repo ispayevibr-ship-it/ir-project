@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=150;
+ var MODEL_BUILD=151;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -4340,6 +4340,41 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
    if(t>=tn-.001)return null;
    return E0.clone().add(d.clone().multiplyScalar(t))
   }
+  var braceClear=new Map(),vBraces=null,vBracesOf=null;
+  // The vertical braces of the data — pairs of angles in a vertical plane — as planes: a beam or girt coming square to one
+  // is stopped at its far face (braceBack)
+  function vBraceList(){if(vBracesOf===elems&&vBraces)return vBraces;vBracesOf=elems;vBraces=[];
+   (elems||[]).concat(typeof asmNow!=="undefined"&&asmNow||[]).forEach(function(m){if(!m||m.geometryType!=="brace"||!/^2L/i.test(String(m.profile_name||m.profile||"").replace(/\s/g,"")))return;var pm=memberPoints(m);if(pm.length<2)return;
+    var A=pm[0],B=pm[pm.length-1],U=B.clone().sub(A),Lb=U.length();if(Lb<1)return;U.divideScalar(Lb);var hz=new T.Vector3(U.x,0,U.z);if(hz.length()<.2||Math.abs(U.y)<.15)return;hz.normalize();
+    var n=new T.Vector3(-hz.z,0,hz.x),hs=halfSection(m),gm=/[−-]\s*\d+\s*[хx×]\s*(\d{1,2})\b/.exec(JSON.stringify(m.parts&&m.parts.rows||"")),g=gm?Math.min(.025,number(gm[1])/1000):.012;
+    var lm=/2L\s*(\d{2,3})/i.exec(String(m.profile_name||m.profile||"")),leg=lm?number(lm[1])/1000:hs.h*2;vBraces.push({A:A,U:U,L:Lb,n:n,hw:leg+g/2,leg:leg,id:String(m.id)})});
+   return vBraces}
+  // (a beam or girt stopped short of a vertical brace by its sheet still in the pair of angles — the beams В53, В54 I35Ш1
+  // and the girt В77 of 054 КМД on the frame О1–О3 at 03, cut 186 mm off the plane of Св1 as КМ cuts Б1 (pack 381): the
+  // cross panel П45 053 КМД л.30-32 is 2L180×11 on its plate −380×20, wider than Св1 of КМ, the ends 4 mm in its legs —
+  // the engineer, 09.12.2026, «ты решишь с этими связями или нет»: the end back along the member to 1.5 mm off the far
+  // face of the pair, by at most 40 mm; braceClear)
+  // (a point in the pair of angles of a vertical brace of the data, built or not yet — the brackets of girders are made
+  // before the cross panels of the assembly sheets: the bracket of В77 054 КМД at 03/К went 9 mm into П45)
+  function inVBrace(P){return vBraceList().some(function(b){var o=P.clone().sub(b.A);if(Math.abs(o.dot(b.n))>b.hw+.001)return false;var s=o.dot(b.U);if(s<0||s>b.L)return false;
+    return Math.abs(o.dot(b.n.clone().cross(b.U).normalize()))<b.leg})}
+  // (a level brace whose end lies on the top of a column with no truss or beam there in its layer — П68 2L90×8 by Сгф2 at
+  // 03/Л on the top of П26-2 053 КМД: in КМ it ends on the gusset of Фс2, the КМД layer has no truss on that axis, the end
+  // 12.5 mm in the column — the engineer, 09.12.2026, «связь вообще сквозь колонну заходит»: back along the brace till
+  // its width is clear of the column's section, at most 0,6 m; colTopBack)
+  var colTopN=0;
+  function colTopBack(c,P,d,hs){if(Math.abs(d.y)>.3)return null;var hw=Math.max(hs.b,hs.h),hit=null;
+   (elems||[]).forEach(function(k){if(hit||!k||k.geometryType!=="column"||k.ft)return;var C=toWorld(k.x,k.y,topOf(k));if(P.y<C.y-.3||P.y>C.y+.15||Math.abs(P.x-C.x)>2||Math.abs(P.z-C.z)>2)return;
+    var ph=planHalf(k),ins=function(Q){return Math.abs(Q.x-C.x)<ph.x+.002&&Math.abs(Q.z-C.z)<ph.z+.002};if(!ins(P)||Math.hypot(P.x-C.x,P.z-C.z)<.1)return;
+    for(var t=.01;t<=.6;t+=.01){var Q=P.clone().add(d.clone().multiplyScalar(t));if(!ins(Q)){hit=Q;return}}});
+   if(hit)colTopN++;return hit}
+  function braceBack(c,P,d,hs){var best=null;vBraceList().forEach(function(b){var dn=d.dot(b.n);if(Math.abs(dn)<.7)return;
+    var o=P.clone().sub(b.A),off=o.dot(b.n);if(Math.abs(off)>b.hw+.04)return;var s=o.dot(b.U);if(s<-.05||s>b.L+.05)return;
+    var m=b.n.clone().cross(b.U).normalize(),inP=Math.abs(o.dot(m));if(inP>b.leg+Math.max(hs.b,hs.h)+.01)return;
+    // (d into the member: the end back to the face of the pair on the member's side)
+    var face=Math.sign(dn)*(b.hw+.0015),need=(face-off)/dn;if(need<=0||need>.04)return;
+    if(!best||need>best.need)best={need:need}});
+   return best?P.clone().add(d.clone().multiplyScalar(best.need)):null}
   function trimSegment(c,id,a,b,host,parts,outer){
    // (a guard of joint.guard as placed, mitred where its rails meet — guardJoints)
    if(guardOf(c)){[0,1].forEach(function(k){var gm=guardMiter.get(id+":"+k);if(gm)endPlanes.set(id+":"+k,gm);else endPlanes.delete(id+":"+k)});return[a.clone(),b.clone()]}
@@ -4361,6 +4396,13 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
     var fa=brace&&flangeAt.get(id+":"+k),fe=fa?flangeEnd(c,id,e[0],e[1],v,fa,host,parts):null;if(fe){out[k]=fe;return}
     var cpe=brace&&columnPlateEnd(c,id,e[0],e[1],v,parts);if(cpe){out[k]=cpe;return}
     var wge=!brace&&webGusset(c)?webGussetEnd(c,id,e[0],e[1],v,parts):null;if(wge){out[k]=wge;faced[k]=true;return}
+    // (a beam or girt stopped short of a vertical brace by its sheet still in the pair of angles — the beams В53, В54 I35Ш1
+    // and the girt В77 of 054 КМД on the frame О1–О3 at 03, cut 186 mm off the plane of Св1 as КМ cuts Б1 (pack 381): the
+    // cross panel П45 053 КМД л.30-32 is 2L180×11 on its plate −380×20, wider than Св1 of КМ, the ends 4 mm in its legs —
+    // the engineer, 09.12.2026, «ты решишь с этими связями или нет»: back along the member, 2 mm at a time, at most 40 mm,
+    // till its section is clear of the brace; braceClear)
+    if(brace&&L>1.5&&!host.node(e[0])){var ctb=colTopBack(c,e[0],e[1],hs0);if(ctb){out[k]=ctb;return}}
+    if(!brace&&L>1){var bcP=braceBack(c,e[0],e[1],hs0);braceClear.set(id+":"+k,bcP?1:0);if(bcP){out[k]=bcP;faced[k]=true;return}}
     var hit=host(id,e[0],e[1]),E0=e[0];
     // (a member of a porch is not drawn on to a body of the building ahead of it — the ridge beam □80×4 of Кр2 at 08/А, КМ3
     // л.35, ends on its back post 5 mm off the outer face of the wall; drawn on 173 mm to the face of the girder Рц1 it went
@@ -10450,7 +10492,7 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
       // (every eighth of its length, not its ends and middle only: the bracket 0,9 m from К of the shop at О3 out to Р1
       // interrupted at the brace Св1 by О3 went through the brace's angles between those points — 19.11.2026)
       for(var ia=-1;ia<=1.001&&!blocked;ia+=.25)for(var ib=-1;ib<=1&&!blocked;ib++){var Pt=tc.clone().add(out.clone().multiplyScalar(ia*(ext/2-.006))).add(side.clone().multiplyScalar(ib*(wB/2-.006)));
-       if(ia>-.999&&(host&&host.inside(gid,Pt,{ids:[cid],margin:.002})||plateAt(Pt,gid)))blocked=true}
+       if(ia>-.999&&(host&&host.inside(gid,Pt,{ids:[cid],margin:.002})||plateAt(Pt,gid)||inVBrace(Pt)))blocked=true}
       if(blocked){tableW.set(key,0);return}
       // (between the flanges of a rolled I its plate stops short of the web by the root radius — the corners of a plate
       // sniped there: square to the web it went 9 mm into the fillets of К2 I50Ш3 (r 26) at the girders of the wall Ж
