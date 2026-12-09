@@ -129,6 +129,13 @@ const LETTERS={
   "Как войти: откройте IR Project, нажмите на профиль вверху справа → «Войти», введите почту и пароль.",
   "Пароль можно сменить там же: профиль → «Сменить пароль».","","Это письмо отправлено программой IR Project. Не пересылайте его — в нём ваш пароль."].join("\n")}
 };
+// Plain letter text → HTML with live links (the engineer, 09.12.2026 «ссылка в письмах кстати не показывается»): an address
+// like https://a-ts.kz/#login becomes <a href>, lines stay as they were.
+function textHtml(t){
+ const esc=x=>x.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+ const body=esc(String(t||"")).replace(/\bhttps?:\/\/[^\s<>"]+[^\s<>".,;:!?)»]/g,u=>'<a href="'+u+'">'+u+'</a>').replace(/\r?\n/g,"<br>\n");
+ return'<!doctype html><html><body style="font:14px/1.5 Arial,sans-serif;color:#1d3247">'+body+'</body></html>'
+}
 // Fills {поле}; an empty field takes away what is left hanging: «Здравствуйте, !» → «Здравствуйте!», a line «Доступ:» before an
 // empty list, a sentence about an empty administrator.
 function fill(t,v){
@@ -456,7 +463,7 @@ function createServerAccount({getUserDataPath,safeStorage,fetch,mail,objects,app
   const from=load().user,t=template()[again?"again":"invite"];
   const v={"имя":name||"","почта":email,"пароль":password,"роль":roleName||roleConfig().roles.find(x=>x.id===role)?.name||ROLES[role]||ROLES.guest,"сайт":server(),
    "объекты":grants&&grants.length?objectNames(grants):"","администратор":from?.name||from?.email||""};
-  try{await mail.send({to:to||email,subject:fill(t.subject,v),text:fill(t.text,v),noCopy:true});return{mailed:true}}
+  try{const text=fill(t.text,v);await mail.send({to:to||email,subject:fill(t.subject,v),text,html:textHtml(text),noCopy:true});return{mailed:true}}
   catch(e){return{mailed:false,mailError:String(e?.message||e)}}
  }
  const template=()=>{const own=load().letters||{};const out={};
@@ -523,4 +530,4 @@ function createServerAccount({getUserDataPath,safeStorage,fetch,mail,objects,app
  return{info,login,refresh,logout,changePassword,setName,people,rolesGet,rolesSet,pullRoles,invite,update,resetPassword,remove,heartbeat,isAdmin,api,upload,form,download,list,letterTemplate,setLetterTemplate,previewLetter,testLetter}
 }
 
-module.exports={createServerAccount,generatePassword,explain,fill,LETTERS,SECTIONS,ROLES,SERVER,ROLE_ACTIONS,defaultRoles,normalizeRoles,levelOf};
+module.exports={createServerAccount,generatePassword,explain,fill,textHtml,LETTERS,SECTIONS,ROLES,SERVER,ROLE_ACTIONS,defaultRoles,normalizeRoles,levelOf};
