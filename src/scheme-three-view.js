@@ -22959,6 +22959,9 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
   function workShort(label){var codes=String(label||"").split("·").slice(1).map(function(x){return x.trim()}).filter(Boolean),t=String(label||"");
    for(var i=0;i<codes.length;i++){var c=codes[i].toUpperCase().replace(/K/g,"К").replace(/M/g,"М");if(/КМД/.test(c)){var n=/(\d{2,4})\s*-\s*\d{4}/.exec(c)||/(\d{2,4})/.exec(c);return"КМД"+(n?" "+n[1]:"")}}
    for(var j=0;j<codes.length;j++){var d=codes[j].toUpperCase().replace(/K/g,"К").replace(/M/g,"М"),m=/(?:^|[^А-Я])КМ\s*-?\s*(\d{1,2})(?!\d)/.exec(d);if(m)return"КМ-"+m[1];if(/(?:^|[^А-Я])АР(?![А-Я])/.test(d))return"АР";if(/(?:^|[^А-Я])ТХ(?![А-Я])/.test(d))return"ТХ"}
+   // (the code of a КМД set anywhere in the label — «054-2026 КМД · Монтаж металлоконструкций» comes code first, the
+   // work type second; the tab stood «КМД 30,1 т» with no code — the engineer, 09.12.2026 «где шифры????»)
+   var kc=/(\d{2,4})\s*-\s*\d{4}\s*К\s*М\s*Д/i.exec(t.replace(/K/g,"К").replace(/M/g,"М"));if(kc)return"КМД "+kc[1];
    if(/КМД/.test(t))return"КМД";var v=/(?:^|[^А-Я])КМ\s*-?\s*(\d{1,2})(?!\d)/.exec(t.toUpperCase());return v?"КМ-"+v[1]:""}
   // The tab «КМД» of the metal sheet: the КМД columns are not a work type of their own — their parts are drawn in the
   // columns of КМ1 —, so by sheet: each sheet of КМД laid on a member of its own length (plates, place rows, holes — kmdPrune),

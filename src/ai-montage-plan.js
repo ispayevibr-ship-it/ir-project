@@ -410,7 +410,19 @@ function frameProfiles(members,cat){
   const best=rows.map(r=>({r,d:Math.abs(r.length_mm-len)/Math.max(len,1)})).filter(x=>x.d<=.18).sort((a,b)=>a.d-b.d)[0];
   return[...m.slice(0,5),best?best.r.section:cat?.profile||""]})
 }
+// «Требуется» of an assembly sheet copied from another sheet with its marks (053 КМД л.80 «Колонна П6-3, П5-3» says
+// П1-3, П2-3 of л.69 under it; an analysis before the rule of ai-sheet-extract named the specification by it — П1-3 twice,
+// no П6-3, П5-3): the marks of the stamp, in order, the second of a pair of one mass with the parts of the first
+// (mirrored, «обратна») — the engineer 09.12.2026 «П1-3»
+function stampSlip(p){const sh=p?.sheet;if(p?.docType!=="КМД сборочные"||!sh?.spec?.length)return p;
+ const ttl=stampNames(sh.stamp?.name).map(r=>r.mark);if(ttl.length<1||sh.spec.length!==ttl.length||sh.spec.some(r=>ttl.includes(r.mark)))return p;
+ if(!sh.spec.every(r=>/-\d/u.test(r.mark)===/-\d/u.test(ttl[0])))return p;
+ const spec=sh.spec.map((r,i)=>({...r,mark:ttl[i],read_as:r.mark,sheet_slip:"Требуется"}));
+ for(const r of spec)if(!(r.parts||[]).length){const o=spec.find(x=>x!==r&&(x.parts||[]).length&&(r.same&&x.mark===r.same||Number(x.mass_kg)>0&&Number(x.mass_kg)===Number(r.mass_kg)));if(o)Object.assign(r,{parts:o.parts.map(x=>({...x})),parts_by:o.mark,mirror:true,profile:r.profile||o.profile,mass_kg:r.mass_kg||o.mass_kg,length_mm:r.length_mm||o.length_mm})}
+ const req=(sh.required||[]).length===ttl.length&&!(sh.required||[]).some(r=>ttl.includes(r.mark))?sh.required.map((r,i)=>({...r,mark:ttl[i],read_as:r.mark})):sh.required;
+ return{...p,sheet:{...sh,spec,required:req}}}
 function buildCatalog(draft,ai=null){
+ if((draft.pages||[]).some(p=>stampSlip(p)!==p))draft={...draft,pages:draft.pages.map(stampSlip)};
  const map=new Map();
  const volumes=new Set((draft.pages||[]).filter(p=>p.docType==="КМ").map(volumeOf).filter(Boolean));
  map.multi=volumes.size>1;
@@ -3299,7 +3311,11 @@ function kmdByPlace(elements,draft,merged){
     if(Array.isArray(pick.drill))pick.drill=pick.drill.map(v=>v&&!has(v)&&Math.abs(Number(v.length_mm)-l)<=Math.max(200,l*.08)?{...v,top_mm:top}:v);break}}
   }
   if(pick){for(const k of KMD_KEYS){if(pick[k])e[k]=pick[k];else delete e[k]}e.kmd_mark=pick.mark;if(pick.tier_mm)e.tier_mm=pick.tier_mm;given++;continue}
-  if(!has)continue;
+  // (a piece of the КМД under its own mark keeps the data of its own sheet away from any stack too: Claude put П1-3 of
+  // 053 МС л.1.1 4,3 m off its place, 05/Б, and the sheet «Колонна П1-3, П2-3» was cut off it — the copy on the К1 of the
+  // КМ stood a bare I50Ш3 +18,815…+21,200, the engineer 09.12.2026 «П1-3»; the cut is for members of the КМ the sheet
+  // reached by a mark of the КМ — К1 of the КМ2, КМ3)
+  if(!has||e.doc==="КМД"&&KMD_KEYS.some(k=>{const v=e[k],sh=v&&(Array.isArray(v)?v[0]?.sheet:v.sheet);return sh&&(sub.get(e.mark)||bundle(e.mark))?.sheets?.includes(sh)}))continue;
   let cut=false;for(const k of KMD_KEYS){const v=e[k];if(!v)continue;const sh=Array.isArray(v)?v[0]?.sheet:v.sheet;if(placedSheet.has(sh)){delete e[k];cut=true}}
   if(cut)dropped++
  }
@@ -3688,4 +3704,4 @@ function borrowParts(spec){
    const sec=String(m1.section).replace(/^Тр(?:уба)?\.?\s*квадратн[а-яё]*\s*/iu,"□").replace(/(\d)\s*[хx]\s*(\d)/gu,"$1×$2");
    return{...r,profile:sec,length_mm:m1.length_mm||r.length_mm,parts:[],parts_by:o.mark,borrowed:true,borrowed_parts:[...best.set.map(x=>x.pos),...own.map(x=>x.pos)]}}
   return r})}
-module.exports={borrowParts,onTopFit,claudeLocal,seatOnKm,sheetNums,msSchemes,symbolTurn,kmdApart,bareMarkOf,bareLetters,withBareMarks,kmdByPlace,tierParts,stampMarks,arScheme,snapBand,overRun,arTrims,frameProfiles,depthOf,instanceStatus,sheetNodes,jointNote,platesBySpec,gussetsBySpec,gussetHoles,typeFor,deckFrames,sectionHeight,seatFramed,seatColumnLattices,seatWallRails,buildPlan,buildCatalog,markKey,scopeOf,volumeOf,mergeGrids,groupFor,normMark,GROUPS,cumulative,seatBases,seatOnChords,raiseVerticalBraces,trimGuardPosts,sectionOutliers,roofProfiles,roofLine,roofOnColumns,purlinsOnBeams,hangTracks,relevelNeighbours,oneLadder};
+module.exports={stampSlip,borrowParts,onTopFit,claudeLocal,seatOnKm,sheetNums,msSchemes,symbolTurn,kmdApart,bareMarkOf,bareLetters,withBareMarks,kmdByPlace,tierParts,stampMarks,arScheme,snapBand,overRun,arTrims,frameProfiles,depthOf,instanceStatus,sheetNodes,jointNote,platesBySpec,gussetsBySpec,gussetHoles,typeFor,deckFrames,sectionHeight,seatFramed,seatColumnLattices,seatWallRails,buildPlan,buildCatalog,markKey,scopeOf,volumeOf,mergeGrids,groupFor,normMark,GROUPS,cumulative,seatBases,seatOnChords,raiseVerticalBraces,trimGuardPosts,sectionOutliers,roofProfiles,roofLine,roofOnColumns,purlinsOnBeams,hangTracks,relevelNeighbours,oneLadder};

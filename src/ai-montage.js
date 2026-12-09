@@ -1619,6 +1619,8 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   // «У102-2»): the column of the КМ standing there in tiers (src/ai-montage-plan.js tierParts), not a member of its own —
   // nor what other views of the scheme read under that mark (the plans of the roof drew «У102» as beams at the column).
   const tierMarks=tierParts(data).marks,kmColsAt=elementsBefore.filter(r=>(r.data?.source_section||"КМ")==="КМ"&&r.data?.geometry_type==="column").map(r=>[Number(r.data.absolute_x_mm),Number(r.data.absolute_y_mm)]);
+  const existingRow=mk=>{const words=String(mk||"").toUpperCase().split(/[\s.,]+/u).filter(w=>w.length>=2);
+   for(const rows of byName.values())for(const m of rows)if(/существ/iu.test(String(m.name||""))&&words.includes(String(m.mark||"").toUpperCase().trim()))return m;return null};
   plan.elements.forEach(e00=>{
    const e0=withNode(e00,nodeJoint);
    // (an end measured from a named axis of its view — a mounting scheme of КМД: from that axis of the scheme's grid)
@@ -1641,7 +1643,13 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    const copyWork=!kmdRow&&e0.kmd_copy?kmdFileWork(e0):"";
    const work=kmdRow?String(kmdRow.work_type_id||""):copyWork||workOf(e0),vol=kmdRow?"":/^КМ\d/u.test(e.doc||"")?e.doc:"",all=kmdRow?[kmdRow]:byName.get(normMark(e.mark))||[],his=kmdRow?null:work?given.get(work):null;
    let named=kmdRow?[kmdRow]:work?all.filter(m=>String(m.work_type_id||"")===work):all,byCode=false,ownVol=false;
-   if(kmdRow){}else if(his){
+   // (a building beside — «Колонна ММА» of 055 КМД М1.5, the concrete column of the shop next to ours — is not our metal and
+   // has no row of its own in the engineer's register: it stands under the row of that building («ММА — Существующее
+   // здание цеха ММА», no mass), not dropped as «нет в ведомости»; the engineer 09.12.2026 «где колонны сущ здания?»,
+   // «уже раза 3 про них говорили»)
+   const exRow=!kmdRow&&!named.length&&(/^existing_/u.test(String(e0.type_key||""))||e0.fitting_type==="building")?existingRow(e.mark):null;
+   if(exRow)named=[exRow];
+   if(kmdRow||exRow){}else if(his){
     touched.add(work);const found=inGiven(his,e);named=found.rows;byCode=found.code;if(found.part)e={...e,mark:found.part};
     // An element with no sheet of its own (the trims of the АР) not in his rows of its work type: his row of another
     // work type of the drawings, as before, or the rows the program made for it under another of them — they move here.
@@ -1983,7 +1991,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   // is that member of the КМ, given for reference — no copy of the КМД made of it (the rail Р1 became a «Бкр1» of the КМД
   // and the copies hung without their columns' seats: 78 Сгк1, 12 Бкр1, 12 Р1 in the air of the КМД layer on the stand).
   const bareR=m=>normMark(m).replace(/[\s\-‐‑–—]/gu,""),kmMarksR=new Set(imported.filter(r=>(r.data?.source_section||"КМ")==="КМ").map(r=>bareR(r.data?.mark)));
-  const kmRef=new Set();payloads.forEach((p,i)=>{const d=p.data;if(d.source_section==="КМД"&&kmMarksR.has(bareR(d.mark))&&!String(d.profile_name||"").trim()&&!d.drill&&!d.parts&&!d.plates&&!d.place&&!p.claude)kmRef.add(i)});
+  const kmRef=new Set();payloads.forEach((p,i)=>{const d=p.data;if(d.source_section==="КМД"&&!/^existing_/u.test(String(d.type_key||""))&&kmMarksR.has(bareR(d.mark))&&!String(d.profile_name||"").trim()&&!d.drill&&!d.parts&&!d.plates&&!d.place&&!p.claude)kmRef.add(i)});
   for(const i of kmRef){matchOf.delete(i);payloads[i].kmRef=true}
   const kmdOf=kmdOverKm(payloads,imported,matchOf,taken);
   kmdDeck(payloads,imported);

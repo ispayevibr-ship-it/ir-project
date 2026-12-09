@@ -1359,6 +1359,11 @@ function extractSheet({texts=[],widthPt=0,heightPt=0,segments=[]}={}){
  const table=requiredTable(texts),required=checkOcrMarks([...table],known,unread,"Требуется",stampOrder(stamp?.name)),elements=elementTable(texts);
  // The groups of the specification go in the order of the stamp («Ф106-Ф117, Ф154-Ф157») when it names every mark of
  // «Требуется»: the marks made on the sheet that «Требуется» does not list (needed on another scheme) are places too.
+ // «Требуется» copied from another sheet without its marks changed: 053 КМД л.80 «Колонна П6-3, П5-3» — the table
+ // under «Спецификация» of П6-3/П5-3 says П1-3, П2-3 (of л.69). The stamp names as many marks and the table none of
+ // them: the stamp's (engineer 09.12.2026 «П1-3» — the sheet of П6-3 had made a second П1-3 without П6-3).
+ {const ttl=stampOrder(stamp?.name);if(ttl.length&&required.length===ttl.length&&!required.some(r=>ttl.includes(r.mark))&&required.every(r=>/-\d/u.test(r.mark)===/-\d/u.test(ttl[0])))
+  required.forEach((r,i)=>Object.assign(r,{read_as:r.mark,mark:ttl[i],sheet_slip:"Требуется"}))}
  const need=required.map(r=>r.mark),titled=stampOrder(stamp?.name),order=titled.length&&need.every(m=>titled.includes(m))?titled:need;
  const spec=ibeamLetters(checkOcrMarks(specTable(texts,order),known,unread,"Спецификация",titled),texts,unread);
  {const whole=requiredByOrder(texts,required,spec,known,titled);if(whole!==required)required.splice(0,required.length,...whole)}
