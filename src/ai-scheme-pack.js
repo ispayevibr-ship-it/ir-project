@@ -68,7 +68,12 @@ function createSchemePack({getUserDataPath,appVersion,readBranch,pull,montage,da
  const current=()=>path.join(getUserDataPath(),"app-updates","current");
  const stateFile=()=>path.join(getUserDataPath(),"ai-scheme-pack.json");
  function state(){try{return JSON.parse(fs.readFileSync(stateFile(),"utf8"))||{}}catch{return{}}}
- function save(next){const f=stateFile(),tmp=f+".tmp";fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(tmp,JSON.stringify(next,null,1),"utf8");fs.renameSync(tmp,f);return next}
+ // (the file held a moment by another program — an antivirus, the indexer of Windows — «EPERM: operation not permitted,
+ // rename …ai-scheme-pack.json.tmp» on the engineer's PC 09.12.2026: the placement by the rules was never noted as done and
+ // ran again and again, each time holding the program a minute — tried again, then written in place)
+ function save(next){const f=stateFile(),tmp=f+".tmp",text=JSON.stringify(next,null,1);fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(tmp,text,"utf8");
+  for(let i=0;i<6;i++){try{fs.renameSync(tmp,f);return next}catch(_e){try{Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,60*(i+1))}catch(_e2){}}}
+  fs.writeFileSync(f,text,"utf8");try{fs.unlinkSync(tmp)}catch(_e){}return next}
  const manifestFile=()=>path.join(current(),"hot-manifest.json");
  function runtime(){try{const m=JSON.parse(fs.readFileSync(manifestFile(),"utf8"));return m?.version&&Array.isArray(m.files)&&compare(m.version,appVersion())>0?m:null}catch{return null}}
  function writeManifest(m){const f=manifestFile(),tmp=f+".pack-tmp";fs.writeFileSync(tmp,JSON.stringify(m,null,2));fs.renameSync(tmp,f)}
@@ -146,7 +151,7 @@ function createSchemePack({getUserDataPath,appVersion,readBranch,pull,montage,da
  function rulesNow(){
   const r=state().rules;
   if(!r?.version||!onRules||placing||state().rulesDone===r.version)return placing;
-  placing=Promise.resolve().then(()=>onRules({version:r.version,changed:r.changed||[]},(oid,info)=>{const s=state();save({...s,rulesPlaced:{...(s.rulesPlaced||{}),[oid]:{...info,at:now().toISOString(),version:r.version}}})}))
+  placing=Promise.resolve().then(()=>onRules({version:r.version,changed:r.changed||[]},(oid,info)=>{try{const s=state();save({...s,rulesPlaced:{...(s.rulesPlaced||{}),[oid]:{...info,at:now().toISOString(),version:r.version}}})}catch(e){console.warn("IR Project: rules note",e?.message)}}))
    .then(done=>{if(done!==false)save({...state(),rulesDone:r.version})})
    .catch(e=>save({...state(),rulesError:String(e?.message||e).slice(0,300)}))
    .finally(()=>{placing=null});

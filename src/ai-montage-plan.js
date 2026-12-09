@@ -60,7 +60,9 @@ function withFasteners(joint,f){
   text:[joint?.text,list.length?"постоянные метизы: "+list.join("; "):"",holes].filter(Boolean).join("; "),sheet:joint?.sheet||f.sheet,...own}
 }
 const LOOKALIKE={a:"а",b:"в",c:"с",e:"е",h:"н",k:"к",m:"м",o:"о",p:"р",t:"т",x:"х",y:"у"};
-const normMark=v=>[...String(v||"").trim().toLowerCase().replace(/ё/g,"е").replace(/\s+/g,"")].map(c=>LOOKALIKE[c]||c).join("");
+// (remembered: called millions of times by a placement — 3,3 s of 15 on the engineer's base 09.12.2026)
+const normSeen=new Map();
+const normMark=v=>{const t=String(v||"");let r=normSeen.get(t);if(r!==undefined)return r;r=[...t.trim().toLowerCase().replace(/ё/g,"е").replace(/\s+/g,"")].map(c=>LOOKALIKE[c]||c).join("");if(normSeen.size>200000)normSeen.clear();normSeen.set(t,r);return r};
 const cumulative=spans=>spans.reduce((acc,v)=>{acc.push(acc[acc.length-1]+Number(v));return acc},[0]);
 
 // Group by geometry first, then by the letter code of the mark (ГОСТ 26047, src/ai-kmd-rules.js).

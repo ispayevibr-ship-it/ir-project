@@ -1811,7 +1811,11 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   }
   // A member of the КМД made by the place of a member of the КМ (kmd_of): found again by that member and its mark КМД.
   const copyKey=(kmId,m)=>String(kmId)+"|"+normMark(m),copyBy=new Map(),copiesNow=new Set(),heightsOn=new Map(),zOf=new Map(),clipNow=new Set(),src0OfCol=r=>String(r?.data?.geometry_type||"");
-  for(const r of imported)if(r.data?.kmd_of)copyBy.set(copyKey(r.data.kmd_of,r.data.kmd_mark||r.data.mark),r);
+  // (a copy on a stretch of the member keeps its stretch in its key — `kmd_clip`; before, the key read back had no stretch,
+  // the copy was not found and each placement made one more: У84-1 055 М1.2 on the Рс-4 of the КМ 5 → 10 copies at one
+  // place on the link 09.12.2026)
+  const copyTouched=new Set(),copyDup=[];
+  for(const r of imported)if(r.data?.kmd_of){const k0=copyKey(r.data.kmd_of,r.data.kmd_mark||r.data.mark)+(r.data.kmd_clip?"|"+r.data.kmd_clip:"");if(copyBy.has(k0))copyDup.push(r);else copyBy.set(k0,r)}
   // (the height of a tier of a column of the КМД on the column of the КМ: given, or of the reading when one end of it is an
   // end of the column — 053 КМД П9-2 13 210…23 785 and П9-3 23 785…26 382 were both copies of the upper part К2
   // 13 210…26 380, one in the other (the engineer, 07.12.2026, КМД layer clashes 902 → 1399); Claude's 0…3 000 of П24-1
@@ -1827,7 +1831,9 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   const createdNow=new Set();
   // lattice members of the КМ between the КМД branches of one mark (pairs within 2,5 m in plan): both ends inside the
   // box of the pair ±250 mm, in the height of the branches; each once, with the КМД mark and sheet of the branches
-  const kmdLattice=(branches,km)=>{let n=0;const done=new Set(),P=r=>{const d=(database.getEntity(oid,"scheme",r.id)||r).data||{};return d};
+  // (each record read once per call: every pair of branches read every member of the КМ again from the base — 46 s of the
+  // 72 s of a placement of ИР-71535 on the engineer's base 09.12.2026, the program «не отвечает» — `latticeSeen`)
+  const kmdLattice=(branches,km)=>{let n=0;const done=new Set(),latticeSeen=new Map(),P=r=>{const k=String(r.id);if(latticeSeen.has(k))return latticeSeen.get(k);const d=(database.getEntity(oid,"scheme",r.id)||r).data||{};latticeSeen.set(k,d);return d};
    const groups=new Map();for(const b of branches){const k=normMark(b.mark);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(b)}
    for(const list of groups.values())for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){
     const A=P(list[i].r),B=P(list[j].r),ax=Number(A.absolute_x_mm),ay=Number(A.absolute_y_mm),bx=Number(B.absolute_x_mm),by=Number(B.absolute_y_mm);
@@ -1904,14 +1910,15 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    else if(k.z0!==undefined){d.z0_mm=k.z0;if(d.z1_mm!==undefined)d.z1_mm=k.z1;if(d.end_z_mm!==undefined)d.end_z_mm=k.z1}
    const rs=(src.instance_reasons||[]).filter(t=>!/^по КМ, ждёт (монтажную схему|сборочный лист)|^нет в новом анализе/u.test(t));if(k.byKm)rs.push((k.wait?"по КМ, ждёт сборочный лист":"по КМ, ждёт монтажную схему")+": КМД "+k.mark+(k.file?", "+String(k.file).replace(/\.pdf$/iu,""):""));if(rs.length)d.instance_reasons=rs;else delete d.instance_reasons;
    for(const x of Object.keys(d))if(d[x]===undefined)delete d[x];
+   d.kmd_clip=k.clip?k.clip.join("-"):undefined;if(d.kmd_clip===undefined)delete d.kmd_clip;
    const old=copyBy.get(key);
-   if(old){const b0=old.data||{};if(edited.get(String(old.id))||b0.engineer_confirmed)return;
+   if(old){copyTouched.add(String(old.id));const b0=old.data||{};if(edited.get(String(old.id))||b0.engineer_confirmed)return;
     const n0={...d,status:b0.status||"planned",position:b0.position||old.title,import_batch:b0.import_batch||batch,...(b0.mounted!==undefined?{mounted:b0.mounted}:{})};
     if(sameElement(b0,n0)){same++;return}
     if(database.updateEntity(oid,"scheme",old.id,{record_type:old.record_type||"scheme_column",title:old.title,data:n0})){updated.push({id:old.id,record_type:old.record_type,title:old.title,data:b0});kmdMerged++}return}
    const position="PDF-"+batch.slice(4)+"-"+String(created+1).padStart(4,"0");
    const row2=database.createEntity(oid,"scheme",{record_type:kmRec.record_type||"scheme_column",title:position,data:{...d,position}});
-   if(row2){created++;kmdMerged++;copyBy.set(key,row2);createdNow.add(key)}};
+   if(row2){created++;kmdMerged++;copyBy.set(key,row2);createdNow.add(key);copyTouched.add(String(row2.id))}};
   const detailsOf=pd=>{const o={};for(const x of KMD_DETAILS)if(pd[x])o[x]=pd[x];return o};
   kmdBetweenAxes(payloads,imported,frame);
   const {matchOf,taken}=matchPlaced(payloads,imported,edited);
@@ -2185,6 +2192,15 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    const position="PDF-"+batch.slice(4)+"-"+String(created+1).padStart(4,"0");
    if(database.createEntity(oid,"scheme",{record_type:"scheme_column",title:position,data:{...p.data,position,status:"planned"}}))created++
   });
+  // (copies of the КМД on a member of the КМ left from earlier placements at the very place of a copy made or kept now —
+  // same member, same mark, ends and levels within 50 mm — are the same piece again: removed, unless the engineer changed,
+  // confirmed or mounted it)
+  {const geo=d=>[d.absolute_x_mm,d.absolute_y_mm,d.absolute_x2_mm??d.absolute_x_mm,d.absolute_y2_mm??d.absolute_y_mm,d.z0_mm,d.end_z_mm??d.z1_mm??d.z0_mm].map(Number);
+   const live=new Map();for(const r of database.listEntity(oid,"scheme")){const d=r.data||{};if(!d.kmd_of)continue;if(copyTouched.has(String(r.id))){const g=copyKey(d.kmd_of,d.kmd_mark||d.mark);(live.get(g)||live.set(g,[]).get(g)).push(geo(d))}}
+   const same=(a,b)=>a.every((v,i)=>Number.isFinite(v)&&Number.isFinite(b[i])&&Math.abs(v-b[i])<=50)||[2,3,0,1].every((q,i)=>Math.abs(a[i]-b[q])<=50)&&Math.abs(a[4]-b[5])<=50&&Math.abs(a[5]-b[4])<=50;
+   for(const r of [...copyDup,...imported.filter(r=>r.data?.kmd_of&&!copyDup.includes(r))]){const d=r.data||{};if(copyTouched.has(String(r.id))||edited.get(String(r.id))||d.engineer_confirmed||mounted(r))continue;
+    const g=live.get(copyKey(d.kmd_of,d.kmd_mark||d.mark));if(!g||!g.some(x=>same(geo(d),x)))continue;
+    if(database.deleteEntity(oid,"scheme",r.id))removed.push({id:r.id,record_type:r.record_type,title:r.title,data:d})}}
   // Not in the new reading: kept and marked (mounted or not), to be removed by hand if it is really gone.
   imported.forEach((r,j)=>{
    if(taken.has(j)||r.data?.kmd_of)return;
