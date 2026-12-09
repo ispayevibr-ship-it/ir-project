@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=152;
+ var MODEL_BUILD=153;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -820,7 +820,7 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
   // farther than 1,5 m nor half the bar, to the first column of the КМД it meets and stops at its axis (the node and
   // the cut at its face are then drawn as at any end on a column). Not to a truss or a beam: their chords, plates and
   // seats are not cut for it — on the link 09.12.2026 У87 went 4…8 mm into the chords of У124/У125, 13 clashes more — `kmdReach`.
-  var kmdReachN=0,kmdHangN=0,kmdTopN=0;
+  var kmdReachN=0,kmdHangN=0,kmdTopN=0,kmdPostN=0;
   function kmdReach(list){
    kmdReachN=0;kmdHangN=0;kmdTopN=0;if(!Array.isArray(list))return list;
    var isK=function(c){return c&&c.id&&(c.source_section==="КМД"||Number(c.kmd)===1||c.kmd===true)},nm=function(v){var n=Number(v);return isFinite(n)?n:NaN};
@@ -886,6 +886,44 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
      r.kmd_reach=true;kmdReachN++}
     if(hang){r.joint=Object.assign({},c.joint,{hang:hang});kmdHangN++}
     if(!out)out=list.slice();out[list.indexOf(c)]=r});
+   // (the posts of the half-timbering of the КМД and the girts on them — 055 КМД л.М1.5 «по оси 02–03», узлы 30, 1-1: the girts
+   // У135 L180×12 from post to post on seats t14, the post У129…У132 □180×5 a cap t6 just over the girt; the end posts У131,
+   // У132 at the ends of the girts, 970 past the rows В and К. The posts came of the КМ Ст1 — the end ones 230…340 mm off
+   // the ends of the girts (У135 hung 230 mm past У131), the tops +22,427, 0,4 m over the girts, the pieces of the girt stopped
+   // 90 mm short of the next post — the engineer 09.12.2026 «сквозь и в воздухе висит», У135): the end post to the end of its
+   // girts, the top of a post to the top of the girt over it +6 — `kmdPost`)
+   kmdPostN=0;var KP_UP=200;
+   var cur=function(c){return out?out[list.indexOf(c)]:c},put=function(c,r){if(!out)out=list.slice();out[list.indexOf(c)]=r};
+   var GR=S.filter(function(s){if(s.tr||s.c.geometryType==="column"||!/ригел/iu.test(String(s.c.mark_name||s.c.title||"")))return false;var p=s.g[0],q=s.g[1],L=Math.hypot(q[0]-p[0],q[1]-p[1]);return L>300&&Math.abs(q[2]-p[2])<=.35*L});
+   var PO=S.filter(function(m){if(m.c.geometryType!=="column"||!/стойк/iu.test(String(m.c.mark_name||m.c.title||"")))return false;var lo=Math.min(m.g[0][2],m.g[1][2]),hi=Math.max(m.g[0][2],m.g[1][2]);return hi-lo<=6000});
+   if(GR.length&&PO.length){
+    var onLine=function(s,x,y){var p=s.g[0],q=s.g[1],dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy),t=((x-p[0])*dx+(y-p[1])*dy)/(L*L);return{t:t,d:Math.abs((x-p[0])*dy-(y-p[1])*dx)/L,L:L}};
+    var zAt=function(s,t){var p=s.g[0],q=s.g[1];return p[2]+(q[2]-p[2])*t};
+    var pos=new Map();PO.forEach(function(m){pos.set(m,[m.g[0][0],m.g[0][1]])});
+    // 1) the end post to the end of the girts
+    PO.forEach(function(m){var P=pos.get(m),best=null,mlo=Math.min(m.g[0][2],m.g[1][2]),mtop=Math.max(m.g[0][2],m.g[1][2]);
+     GR.forEach(function(s){var o=onLine(s,P[0],P[1]);if(o.d>60)return;
+      // (a girt lying over the top of the post — the top within 0,6 m over it —, not one at its side lower down: В82/В84 054)
+      var zb0=zAt(s,Math.max(0,Math.min(1,o.t)));if(!(mtop>zb0-150&&mtop<zb0+600&&mlo<zb0-500))return;
+      [0,1].forEach(function(k){var e=s.g[k],de=Math.hypot(e[0]-P[0],e[1]-P[1]);if(de<40||de>450)return;
+       // (the very end of the run: no other girt goes on past this end, no other post nearer to it)
+       var far=s.g[1-k];if(GR.some(function(g){if(g===s)return false;var u0=onLine(s,g.g[0][0],g.g[0][1]),u1=onLine(s,g.g[1][0],g.g[1][1]);if(u0.d>80||u1.d>80)return false;
+        var n0=Math.hypot(g.g[0][0]-e[0],g.g[0][1]-e[1]),n1=Math.hypot(g.g[1][0]-e[0],g.g[1][1]-e[1]);if(Math.min(n0,n1)>500)return false;
+        var dE=Math.hypot(e[0]-far[0],e[1]-far[1]);return Math.max(Math.hypot(g.g[0][0]-far[0],g.g[0][1]-far[1]),Math.hypot(g.g[1][0]-far[0],g.g[1][1]-far[1]))>dE+100}))return;
+       if(PO.some(function(n){if(n===m)return false;var Q=pos.get(n);return Math.hypot(Q[0]-e[0],Q[1]-e[1])<de}))return;
+       // (the end beyond the post or the post beyond the end — the post in the last 450 mm of the girt or outside it)
+       var ot=k?o.t:1-o.t;if(ot<1-450/o.L)return;
+       if(!best||de<best.de)best={de:de,x:e[0],y:e[1]}})});
+     if(best)pos.set(m,[best.x,best.y])});
+    // 2) the top of the post to the top of the girt over it
+    PO.forEach(function(m){var P=pos.get(m),a=m.g[0],b=m.g[1],lo=Math.min(a[2],b[2]),top=Math.max(a[2],b[2]),zt=null;
+     GR.forEach(function(s){var o=onLine(s,P[0],P[1]);if(o.d>60||o.t<-.03||o.t>1.03)return;var zb=zAt(s,Math.max(0,Math.min(1,o.t)));if(top>zb+KP_UP+40&&top<zb+600&&lo<zb-500&&(zt==null||zb<zt))zt=zb});
+     var moved=Math.hypot(P[0]-a[0],P[1]-a[1])>1;if(zt==null&&!moved)return;
+     var r=Object.assign({},cur(m.c));if(moved){r.x=Math.round(P[0]);r.y=Math.round(P[1]);if(r.x2!==undefined&&r.x2!==null&&r.x2!==""){r.x2=r.x;r.y2=r.y}if(nm(r.mx)===nm(m.c.x)&&nm(r.my)===nm(m.c.y)){r.mx=r.x;r.my=r.y}}
+     if(zt!=null){var nt=Math.round(zt+KP_UP);if(nm(r.z1)>=nm(r.z0))r.z1=nt;else r.z0=nt;if(r.z2!==undefined&&r.z2!==null&&r.z2!==""&&Math.abs(nm(m.c.z2)-top)<1)r.z2=nt}
+     r.kmd_post=true;kmdPostN++;put(m.c,r)});
+    // (the end of a girt piece 90 mm short of the next post is left: the seat and gusset of the next piece stand there)
+}
    return out||list}
   // (a section switched off stays off for the object until switched on again — after a restart and an update of the
   // scheme too, and the exported scheme and the report take it as it is: the engineer 03.12.2026 «при нажатие скрыть
@@ -11824,7 +11862,7 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
     // «Колонна П11-2» 053 КМД л.19 at its top +23,455, 3,5 mm: the first stays)
     for(var j=0;j<i;j++){var r=boxes[j];if(gone.indexOf(r.m)>=0||sheetOf(r.m)!==sh||!r.b.intersectsBox(q.b))continue;
      if(depth(q.o,r.o)>.0015){gone.push(q.m);shared++;return}}});
-   gone.forEach(dropPiece);root.setAttribute("data-kmd-dupes",String(gone.length));root.setAttribute("data-kmd-shared",String(shared));root.setAttribute("data-kmd-reach",String(kmdReachN)+"/"+String(kmdHangN)+"/"+String(kmdTopN))}
+   gone.forEach(dropPiece);root.setAttribute("data-kmd-dupes",String(gone.length));root.setAttribute("data-kmd-shared",String(shared));root.setAttribute("data-kmd-reach",String(kmdReachN)+"/"+String(kmdHangN)+"/"+String(kmdTopN)+"/"+String(kmdPostN))}
   function platesInside(){
    // (a plate moved inside already — the model taken from the disk: it keeps its cut, the anchors drawn again by it, not at the
    // old place — К5 by В, the posts Ст1 of the openings by А, 5 bases different from the built model)

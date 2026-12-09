@@ -857,7 +857,10 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
  const sectionOfRecord=c=>{if(c?.kmd_mark||c?.kmd_file)return"КМД";const s=String(c?.source_section||(c?.import_batch?"КМД":sectionOfWork(recordWorkId(c)||c?.work_type_id)));return s==="КМД"&&/^\s*КМ\d*(?![\dД])/u.test(String(c?.source_sheet||""))?"КМ":s};
  const sectionsPresent=()=>{const m=new Map();for(const c of records()){const k=sectionOfRecord(c);m.set(k,(m.get(k)||0)+1)}return[...m].sort((a,b)=>["КМ","КМД","АР","ТХ","Вручную"].indexOf(a[0])-["КМ","КМД","АР","ТХ","Вручную"].indexOf(b[0]))};
  const isShown=c=>{if(hiddenGroups.has(recordMarkGroup(c).key))return false;if(hiddenSections.size&&hiddenSections.has(sectionOfRecord(c)))return false;if(confFilter==="sure"&&isPreliminary(c)||confFilter==="prelim"&&!isPreliminary(c))return false;if(statusFilter!=="all"&&effectiveStatus(c)!==statusFilter)return false;const start=num(c.z0_mm),end=num(c.end_z_mm??c.z1_mm??8400),mid=geometry(c)==="bent"?num(c.mid_z_mm):start,lo=Math.min(start,end,mid),hi=Math.max(start,end,mid),min=String(levelMin).trim()===""?null:Number(levelMin),max=String(levelMax).trim()===""?null:Number(levelMax);if(min!==null&&Number.isFinite(min)&&hi<min)return false;if(max!==null&&Number.isFinite(max)&&lo>max)return false;return true};
- const columns=()=>records().filter(isShown).map(c=>({...c,...coord(c),status:effectiveStatus(c),...dlvFields(c)}));
+ // (the mass of one piece of the КМД by the engineer's register also in the program, not only in the exported scheme:
+ // the «Ведомость металла» КМД stood «нет массы» in the window of the program, the link had them — the engineer, 09.12.2026
+ // «где вес металла по кмд?»)
+ const columns=()=>records().filter(isShown).map(c=>{const o={...c,...coord(c),status:effectiveStatus(c),...dlvFields(c)};o.mass_kmd=markMass(c,linkedMark(c))||undefined;return o});
  // (the selected one alone, not all the shown elements built to find it)
  const selected=()=>{if(!selectedId)return null;const r=records().find(x=>x.id===selectedId);return r&&isShown(r)?{...r,...coord(r),status:effectiveStatus(r)}:null};
  // What the chat with Claude sends with a message from this page: the object and the element selected on the scheme.

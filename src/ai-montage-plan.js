@@ -725,6 +725,16 @@ function panelOf(key,z0,z1,width){
 // its face is the side where Claude put the marks of that view (В129, В137 at x 2400), else x W; a section stands in the
 // plane of its cut, its column seen also in the long view on that face. A cross — two diagonals, the second one half of
 // the same piece (`v_half`); a mark Claude placed there already is not added again.
+// The sheet of a page of sections for the note and the card: its stamp's sheet, else by its place in the file's range of
+// sheets — «054-2026 КМД (М1.4-М1.6).pdf», page 3 → «М1.6» (the stamp of М1.6 has no sheet number read; the sections
+// were noted «[object Object]»).
+function planeSheet(p){
+ const s=p?.sheet;if(typeof s==="string"&&s.trim())return s.trim();
+ const own=String(s?.stamp?.sheet||s?.sheet||"").trim();if(own)return own;
+ const m=/([МM]\s*)(\d+)\.(\d+)\s*[-–]\s*(?:[МM]\s*)?(\d+)\.(\d+)/u.exec(String(p?.sourceName||p?.file||""));const n=Number(p?.pdfPage||p?.page)||0;
+ if(m&&n>0&&m[2]===m[4]){const a=Number(m[3]),b=Number(m[5]);if(b>=a&&a+n-1<=b)return"М"+m[2]+"."+(a+n-1)}
+ return""
+}
 function planeMembers(pages,W,H,pts,have){
  const out=[];
  for(const p of pages||[]){const views=p.msPlanes||[];if(views.length<2)continue;
@@ -753,7 +763,7 @@ function planeMembers(pages,W,H,pts,have){
    const mid=[(g.x+(g.x2??g.x))/2,(g.y+(g.y2??g.y))/2,(g.z0+g.z1)/2];
    if(!extra.v_half&&have.concat(out).some(q=>String(q.mark)===mark&&Math.hypot((q.x_mm+(q.x2_mm??q.x_mm))/2-mid[0],(q.y_mm+(q.y2_mm??q.y_mm))/2-mid[1])<400&&Math.abs((q.z0_mm+q.z1_mm)/2-mid[2])<400))return;
    out.push({mark,name:type?.name||"",type_key:type?.key||"",...(type?{scheme_group:type.group}:{}),geometry_type:m.kind,x_mm:g.x,y_mm:g.y,...(m.kind==="column"?{}:{x2_mm:g.x2,y2_mm:g.y2}),
-    z0_mm:g.z0,z1_mm:g.z1,levels_from:"разрез "+view.title.replace(/\s+/gu,"")+" КМД",confidence:"medium",axis_x:"▯1",axis_y:"▯А",sheet:String(p.sheet?.name||p.sheet||"")||undefined,...extra,
+    z0_mm:g.z0,z1_mm:g.z1,levels_from:"разрез "+view.title.replace(/\s+/gu,"")+" КМД",confidence:"medium",axis_x:"▯1",axis_y:"▯А",sheet:planeSheet(p)||undefined,...extra,
     notes:["Разрез "+view.title.replace(/\s+/gu,"")+(p.file?" · "+p.file:"")+" · по колоннам КМ того же размера"]})};
   const place=(view,toA,toB)=>{// toA: u → across (or along for the long view)
    for(const m of view.members){
@@ -2686,7 +2696,7 @@ function buildPlan(draft,ai=null,heights={},opts={}){
     x_mm:x,y_mm:y,x2_mm:point?undefined:x2,y2_mm:point?undefined:y2,...(geometry==="shell"||geometry==="plate"?{radius_mm:pl.radius_mm,inner_radius_mm:pl.inner_radius_mm,shell_open:pl.shell_open,...(pl.cone_rise_mm?{cone_rise_mm:pl.cone_rise_mm}:{}),...(pl.sector_deg>0?{sector_start_deg:pl.sector_start_deg,sector_deg:pl.sector_deg}:{})}:{}),...(pl.fitting_type?{fitting_type:pl.fitting_type,diameter_mm:pl.diameter_mm}:{}),...(pl.layout&&typeof pl.layout==="object"?{layout:pl.layout}:{}),
     z0_mm:geometry==="beam"&&!drawn&&!flightLevel?z1:z0,z1_mm:z1,group,group_label:GROUPS[group],
     // A verified scheme carries its own profiles and truss lattices.
-    profile:pl.profile||cat?.profile||"",profile_standard:pl.profile?"":cat?.profile_standard||"",...(pl.steel||cat?.steel?{steel:pl.steel||cat.steel}:{}),...(pl.truss?{truss:pl.truss.kind==="frame"&&(cat?.profile||cat?.parts?.rows?.length)?{...pl.truss,members:frameProfiles(pl.truss.members,cat)}:pl.truss}:{}),...(pl.nodes?{nodes:pl.nodes}:{}),...(pl.base&&typeof pl.base==="object"?{base:pl.base}:{}),...(Number(pl.rotation_deg)?{rotation_deg:Number(pl.rotation_deg)}:geometry==="column"&&symbolTurn(pl.web_dir,off)?{rotation_deg:90}:{}),...(geometry==="column"&&pl.section_cross?{section_cross:true}:{}),...(pl.flat?{flat:true}:{}),...(pl.register_add?{register_add:String(pl.register_add).slice(0,300)}:{}),...(pl.register_kg>0?{register_kg:Number(pl.register_kg)}:{}),...(pl.deck?{deck:String(pl.deck).slice(0,80)}:{}),...(pl.tie?{tie:pl.tie}:{}),...(pl.ms_view?{ms_view:true}:{}),...(()=>{const j=withCut(pl.joint||joints(c.info),c.info.page,pl.mark,point?0:Math.hypot(x2-x,y2-y),pl.section_view);return j||cat?.fasteners?{joint:withFasteners(j,cat?.fasteners)}:{}})(),...(cat?.drill?{drill:cat.drill}:{}),...(cat?.cuts?{cuts:cat.cuts}:{}),...(cat?.parts?{parts:cat.parts}:{}),...(cat?.plates?{plates:cat.plates}:{}),...(cat?.place?{place:cat.place}:{}),...(cat?.bevels?{bevels:cat.bevels}:{}),doc:scopeOf(c.info.docType,catalog.multi?c.info.volume:""),length_mm:cat?.length_mm??null,levels:own?"Claude":local?local.from:"схема",...(!own&&local?.zeroBase?{z0_assumed:true}:{}),
+    profile:pl.profile||cat?.profile||"",profile_standard:pl.profile?"":cat?.profile_standard||"",...(pl.steel||cat?.steel?{steel:pl.steel||cat.steel}:{}),...(pl.truss?{truss:pl.truss.kind==="frame"&&(cat?.profile||cat?.parts?.rows?.length)?{...pl.truss,members:frameProfiles(pl.truss.members,cat)}:pl.truss}:{}),...(pl.nodes?{nodes:pl.nodes}:{}),...(pl.base&&typeof pl.base==="object"?{base:pl.base}:{}),...(Number(pl.rotation_deg)?{rotation_deg:Number(pl.rotation_deg)}:geometry==="column"&&symbolTurn(pl.web_dir,off)?{rotation_deg:90}:{}),...(geometry==="column"&&pl.section_cross?{section_cross:true}:{}),...(pl.flat?{flat:true}:{}),...(pl.register_add?{register_add:String(pl.register_add).slice(0,300)}:{}),...(pl.register_kg>0?{register_kg:Number(pl.register_kg)}:{}),...(pl.deck?{deck:String(pl.deck).slice(0,80)}:{}),...(pl.tie?{tie:pl.tie}:{}),...(pl.ms_view?{ms_view:true}:{}),...(pl.v_half?{v_half:true,split_from:String(pl.split_from||"X "+normMark(pl.mark))}:{}),...(()=>{const j=withCut(pl.joint||joints(c.info),c.info.page,pl.mark,point?0:Math.hypot(x2-x,y2-y),pl.section_view);return j||cat?.fasteners?{joint:withFasteners(j,cat?.fasteners)}:{}})(),...(cat?.drill?{drill:cat.drill}:{}),...(cat?.cuts?{cuts:cat.cuts}:{}),...(cat?.parts?{parts:cat.parts}:{}),...(cat?.plates?{plates:cat.plates}:{}),...(cat?.place?{place:cat.place}:{}),...(cat?.bevels?{bevels:cat.bevels}:{}),doc:scopeOf(c.info.docType,catalog.multi?c.info.volume:""),length_mm:cat?.length_mm??null,levels:own?"Claude":local?local.from:"схема",...(!own&&local?.zeroBase?{z0_assumed:true}:{}),
     ...fromDrawing(c,pl),...(!c.info.page&&pl.sheet?{source_sheet:String(pl.sheet)}:{}),...(pl.section?{section:pl.section}:{}),scheme:c.info.title,confidence:pl.confidence,note:[...(pl.notes||[]),change?.note,...guess].filter(Boolean).join("; ")})
   });
   // Bracing and secondary members meet the beams of the same plan: their ends take those beams' levels.
