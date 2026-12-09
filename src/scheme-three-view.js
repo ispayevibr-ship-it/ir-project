@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=153;
+ var MODEL_BUILD=154;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -14344,16 +14344,25 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
     if(u0<lo&&u0>c0-1000)lo=u0-t/2;if(u0>hi&&u0<c1+1000)hi=u0+t/2});
    return [lo,hi]}
   function existingRoofAt(x,y){var top=0;((typeof allElems!=="undefined"&&allElems&&allElems.length)?allElems:elems).forEach(function(e){var b=e&&e.ft==="building"&&e.lay&&e.lay.building;if(!b||!Array.isArray(b.parts)||!Array.isArray(b.across))return;
-    var ax=b.along!=="y",a=ax?x:y,u=ax?y:x,c0=Math.min(b.across[0],b.across[1]),c1=Math.max(b.across[0],b.across[1]);if(u<c0||u>c1)return;
+    var ax=b.along!=="y",a=ax?x:y,u=ax?y:x,c0=Math.min(b.across[0],b.across[1]),c1=Math.max(b.across[0],b.across[1]);if(u<c0-600||u>c1+600)return;u=Math.max(c0,Math.min(c1,u));
     b.parts.forEach(function(q){var a0=number(q.a0),a1=number(q.a1),ev=number(q.eaves),rg=Math.max(ev,number(q.ridge)),ra=q.ridge_at!==undefined?Math.max(c0,Math.min(c1,number(q.ridge_at))):(c0+c1)/2;
      if(a<Math.min(a0,a1)||a>Math.max(a0,a1)||ev<=0)return;var h=u<=ra?ev+(rg-ev)*(u-c0)/((ra-c0)||1):ev+(rg-ev)*(c1-u)/((c1-ra)||1);if(h>top)top=h})});
    return Math.round(top)}
+  var exOwn=new Map();function exAlive(o){return((typeof allElems!=="undefined"&&allElems&&allElems.length)?allElems:elems).some(function(e){return e&&String(e.id)===String(o)})}
+  function exFar(x,y){var xs=axesX.map(function(n){return number(gridX[n])}),ys=axesY.map(function(n){return number(gridY[n])});if(!xs.length||!ys.length)return false;
+   var dx=Math.max(0,Math.min.apply(null,xs)-x,x-Math.max.apply(null,xs)),dy=Math.max(0,Math.min.apply(null,ys)-y,y-Math.max.apply(null,ys));return Math.max(dx,dy)>3000}
   function existingBuilding(c,id){
    // A column of the building beside, read off a view of the КМД («Колонна сущ. цеха ММА» of 055 М1.5 at its axis «К»):
    // a concrete box of its width on its place, from its foot to its top — only to see what the girts of the КМД meet,
    // not metal, out of the weights, marks and checks (the engineer, 07.12.2026: «как бетонную, только в кмд … только
    // визуально»).
    var col=c.lay&&c.lay.column;
+   // (only the columns at the building of the set: one deeper than 3 m outside the grid meets none of its steel — the row of
+   // the shop ММА at −9 860 from 01, the engineer 09.12.2026 «да и вообще их можешь убрать все три»; at the column on the
+   // edge of the roof (y 12 090 at the eaves line 12 102) the roof is taken up to 600 mm out — it stood 3,6 m over the eaves)
+   if(col&&exFar(number(c.x),number(c.y)))return;
+   // (one column per place: each placement of the 055 plan added the same column again — 4 at each place on the link)
+   if(col){var exK=Math.round(number(c.x)/100)+":"+Math.round(number(c.y)/100),exO=exOwn.get(exK);if(exO&&exO!==id&&exAlive(exO))return;exOwn.set(exK,id)}
    if(col){var w=Math.max(100,number(col.w_mm)||400),d=Math.max(100,number(col.d_mm)||w),z0=number(c.z0),z1=number(c.z1);
     // (no higher than the roof of the building it stands in: the view read its outline up to +23,670 — the column of the
     // shop ММА at 01/В, 01/К stood 3,6 m over the eaves +20,080 of the building, the engineer 09.12.2026 «это что за бред?»)

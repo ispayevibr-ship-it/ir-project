@@ -1932,6 +1932,10 @@ body:has(.ir-scheme-loading) .ir-three-loading:not(.ir-three-error){visibility:h
 .ir-scheme-loading:not(.full) .ir-scheme-loading-bar{height:7px}
 .ir-scheme-loading:not(.full) .ir-scheme-loading-pct{min-width:38px;font-size:12px}
 .ir-scheme-loading:not(.full) .ir-scheme-loading-card p{margin-top:5px;font-size:11.5px;min-height:0}
+/* правка схемы при свёрнутой правой панели «Элементы»: колонка инструментов, схема, полоска панели (инженер 09.12.2026 снимок «зашел в редактирование» — панель side-off давала две колонки, схема уходила в полоску 40 px) */
+body.scheme-editing .scheme-workspace.side-off,body.scheme-editing .scheme-workspace.side-off:has(>.scheme-three-stage){grid-template-columns:96px minmax(0,1fr) 40px!important}
+@media (max-height:560px){body.scheme-editing .scheme-workspace.side-off,body.scheme-editing .scheme-workspace.side-off:has(>.scheme-three-stage){grid-template-columns:139px minmax(0,1fr) 40px!important}}
+@media(max-width:1100px){body.scheme-editing .scheme-workspace.side-off,body.scheme-editing .scheme-workspace.side-off:has(>.scheme-three-stage){grid-template-columns:96px minmax(0,1fr) 40px!important}body.scheme-editing .scheme-workspace.side-off .scheme-side-toggle{writing-mode:vertical-rl;min-height:120px}}
 
 
 /* #39: src/section-action-buttons.css */
