@@ -7,7 +7,7 @@
  */
 const {sheetTitleKind,isKmd,kmdFileTypes,kmdSetTypes,KMD_ASSEMBLY,KMD_BY}=require("./ai-kmd-rules");
 const ST=require("./ai-structure-types");
-const {buildPlan,buildCatalog,markKey,normMark,cumulative,volumeOf,kmdByPlace,tierParts}=require("./ai-montage-plan");
+const {claudeLocal,buildPlan,buildCatalog,markKey,normMark,cumulative,volumeOf,kmdByPlace,tierParts}=require("./ai-montage-plan");
 const {createProjectKnowledge,cardsFromPages,gradeOf}=require("./ai-project-kb");
 const AUDIT=require("./ai-sheet-audit");
 const DETAILS=require("./ai-sheet-details");
@@ -772,7 +772,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
  }
  // Everything the screen and the journal need, in one serialisable object.
  function view(oid,row,heights){
-  const data=row.data||{},plan=buildPlan(data,checkedResult(data),heights||data.heights||{},{...learned(data),kmFrames:kmFrames(oid)});
+  let ai0;const data=row.data||{},plan=buildPlan(data,(ai0=checkedResult(data)),heights||data.heights||{},{...learned(data),kmFrames:kmFrames(oid,ai0)});
   const outdated=data.analyzer!==ANALYZER;
   if(outdated)plan.problems.unshift("Анализ выполнен старой версией правил распознавания — нажмите «Анализ» заново, чтобы применить обновление");
   const groups={};for(const e of plan.elements)groups[e.group_label]=(groups[e.group_label]||0)+1;
@@ -1371,8 +1371,16 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
  // The frames of the КМ columns of the montage scheme by their sheet («КМ3 л.20–24»: the 6 columns К1 of the crane platform's
  // tower), each corner by its nearest axis and offset: a КМД plan drawn without axes takes its place from them
  // (seatOnKm in src/ai-montage-plan.js — 054-2026 КМД М1.4–М1.6).
- function kmFrames(oid){
-  try{return kmFramesOf(database.listEntity(oid,"scheme"))}catch(_e){return[]}
+ // (the frames come from the whole scheme of the object — 9 000 records read and parsed; the screen of the analysis asks
+ // for its plan again and again, also while a placement runs: each read held the program — «при расставление программа
+ // зависает», the engineer 09.12.2026 after the pack №482. Read only when the answer of Claude has a plan without the
+ // building's axes, kept per object until a placement writes the scheme or 10 minutes pass)
+ const framesCache=new Map();
+ function kmFrames(oid,ai){
+  if(ai&&!claudeLocal(ai).length)return[];
+  const c=framesCache.get(oid);if(c&&Date.now()-c.at<600000)return c.frames;
+  let frames=[];try{frames=kmFramesOf(database.listEntity(oid,"scheme"))}catch(_e){}
+  framesCache.set(oid,{frames,at:Date.now()});return frames
  }
  function kmFramesOf(scheme){
   try{
@@ -1466,7 +1474,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
  const mounted=r=>{const st=String(r.data?.status||"planned");return st!=="planned"&&st!==""};
  function place(id,draftId,heights){
   const oid=assertUnlocked(id),row=draftRow(oid,draftId),data=row.data||{};
-  const plan=buildPlan(data,checkedResult(data),heights||data.heights||{},{...learned(data),kmFrames:kmFrames(oid)});
+  let ai0;const plan=buildPlan(data,(ai0=checkedResult(data)),heights||data.heights||{},{...learned(data),kmFrames:kmFrames(oid,ai0)});
   if(!plan.ready)throw Error(plan.problems.join("; ")||"Нет элементов для расстановки");
   const scheme=database.listEntity(oid,"scheme");
   const gridRow=scheme.find(isGrid);
