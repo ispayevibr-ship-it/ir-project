@@ -273,3 +273,5 @@ html[data-theme="dark"] .ir-rc-chip,body.dark .ir-rc-chip{background:#2a2e33}
 .ir-ana-bar>span:first-child{display:flex;flex-direction:column;flex:1;min-width:220px}.ir-ana-bar small{color:#667085}
 .ir-ana-pre{display:flex;gap:6px;flex-wrap:wrap}
 body.dark .ir-ana-bar,html.dark .ir-ana-bar{background:#1f2328;border-color:#3a3f45}
+.ir-set-ana{margin-left:auto}
+.ir-set-ana button{height:26px;font-size:11px;padding:0 10px}

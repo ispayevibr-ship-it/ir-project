@@ -207,7 +207,7 @@ window.irAiRecognitionPage=async function(objectId){
   const min=Math.max(1,Math.round(sheets*6.5/60));
   return'<div class="ir-ana-bar"><span><b>В анализ: '+files.length+' '+(files.length%10===1&&files.length%100!==11?'файл':files.length%10>=2&&files.length%10<=4&&(files.length%100<12||files.length%100>14)?'файла':'файлов')+
    (sheets?' · '+sheets+' л. · примерно '+min+' мин':'')+'</b>'+(rest&&view?'<small>остальные '+rest+' сохраняют прошлый анализ</small>':'')+'</span>'+
-   (canEdit?'<span class="ir-ana-pre"><button data-ana-pre="fresh">Новые и изменённые</button><button data-ana-pre="all">Все</button><button data-ana-pre="none">Ничего</button></span>'+
+   (canEdit?'<span class="ir-ana-pre"><button data-ana-pre="fresh">Новые и изменённые</button><button data-ana-pre="all">Все в анализ</button><button data-ana-pre="none">Убрать все</button></span>'+
    '<button class="primary" data-ana-run '+(busy||!files.length?'disabled':'')+'>Анализировать выбранные</button>':'')+'</div>'
  }
  function setCards(){
@@ -223,7 +223,8 @@ window.irAiRecognitionPage=async function(objectId){
     '<span class="ir-set-arr">'+(open?'▾':'▸')+'</span><span class="ir-set-tag" style="background:'+(KIND_BG[kind]||"#c2410c")+'">'+esc(kind||"без типа")+'</span>'+
     '<span class="ir-set-name"><b>'+esc(w?w.name:(works.length?"Вид работ не выбран":"Монтаж металлоконструкций (из PDF)"))+'</b>'+(w?.code?'<small>'+esc(w.code)+'</small>':'')+'</span>'+
     '<span class="ir-set-count">'+l.length+' '+(l.length%10===1&&l.length%100!==11?'файл':l.length%10>=2&&l.length%10<=4&&(l.length%100<12||l.length%100>14)?'файла':'файлов')+(sheets?' · '+sheets+' л.':'')+'</span></div>'+
-    (open?'<div class="ir-set-body">'+(canEdit?'<div class="ir-set-edit"><label><input type="checkbox" data-set-pick="'+esc(k)+'" '+(all?'checked':'')+'> все</label><span class="muted">'+(some&&!all?'Отмеченным файлам ('+some+'):':'Всем файлам карточки:')+'</span>'+kindSelect('data-set-kind="'+esc(k)+'"',kind,"тип")+(works.length?workSelect('data-set-work="'+esc(k)+'"',wid,"вид работ"):'')+'</div>':'')+
+    (open?'<div class="ir-set-body">'+(canEdit?'<div class="ir-set-edit"><label><input type="checkbox" data-set-pick="'+esc(k)+'" '+(all?'checked':'')+'> все</label><span class="muted">'+(some&&!all?'Отмеченным файлам ('+some+'):':'Всем файлам карточки:')+'</span>'+kindSelect('data-set-kind="'+esc(k)+'"',kind,"тип")+(works.length?workSelect('data-set-work="'+esc(k)+'"',wid,"вид работ"):'')+
+     (l.some(readable)?'<span class="ir-ana-pre ir-set-ana"><button data-set-ana="'+esc(k)+'" data-on="1">Все в анализ</button><button data-set-ana="'+esc(k)+'" data-on="0">Убрать все</button></span>':'')+'</div>':'')+
      l.map(d=>'<div class="ir-set-file'+(String(d.id)===String(selected)?' sel':'')+'" data-ms-select="'+d.id+'">'+(canEdit?'<input type="checkbox" data-ms-pick="'+d.id+'" '+(picked.has(String(d.id))?'checked':'')+'>':'')+
       '<span class="ir-set-fname" title="'+esc(d.name)+'">'+esc(String(d.name).replace(/\.pdf$/iu,""))+'</span><span class="muted">'+sheetCount(d)+'</span>'+
       (readable(d)?(()=>{const st=fileStat(d),on=anaSet().has(String(d.id));return'<span class="ir-ana-chip '+st.k+'">'+esc(st.t)+'</span>'+
@@ -794,6 +795,8 @@ window.irAiRecognitionPage=async function(objectId){
   on("[data-ms-bulk-apply]",()=>{const kind=app.querySelector("[data-ms-bulk]")?.value;if(kind)setKinds(pdfs.filter(d=>!typed(d)).map(d=>({id:d.id,kind})))});
   on("[data-ms-remove]",e=>{const d=pdfs.find(x=>String(x.id)===e.currentTarget.dataset.msRemove);if(d)removeDocs([d])});
   on("[data-ana-pick]",e=>{const k=e.target.dataset.anaPick;anaSel=anaSet();if(e.target.checked)anaSel.add(k);else anaSel.delete(k);render()});
+  // кнопки карточки комплекта: все файлы карточки в анализ / убрать (инженер 09.12.2026 «сделать все убрать и все в анализ»)
+  on("[data-set-ana]",e=>{const b=e.currentTarget,k=b.dataset.setAna,on1=b.dataset.on==="1";anaSel=anaSet();for(const d of pdfs)if(setKey(d)===k&&readable(d)){if(on1)anaSel.add(String(d.id));else anaSel.delete(String(d.id))}render()});
   on("[data-ana-pre]",e=>{const k=e.currentTarget.dataset.anaPre;anaSel=k==="fresh"?null:new Set(k==="all"?pdfs.filter(readable).map(d=>String(d.id)):[]);render()});
   on("[data-ana-run]",()=>analyze());
   on("[data-ms-pick]",e=>{const k=e.target.dataset.msPick;if(e.target.checked)picked.add(k);else picked.delete(k);render()});
