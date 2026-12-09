@@ -83,6 +83,15 @@ function kmdDeck(payloads,imported){
   Object.assign(q.d,{fitting_type:"deck",diameter_mm:w,profile_name:q.k.p,z0_mm:q.k.z,z1_mm:q.k.z,end_z_mm:q.k.z,
    param_sources:{...(q.d.param_sources||{}),profile:"по настилу КМ "+q.k.p,levels:"по настилу КМ"}})}
  return pieces.length}
+// The section of the КМД sheet over the member of the КМ under it, when it is another kind of profile (П43, П44 □180×5 of
+// the 053 л.29 on the welded К5 −25×670) or the КМ gives a bare word without a size (a tie rod «Круг Ø16» У120–У122 of the
+// 055 М1.3 on the Т1 «Труба» of the КМ stood as pipes: a rod is not a pipe) → the own section; otherwise null.
+function kmdOwnSection(ownRaw,kmRaw){
+ const own=String(ownRaw||"").trim(),sp=String(kmRaw||"").trim();
+ const kind=v=>{const t=String(v||"");return/□|▢|^гн|^Гн|кв\.?\s*тр/iu.test(t)?"box":/^круг|^кр\.?\s*\d|^○/iu.test(t)?"rod":/^L|∟|уголок/iu.test(t)?"angle":/^\[|швел/iu.test(t)?"channel":/^Тр|Ø|∅|ø/u.test(t)?"round":/^I|двутавр|сварн|−\d+\s*[×x]|\d+\s*[ШБК]\d/iu.test(t)?"ibeam":""};
+ const a=kind(own),b=kind(sp);
+ if(a&&b&&(a!==b||(!/\d/.test(sp)&&/\d/.test(own))))return own.replace(/(\d)\s*[хx]\s*(\d)/giu,"$1×$2");
+ return null}
 function kmdAlongKm(payloads,imported,kmdOf){
  const lin=t=>t==="beam"||t==="brace"||t==="bent"?"line":String(t||"");
  const out=new Map(),seg=d=>{const v=[d.absolute_x_mm,d.absolute_y_mm,d.absolute_x2_mm,d.absolute_y2_mm].map(Number);return v.every(Number.isFinite)?v:null};
@@ -1866,8 +1875,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    if(k.from?.v_half){d.split_from=k.from.split_from;d.v_half=true}else{delete d.split_from;delete d.v_half}
    // (the section of its own sheet when it is another kind of profile than the member of the КМ under it — П43, П44 □180×5
    // of the 053 л.29 stood as the welded К5 −25×670; the engineer 08.12.2026 «все колонны просмотри»)
-   {const own=String(k.from?.profile_name||"").trim(),kind=v=>{const t=String(v||"");return/□|▢|^гн|^Гн|кв\.?\s*тр/iu.test(t)?"box":/^L|∟|уголок/iu.test(t)?"angle":/^\[|швел/iu.test(t)?"channel":/^Тр|Ø|∅|ø/u.test(t)?"round":/^I|двутавр|сварн|−\d+\s*[×x]|\d+\s*[ШБК]\d/iu.test(t)?"ibeam":""};
-    const a=kind(own),b=kind(src.profile_name||src.profile);if(a&&b&&a!==b){d.profile_name=own.replace(/(\d)\s*[хx]\s*(\d)/giu,"$1×$2");d.section_type=sectionType(own);delete d.section_cross;delete d.profile_standard;
+   {const own=kmdOwnSection(k.from?.profile_name||k.from?.profile,src.profile_name||src.profile);if(own){d.profile_name=own;d.section_type=sectionType(own);if(d.profile)d.profile=own;if(d.section)d.section=own;delete d.section_cross;delete d.profile_standard;
      d.param_sources={...(d.param_sources||{}),profile:"КМД · сечение по сборочному листу"}}}
    // (the plates of the step of the column of the КМ — the traverse at +12,5, the cap under the roof — only on the tier
    // nearest to them: each tier drew all of them, П9-2/П9-3, П1-2/П1-3 … 34–50 clashes each on the link 08.12.2026)
@@ -1913,7 +1921,11 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   // П135 I35Б2 by Claude on the Тб1 of row Б 07–08 the П134 of the 053 МС л.1.2 lies on, through it, 08.12.2026 — `clDup`)
   const clDup=new Set();{const bySheet=new Map(),bm=m=>normMark(m).replace(/-\d+$/u,"");for(const [i,j] of alongOf)if(!payloads[i].claude&&!imported[j]?.data?.truss)bySheet.set(j,bm(payloads[i].data.mark));
    for(const [i,j] of alongOf){const d=payloads[i].data;if(payloads[i].claude&&d.geometry_type==="beam"&&bySheet.has(j)&&bySheet.get(j)!==bm(d.mark)){alongOf.delete(i);clDup.add(i)}}}
-  kmdOnKmLine(payloads,imported,i=>matchOf.has(i)||kmdOf.has(i)||alongOf.has(i));
+  // (a reading matched to its own element of the КМД placed before is written over it — moved and levelled as a new one;
+  // only one matched to an element of the КМ takes the КМ's place: the ties У120, У121 of the 055 М1.3 placed again stayed
+  // level at +20,190 in the air under the purlins +22,083…+23,937 — on the link 09.12.2026, 4 of the 17 in the air)
+  const onKm=i=>matchOf.has(i)&&(imported[matchOf.get(i)]?.data?.source_section||"КМ")==="КМ";
+  kmdOnKmLine(payloads,imported,i=>onKm(i)||kmdOf.has(i)||alongOf.has(i));
   const offFrame=kmdOffFrame(payloads,imported,i=>kmdOf.has(i)||alongOf.has(i));
   // (an erection part «У124-1», «У124-3» of the 055 М1.2 — the top chords L160×10 — inside the whole mark У124 placed on
   // the Ф-1 of the КМ by the М1.3: in the whole one, not a member of its own; both drawn, 28 clashes У124 × У124-1/-3 on
@@ -1921,7 +1933,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   for(const i of kmdPartsInWhole(payloads))offFrame.add(i);
   // (a guess of Claude outside its set taken off even when it matched a member of the КМ there)
   for(const i of offFrame){if(payloads[i]?.claude||offFrame.vert?.has(i)){alongOf.delete(i);kmdOf.delete(i)}}
-  const tieTwice=kmdTieLevels(payloads,imported,i=>matchOf.has(i)||kmdOf.has(i)||alongOf.has(i)||offFrame.has(i));
+  const tieTwice=kmdTieLevels(payloads,imported,i=>onKm(i)||kmdOf.has(i)||alongOf.has(i)||offFrame.has(i));
   // What this analysis may call «нет в анализе»: only elements of the same section and work type as its drawings — an
   // analysis of КМД alone does not touch the КМ, of АР alone not the steel, of КМ1 alone not КМ2 (01.12.2026: an analysis
   // of the КМД 053 alone marked all 7919 elements of КМ1–КМ3 and АР «нет в новом анализе», the whole 3D went pale).
@@ -2671,4 +2683,4 @@ function sheetGirtOf(det){if(!det)return null;const n=v=>Number.isFinite(Number(
  const hs=v.holes.filter(h=>Array.isArray(h)&&Number.isFinite(Number(h[0]))&&!Number(h[3])).map(h=>Number(h[0])).sort((a,b)=>a-b),gs=[];
  for(const h of hs){const last=gs[gs.length-1];if(last&&h-last.hi<=400){last.hi=h;last.n++}else gs.push({lo:h,hi:h,n:1})}
  return{Ls,groups:gs.map(q=>(q.lo+q.hi)/2)}}
-module.exports={kmdDeck,sheetTiersOf,tierRoomOf,stepForTier,sheetSpanFit,sheetGirtOf,tierCutsOf,sameElement,markParts,createMontage,SCHEMA,SYSTEM,mergeParts,mergeMarks,sameElementKey,matchPlaced,kmdOverKm,kmdAlongKm,kmdOnKmLine,kmdOffFrame,kmdPartsInWhole,kmdByKmSpec,capPreliminary,sameKindOfSection,kmdBetweenAxes};
+module.exports={kmdOwnSection,kmdTieLevels,kmdDeck,sheetTiersOf,tierRoomOf,stepForTier,sheetSpanFit,sheetGirtOf,tierCutsOf,sameElement,markParts,createMontage,SCHEMA,SYSTEM,mergeParts,mergeMarks,sameElementKey,matchPlaced,kmdOverKm,kmdAlongKm,kmdOnKmLine,kmdOffFrame,kmdPartsInWhole,kmdByKmSpec,capPreliminary,sameKindOfSection,kmdBetweenAxes};
