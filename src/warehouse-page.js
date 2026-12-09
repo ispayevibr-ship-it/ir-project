@@ -16,7 +16,8 @@
  const KINDS={tool:"Инструмент",cons:"Расходник"};
  const UNITS=["шт","компл","пар","уп","кг","м","л"];
  const TOOL=/болгар|ушм|шуруп|дрел|перфорат|сварочн|инвертор|аппарат|генератор|удлинит|лестниц|стремян|домкрат|тал[ьи]|лебед|нивелир|уровень|рулетк|молот|кувалд|ключ|пояс|каск|страхов|резак|горелк|баллон|компрессор|пила|лобзик|фен|струбцин/i;
- const kindOf=name=>TOOL.test(String(name||""))?"tool":"cons";
+ // справочник «что к чему» — общий с телефоном (src/stock-kinds.js = server/pb_public/m/stock-kinds.js)
+ const kindOf=(name,o)=>window.irStockKind?window.irStockKind.kindOf(name,o):(TOOL.test(String(name||""))?"tool":"cons");
  const esc=v=>String(v??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
  const num=v=>{const n=Number(String(v??"").replace(/\s/g,"").replace(",","."));return Number.isFinite(n)?n:0};
  const fmt=v=>{const n=Math.round(num(v)*1000)/1000;return n.toLocaleString("ru-RU",{maximumFractionDigits:3})};
@@ -46,10 +47,10 @@
  async function fromExpense(oid,exp){
   const api=irProject.data.forObject(String(oid)).section(SEC),id=String(exp?.id||"");if(!id)return 0;
   const rows=await api.list().catch(()=>[]),old=rows.filter(r=>String(r.data?.src?.exp||"")===id);
-  const d=exp.data||exp,lines=[];
+  const d=exp.data||exp,lines=[],known=window.irStockKind?.knownFrom(rows.map(r=>r.data))||new Map();
   if(["materials","ppe"].includes(d.category)){
-   if(d.category==="materials"&&!d.stock_off)for(const x of Array.isArray(d.items)?d.items:[])if(String(x.name||"").trim()&&num(x.qty)>0)lines.push({name:String(x.name).trim(),qty:num(x.qty),unit:x.unit||"шт",kind:x.kind||kindOf(x.name),who:""});
-   if(d.category==="ppe")for(const x of Array.isArray(d.ppe)?d.ppe:[])if(String(x.item||"").trim())lines.push({name:String(x.item).trim(),qty:num(x.qty)||1,unit:"шт",kind:kindOf(x.item),who:String(x.worker||"").trim()})}
+   if(d.category==="materials"&&!d.stock_off)for(const x of Array.isArray(d.items)?d.items:[])if(String(x.name||"").trim()&&num(x.qty)>0)lines.push({name:String(x.name).trim(),qty:num(x.qty),unit:x.unit||"шт",kind:x.kind||kindOf(x.name,{known,price:x.price}),who:""});
+   if(d.category==="ppe")for(const x of Array.isArray(d.ppe)?d.ppe:[])if(String(x.item||"").trim())lines.push({name:String(x.item).trim(),qty:num(x.qty)||1,unit:"шт",kind:kindOf(x.item,{known,price:x.price}),who:String(x.worker||"").trim()})}
   const same=old.length===lines.length&&old.every((r,i)=>{const a=r.data||{},b=lines[i];return a.name===b.name&&num(a.qty)===b.qty&&a.date===(d.date||"")&&(a.who||"")===(b.who||"")});
   if(same)return lines.length;
   for(const r of old)await api.remove(r.id);
@@ -82,7 +83,7 @@
   function stockHtml(items){
    const list=items.filter(it=>match(it.name));
    if(!list.length)return`<div class="wh-empty">${items.length?"Ничего не найдено":"Склад пуст"}</div>`;
-   return`<div class="wh-table wh-stock"><div class="wh-th"><span>Наименование</span><span>Вид</span><span>Пришло</span><span>Выдано</span><span>На складе</span><span>На руках</span><span></span></div>${list.map(it=>{const low=it.stock<=1e-9;return`<div class="wh-tr" data-item="${esc(it.key)}"><b class="wh-name">${esc(it.name)}</b><span class="wh-kind ${it.kind}">${KINDS[it.kind]||""}</span><span>${fmt(it.came)} ${esc(it.unit)}</span><span>${fmt(it.issued)} ${esc(it.unit)}</span><b class="${low?"wh-zero":"wh-ok"}">${fmt(it.stock)} ${esc(it.unit)}</b><span>${it.kind==="tool"?(it.onHands>0?fmt(it.onHands)+" "+esc(it.unit):"—"):"—"}</span><div class="wh-acts">${canEdit()?`<button type="button" data-op="out" data-name="${esc(it.name)}" ${low?"disabled":""}>Выдать</button><button type="button" class="wh-ico" data-item-edit="${esc(it.key)}" title="Изменить">${icon.edit}</button>`:""}</div></div>`}).join("")}</div>`
+   return`<div class="wh-table wh-stock"><div class="wh-th"><span>Наименование</span><span>Вид</span><span>Пришло</span><span>Выдано</span><span>На складе</span><span>На руках</span><span></span></div>${list.map(it=>{const low=it.stock<=1e-9;return`<div class="wh-tr" data-item="${esc(it.key)}"><b class="wh-name">${esc(it.name)}</b>${canEdit()?`<button type="button" class="wh-kind ${it.kind}" data-kind-flip="${esc(it.key)}" title="Нажмите, чтобы сменить вид">${KINDS[it.kind]||""}</button>`:`<span class="wh-kind ${it.kind}">${KINDS[it.kind]||""}</span>`}<span>${fmt(it.came)} ${esc(it.unit)}</span><span>${fmt(it.issued)} ${esc(it.unit)}</span><b class="${low?"wh-zero":"wh-ok"}">${fmt(it.stock)} ${esc(it.unit)}</b><span>${it.kind==="tool"?(it.onHands>0?fmt(it.onHands)+" "+esc(it.unit):"—"):"—"}</span><div class="wh-acts">${canEdit()?`<button type="button" data-op="out" data-name="${esc(it.name)}" ${low?"disabled":""}>Выдать</button><button type="button" class="wh-ico" data-item-edit="${esc(it.key)}" title="Изменить">${icon.edit}</button>`:""}</div></div>`}).join("")}</div>`
   }
   function handsHtml(items){
    const by=new Map();for(const it of items)if(it.kind==="tool")for(const [w,q] of it.hands){if(!(q>1e-9))continue;if(!by.has(w))by.set(w,[]);by.get(w).push({it,q})}
@@ -152,10 +153,12 @@
     const payload={record_type:TYPE,title:title(data),data};
     if(id)await api.update(id,payload);else await api.create(payload);dlg.close();await reload()};
    // позиция: название, ед., вид — во всех её движениях; удалить — все движения (в корзину)
+   const ofItem=k=>rows.filter(r=>norm(r.data?.name)===k);
    const idlg=document.getElementById("whItemDialog"),fi=document.getElementById("whItemForm"),I=fi.elements,ierr=document.getElementById("whItemErr");
    app.querySelectorAll("[data-item-edit]").forEach(b=>b.onclick=()=>{const it=items.find(x=>x.key===b.dataset.itemEdit);if(!it)return;fi.reset();ierr.hidden=true;I.key.value=it.key;I.name.value=it.name;I.unit.value=it.unit;I.kind.value=it.kind;idlg.showModal()});
+   app.querySelectorAll("[data-kind-flip]").forEach(b=>b.onclick=async()=>{const k=b.dataset.kindFlip,it=items.find(x=>x.key===k);if(!it)return;const kind=it.kind==="tool"?"cons":"tool";b.disabled=true;
+    for(const r of ofItem(k)){const d={...r.data,kind};await api.update(r.id,{record_type:r.record_type||TYPE,title:title(d),data:d})}await reload()});
    document.getElementById("whItemX").onclick=document.getElementById("whItemCancel").onclick=()=>idlg.close();
-   const ofItem=k=>rows.filter(r=>norm(r.data?.name)===k);
    fi.onsubmit=async e=>{e.preventDefault();const name=String(I.name.value||"").trim();if(!name){ierr.textContent="Укажите наименование.";ierr.hidden=false;return}
     const k=I.key.value,other=items.find(x=>x.key===norm(name)&&x.key!==k);if(other&&!await irConfirm(`Позиция «${other.name}» уже есть. Объединить?`))return;
     for(const r of ofItem(k)){const d={...r.data,name,unit:String(I.unit.value||"").trim()||"шт",kind:I.kind.value};await api.update(r.id,{record_type:r.record_type||TYPE,title:title(d),data:d})}
