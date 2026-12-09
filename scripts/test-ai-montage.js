@@ -113,7 +113,7 @@ function fakeDatabase(){
  database.updateEntity(7,"scheme",k1row.id,{record_type:"scheme_column",title:k1row.title,data:{...k1row.data,absolute_x_mm:3000,z1_mm:5000,status:"mounted"}});
  database.updateEntity(7,"scheme",k7row.id,{record_type:"scheme_column",title:k7row.title,data:{...k7row.data,mark:"K99"}});
  view=montage.place(7,view.draftId);
- assert.deepEqual([view.placed.created,view.placed.updated,view.placed.removed,view.placed.missing,view.placed.gridMode],[1,2,0,1,"replaced"]);
+ assert.deepEqual([view.placed.created,view.placed.updated,view.placed.removed,view.placed.missing,view.placed.gridMode],[1,2,0,1,"kept"]);
  assert.deepEqual([view.placed.marksCreated,database.rows.filter(r=>r.section_key==="marks"&&r.data.ai_created).length],[0,2],"a repeated placement links to the marks it added before, no duplicates");
  const k1again=cols().find(r=>r.id===k1row.id);
  assert.deepEqual([k1again.data.absolute_x_mm,k1again.data.z1_mm,k1again.data.status,k1again.title],[0,8400,"mounted",k1row.title],"coordinates and heights renewed, status kept");
@@ -183,7 +183,7 @@ function fakeDatabase(){
  assert.throws(()=>montage.place(7,view.draftId),/своя сетка осей/);
  // Claude unavailable: the failure is stored and the engineer can continue with typed heights.
  failure=new Error("Нет связи с api.anthropic.com");
- await assert.rejects(montage.process(7,view.draftId),/Нет связи/);
+ await assert.rejects(montage.process(7,view.draftId,{restart:true}),/Нет связи/);
  view=montage.latest(7);assert.equal(view.ai.status,"failed");assert.equal(view.plan.ready,true,"placed anyway, with conventional levels");
  view=montage.skipAI(7,view.draftId);assert.equal(view.ai.status,"skipped");
  view=montage.preview(7,view.draftId,{"1:0":{place:true,z0_mm:"0",z1_mm:"6000"},"2:0":{place:false}});
