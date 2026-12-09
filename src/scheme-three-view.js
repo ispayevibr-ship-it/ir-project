@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=142;
+ var MODEL_BUILD=143;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -813,10 +813,70 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
     if(!c||typeof c!=="object")return c;var r=kmdSeen.get(c);if(r){if(r!==c)any=true;return r}
     r=kmdPrune(c);kmdSeen.set(c,r);if(r!==c)any=true;return r});
    return any?out:list}
+  // A bar of the КМД — brace, strut, tie, girt, purlin — whose end does not reach any steel of the КМД: the montage sheet
+  // draws the line short of the node (the joint is drawn apart or not drawn to its end), but «если в чертеже не
+  // дорисован стык до конца, это не значит что нет узла» (the engineer 09.12.2026, У83, У84-2, У86, У126-2 of the 055
+  // hanging short of the columns 02/03 of row В, «все», «фахверки тоже»). The end goes on along the bar's own line, not
+  // farther than 1,5 m nor half the bar, to the first column of the КМД it meets and stops at its axis (the node and
+  // the cut at its face are then drawn as at any end on a column). Not to a truss or a beam: their chords, plates and
+  // seats are not cut for it — on the link 09.12.2026 У87 went 4…8 mm into the chords of У124/У125, 13 clashes more — `kmdReach`.
+  var kmdReachN=0,kmdHangN=0;
+  function kmdReach(list){
+   kmdReachN=0;kmdHangN=0;if(!Array.isArray(list))return list;
+   var isK=function(c){return c&&c.id&&(c.source_section==="КМД"||Number(c.kmd)===1||c.kmd===true)},nm=function(v){var n=Number(v);return isFinite(n)?n:NaN};
+   var segOf=function(c){var x=nm(c.x),y=nm(c.y),z=nm(c.z0);if(!isFinite(x)||!isFinite(y)||!isFinite(z))return null;
+    if(c.geometryType==="column"){var z1=nm(c.z1);if(!isFinite(z1)||z1===z)return null;return[[x,y,z],[x,y,z1]]}
+    var x2=nm(c.x2),y2=nm(c.y2),z2=nm(c.z2!==undefined&&c.z2!==null&&c.z2!==""?c.z2:c.z1);if(!isFinite(x2)||!isFinite(y2))return null;if(!isFinite(z2))z2=z;
+    if(Math.hypot(x2-x,y2-y,z2-z)<1)return null;return[[x,y,z],[x2,y2,z2]]};
+   var half=function(c){var s=sectionOf(c.profile_name||c.profileName||c.profile,c.profile_standard);var h=s?Math.max(Number(s.h)||0,Number(s.b)||0):0;return h>0&&h<1500?h/2:100};
+   var dps=function(p,a,b){var ab=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],L2=ab[0]*ab[0]+ab[1]*ab[1]+ab[2]*ab[2],t=L2?((p[0]-a[0])*ab[0]+(p[1]-a[1])*ab[1]+(p[2]-a[2])*ab[2])/L2:0;t=Math.max(0,Math.min(1,t));
+    return Math.hypot(p[0]-a[0]-ab[0]*t,p[1]-a[1]-ab[1]*t,p[2]-a[2]-ab[2]*t)};
+   var S=[];list.forEach(function(c){if(!isK(c))return;var g=segOf(c);if(!g)return;
+    // (a truss: its line and its depth — the plane of its chords and lattice)
+    var tr=c.truss&&typeof c.truss==="object",dh=0;if(tr){(Array.isArray(c.truss.members)?c.truss.members:[]).forEach(function(q){dh=Math.max(dh,Number(q[1])||0,Number(q[3])||0)});if(!(dh>0))dh=Number(c.truss.height_mm)||2500}
+    S.push({c:c,g:g,r:half(c),tr:tr,dh:dh})});
+   if(S.length<2)return list;
+   var dist=function(p,s){if(!s.tr)return dps(p,s.g[0],s.g[1]);
+    // the truss as a band from its line up its depth
+    var best=1e9,nk=Math.max(4,Math.ceil(s.dh/150));for(var k=0;k<=nk;k++){var o=s.dh*k/nk;best=Math.min(best,dps(p,[s.g[0][0],s.g[0][1],s.g[0][2]+o],[s.g[1][0],s.g[1][1],s.g[1][2]+o]))}return best};
+   var reach=function(s,p,o){return S.some(function(q){if(q===s)return false;return dist(p,q)<=Math.max(250,q.r+s.r+60)})};
+   var out=null;
+   S.forEach(function(s){var c=s.c;if(c.geometryType==="column"||s.tr||slight(c))return;
+    // (not a girt: it runs along the wall beside the columns and sits on its seats — sheetSpanFit of the placement)
+    if(/ригел/iu.test(String(c.mark_name||c.title||"")))return;
+    // (nor a brace drawn by its assembly sheet as a cross: its ends go to the column faces there — asmFaces; moved here,
+    // the chords of the other half of the cross moved with it, У81 of the 055 5,6 mm into У83)
+    if(asmSpec(c))return;
+    var g=s.g,L=Math.hypot(g[1][0]-g[0][0],g[1][1]-g[0][1],g[1][2]-g[0][2]);if(L<300)return;
+    var ends=[g[0].slice(),g[1].slice()],moved=false;
+    [0,1].forEach(function(k){var p=g[k],o=g[1-k];if(reach(s,p,o))return;
+     var u=[(p[0]-o[0])/L,(p[1]-o[1])/L,(p[2]-o[2])/L],D=Math.min(1500,L*.5),hit=null;
+     for(var t=10;t<=D&&!hit;t+=10){var q=[p[0]+u[0]*t,p[1]+u[1]*t,p[2]+u[2]*t];
+      for(var i=0;i<S.length;i++){var m=S[i];if(m===s)continue;
+       // (another bar on the way — the chord of the brace at the same column —: the end is not moved)
+       if(m.c.geometryType!=="column"){var rr=m.tr?60+s.r:m.r+s.r+40;if(dist(q,m)<=rr&&!(dist(p,m)<=rr+20)){hit={m:m,t:t-10,col:false};break}continue}
+       if(dist(q,m)<=Math.max(60,Math.min(m.r,200))){hit={m:m,t:t,col:true};break}}}
+     // (stopped by another bar before a column — left as it is: drawn up to it, its gusset moved the other's, 5,6 mm into У83)
+     if(!hit||!hit.col)return;
+     // on to the nearest point to the axis of a column (cut at its face by the build); at another member — where it touches it
+     var bt=hit.t,bd=dist([p[0]+u[0]*bt,p[1]+u[1]*bt,p[2]+u[2]*bt],hit.m);
+     if(hit.col)for(var t2=hit.t+10;t2<=hit.t+hit.m.r+200;t2+=10){var d2=dist([p[0]+u[0]*t2,p[1]+u[1]*t2,p[2]+u[2]*t2],hit.m);if(d2<bd){bd=d2;bt=t2}else break}
+     ends[k]=[Math.round(p[0]+u[0]*bt),Math.round(p[1]+u[1]*bt),Math.round(p[2]+u[2]*bt)];moved=true});
+    var hang=null;
+    if(!moved&&!hang)return;
+    var r=Object.assign({},c);
+    if(moved){var z2k=c.z2!==undefined&&c.z2!==null&&c.z2!=="",oldE=g[1][2],oldS=g[0][2];
+     r.x=ends[0][0];r.y=ends[0][1];r.z0=ends[0][2];r.x2=ends[1][0];r.y2=ends[1][1];
+     if(z2k)r.z2=ends[1][2];if(c.z1!==undefined&&c.z1!==null&&c.z1!==""&&(Math.abs(nm(c.z1)-oldE)<1||!z2k))r.z1=ends[1][2];
+     if(nm(c.mx)===nm(c.x)&&nm(c.my)===nm(c.y)){r.mx=r.x;r.my=r.y;if(Math.abs(nm(c.mz)-oldS)<1)r.mz=r.z0}
+     r.kmd_reach=true;kmdReachN++}
+    if(hang){r.joint=Object.assign({},c.joint,{hang:hang});kmdHangN++}
+    if(!out)out=list.slice();out[list.indexOf(c)]=r});
+   return out||list}
   // (a section switched off stays off for the object until switched on again — after a restart and an update of the
   // scheme too, and the exported scheme and the report take it as it is: the engineer 03.12.2026 «при нажатие скрыть
   // раздел, раздел остается всегда скрытым, пока не нажмешь обратно», «и в выгрузке тоже» — secKept, P.secOff)
-  var rawElems=P.elements||[],allElems=kmdOwn(rawElems),secOff=SEC_OFF[String(P.objectId||"")+"|"+key]||(SEC_OFF[String(P.objectId||"")+"|"+key]=new Set(Array.isArray(P.secOff)?P.secOff.map(String):secKept(P.objectId)));
+  var rawElems=P.elements||[],allElems=kmdReach(kmdOwn(rawElems)),secOff=SEC_OFF[String(P.objectId||"")+"|"+key]||(SEC_OFF[String(P.objectId||"")+"|"+key]=new Set(Array.isArray(P.secOff)?P.secOff.map(String):secKept(P.objectId)));
   // (a section switched off — АР / КМ … on the bar — is hidden, not left out of the build: the model is built of all
   // the members, and the meshes of the hidden section are made invisible — `secShow` in `rebatch`. Built without the
   // steel, the АР lost the girts, purlins and columns it stands on, and a part of its panels went with them — the
@@ -11671,7 +11731,7 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
     // «Колонна П11-2» 053 КМД л.19 at its top +23,455, 3,5 mm: the first stays)
     for(var j=0;j<i;j++){var r=boxes[j];if(gone.indexOf(r.m)>=0||sheetOf(r.m)!==sh||!r.b.intersectsBox(q.b))continue;
      if(depth(q.o,r.o)>.0015){gone.push(q.m);shared++;return}}});
-   gone.forEach(dropPiece);root.setAttribute("data-kmd-dupes",String(gone.length));root.setAttribute("data-kmd-shared",String(shared))}
+   gone.forEach(dropPiece);root.setAttribute("data-kmd-dupes",String(gone.length));root.setAttribute("data-kmd-shared",String(shared));root.setAttribute("data-kmd-reach",String(kmdReachN)+"/"+String(kmdHangN))}
   function platesInside(){
    // (a plate moved inside already — the model taken from the disk: it keeps its cut, the anchors drawn again by it, not at the
    // old place — К5 by В, the posts Ст1 of the openings by А, 5 bases different from the built model)
@@ -17315,7 +17375,7 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    // scheme was built again — the engineer, 27.11.2026 «все зависло»)
    if(P.editGlobal&&!editSess&&!P.report&&typeof P.onTrimFix==="function"&&built&&!building)editStart("select");
    lastFull=false;
-   rawElems=P.elements||[];allElems=kmdOwn(rawElems);secFilter();paintSecs();
+   rawElems=P.elements||[];allElems=kmdReach(kmdOwn(rawElems));secFilter();paintSecs();
    // The page opened again over the built model waits for its own first picture (its loading screen stayed forever:
    // the model was drawn behind it, but only the first opening was told so).
    firstPaint=false;
