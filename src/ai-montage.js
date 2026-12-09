@@ -1946,7 +1946,15 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    if(!k.clip&&src.geometry_type==="beam"&&!src.truss){const sg=sheetGirtOf(k.details),g=[d.absolute_x_mm,d.absolute_y_mm,d.absolute_x2_mm,d.absolute_y2_mm].map(Number);
     if(sg&&g.every(Number.isFinite)){if(!kmCols)kmCols=imported.filter(r=>r?.data?.geometry_type==="column").map(r=>[Number(r.data.absolute_x_mm),Number(r.data.absolute_y_mm)]).filter(q=>q.every(Number.isFinite));
      const f0=sheetSpanFit(g,sg.Ls,sg.groups,kmCols),f=f0&&Math.hypot(f0[2]-f0[0],f0[3]-f0[1])<=1.5*Math.hypot(g[2]-g[0],g[3]-g[1])?f0:null;if(f){Object.assign(d,{absolute_x_mm:f[0],absolute_y_mm:f[1],absolute_x2_mm:f[2],absolute_y2_mm:f[3],kmd_span:"по листу "+Math.round(sg.Ls)});girtFit++;
-      for(const x of ["absolute_mid_x_mm","absolute_mid_y_mm","length_mm","axis_x","axis_y","offset_x_mm","offset_y_mm","end_axis_x","end_axis_y","end_offset_x_mm","end_offset_y_mm"])delete d[x]}}}
+      for(const x of ["absolute_mid_x_mm","absolute_mid_y_mm","length_mm","axis_x","axis_y","offset_x_mm","offset_y_mm","end_axis_x","end_axis_y","end_offset_x_mm","end_offset_y_mm"])delete d[x]}
+    // (a girt as long as its sheet: the sheet's start at the end its hole groups meet the columns from — У116 of 055 КМД
+    // л.31, holes 531 / 6 531 from the end at 03, the КМ Рп drawn from 02: its angles under the tube went through the column
+    // at 02 — `sheetEnd`)
+    else{const L=Math.hypot(g[2]-g[0],g[3]-g[1]);if(L>500&&Math.abs(sg.Ls-L)<=Math.max(150,.03*L)){
+     if(!kmCols)kmCols=imported.filter(r=>r?.data?.geometry_type==="column").map(r=>[Number(r.data.absolute_x_mm),Number(r.data.absolute_y_mm)]).filter(q=>q.every(Number.isFinite));
+     const u=[(g[2]-g[0])/L,(g[3]-g[1])/L],near=t=>kmCols.some(c=>{const dx=c[0]-g[0],dy=c[1]-g[1];return Math.abs(dx*u[1]-dy*u[0])<=1200&&Math.abs(dx*u[0]+dy*u[1]-t)<=150}),
+      fw=sg.groups.filter(q=>near(q)).length,bw=sg.groups.filter(q=>near(L-q)).length;
+     if(bw>fw){Object.assign(d,{absolute_x_mm:g[2],absolute_y_mm:g[3],absolute_x2_mm:g[0],absolute_y2_mm:g[1]});for(const x of ["absolute_mid_x_mm","absolute_mid_y_mm","axis_x","axis_y","offset_x_mm","offset_y_mm","end_axis_x","end_axis_y","end_offset_x_mm","end_offset_y_mm"])delete d[x]}}}}}
    if(tz){d.z0_mm=tz[0];if(d.z1_mm!==undefined)d.z1_mm=tz[1];if(d.end_z_mm!==undefined)d.end_z_mm=tz[1];zOf.set(key,tz)}
    else if(k.z0!==undefined){d.z0_mm=k.z0;if(d.z1_mm!==undefined)d.z1_mm=k.z1;if(d.end_z_mm!==undefined)d.end_z_mm=k.z1}
    const rs=(src.instance_reasons||[]).filter(t=>!/^по КМ, ждёт (монтажную схему|сборочный лист)|^нет в новом анализе/u.test(t));if(k.byKm)rs.push((k.wait?"по КМ, ждёт сборочный лист":"по КМ, ждёт монтажную схему")+": КМД "+k.mark+(k.file?", "+String(k.file).replace(/\.pdf$/iu,""):""));if(rs.length)d.instance_reasons=rs;else delete d.instance_reasons;
@@ -2039,6 +2047,9 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    const kg=[before.absolute_x_mm,before.absolute_y_mm,before.absolute_x2_mm,before.absolute_y2_mm].map(Number),kL=Math.hypot(kg[2]-kg[0],kg[3]-kg[1]);
    const spanOf=x=>{if(before.geometry_type==="column"||before.truss||!kg.every(Number.isFinite)||kL<300)return null;const q=[x.absolute_x_mm,x.absolute_y_mm,x.absolute_x2_mm,x.absolute_y2_mm].map(Number);if(!q.every(Number.isFinite))return null;
     const t=(a,b)=>((a-kg[0])*(kg[2]-kg[0])+(b-kg[1])*(kg[3]-kg[1]))/kL,c=v=>Math.max(0,Math.min(kL,v)),t0=c(Math.min(t(q[0],q[1]),t(q[2],q[3]))),t1=c(Math.max(t(q[0],q[1]),t(q[2],q[3])));
+    // (a piece whose own assembly sheet makes it as long as the member — У116 8 920 of 055 КМД л.31 on the Рп 8 935 of the
+    // КМ2, the view М1.5 drew 6 470 of it: the whole member — `sheetWhole`)
+    const sg=sheetGirtOf(detailsOf(x));if(sg&&Math.abs(sg.Ls-kL)<=Math.max(150,.03*kL))return null;
     return t1-t0>=.85*kL||t1-t0<150?null:[Math.round(t0),Math.round(t1)]};
    // (the same mark over about the same stretch from two readings — the plan М1.4 and Claude's answer — once, the first)
    const sameSpan=(m,sp)=>{for(const [k,v] of groups)if(v.span&&k.split("|")[0]===m&&Math.min(v.span[1],sp[1])-Math.max(v.span[0],sp[0])>=.5*Math.min(v.span[1]-v.span[0],sp[1]-sp[0]))return k;return null};

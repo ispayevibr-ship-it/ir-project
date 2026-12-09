@@ -455,7 +455,11 @@ function buildCatalog(draft,ai=null){
   // Specification of an assembly drawing: the main profile and the mass of the mark.
   // The profile of a shipping mark is the assembly sheet's (rules of 24.10.2026: each parameter from the section where it
   // is the main one): its specification takes the place of a list read before, the other reading is kept beside.
-  for(const r0 of sheet.spec||[]){const e=entry(r0.mark);
+  // (a mark whose own rows are only some parts — «Дет. поз. 1, 2, 4, 5 по У115» of 055 КМД л.31 У116, the reading kept
+  // only its angles поз. 6–9, 29,4 кг of 294: 3D drew an angle L63×5 on the strut Рс-5 through two columns, the engineer
+  // 09.12.2026 «аж сквозь две колонны» — the parts the mark lacks from the mark above it on the sheet, those that make
+  // up its mass, and its member from them — `borrowParts`)
+  for(const r0 of borrowParts(sheet.spec||[])){const e=entry(r0.mark);
    // A member row whose section the reading lost, its mark's profile then taken from a short part of the group (053 КМД
    // л.29 П42: поз. 1 «— 7630 433,4» unread, «L125х10 130» of поз. 8 taken for the column — 3D drew an angle 7,6 m off
    // К8 I30Ш1): a rolled row under 0,4 of a part of no section is not the member.
@@ -3673,4 +3677,15 @@ function seatTrusses(elements,catalog){
   e.note=[e.note,"Ферма по геометрической схеме"+(moved?", отметка низа — как у соседних ферм":"")+" — проверьте"].filter(Boolean).join("; ")
  }
 }
-module.exports={onTopFit,claudeLocal,seatOnKm,sheetNums,msSchemes,symbolTurn,kmdApart,bareMarkOf,bareLetters,withBareMarks,kmdByPlace,tierParts,stampMarks,arScheme,snapBand,overRun,arTrims,frameProfiles,depthOf,instanceStatus,sheetNodes,jointNote,platesBySpec,gussetsBySpec,gussetHoles,typeFor,deckFrames,sectionHeight,seatFramed,seatColumnLattices,seatWallRails,buildPlan,buildCatalog,markKey,scopeOf,volumeOf,mergeGrids,groupFor,normMark,GROUPS,cumulative,seatBases,seatOnChords,raiseVerticalBraces,trimGuardPosts,sectionOutliers,roofProfiles,roofLine,roofOnColumns,purlinsOnBeams,hangTracks,relevelNeighbours,oneLadder};
+function borrowParts(spec){
+ const kg=x=>(Number(x.count)||1)*(Number(x.mass_kg)||0),main=t=>/□|труб|двутавр|^I|швел|^\[/iu.test(String(t||""));
+ return spec.map((r,i)=>{const own=r.parts||[],mass=Number(r.mass_kg);if(!own.length||!(mass>0)||main(r.profile))return r;
+  const pos=new Set(own.map(x=>Number(x.pos)).filter(Number.isFinite)),have=own.reduce((a,x)=>a+kg(x),0);if(pos.has(1)||!(have<0.6*mass))return r;
+  for(let j=i-1;j>=0;j--){const o=spec[j],m1=(o.parts||[]).find(x=>Number(x.pos)===1&&main(x.section));if(!m1)continue;
+   const cand=o.parts.filter(x=>Number.isFinite(Number(x.pos))&&!pos.has(Number(x.pos))&&x!==m1).slice(0,10),need=mass/1.01-have;let best=null;
+   for(let b=0;b<1<<cand.length;b++){const set=[m1,...cand.filter((x,k)=>b>>k&1)],sum=set.reduce((a,x)=>a+kg(x),0),d=Math.abs(sum-need);if(!best||d<best.d)best={d,set}}
+   if(!best||best.d>0.1*need)return r;
+   const sec=String(m1.section).replace(/^Тр(?:уба)?\.?\s*квадратн[а-яё]*\s*/iu,"□").replace(/(\d)\s*[хx]\s*(\d)/gu,"$1×$2");
+   return{...r,profile:sec,length_mm:m1.length_mm||r.length_mm,parts:[],parts_by:o.mark,borrowed:true,borrowed_parts:[...best.set.map(x=>x.pos),...own.map(x=>x.pos)]}}
+  return r})}
+module.exports={borrowParts,onTopFit,claudeLocal,seatOnKm,sheetNums,msSchemes,symbolTurn,kmdApart,bareMarkOf,bareLetters,withBareMarks,kmdByPlace,tierParts,stampMarks,arScheme,snapBand,overRun,arTrims,frameProfiles,depthOf,instanceStatus,sheetNodes,jointNote,platesBySpec,gussetsBySpec,gussetHoles,typeFor,deckFrames,sectionHeight,seatFramed,seatColumnLattices,seatWallRails,buildPlan,buildCatalog,markKey,scopeOf,volumeOf,mergeGrids,groupFor,normMark,GROUPS,cumulative,seatBases,seatOnChords,raiseVerticalBraces,trimGuardPosts,sectionOutliers,roofProfiles,roofLine,roofOnColumns,purlinsOnBeams,hangTracks,relevelNeighbours,oneLadder};
