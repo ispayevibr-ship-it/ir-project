@@ -37,6 +37,8 @@ const SECTIONS=[
  {key:"fasteners",name:"Ведомость метизов",keys:[],parent:"marks"},
  {key:"contracts",name:"Договоры",keys:[],parent:"work-types"},
  {key:"workers",name:"Работники",keys:[],parent:"reports"},
+ // «Склад (ТМЦ)» (09.12.2026): свои записи раздела "warehouse"; пока роль право не задала — как «Ежедневные отчёты»
+ {key:"warehouse",name:"Склад (ТМЦ)",keys:["warehouse"],parent:"reports"},
 ];
 const EMAIL=/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
 

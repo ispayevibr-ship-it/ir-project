@@ -186,10 +186,14 @@ function seatOnKm(merged,placed,draft,frames){
  if(!Array.isArray(frames)||!frames.length)return;
  const at=(pos,r)=>r&&pos.has(r.ax)?pos.get(r.ax)+r.off:null;
  // the shift from the scheme's grid to the merged one, by the axes both have (the middle one)
- const shiftOf=(list,pos)=>{const d=(list||[]).filter(([n])=>pos.has(n)).map(([n,v])=>pos.get(n)-v).sort((a,b)=>a-b);return d.length?d[d.length>>1]:null};
+ // (each coordinate from the nearest axis both grids have — the way the placed members go back to the scheme's grid)
+ const nearMap=(list,pos)=>{const pr=(list||[]).filter(([n])=>pos.has(n));if(!pr.length)return null;
+  return v=>{let b=pr[0];for(const q of pr)if(Math.abs(q[1]-v)<Math.abs(b[1]-v))b=q;return pos.get(b[0])+(v-b[1])}};
+ // (by the frame's own place, each coordinate from its nearest axis both grids have, as the placed members go back: the
+ // КМД grid has no row Н and Б 4 550 off — one median shift put 054 М1.3 platforms 1 350 past the КМ3 columns, guards in the air)
  const boxes=frames.map(f=>{let x0=at(merged.posX,f.x0),x1=at(merged.posX,f.x1),y0=at(merged.posY,f.y0),y1=at(merged.posY,f.y1);
-  if([x0,x1,y0,y1].some(v=>v===null)&&f.abs&&f.grid){const sx=shiftOf(f.grid.x,merged.posX),sy=shiftOf(f.grid.y,merged.posY);
-   if(sx!==null&&sy!==null){x0=f.abs.x0+sx;x1=f.abs.x1+sx;y0=f.abs.y0+sy;y1=f.abs.y1+sy}}
+  if(f.abs&&f.grid){const X=nearMap(f.grid.x,merged.posX),Y=nearMap(f.grid.y,merged.posY);
+   if(X&&Y){x0=X(f.abs.x0);x1=X(f.abs.x1);y0=Y(f.abs.y0);y1=Y(f.abs.y1)}}
   return[x0,x1,y0,y1].some(v=>v===null)?null:{...f,nums:sheetNums(f.sheet),vol:(/КМ\s*(\d)/u.exec(String(f.sheet))||[])[1]||"",x0,x1,y0,y1}}).filter(Boolean);
  if(!boxes.length)return;
  const added=[],taken=new Set();

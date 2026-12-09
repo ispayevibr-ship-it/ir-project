@@ -15,7 +15,7 @@
  const when=iso=>{const d=new Date(iso);return isNaN(d)?"":d.toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"})};
  const left=iso=>{const ms=Date.parse(iso)-Date.now();if(!(ms>0))return"сегодня стирается";const d=Math.floor(ms/864e5),h=Math.floor(ms%864e5/36e5);return d?`ещё ${d} дн.`:`ещё ${h} ч`};
  // Право «менять раздел» — как у страницы раздела (письма и доп. работы — как отчёты, метизы — как марки).
- const RIGHTS={"ai-documents":"scheme",letters:"reports","extra-works":"reports","executive-docs":"reports",fasteners:"marks","":"marks",
+ const RIGHTS={"ai-documents":"scheme",warehouse:"warehouse",letters:"reports","extra-works":"reports","executive-docs":"reports",fasteners:"marks","":"marks",
   "company-workers":"workers","object-meta":"contracts"};
  const canEdit=section=>{try{return window.irAccess?window.irAccess.canEdit(RIGHTS[section||""]||section)!==false:true}catch{return true}};
  // Финансы в базе зашифрованы: название (статья, кому, сумма, дата) — после расшифровки ключом этого компьютера
