@@ -160,6 +160,37 @@
    // (what came of its mark by the waybills — the engineer 08.12.2026 «выведи на схеме что по накладным пришло»)
    (e.delivery_more?'<small class="ec-dlv" style="color:#2f74d0">'+esc(e.delivery_more)+'</small>':"")+'</div>'+trimSketchBox(e)
  }
+ // The note of a part of the specification with its grade of steel told apart: the grade stands in the note column of the
+ // assembly sheets of the 053 КМД («отв. С355», «скос С245»), the reading took «С» for a bracket or lost it — the card
+ // gave «отверстия (355», «245», «скос (245» (П4-1 053 КМД л.1-6; the engineer 10.12.2026 «C245, С355 знаешь что
+ // такое?»). A grade of ГОСТ 27772 / 19281 by its number (С235…С440, 09Г2С): «сталь С355»; the rest of the note as written.
+ var GRADES={235:1,245:1,255:1,275:1,285:1,325:1,345:1,355:1,375:1,390:1,440:1};
+ function noteOf(r){
+  var t=String(r&&r.note||"").trim(),st=r&&r.steel?String(r.steel):"";
+  t=t.replace(/(^|\s)[СCсc(]?\s?(\d{3})(?=\s|$|[.,;])/g,function(all,sp,n){if(!GRADES[n])return all;if(!st)st="С"+n;return sp}).replace(/(^|\s)09\s?Г2С\b/giu,function(all,sp){if(!st)st="09Г2С";return sp});
+  t=t.replace(/\s+/g," ").replace(/^[\s,;.]+|[\s,;]+$/g,"");
+  return t&&st?t+" · сталь "+st:t||(st?"сталь "+st:"")
+ }
+ // A plate row whose leading digit and dash the reading lost under the line of a revision cloud («00х12» 1230 463 of
+ // 053 КМД л.1-6 П3-1/П4-1 поз. 22 — on the sheet «−400х12 1230 1 46,3», «Изм.3»; the engineer 10.12.2026): the width by
+ // the mass A×s×L, its tenth when the comma is lost too, only when it ends in the digits read; one piece when the count is
+ // lost. As src/ai-sheet-extract.js reads it from the next «Анализ».
+ function lostDigit(r){
+  var m=/^[−-]?(0\d*)[хx×](\d{1,2})$/.exec(String(r&&r.section||"")),L=num(r&&r.length_mm),kg=num(r&&r.mass_kg);if(!(L>0)||!(kg>0))return r;
+  var t=m?Number(m[2]):0,cands=m?[kg,kg/10]:[];for(var i=0;i<cands.length;i++){var w=cands[i]/(t*L*7.85e-6),W=Math.round(w/10)*10;
+   if(W>=60&&W<=2500&&Math.abs(w-W)<=W*0.03&&String(W).slice(-m[1].length)===m[1])return Object.assign({},r,{section:"−"+W+"×"+t,mass_kg:Math.round(cands[i]*100)/100,count:num(r.count)>0?r.count:1})}
+  // (a width with one digit wrong or lost — У101 «−14х14» 13,1 kg → −314×14, «−64х8» 1,7 kg → −84×8, as `widthDigit` of the 3D)
+  var p=/^\s*([-−–])\s*(\d{2,4})\s*[хХxX×*]\s*(\d{1,2})\s*$/.exec(String(r&&r.section||""));if(m||!p)return r;
+  var Wd=p[2],tt=+p[3],cn=num(r.count);if(tt<3||+Wd<tt)return r;
+  var ms=function(w){return w*tt*L*7.85e-6},ok=function(w){return Math.abs(ms(w)-kg)<=kg*.04};
+  var qq=kg/ms(+Wd);if(qq>1.9&&qq<10.5&&Math.abs(qq-Math.round(qq))<=qq*.04)return r;
+  if(kg<ms(+Wd)*1.15)return r;
+  if(ok(+Wd)||Math.abs(ms(+Wd)-kg)<=kg*.12||cn>1&&Math.abs(ms(+Wd)-kg/cn)<=kg/cn*.12)return r;
+  var look=function(a,b){var x=a<String(b)?a+b:b+a;return "06,08,09,17,14,23,27,38,35,56,58,68,89,69".indexOf(x)>=0};var cs=[],i,d;for(i=0;i<Wd.length;i++)for(d=0;d<10;d++){var v=Wd.slice(0,i)+d+Wd.slice(i+1);if(v!==Wd&&v[0]!=="0"&&look(Wd[i],d))cs.push(+v)}
+  if(+Wd<3*tt)for(d=1;d<10;d++)cs.push(+(d+Wd));
+  cs=cs.filter(function(w,j){return cs.indexOf(w)===j&&w>=2*tt&&w<=2500&&ok(w)});
+  return cs.length===1?Object.assign({},r,{section:"−"+cs[0]+"×"+tt}):r
+ }
  // Kilograms as the report writes them: «74», «4,6».
  function kgs(v){var n=num(v);return n>=100?fmt(n):String(Math.round(n*10)/10).replace(".",",")}
  // «041-2025 КМД л. 79, 80.pdf, лист 2» → «041-2025 КМД л. 79, 80, л. 2».
@@ -192,9 +223,10 @@
   var p=e.spec&&Array.isArray(e.spec.rows)&&e.spec.rows.length?e.spec:e.model&&e.model.spec,rows=p&&Array.isArray(p.rows)?p.rows:[];if(!rows.length)return"";
   var colors=e.model&&e.model.colors||{},lit=e.model?e.model.lit:null,kgm=typeof e.kgm==="function"?e.kgm:function(){return null};
   var body=rows.map(function(r){
+   r=lostDigit(r);
    var pos=r.pos===null||r.pos===undefined?"":String(r.pos),n=num(r.count),L=num(r.length_mm),one=num(r.mass_kg),per=one>0?0:kgm(r.section),kg=n>0?one>0?one*n:per>0&&L>0?per*L/1000*n:0:0,c=colors[pos];
    return'<tr'+(pos?' data-ec-pos="'+esc(pos)+'"'+(lit===pos?' class="on"':""):"")+'><td><span class="ec-sw"'+(c?' style="background:'+esc(c)+'"':"")+'></span>'+esc(pos||"—")+'</td>'+
-    '<td>'+esc(r.section||"сечение не прочитано")+(r.note?'<div class="ec-note">'+esc(r.note)+'</div>':"")+'</td><td class="ec-n">'+(L>0?esc(fmt(L)):"")+'</td><td class="ec-n">'+(n>0?esc(fmt(n)):"")+'</td>'+
+    '<td>'+esc(r.section||"сечение не прочитано")+(noteOf(r)?'<div class="ec-note">'+esc(noteOf(r))+'</div>':"")+'</td><td class="ec-n">'+(L>0?esc(fmt(L)):"")+'</td><td class="ec-n">'+(n>0?esc(fmt(n)):"")+'</td>'+
     '<td class="ec-n'+(kg&&!(one>0)?' ec-calc" title="По сортаменту: '+esc(kgs(per))+' кг/м':"")+'">'+(kg?esc(kgs(kg)):"")+'</td></tr>'}).join("");
   return'<div class="ec-parts-box"><table class="ec-parts"><thead><tr><th>Поз</th><th>Сечение</th><th class="ec-n">L</th><th class="ec-n">Шт</th><th class="ec-n">кг</th></tr></thead><tbody>'+body+'</tbody></table>'+
    (p.sheet?'<p class="ec-parts-src">Спецификация: '+esc(sheetName(p.sheet))+(p.by?" · как "+esc(p.by):"")+'</p>':"")+(p.note?'<p class="ec-parts-src">'+esc(p.note)+'</p>':"")+'</div>'

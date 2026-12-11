@@ -1032,6 +1032,12 @@ function specTable(texts,order=[]){
    // (a plate's mass of one part with its comma lost by the reading — 053 КМД л.29 П42 поз. 6 −220×8 327 «35» for 3,5:
    // tenfold the plate A×s×L and its tenth within a third of it)
    {const m=/^−(\d{2,4})[хx×](\d{1,2})$/u.exec(section);if(m&&len&&kg>0){const w=Number(m[1])*Number(m[2])*Number(len.str)*7.85e-6;if(kg>4*w&&Math.abs(kg/10-w)<=w*0.35)kg=kg/10}}
+   // A plate whose leading digit and dash the reading lost under the line of a revision cloud («Изм.3» round the rows
+   // 22–24 of 053 КМД л.1-6 П3-1/П4-1: «− 400х12 1230 1 46,3» read «00х12» 463 — the card gave a part of 463 kg): the
+   // width by the mass of one part A×s×L, its tenth when the comma is lost too, kept only when it ends in the digits read
+   // («00» of «400») — the engineer 10.12.2026 снимок облака изменений.
+   {const m=/^[−-]?(0\d*)[хx×](\d{1,2})$/u.exec(section);if(m&&len&&kg>0){const t=Number(m[2]),L=Number(len.str),tail=m[1];
+    for(const k of [kg,kg/10]){const w=k/(t*L*7.85e-6),W=Math.round(w/10)*10;if(W>=60&&W<=2500&&Math.abs(w-W)<=W*0.03&&String(W).endsWith(tail)){section="−"+W+"х"+t;kg=Math.round(k*100)/100;break}}}}
    const nM=kolN?Number(kolN.str):0;
    return{pos:pos?Number(pos.str):null,section,length_mm:len?Number(len.str):null,count:kol?Number(kol.str)+nM:(nM||null),...(nM?{mirror_count:nM}:{}),...(kg>0?{mass_kg:kg}:{}),...(note?{note}:{})}};
   // A row that is a whole mark by itself: its mass of the mark (the «марки» column) on the row and that the mass of its

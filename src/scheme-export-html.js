@@ -309,6 +309,43 @@
   var lvl=function(v){v=Number(v)||0;return(v<0?"−":"+")+(Math.abs(v)/1000).toFixed(3).replace(".",",")};
   var lvls=function(c){var a=Number(c.z0)||0,b=Number(c.z2);return!Number.isFinite(b)||Math.abs(b-a)<1?lvl(a):lvl(Math.min(a,b))+" … "+lvl(Math.max(a,b))};
   var axShort=function(t){return String(t||"").replace(/\s*мм/g,"").replace(/\s+([−+–-])\s+/g," $1")};
+  // The pieces of a mark: a КМД record within 2 m (by the middles) of another of its mark is the same piece (the branches
+  // and lattice of a column, as the card's mass — kmdWhole); the column of the piece first. Others — a piece each.
+  // The pieces of a КМД railing or stair mark (the engineer 10.12.2026 «1 марка - 1 элемент», «посмотри лестницы, там полная
+  // каша»): a railing — its posts, rails, toe strip that touch in plan (150 mm) within 800 mm in height — one piece, the
+  // same mark at another landing (В185 054 М1.4–М1.6 at +5,500 and +11,100) another; a flight — its two stringers 1,5 m
+  // apart at most, over the same height, and each step or level end piece with the flight it lies in. Not a railing or
+  // stair — null (the rule of the column's piece stays).
+  function kmdGroupsOf(list){
+   var c=list[0]||{},nm=String(c.mark_name||c.title||c.type_name||"")+" "+String(c.type_key||"");
+   var rail=/огражд|railing|guard/i.test(nm),stair=!rail&&/лестниц|косоур|марш|stair|flight/i.test(nm);if(!rail&&!stair)return null;
+   var b=list.map(function(o){var x=Number(o.x)||0,y=Number(o.y)||0,x2=o.x2!=null&&o.x2!==""?Number(o.x2):x,y2=o.y2!=null&&o.y2!==""?Number(o.y2):y;
+    var zs=[o.z0,o.z1,o.z2].map(Number).filter(function(v){return isFinite(v)});if(!zs.length)zs=[0];var lo=Math.min.apply(null,zs),hi=Math.max.apply(null,zs);
+    return{x0:Math.min(x,x2),x1:Math.max(x,x2),y0:Math.min(y,y2),y1:Math.max(y,y2),lo:lo,hi:hi,mx:(x+x2)/2,my:(y+y2)/2,mz:(lo+hi)/2,sl:o.geometryType!=="column"&&hi-lo>300}});
+   var up=b.map(function(_,i){return i}),root=function(i){while(up[i]!==i)i=up[i]=up[up[i]];return i},join=function(i,j){up[root(i)]=root(j)};
+   var touch=function(a,q,pad){return a.x0-pad<=q.x1&&q.x0-pad<=a.x1&&a.y0-pad<=q.y1&&q.y0-pad<=a.y1};
+   var i,j;
+   if(rail){for(i=0;i<b.length;i++)for(j=i+1;j<b.length;j++)if(touch(b[i],b[j],150)&&Math.max(b[i].lo,b[j].lo)-Math.min(b[i].hi,b[j].hi)<=800)join(i,j)}
+   else{for(i=0;i<b.length;i++)if(b[i].sl)for(j=i+1;j<b.length;j++)if(b[j].sl&&touch(b[i],b[j],1500)&&Math.min(b[i].hi,b[j].hi)-Math.max(b[i].lo,b[j].lo)>0.5*Math.min(b[i].hi-b[i].lo,b[j].hi-b[j].lo))join(i,j);
+    for(i=0;i<b.length;i++){if(b[i].sl)continue;var best=-1;
+     for(j=0;j<b.length;j++){var s=b[j];if(!s.sl||b[i].mx<s.x0-600||b[i].mx>s.x1+600||b[i].my<s.y0-600||b[i].my>s.y1+600||b[i].mz<s.lo-200||b[i].mz>s.hi+200)continue;
+      if(best<0||Math.abs(b[i].mz-s.mz)<Math.abs(b[i].mz-b[best].mz))best=j}
+     if(best>=0)join(i,best)}}
+   var by=new Map();b.forEach(function(_,k){var r=root(k);if(!by.has(r))by.set(r,[]);by.get(r).push(k)});
+   return Array.from(by.values()).map(function(g){return g.sort(function(p,q){return(b[q].sl-b[p].sl)||(b[q].hi-b[q].lo)-(b[p].hi-b[p].lo)})})
+  }
+  function pieces(g){
+   var mid=function(o){var x=Number(o.x)||0,y=Number(o.y)||0,x2=o.x2!=null&&o.x2!==""?Number(o.x2):x,y2=o.y2!=null&&o.y2!==""?Number(o.y2):y;return[(x+x2)/2,(y+y2)/2]};
+   var out=[],kmd=[];g.forEach(function(o){if(o.kmd||o.source_section==="КМД")kmd.push(o);else out.push([o])});
+   var byMark=new Map();kmd.forEach(function(o){var k=String(o.mark||"");if(!byMark.has(k))byMark.set(k,[]);byMark.get(k).push(o)});
+   var done=new Set();byMark.forEach(function(list){var grp=kmdGroupsOf(list);if(!grp)return;grp.forEach(function(gi){var q=gi.map(function(n){return list[n]});q.forEach(function(o){done.add(o)});out.push(q)})});
+   kmd.forEach(function(o){if(done.has(o))return;var q=[o],i=0;done.add(o);
+    while(i<q.length){var a=mid(q[i++]);kmd.forEach(function(b){if(done.has(b))return;var p=mid(b);if(Math.hypot(p[0]-a[0],p[1]-a[1])<=2000){done.add(b);q.push(b)}})}
+    q.sort(function(a,b){return(b.geometryType==="column")-(a.geometryType==="column")});
+    // (only a column's piece — deck sheets, railings, braces of one mark side by side stay a piece each)
+    if(q[0].geometryType==="column")out.push(q);else q.forEach(function(o){out.push([o])})});
+   return out
+  }
   function list(){
    var found=shown().filter(function(c){return inLay(c)&&match(c)}),by=new Map();
    found.forEach(function(c){var k=String(c.mark||"");if(!by.has(k))by.set(k,[]);by.get(k).push(c)});
@@ -316,13 +353,17 @@
    $("found").innerHTML=found.length?"<b>"+found.length.toLocaleString("ru-RU")+"</b> "+plural(found.length,"элемент","элемента","элементов")+" · <b>"+keys.length.toLocaleString("ru-RU")+"</b> "+plural(keys.length,"марка","марки","марок"):"Ничего не найдено — измените поиск или фильтр";
    $("list").innerHTML=keys.slice(0,300).map(function(k){
     var g=by.get(k),c=g[0],open=auto||S.open.has(k)||g.some(function(o){return o.id===S.sel}),m=g.filter(function(o){return o.status==="mounted"}).length;
-    var kinds=new Set(g.map(function(o){return o.type_name||""})),profs=new Set(g.map(function(o){return o.profile||""}));
+    // (a КМД mark of several records at one place — the branches and the lattice of a two-branch column, П4-1 053 КМД
+    // л.1-6 — is one piece of its kind: the list gave «П4-1 разные виды 33 шт.»; the engineer 10.12.2026, a picture)
+    var pcs=pieces(g),lead=pcs.map(function(q){return q[0]});c=lead[0]||c;
+    var kinds=new Set(lead.map(function(o){return o.type_name||""})),profs=new Set(lead.map(function(o){return o.profile||""}));
     var kind=kinds.size===1?c.type_name||c.mark_name||"":"разные виды",prof=profs.size===1?c.profile||"":"";
+    m=pcs.filter(function(q){return q.every(function(o){return o.status==="mounted"})}).length;var nPc=pcs.length;
     return'<div class="mk'+(open?" open":"")+'"><button type="button" class="mk-h" data-mark="'+esc(k)+'" aria-expanded="'+open+'" title="'+esc((k||"Без марки")+" — "+(c.mark_name||kind))+'">'+
      '<i class="chev"></i><b class="chip">'+esc(k||"Без марки")+'</b><span class="mk-t">'+esc(kind)+(prof?'<small>'+esc(prof)+'</small>':"")+'</span>'+
-     '<span class="mk-n" title="'+(m?"Смонтировано "+m+" из "+g.length:"Всего на схеме: "+g.length)+'">'+(m?'<i class="st mounted"></i>'+m+" из ":"")+g.length+" шт.</span></button>"+
-     (open?'<div class="mk-l">'+g.slice(0,200).map(function(o){var a=o.axisText||{};return'<button type="button" data-id="'+esc(o.id)+'" class="it'+(o.id===S.sel?" on":"")+'" title="'+esc((a.x||"")+" / "+(a.y||""))+'">'+
-      '<i class="st '+esc(o.status)+'"></i><span class="ax">'+esc(axShort(a.x)+" / "+axShort(a.y))+'</span><span class="lv">'+esc(lvls(o))+"</span></button>"}).join("")+(g.length>200?'<div class="empty">Показаны первые 200 — уточните поиск.</div>':"")+"</div>":"")+"</div>"}).join("")+
+     '<span class="mk-n" title="'+(m?"Смонтировано "+m+" из "+nPc:"Всего на схеме: "+nPc)+'">'+(m?'<i class="st mounted"></i>'+m+" из ":"")+nPc+" шт.</span></button>"+
+     (open?'<div class="mk-l">'+lead.slice(0,200).map(function(o){var a=o.axisText||{};return'<button type="button" data-id="'+esc(o.id)+'" class="it'+(o.id===S.sel?" on":"")+'" title="'+esc((a.x||"")+" / "+(a.y||""))+'">'+
+      '<i class="st '+esc(o.status)+'"></i><span class="ax">'+esc(axShort(a.x)+" / "+axShort(a.y))+'</span><span class="lv">'+esc(lvls(o))+"</span></button>"}).join("")+(lead.length>200?'<div class="empty">Показаны первые 200 — уточните поиск.</div>':"")+"</div>":"")+"</div>"}).join("")+
     (keys.length>300?'<div class="empty">Показаны первые 300 марок — уточните поиск.</div>':"");
    $("list").querySelectorAll("[data-mark]").forEach(function(b){b.onclick=function(){var k=b.dataset.mark;if(S.open.has(k))S.open.delete(k);else S.open.add(k);if(!S.open.has(k)&&auto)S.open.add(k);list()}});
    $("list").querySelectorAll("[data-id]").forEach(function(b){b.onclick=function(){S.sel=b.dataset.id;draw3d();window.irThreeSchemeView.focus&&window.irThreeSchemeView.focus(S.sel);details();list()}});
@@ -524,7 +565,7 @@
   // (under the general contractor's flag — the box of the «HTML» button, remembered for the object: the link and its
   // auto-update follow the last choice — the engineer, 19.11.2026 «в выгрузке отдельно схемы поставь Под флагом
   // генподрядчика, если галочка стоит то логотип и название генподрядчика»)
-  if((!d.company||typeof d.company!=="object")&&flagOf(d.objectId)){var gc=await contractorOf(d.objectId);if(gc&&gc.name)d.company=gc}
+  if((!d.company||typeof d.company!=="object")&&await flagOf(d.objectId)){var gc=await contractorOf(d.objectId);if(gc&&gc.name)d.company=gc}
   if(!d.company||typeof d.company!=="object"){var company=await window.irProject.company.get().catch(function(){return{}});
    d.company={name:String(company&&company.name||""),logo:await logoOf(company)}}
   d.date=new Date().toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"});
@@ -555,31 +596,14 @@
    return{name:name,logo:await logoOf({logo:row&&row.data&&row.data.file_path||""})}
   }catch(_e){return null}
  }
- var flagKey=function(id){return"irSchemeUnderContractor:"+String(id||"")};
- function flagOf(id){try{return localStorage.getItem(flagKey(id))==="1"}catch(_e){return false}}
- function flagSet(id,on){try{if(on)localStorage.setItem(flagKey(id),"1");else localStorage.removeItem(flagKey(id))}catch(_e){}}
- // The box before saving: «Под флагом Генподрядчика» — as in the export of the object (src/object-export-html.js).
- function askFlag(d,gc){
-  return new Promise(function(resolve){
-   var dlg=document.createElement("dialog");dlg.className="ir-scheme-flag";
-   dlg.style.cssText="border:0;border-radius:14px;padding:0;max-width:440px;width:calc(100% - 32px);box-shadow:0 18px 50px rgba(0,0,0,.28);font:14px/1.45 system-ui,sans-serif;color:#1f3448";
-   dlg.innerHTML='<div style="padding:18px 20px 6px"><h2 style="margin:0 0 6px;font-size:17px">Выгрузка монтажной схемы в HTML</h2></div>'+
-    '<div style="margin:6px 20px 14px;padding:12px 14px;border:1px solid #d7e5f0;border-radius:10px;background:#f4f9fd"><label style="display:flex;gap:10px;align-items:center;font-weight:700;color:#214a68;cursor:pointer"><input type="checkbox" data-under-contractor style="width:17px;height:17px"'+(flagOf(d.objectId)?" checked":"")+'><span>Под флагом Генподрядчика</span></label>'+
-    '<p style="margin:6px 0 0 27px;font-size:12px;color:#69879b">В шапке и на щите в 3D — логотип и название генподрядчика «'+esc(gc.name)+'» вместо нашей компании.</p></div>'+
-    '<div style="display:flex;justify-content:flex-end;gap:9px;padding:12px 20px;border-top:1px solid #e3ebf1"><button type="button" data-cancel>Отмена</button><button type="button" data-ok style="background:#236da6;color:#fff;border:1px solid #236da6;border-radius:8px;padding:6px 14px">Выгрузить HTML</button></div>';
-   document.body.appendChild(dlg);var res=null;
-   dlg.addEventListener("close",function(){dlg.remove();resolve(res)},{once:true});
-   dlg.querySelector("[data-cancel]").addEventListener("click",function(){dlg.close()});
-   dlg.querySelector("[data-ok]").addEventListener("click",function(){res={under:dlg.querySelector("[data-under-contractor]").checked};dlg.close()});
-   dlg.showModal()
-  })
+ // «Под флагом генподрядчика» — настройка объекта с выбором разделов (src/contractor-flag.js, инженер 11.12.2026 «тогда и
+ // схемы и все остальное где уже стоит от генподрядчика можно убрать»): галочки перед выгрузкой больше нет, схема — и
+ // кнопка «HTML», и ссылка с её обновлением — идёт под флагом, если в объекте отмечен раздел «Монтажная схема».
+ async function flagOf(id){
+  try{if(window.irContractorFlag)return!!(await window.irContractorFlag.forPart(id,"scheme"))}catch(_e){}
+  try{return localStorage.getItem("irSchemeUnderContractor:"+String(id||""))==="1"}catch(_e){return false}
  }
  async function save(d){
-  if(!d.company||typeof d.company!=="object"){
-   var gc=await contractorOf(d.objectId);
-   if(gc&&gc.name){var ans=await askFlag(d,gc);if(!ans)return null;flagSet(d.objectId,ans.under);if(ans.under)d.company=gc}
-   else flagSet(d.objectId,false)
-  }
   var html=await build(d);
   return window.irProject.reportExport.html(html,safeFile((d.object.name||"Объект")+" — монтажная схема — "+d.title)+".html")
  }

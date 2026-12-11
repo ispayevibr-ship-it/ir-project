@@ -71,9 +71,11 @@
   if(!res.ok)throw Error("Не удалось загрузить оформление отчёта.");
   return res.text()
  }
- async function companyLogo(){
+ // («Под флагом генподрядчика» — по настройке объекта, раздел «daily»: src/contractor-flag.js, инженер 11.12.2026)
+ async function companyLogo(objectId){
   try{
-   const profile=await irProject.company?.get?.();const path=String(profile?.logo||"");
+   const gc=window.irContractorFlag?await window.irContractorFlag.forPart(objectId,"daily").catch(()=>null):null;
+   const profile=gc?{name:gc.name,logo:gc.logoPath}:await irProject.company?.get?.();const path=String(profile?.logo||"");
    if(!path)return{logo:"",name:String(profile?.name||"")};
    const src=dataUrl(path)?path:await irProject.images.read(path).catch(()=>"");
    return{logo:dataUrl(src)?src:"",name:String(profile?.name||"")}
@@ -121,7 +123,7 @@
  }
  async function save(o){
   const live=o.card;if(!live)throw Error("Нет отчёта на странице.");
-  const [css,company]=await Promise.all([programStyles(),companyLogo()]);
+  const [css,company]=await Promise.all([programStyles(),companyLogo(o.object&&o.object.id)]);
   const kk=window.irReportKk&&typeof window.irReportKk.runtime==="function"?window.irReportKk:null;
   const html=build({...o,card:cleanCard(live),css,company,kk});
   const result=await irProject.reportExport.html(html,o.fileName);

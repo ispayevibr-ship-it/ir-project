@@ -1169,7 +1169,7 @@
   return {overview:copy.innerHTML,preview}
  }
 
- function chooseExportSections(keys,nav,noContractor){
+ function chooseExportSections(keys,nav,gc){
   const names=new Map([...nav?.querySelectorAll("button[data-key]")||[]].map(b=>[b.dataset.key,b.querySelector(".nav-label")?.textContent?.trim()||labels[b.dataset.key]||b.dataset.key]));
   if(!document.getElementById("ir-export-options-style")){
    const st=document.createElement("style");st.id="ir-export-options-style";
@@ -1202,7 +1202,9 @@
     // («Финансы» unchecked at every opening — put in only by hand: the engineer, 06.11.2026 «раздел финансы выключен
     // всегда при выгрузке»)
     '<div class="ir-export-options-list">'+items.map(x=>'<label><input type="checkbox" data-export-key="'+esc(x.key)+'"'+(x.key==="finance"?"":" checked")+'><span>'+esc(workLabel(x.name))+(x.key==="finance"?' <small>(по умолчанию выключен)</small>':"")+'</span></label>').join("")+
-    (noContractor?'</div>':'<div class="ir-export-options-flag"><label><input type="checkbox" data-under-contractor><span>Под флагом Генподрядчика</span></label><p>Не показывать название и логотип нашей компании в выгруженном отчёте. По умолчанию выключено.</p></div></div>')+
+    // («Под флагом генподрядчика» — не галочка выгрузки, а настройка объекта с выбором разделов: src/contractor-flag.js,
+    // инженер 11.12.2026; здесь только строка, что отчёт уходит под флагом)
+    (gc?'<div class="ir-export-options-flag"><p style="margin:0">Под флагом генподрядчика «'+esc(gc.name)+'» — по настройке объекта</p></div></div>':'</div>')+
     '<div class="ir-export-options-foot"><button type="button" data-export-cancel>Отмена</button><button type="button" data-export-link title="Отчёт на сервере компании: ссылку можно отправить заказчику — откроется в браузере и на телефоне, без программы">Поделиться ссылкой</button><button type="button" class="ir-export-save" data-export-pdf title="Тот же отчёт одним PDF-файлом: всё раскрыто, содержание с переходом к разделам">Выгрузить PDF</button><button type="button" class="ir-export-save" data-export-confirm>Выгрузить HTML</button></div>';
    document.body.append(dlg);
    const checks=[...dlg.querySelectorAll("input[data-export-key]")],ok=dlg.querySelector("[data-export-confirm]");
@@ -1214,7 +1216,7 @@
    dlg.querySelector("[data-export-cancel]").addEventListener("click",()=>dlg.close());
    const pick=(share,pdf)=>{
     if(!checks.some(x=>x.checked))return;
-    result={overview:checks.find(x=>x.dataset.exportKey==="overview")?.checked===true,keys:keys.filter(key=>checks.some(x=>x.dataset.exportKey===key&&x.checked)),underContractor:!noContractor&&dlg.querySelector("[data-under-contractor]").checked===true,share,pdf:pdf===true};
+    result={overview:checks.find(x=>x.dataset.exportKey==="overview")?.checked===true,keys:keys.filter(key=>checks.some(x=>x.dataset.exportKey===key&&x.checked)),underContractor:!!gc,share,pdf:pdf===true};
     dlg.close()
    };
    ok.addEventListener("click",()=>pick(false));
@@ -1298,7 +1300,8 @@
    if(key==="photos"){if((await len("photos"))>0)return true;try{return array(await probe.section("reports").list()).some(r=>array(r?.data?.photos).length||array(r?.data?.reportPhotos).length)}catch{return false}}
    return(await rowsOf(key)).length>0}));
   availableKeys.splice(0,availableKeys.length,...availableKeys.filter((k,i)=>filled[i]));
-  const selection=await chooseExportSections(availableKeys,nav,!String(object?.general_contractor||"").trim());
+  const gcFlag=window.irContractorFlag?await window.irContractorFlag.forPart(id,"report").catch(()=>null):null;
+  const selection=await chooseExportSections(availableKeys,nav,gcFlag);
   if(!selection)return false;
   const keys=selection.keys;
    bar=exportProgress();await bar.step(.03,"Логотипы и сведения о компаниях");

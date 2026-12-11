@@ -76,9 +76,11 @@
   "@media print{@page{size:A4 landscape;margin:8mm}html,body,html.ir-dark,html.ir-dark body{background:#fff!important}.sx-top{position:static;box-shadow:none}.sx-btn{display:none!important}main{max-width:none;padding:0}.sx-card{box-shadow:none;break-inside:auto}.sx-m{box-shadow:none;break-inside:avoid}.sx-tw{overflow:visible}tr{break-inside:avoid}thead{display:table-header-group}h2{break-after:avoid}.sx-g-label,.sx-g-bar,.sx-g-months,.sx-g-corner{break-inside:avoid}main{padding-top:5mm!important}td .sx-ext{font-size:10px;overflow-wrap:normal;word-break:normal}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}"
  ].join("\n");
 
- async function companyLogo(){
+ // («Под флагом генподрядчика» — по настройке объекта, раздел «schedule»: src/contractor-flag.js, инженер 11.12.2026)
+ async function companyLogo(objectId){
   try{
-   const profile=await irProject.company?.get?.();const path=String(profile?.logo||"");
+   const gc=window.irContractorFlag?await window.irContractorFlag.forPart(objectId,"schedule").catch(()=>null):null;
+   const profile=gc?{name:gc.name,logo:gc.logoPath}:await irProject.company?.get?.();const path=String(profile?.logo||"");
    if(!path)return{logo:"",name:String(profile?.name||"")};
    const src=dataUrl(path)?path:await irProject.images.read(path).catch(()=>"");
    return{logo:dataUrl(src)?src:"",name:String(profile?.name||"")}
@@ -218,7 +220,7 @@
  const fileSafe=s=>String(s||"").replace(/[\\/:*?"<>|\u0000-\u001f]+/g," ").replace(/\s+/g," ").trim().slice(0,120);
  async function save(o){
   const signer=o.signer||await askSigner();if(!signer)return null;
-  const company=await companyLogo();
+  const company=await companyLogo(o.object&&o.object.id);
   const kk=window.irReportKk&&typeof window.irReportKk.runtime==="function"?window.irReportKk:null;
   const today=o.today??(()=>{const d=new Date();return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())})();
   const html=build({...o,today,company,kk,signer});
@@ -232,7 +234,7 @@
  // «выгрузку в пдф сделай», «чтобы смотрелось также красиво как в html»); окно печати без скриптов — светлая тема.
  async function savePdf(o){
   const signer=o.signer||await askSigner();if(!signer)return null;
-  const company=await companyLogo();
+  const company=await companyLogo(o.object&&o.object.id);
   const kk=window.irReportKk&&typeof window.irReportKk.runtime==="function"?window.irReportKk:null;
   const today=o.today??(()=>{const d=new Date();return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())})();
   const html=build({...o,today,company,kk,signer});
@@ -256,7 +258,7 @@
  }
  async function saveExcel(o){
   const signer=o.signer||await askSigner();if(!signer)return null;
-  const company=await companyLogo();
+  const company=await companyLogo(o.object&&o.object.id);
   const today=o.today??(()=>{const d=new Date();return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())})();
   const object=o.object||{},name=fileSafe(object.short_name||object.name||"Объект");
   const fileName=["График работ",fileSafe(company.name||""),name].map(x=>x.replace(/[.\s]+$/,"")).filter(Boolean).join(". ");
