@@ -6,6 +6,8 @@
  // Russian counting words: 1 запись, 2 записи, 5 записей.
  const plural=(n,one,few,many)=>{const a=Math.abs(Math.round(Number(n)||0)),t=a%100,u=a%10;return t>10&&t<20?many:u===1?one:u>=2&&u<=4?few:many};
  const countText=(n,one,few,many)=>n+" "+plural(n,one,few,many);
+ // марок в штуках по ведомости — «522 позиции (1 500 марок)» (инженер 11.12.2026)
+ const markPieces=list=>{const n=array(list).reduce((t,m)=>t+(Number(m&&m.qty)||0),0);return exportFormat(n)+" "+plural(Math.round(n),"марка","марки","марок")};
  // A work type made by the recognition of drawings carries «3 PDF-файлов» for its code: said right.
  const codeText=c=>{const m=String(c||"").match(/^(\d+) PDF-файл\S*$/);return m?countText(+m[1],"PDF-файл","PDF-файла","PDF-файлов"):String(c||"")};
  const fields={mark:"Марка",name:"Наименование",title:"Наименование",date:"Дата",report_date:"Дата отчёта",type:"Тип",work_type:"Вид работы",work_type_id:"ID вида работ",project_code:"Шифр",code:"Шифр",qty:"Кол-во",count:"Кол-во",unit:"Ед. изм.",unit_volume:"Объём 1 ед.",total_volume:"Общий объём",total_value:"Общий объём",volume:"Объём",status:"Статус",note:"Примечание",extra:"Дополнительная информация",address:"Адрес",start_date:"Начало",end_date:"Окончание",weather:"Погода",temperature:"Температура",wind:"Ветер",workers:"Работники",responsible:"Ответственные",equipment:"Техника",items:"Выполненные работы",works:"Выполненные работы",photos:"Фотографии",mark_id:"ID марки",created_at:"Создано",updated_at:"Изменено",record_type:"Тип записи",parent_id:"Родительская запись"};
@@ -456,9 +458,9 @@
    a.code2.localeCompare(b.code2,"ru",{numeric:true}));
   const controls='<input class="ir-export-work-radio ir-export-work-radio-all" type="radio" name="ir-export-work-filter" id="ir-export-work-all" checked>'+
    workChoices.map((w,i)=>'<input class="ir-export-work-radio ir-export-work-radio-'+i+'" type="radio" name="ir-export-work-filter" id="ir-export-work-'+i+'">').join("");
-  const choice=(id,name,count)=>'<label for="'+id+'" title="'+esc(name)+'">'+esc(name)+' <span>'+count+'</span></label>';
-  const tabs='<div class="ir-export-work-tabs" role="group" aria-label="Выберите вид работ">'+choice("ir-export-work-all","Все виды работ",marks.length)+
-   workChoices.map((w,i)=>choice("ir-export-work-"+i,tabLabel(w),w.marks.length)).join("")+'</div>';
+  const choice=(id,name,count)=>'<label for="'+id+'" title="'+esc(name)+'">'+esc(name)+' <span>'+esc(count)+'</span></label>';
+  const tabs='<div class="ir-export-work-tabs" role="group" aria-label="Выберите вид работ">'+choice("ir-export-work-all","Все виды работ",marks.length+" ("+markPieces(marks)+")")+
+   workChoices.map((w,i)=>choice("ir-export-work-"+i,tabLabel(w),w.marks.length+" ("+markPieces(w.marks)+")")).join("")+'</div>';
   const dynamicStyles=workChoices.map((w,i)=>
    '.ir-export-work-radio-'+i+':checked ~ .ir-export-work-tabs label[for="ir-export-work-'+i+'"]{background:#236da6;color:#fff}'+
    '.ir-export-work-radio-'+i+':checked ~ .ir-export-work-panels > .ir-export-work-panel-'+i+'{display:block!important}').join("\n");
@@ -470,7 +472,7 @@
    '<input class="ir-export-status-radio ir-export-status-mounted" type="radio" id="ir-export-status-mounted" name="ir-export-status-filter">'+
    '<input class="ir-export-status-radio ir-export-status-remaining" type="radio" id="ir-export-status-remaining" name="ir-export-status-filter">'+
    '<div class="ir-export-status-tabs" role="group" aria-label="Статус марок"><label for="ir-export-status-all">Все марки</label><label for="ir-export-status-mounted">Смонтировано</label><label for="ir-export-status-remaining">Осталось</label></div>';
-  return'<div class="ir-export-work-filter"><div class="ir-export-work-head"><h3>Ведомость марок</h3><span>'+marks.length+' позиций</span></div><p class="ir-export-work-hint">Выберите вид работ и статус марок. Сначала показаны пять подходящих марок.</p>'+
+  return'<div class="ir-export-work-filter"><div class="ir-export-work-head"><h3>Ведомость марок</h3><span>'+esc(countText(marks.length,"позиция","позиции","позиций")+" ("+markPieces(marks)+")")+'</span></div><p class="ir-export-work-hint">Выберите вид работ и статус марок. Сначала показаны пять подходящих марок.</p>'+
    status+controls+tabs+dynamicTag+panels+'</div>'
  }
  function renderMarkSection(rows,workRows,reportRows,images){
@@ -535,7 +537,7 @@
    }else{
     const entries=marks.filter(m=>m.workId===id||(!m.workId&&norm(m.work)===norm(name)&&norm(m.code)===norm(code)));
     count=entries.length;plan=entries.reduce((n,m)=>n+m.total,0);done=entries.reduce((n,m)=>n+(m.qty?m.total*m.done/m.qty:0),0);
-    note=count?count+" поз.":"Ведомость не загружена"
+    note=count?count+" поз. ("+markPieces(entries)+")":"Ведомость не загружена"
    }
    const ready=plan>0?Math.min(100,Math.max(0,done/plan*100)):0;
    return{category,service,name,code,code2,unit:service?"услуга":String(d.unit||"—"),plan,ready,note}
@@ -1321,6 +1323,9 @@
    return(await rowsOf(key)).length>0}));
   availableKeys.splice(0,availableKeys.length,...availableKeys.filter((k,i)=>filled[i]));
   const gcFlag=window.irContractorFlag?await window.irContractorFlag.forPart(id,"report").catch(()=>null):null;
+  // под флагом генподрядчика наши исходящие письма в отчёт не идут — они ему же (инженер 11.12.2026 «если письма самому
+  // генподрядчику, то зачем их показывать?»)
+  if(gcFlag)availableKeys.splice(0,availableKeys.length,...availableKeys.filter(k=>k!=="letters"));
   const selection=await chooseExportSections(availableKeys,nav,gcFlag);
   if(!selection)return false;
   const keys=selection.keys;
