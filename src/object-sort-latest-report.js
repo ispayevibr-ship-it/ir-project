@@ -1,5 +1,10 @@
 "use strict";
 (()=>{
+ // Order of statuses in every list of objects (the engineer 11.12.2026 «объекты в работе и подготовке выше остальных,
+ // первыми в работе, дальше в подготовке, остальные»): «В работе» (or no status) → «Подготовка» → the rest (finished…).
+ const statusRank=st=>{const s=String(st||"").trim().toLowerCase();return !s||/в работе/.test(s)?0:/подгот/.test(s)?1:2};
+ const byStatus=list=>(Array.isArray(list)?list:[]).map((o,i)=>({o,i})).sort((a,b)=>statusRank(a.o?.status)-statusRank(b.o?.status)||a.i-b.i).map(x=>x.o);
+ try{window.irObjectRank=statusRank;window.irObjectsByStatus=byStatus}catch{}
  const dateStamp=v=>{
   const s=String(v||"").trim();if(!s)return 0;
   const iso=s.slice(0,10),t=Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(iso)?`${iso}T00:00:00Z`:s);
@@ -33,8 +38,8 @@
    _activity:await reportActivity(o.id)
   })));
   return enriched.sort((a,b)=>{
-   const aActive=a.status!=="Завершен",bActive=b.status!=="Завершен";
-   if(aActive!==bActive)return aActive?-1:1;
+   const ra=statusRank(a.status),rb=statusRank(b.status);
+   if(ra!==rb)return ra-rb;
    if(a._latestReport.has!==b._latestReport.has)return a._latestReport.has?-1:1;
    if(b._latestReport.date!==a._latestReport.date)return b._latestReport.date-a._latestReport.date;
    if(b._latestReport.id!==a._latestReport.id)return b._latestReport.id-a._latestReport.id;

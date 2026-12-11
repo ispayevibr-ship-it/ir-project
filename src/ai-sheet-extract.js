@@ -995,6 +995,11 @@ function specTable(texts,order=[]){
   const partH=hdr.filter(t=>/^дет\.?$/u.test(t.str)&&t.x>lenH.x).sort((a,b)=>a.x-b.x)[0];
   const partOf=r=>{const nums=numsOf(r);if(!partH)return nums.length>=2?nums[1]:null;
    const c=partH.x+(partH.width||20)/2;return nums.filter(t=>Math.abs(t.x+(t.width||String(t.str).length*(t.size||8)*0.55)/2-c)<28).sort((a,b)=>Math.abs(a.x-c)-Math.abs(b.x-c))[0]||null};
+  // The mass of all the parts of a row (under «всех» of «Масса»), as the sheet writes it with its own rounding: 053 КМД
+  // л.17.2 П3-2 поз. 13 −50×22 L50 «0,5 | 1» — the card gave 0,6 by the count × the mass of one (the engineer 11.12.2026
+  // «если в кмд есть округление, ты тоже округляешь»); and of the row «1 % на сварку» (13 kg of П3-2, «кстати почему не
+  // показываешь процент на сварку»).
+  const allOf=r=>{if(!allH)return null;const c=allH.x+(allH.width||20)/2;const t=r.items.filter(t=>t.x>lenH.x+15&&/^\d+(?:[,.]\d+)?$/.test(t.str)&&!massAt(t)&&Math.abs(t.x+(t.width||String(t.str).length*(t.size||8)*0.55)/2-c)<28).sort((a,b)=>Math.abs(a.x-c)-Math.abs(b.x-c))[0];return t?Number(t.str.replace(",",".")):null};
   const typed=new Map(),known=[];
   for(const r of rows){
    const sec=secOf(r),len=lenOf(r),k=sec.replace(/\s+/g,"");
@@ -1038,8 +1043,8 @@ function specTable(texts,order=[]){
    // («00» of «400») — the engineer 10.12.2026 снимок облака изменений.
    {const m=/^[−-]?(0\d*)[хx×](\d{1,2})$/u.exec(section);if(m&&len&&kg>0){const t=Number(m[2]),L=Number(len.str),tail=m[1];
     for(const k of [kg,kg/10]){const w=k/(t*L*7.85e-6),W=Math.round(w/10)*10;if(W>=60&&W<=2500&&Math.abs(w-W)<=W*0.03&&String(W).endsWith(tail)){section="−"+W+"х"+t;kg=Math.round(k*100)/100;break}}}}
-   const nM=kolN?Number(kolN.str):0;
-   return{pos:pos?Number(pos.str):null,section,length_mm:len?Number(len.str):null,count:kol?Number(kol.str)+nM:(nM||null),...(nM?{mirror_count:nM}:{}),...(kg>0?{mass_kg:kg}:{}),...(note?{note}:{})}};
+   const nM=kolN?Number(kolN.str):0,ak=allOf(r);
+   return{pos:pos?Number(pos.str):null,section,length_mm:len?Number(len.str):null,count:kol?Number(kol.str)+nM:(nM||null),...(nM?{mirror_count:nM}:{}),...(kg>0?{mass_kg:kg}:{}),...(ak>0&&(!(kg>0)||ak>=kg*0.9)?{all_kg:ak}:{}),...(note?{note}:{})}};
   // A row that is a whole mark by itself: its mass of the mark (the «марки» column) on the row and that the mass of its
   // only part × its count (053 КМД л.30.2: П48…П54 one angle each, one row each, above П55 of two rows and «1 % на
   // сварку» — without this all of them were one group and every mark of it took all nine parts).
@@ -1055,7 +1060,7 @@ function specTable(texts,order=[]){
   names.forEach((ls,i)=>{names[i]=ls.filter(x=>!shortOf(x.mark)&&!seen.has(x.mark));names[i].forEach(x=>seen.add(x.mark))});
   groups.forEach((g,gi)=>{
    const labels=names[gi];
-   let best=null,mass=null,back="",derived=false,except=false,word=false,mirror=false;const parts=[];
+   let best=null,mass=null,back="",derived=false,except=false,word=false,mirror=false,weld=null;const parts=[];
    for(const r of g){
     let sec=secOf(r);const len=lenOf(r);
     // A bare size: the mass of one part (the number after the count, right of the length) by its length; its comma may
@@ -1080,6 +1085,7 @@ function specTable(texts,order=[]){
     if(r.items.some(t=>/(?:все\s+)?(?:позиции|детали)\s+по|обратн[ао]/iu.test(t.str)&&!/позиции\s+\d/iu.test(t.str)))derived=true;
     if(/кроме/iu.test(line))except=true;
     {const m=r.items.find(t=>massAt(t)&&/^\d+(?:[,.]\d+)?$/.test(t.str));if(m)mass=Number(m.str.replace(",","."))}
+    if(r.items.some(t=>WELD_ROW.test(t.str))){const w=allOf(r),pc=/(\d{1,2}(?:[,.]\d)?)\s*%/u.exec(r.items.map(t=>t.str).join(" "));weld={kg:w>0?w:null,pct:pc?Number(pc[1].replace(",",".")):1}}
     // (each row with a section or a length a part of the mark)
     if((sectionLike(sec)||len)&&!r.items.some(t=>WELD_ROW.test(t.str)))parts.push(partRow(r,sectionLike(sec)?sec:"",len));
     // The member itself: an I-beam, channel or tube before angles and plates, then the longest; a length the
@@ -1103,12 +1109,13 @@ function specTable(texts,order=[]){
    // A group whose member row the reading could not make out (a length or masses, no section): the sheet's «Выборка
    // металла» may still name it.
    const lost=!best&&!base&&g.some(r=>(lenOf(r)||numsOf(r).length>=2)&&!sectionLike(secOf(r))&&!r.items.some(t=>WELD_ROW.test(t.str)||/позиц|детали\s+по|обратн|по[дб]о[дб]н/iu.test(t.str)));
-   if(!labels.length){if(best||base||lost||g.some(r=>lenOf(r)))seq.push({best,base,mass,back,like:like&&back,lost,guessed,mirror,parts:derived?null:parts,partsBy:derived&&back&&!except&&!parts.some(p=>p.section)?back:""});if(base||best)previous=base||{profile:normProfile(best.sec),length_mm:best.len||null};return}
+   if(!labels.length){if(best||base||lost||g.some(r=>lenOf(r)))seq.push({best,base,mass,back,like:like&&back,lost,guessed,mirror,weld,parts:derived?null:parts,partsBy:derived&&back&&!except&&!parts.some(p=>p.section)?back:""});if(base||best)previous=base||{profile:normProfile(best.sec),length_mm:best.len||null};return}
    seq.push({marks:labels.map(x=>x.mark),back});
    for(const {mark,l,fixed} of labels)if(!byMark.get(mark)?.profile){
     const e=base?{mark,profile:base.profile,length_mm:base.length_mm,mass_kg:mass,same:back,ocr:Boolean(l.ocr)}
      :{mark,profile:best?normProfile(best.sec):"",length_mm:best?.len||null,mass_kg:mass,same:back,ocr:Boolean(l.ocr)};
     if(fixed){e.read=fixed;e.by_order=true}
+    if(weld)e.weld=weld;
     // (its own parts; a mark made like another lists only its changes — «все позиции по К32», «обратно К1» without
     // «кроме» has the parts of that mark)
     if(!derived&&parts.length)e.parts=parts;else if(derived&&back&&!except&&!parts.some(p=>p.section))e.parts_by=back;
@@ -1151,9 +1158,21 @@ function specTable(texts,order=[]){
    if(u.guessed)e.guessed=true;
    if(u.parts?.length)e.parts=u.parts;else if(u.partsBy)e.parts_by=u.partsBy;
    if(u.mirror)e.mirror=true;
+   if(u.weld)e.weld=u.weld;
    byMark.set(mark,e)
   });
   for(const e of byMark.values()){const b=e.parts_by&&byMark.get(e.parts_by);if(b?.parts)e.parts=b.parts.map(p=>({...p}))}
+  // The row «1 % на сварку» of a mark (the engineer 11.12.2026 «кстати почему не показываешь процент на сварку»): its mass
+  // as the sheet writes it when near that per cent of the mark; the reading lost it — that per cent of the parts, the
+  // mark's mass being the parts and the weld (П3-2 053 КМД л.17.2: 1 309 / 1,01 → 13; the number under «всех» was read «В»),
+  // rounded as the sheet rounds «всех» (whole kg from 1 kg). A group whose parts outweigh its mark by far (rows of several marks
+  // in one group, 053 КМД л.29) — none.
+  for(const e of byMark.values()){const W=e.weld;delete e.weld;if(!W)continue;const pct=W.pct>0&&W.pct<=5?W.pct:1;
+   const sum=(e.parts||[]).reduce((q,p)=>q+(p.all_kg>0?p.all_kg:p.mass_kg>0&&p.count>0?p.mass_kg*p.count:0),0);
+   const by=e.mass_kg>0?e.mass_kg*pct/(100+pct):sum*pct/100;if(!(by>0))continue;
+   const read=W.kg>0&&Math.abs(W.kg-by)<=Math.max(1,by*0.3);if(!read&&e.mass_kg>0&&sum>0&&Math.abs(e.mass_kg-by-sum)>Math.max(3,e.mass_kg*0.05))continue;
+   const w=read?W.kg:by>=1?Math.round(by):Math.round(by*10)/10;
+   if(w>0){e.weld_kg=w;e.weld_pct=pct;if(w!==W.kg)e.weld_calc=true}}
   // «Все позиции по Ф6» takes Ф6 as named in the end (a group named by «Требуется» after it was read).
   for(let k=0;k<2;k++)for(const e of byMark.values()){const b=e.like&&byMark.get(e.like);if(b&&b!==e&&b.profile){e.profile=b.profile;e.length_mm=b.length_mm}}
   // A mark with only its mass left («307» of Ф91 whose «подобна Ф86» the reading lost), or made like a mark whose name
@@ -1167,7 +1186,7 @@ function specTable(texts,order=[]){
   }
   for(const e of byMark.values()){
    if(!e.profile&&e.same&&byMark.get(e.same))e.profile=byMark.get(e.same).profile;
-   out.push({mark:e.mark,profile:e.profile,mass_kg:e.mass_kg,length_mm:e.length_mm,...(e.ocr?{ocr:true}:{}),...(e.by_order?{by_order:true}:{}),...(e.read?{read:e.read}:{}),...(e.by_mass?{by_mass:e.by_mass}:{}),...(e.lost&&!e.profile?{lost:true}:{}),...(e.parts?{parts:e.parts,...(e.parts_by?{parts_by:e.parts_by}:{})}:{}),...(e.same?{same:e.same}:{}),...(e.mirror?{mirror:true}:{})})
+   out.push({mark:e.mark,profile:e.profile,mass_kg:e.mass_kg,length_mm:e.length_mm,...(e.ocr?{ocr:true}:{}),...(e.by_order?{by_order:true}:{}),...(e.read?{read:e.read}:{}),...(e.by_mass?{by_mass:e.by_mass}:{}),...(e.lost&&!e.profile?{lost:true}:{}),...(e.parts?{parts:e.parts,...(e.parts_by?{parts_by:e.parts_by}:{})}:{}),...(e.same?{same:e.same}:{}),...(e.mirror?{mirror:true}:{}),...(e.weld_kg>0?{weld_kg:e.weld_kg,weld_pct:e.weld_pct,...(e.weld_calc?{weld_calc:true}:{})}:{})})
   }
  }
  return out

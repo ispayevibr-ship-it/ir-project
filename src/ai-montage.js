@@ -97,6 +97,18 @@ function kmdDeck(payloads,imported){
   const gap=rows.length?Math.min(...rows.map(v=>Math.abs(v-me))):750,w=Math.min(1500,gap);
   Object.assign(q.d,{fitting_type:"deck",diameter_mm:w,profile_name:q.k.p,z0_mm:q.k.z,z1_mm:q.k.z,end_z_mm:q.k.z,
    param_sources:{...(q.d.param_sources||{}),profile:"по настилу КМ "+q.k.p,levels:"по настилу КМ"}})}
+ // A free end of a piece (no other piece of the layer meets it) within 150 mm of the edge of the КМ deck under it — at
+ // that edge: the sheets В100…В108 of the 054 КМД М1.2 by Claude ended at x 3 020 / began at −50 where the КМ Н1 runs
+ // 50…3 070, the railing В111 copied from the КМ Ог1 at x 3 070 stood on nothing (the engineer 11.12.2026 «весь металл в
+ // воздухе проверь»).
+ const endsOf=q=>{const d=q.d;return[[+d.absolute_x_mm,+d.absolute_y_mm],[+d.absolute_x2_mm,+d.absolute_y2_mm]]};
+ const all=pieces.map(o=>({o,e:endsOf(o)}));
+ for(const q of pieces){const k=q.k,along=Math.abs(q.u[0]*k.u[0]+q.u[1]*k.u[1])>.9,across=Math.abs(q.u[0]*k.u[1]-q.u[1]*k.u[0])>.9;if(!along&&!across)continue;
+  const ee=endsOf(q);ee.forEach((p,i)=>{if(all.some(x=>x.o!==q&&x.e.some(r=>Math.hypot(r[0]-p[0],r[1]-p[1])<=60)))return;
+   const t=(p[0]-k.g[0])*k.u[0]+(p[1]-k.g[1])*k.u[1],o=(p[0]-k.g[0])*k.u[1]-(p[1]-k.g[1])*k.u[0];
+   const c=along?t:o,edges=along?[0,k.L]:[-k.w/2,k.w/2],edge=edges.reduce((b,v)=>Math.abs(v-c)<Math.abs(b-c)?v:b);if(Math.abs(edge-c)>150||Math.abs(edge-c)<1)return;
+   const dir=along?(q.u[0]*k.u[0]+q.u[1]*k.u[1]):(q.u[0]*k.u[1]-q.u[1]*k.u[0]),dl=(edge-c)/dir,nx=p[0]+q.u[0]*dl,ny=p[1]+q.u[1]*dl;
+   if(i===0){q.d.absolute_x_mm=Math.round(nx);q.d.absolute_y_mm=Math.round(ny)}else{q.d.absolute_x2_mm=Math.round(nx);q.d.absolute_y2_mm=Math.round(ny)}})}
  return pieces.length}
 // The section of the КМД sheet over the member of the КМ under it, when it is another kind of profile (П43, П44 □180×5 of
 // the 053 л.29 on the welded К5 −25×670) or the КМ gives a bare word without a size (a tie rod «Круг Ø16» У120–У122 of the
@@ -322,10 +334,12 @@ function kmdAlongKm(payloads,imported,kmdOf,qtyOf){
  for(const [i,j] of [...out])if(held.has(j)&&!lvl(i)&&imported[j]?.data?.truss)out.delete(i);
  kmdChainFill(payloads,imported,out);
  kmdCrossFill(payloads,imported,out,qtyOf);
+ kmdTwinFill(payloads,imported,out,qtyOf);
  kmdSpanFill(payloads,imported,out);
  kmdRailFill(payloads,imported,out,qtyOf);
  kmdStairFill(payloads,imported,out);
  kmdDeckFill(payloads,imported,out,kmdOf,qtyOf);
+ kmdMarkFill(payloads,imported,out,qtyOf);
  return out
 }
 // A railing of the КМД over a railing of the КМ (054 КМД М1.3: В25…В37 round the platform +4,700 and along its stairs by
@@ -557,6 +571,76 @@ function kmdChainFill(payloads,imported,out){
    out.set(payloads.length-1,c.j);added++;break}}
  return added
 }
+// Two members of the КМ side by side that the КМД ships as one piece (У108 of the 055 КМД л.М1.4, «Прогон покрытия» 1 piece
+// 1 024 kg by the marks list: the two ridge purlins П1 of the КМ2 л.7 at y 29 900 and 30 500 with the channels between them,
+// the plan draws it as a ladder at the ridge): it took the purlin at 30 500 only, the other ridge purlin was not in the
+// КМД layer — the plates of the hung braces У87 under it hung in the air (the engineer 11.12.2026 снимок У87 «весь
+// металл в воздухе проверь»). A member of the same mark and section of the КМ parallel to it within 1 m, as long (±10 %),
+// taken by no other piece of the КМД, when one piece by the register weighs over 1,8 of the member taken — the other
+// half of the same piece (v_half: not another piece of the mark).
+let ibeamKg=null;
+function sectionKgm(p){const s=String(p||"").replace(/\s+/gu,"").replace(/[хХ×*]/gu,"x");let m;
+ if((m=/^2(L.+)$/iu.exec(s)))return 2*railKgm(m[1]);
+ if((m=/^(?:I|І|Двутавр)?(\d{2,3}(?:Б|Ш|К)\d(?:\.5)?)$/u.exec(s))){
+  if(!ibeamKg){ibeamKg=new Map();try{const fs=require("node:fs"),path=require("node:path"),dir=require("./ai-global-kb").GLOBAL_DIR;
+   for(const f of["profiles-ibeams-26020.json","profiles-ibeams-parallel.json"])for(const r of JSON.parse(fs.readFileSync(path.join(dir,f),"utf8")).records||[]){const k=String(r.id||"").replace(/^ibeam-\d+-/u,"");if(r.mass_kg_m>0&&!ibeamKg.has(k))ibeamKg.set(k,r.mass_kg_m)}}catch{}}
+  return ibeamKg.get(m[1])||0}
+ return railKgm(s)}
+function kmdTwinFill(payloads,imported,out,qtyOf){
+ if(typeof qtyOf!=="function"||typeof qtyOf.kg!=="function")return 0;
+ const seg=d=>{const v=[d.absolute_x_mm,d.absolute_y_mm,d.z0_mm,d.absolute_x2_mm,d.absolute_y2_mm,d.end_z_mm??d.z1_mm??d.z0_mm].map(Number);return v.every(Number.isFinite)?v:null};
+ const kb=[];imported.forEach((r,j)=>{const d=r.data||{};if((d.source_section||"КМ")!=="КМ"||d.truss||d.geometry_type!=="beam")return;const g=seg(d);if(!g)return;
+  const L=Math.hypot(g[3]-g[0],g[4]-g[1]);if(L>=1500)kb.push({j,g,L,m:normMark(d.mark),p:d.profile_name||d.profile||""})});
+ if(!kb.length)return 0;const byJ=new Map(kb.map(k=>[k.j,k])),used=new Set(out.values()),n0=payloads.length;let added=0;
+ for(const [i,j] of [...out]){if(i>=n0)continue;const pl=payloads[i],d=pl.data,k0=byJ.get(j);if(!k0||d.source_section!=="КМД"||d.v_half||d.split_from)continue;
+  const w=sectionKgm(d.profile_name||k0.p),reg=Number(qtyOf.kg(d.mark,d))||0;if(!(w>0)||!(reg>1.8*w*k0.L/1000))continue;
+  const u0=[(k0.g[3]-k0.g[0])/k0.L,(k0.g[4]-k0.g[1])/k0.L],m0=[(k0.g[0]+k0.g[3])/2,(k0.g[1]+k0.g[4])/2];
+  let best=null;for(const c of kb){if(c.j===j||used.has(c.j)||c.m!==k0.m||(c.p&&k0.p&&!sameKindOfSection(c.p,k0.p))||Math.abs(c.L-k0.L)>.1*k0.L)continue;
+   const u1=[(c.g[3]-c.g[0])/c.L,(c.g[4]-c.g[1])/c.L];if(Math.abs(u0[0]*u1[1]-u0[1]*u1[0])>.05)continue;
+   const m1=[(c.g[0]+c.g[3])/2,(c.g[1]+c.g[4])/2],off=Math.abs((m1[0]-m0[0])*u0[1]-(m1[1]-m0[1])*u0[0]),along=Math.abs((m1[0]-m0[0])*u0[0]+(m1[1]-m0[1])*u0[1]);
+   if(off<50||off>1000||along>.1*k0.L)continue;if(!best||off<best.off)best={c,off}}
+  if(!best)continue;const g=best.c.g;used.add(best.c.j);
+  payloads.push({...pl,data:{...d,absolute_x_mm:g[0],absolute_y_mm:g[1],z0_mm:g[2],absolute_x2_mm:g[3],absolute_y2_mm:g[4],end_z_mm:g[5],z1_mm:g[5],v_half:true,split_from:"II "+normMark(d.mark)}});
+  out.set(payloads.length-1,best.c.j);added++}
+ return added
+}
+// One piece of the КМД that is the whole frame of the КМ of one mark (В95 of the 054 КМД М1.2 «Уголок» 1 piece 788 kg
+// by the marks list: all the angles б1 L100×7 of the false floor +0,700 of the КМ3 л.49): it took the seven long
+// beams along x only (489 kg with the pair), the short angles along y between them were not in the КМД layer — the
+// railing В111 copied from the КМ Ог1 stood on nothing at x 3 070 (the engineer 11.12.2026 «весь металл в воздухе
+// проверь»). Beams of the КМ of the same mark and kind of section touching the beams taken (an end within 300 mm),
+// taken by no other piece, when the pieces of the mark by the register weigh over 1,4 of what is taken — all of them
+// when then within 1,25 of the register, else the nearest till the register is reached (v_half: not more pieces).
+function kmdMarkFill(payloads,imported,out,qtyOf){
+ if(typeof qtyOf!=="function"||typeof qtyOf.kg!=="function")return 0;
+ const seg=d=>{const v=[d.absolute_x_mm,d.absolute_y_mm,d.z0_mm,d.absolute_x2_mm,d.absolute_y2_mm,d.end_z_mm??d.z1_mm??d.z0_mm].map(Number);return v.every(Number.isFinite)?v:null};
+ const pairK=d=>Number(d?.joint?.deck_pair_mm)>0?2:1;
+ const kb=new Map();imported.forEach((r,j)=>{const d=r.data||{};if((d.source_section||"КМ")!=="КМ"||d.truss||d.geometry_type!=="beam")return;const g=seg(d);if(!g)return;
+  const L=Math.hypot(g[3]-g[0],g[4]-g[1],g[5]-g[2]);if(L>=200)kb.set(j,{j,g,L,m:normMark(d.mark),p:d.profile_name||d.profile||"",k:pairK(d)})});
+ if(!kb.size)return 0;const used=new Set(out.values()),n0=payloads.length,byMark=new Map();let added=0;
+ // (what the mark already has — over all members of the КМ it took, beams or not: В159 of the 054 took a diagonal of the
+ // р2 as a brace and one as a beam, the fill counted one and took three more — 5 diagonals for 4 by the register)
+ const lenOf=j=>{const g=seg(imported[j]?.data||{});return g?Math.hypot(g[3]-g[0],g[4]-g[1],g[5]-g[2]):0},allOf=new Map();
+ for(const [i,j] of out){const d=payloads[i]?.data;if(!d||d.source_section!=="КМД")continue;const m=normMark(d.mark);if(!allOf.has(m))allOf.set(m,[]);allOf.get(m).push(j);if(!kb.has(j))continue;if(!byMark.has(m))byMark.set(m,[]);byMark.get(m).push({i,j})}
+ const dseg=(p,g)=>{const a=[g[0],g[1],g[2]],ab=[g[3]-g[0],g[4]-g[1],g[5]-g[2]],L=ab.reduce((q,v)=>q+v*v,0),t=L?Math.max(0,Math.min(1,p.reduce((q,v,n)=>q+(v-a[n])*ab[n],0)/L)):0;return Math.hypot(...p.map((v,n)=>v-a[n]-t*ab[n]))};
+ const ends=g=>[[g[0],g[1],g[2]],[g[3],g[4],g[5]]],touch=(c,g)=>ends(c.g).some(p=>dseg(p,g)<=300)||ends(g).some(p=>dseg(p,c.g)<=300);
+ for(const [m,rows] of byMark){const pl=payloads[rows[0].i],d=pl.data,k0=kb.get(rows[0].j);if(rows.some(r=>kb.get(r.j).m!==k0.m))continue;
+  const w=sectionKgm(d.profile_name||k0.p),reg=(Number(qtyOf.kg(d.mark,d))||0)*Math.max(1,Number(qtyOf(d.mark,d))||1);if(!(w>0)||!(reg>0))continue;
+  let have=(allOf.get(m)||[]).reduce((q,j)=>q+w*(kb.get(j)?.k||pairK(imported[j]?.data))*lenOf(j)/1000,0);if(!(reg>1.4*have))continue;
+  const taken=rows.map(r=>kb.get(r.j)),pool=[];let grow=true;
+  while(grow){grow=false;for(const c of kb.values()){if(used.has(c.j)||pool.includes(c)||c.m!==k0.m||(c.p&&k0.p&&!sameKindOfSection(c.p,k0.p)))continue;
+   if([...taken,...pool].some(t=>touch(c,t.g))){pool.push(c);grow=true}}}
+  // (a mark of several pieces by the register — no more than the pieces it lacks: В159 of the 054 4 × 14 kg, two
+  // diagonals taken; by the mass of its own L63×5 the fill took three more, 5 diagonals for 4)
+  const qn=Math.max(1,Number(qtyOf(d.mark,d))||1),cap=qn>1?qn-rows.filter(r=>!payloads[r.i]?.data?.v_half).length:Infinity;if(cap<=0)continue;
+  if(!pool.length)continue;const all=pool.reduce((q,c)=>q+w*c.k*c.L/1000,0);let pick=pool.length<=cap?pool:[];
+  if(have+all>1.25*reg||pool.length>cap){const ctr=taken.map(t=>[(t.g[0]+t.g[3])/2,(t.g[1]+t.g[4])/2]),dist=c=>Math.min(...ctr.map(q=>Math.hypot((c.g[0]+c.g[3])/2-q[0],(c.g[1]+c.g[4])/2-q[1])));
+   pick=[];for(const c of [...pool].sort((a,b)=>dist(a)-dist(b))){if(have>=reg||pick.length>=cap)break;pick.push(c);have+=w*c.k*c.L/1000}}
+  for(const c of pick){const g=c.g;used.add(c.j);
+   payloads.push({...pl,data:{...d,absolute_x_mm:g[0],absolute_y_mm:g[1],z0_mm:g[2],absolute_x2_mm:g[3],absolute_y2_mm:g[4],end_z_mm:g[5],z1_mm:g[5],v_half:true,split_from:"+ "+normMark(d.mark)}});
+   out.set(payloads.length-1,c.j);added++}}
+ return added
+}
 // A cross of the КМД that is one mark (У90…У93 of the 055 КМД л.13 «Горизонтальная связь покрытия» 2L110×8 492 kg: the
 // long diagonal 7 750, the other in two halves 3 710 / 3 700 on the crossing plate −780×14) over a cross of the КМ given
 // as two braces of one mark (Сг-10 of the КМ2 л.6, each bay two diagonals): it took one diagonal and stood at 227 kg, the
@@ -573,7 +657,7 @@ function kmdCrossFill(payloads,imported,out,qtyOf){
  if(!kb.length)return 0;const byJ=new Map(kb.map(k=>[k.j,k])),used=new Set(out.values()),n0=payloads.length;let added=0;
  const mid=g=>[(g[0]+g[3])/2,(g[1]+g[4])/2,(g[2]+g[5])/2];
  for(const [i,j] of [...out]){if(i>=n0)continue;const pl=payloads[i],d=pl.data,k0=byJ.get(j);if(!k0||d.source_section!=="КМД"||d.v_half||d.split_from)continue;
-  const w=kgm(d.profile_name||k0.p),reg=Number(qtyOf.kg(d.mark))||0;if(!(w>0)||!(reg>1.6*w*k0.L/1000))continue;
+  const w=kgm(d.profile_name||k0.p),reg=Number(qtyOf.kg(d.mark,d))||0;if(!(w>0)||!(reg>1.6*w*k0.L/1000))continue;
   const m0=mid(k0.g),u0=[(k0.g[3]-k0.g[0])/k0.L,(k0.g[4]-k0.g[1])/k0.L];
   for(const c of kb){if(c.j===j||used.has(c.j)||c.m!==k0.m||(c.p&&k0.p&&!sameKindOfSection(c.p,k0.p)))continue;
    const m1=mid(c.g);if(Math.hypot(m1[0]-m0[0],m1[1]-m0[1],m1[2]-m0[2])>150||Math.abs(c.L-k0.L)>.1*k0.L)continue;
@@ -2353,7 +2437,10 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   for(const i of kmRef){matchOf.delete(i);payloads[i].kmRef=true}
   const kmdOf=kmdOverKm(payloads,imported,matchOf,taken);
   kmdDeck(payloads,imported);
-  const regQty=m=>{const r=(byName.get(normMark(m))||[])[0];return r?Number(r.quantity??r.qty??r.count)||0:0};regQty.kg=m=>{const r=(byName.get(normMark(m))||[])[0],v=Number(r?.unit_volume);return v>0?(/^кг/iu.test(String(r.unit||""))?v:v*1000):0};
+  // (the row of the set of the piece's own drawing when sets share a mark — В159 of the 054 КМД «Горизонтальная связь» 4 ×
+  // 14 kg, of the 041 КМД a post 113 kg: the 041's row came first, the 054 brace took 5 diagonals of the КМ)
+  const tot=r=>(Number(r.quantity??r.qty??r.count)||1)*(Number(r.unit_volume)||0),codeOf=t=>(/\b(\d{3}-\d{4})\b/u.exec(String(t||""))||[])[1]||"",regRow=(m,d)=>{const rs=byName.get(normMark(m))||[];const c=d&&codeOf(d.source_file||d.file||d.source_document||d.sheet);return(d&&d.mark_id&&rs.find(r=>String(r.id)===String(d.mark_id)))||(d&&d.work_type_id&&rs.find(r=>String(r.work_type_id)===String(d.work_type_id)))||(c&&rs.find(r=>codeOf(r.project_code)===c))||(d&&rs.length>1?rs.reduce((a,b)=>tot(b)<tot(a)?b:a):rs[0])};
+  const regQty=(m,d)=>{const r=regRow(m,d);return r?Number(r.quantity??r.qty??r.count)||0:0};regQty.kg=(m,d)=>{const r=regRow(m,d),v=Number(r?.unit_volume);return v>0?(/^кг/iu.test(String(r.unit||""))?v:v*1000):0};
   const alongOf=kmdAlongKm(payloads,imported,kmdOf,regQty);
   // (a guess of Claude on a member of the КМ a mark read from the sheets went onto too: not drawn a second time on it —
   // П135 I35Б2 by Claude on the Тб1 of row Б 07–08 the П134 of the 053 МС л.1.2 lies on, through it, 08.12.2026 — `clDup`)

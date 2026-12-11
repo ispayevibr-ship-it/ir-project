@@ -499,8 +499,9 @@ function buildCatalog(draft,ai=null){
    if(!r.profile&&r.profile_read&&!e.profile_read)e.profile_read={value:r.profile_read,from:where(p)+" · спецификация"};
    // Its parts as the specification of its assembly sheet lists them (position, section, length, count, note): the first
    // sheet that lists them («все позиции по К32» — those of К32).
-   if(p.docType==="КМД сборочные"&&r.parts?.length&&!e.parts)e.parts={sheet:where(p),...(r.parts_by?{by:r.parts_by}:{}),
-    rows:r.parts.slice(0,40).map(x=>({pos:x.pos??null,section:x.section||"",length_mm:x.length_mm??null,count:x.count??null,...(x.mass_kg>0?{mass_kg:x.mass_kg}:{}),...(x.note?{note:x.note}:{})}))}}
+   // (with the mass of all of a row as the sheet writes it and the row «1 % на сварку» — the card shows them as the sheet)
+   if(p.docType==="КМД сборочные"&&r.parts?.length&&!e.parts)e.parts={sheet:where(p),...(r.parts_by?{by:r.parts_by}:{}),...(r.weld_kg>0?{weld_kg:r.weld_kg,weld_pct:r.weld_pct||1}:{}),...(r.mass_kg>0?{mass_kg:r.mass_kg}:{}),
+    rows:r.parts.slice(0,40).map(x=>({pos:x.pos??null,section:x.section||"",length_mm:x.length_mm??null,count:x.count??null,...(x.mass_kg>0?{mass_kg:x.mass_kg}:{}),...(x.all_kg>0?{all_kg:x.all_kg}:{}),...(x.note?{note:x.note}:{})}))}}
  }
  // An I-beam whose letter OCR lost on its sheet («двутавр 3512» for 35Ш2) and that sheet does not write elsewhere: the
  // letter the other sheets of the set give that number, when they give one.

@@ -64,7 +64,8 @@ const spec=specTable([T("Спецификация стали",100,100),T("Мар
  T("Требуется",100,380),T("К3",100,410),T("I30Ш1",260,410),T("6000",420,410)]);
 // (Each row of its own a part of the mark: position, section, length, count; a mark made «обратно» has the parts of that one.)
 const K1parts=[{pos:1,section:"Тр.140х4",length_mm:4144,count:1},{pos:2,section:"−200х16",length_mm:300,count:null}];
-assert.deepEqual(spec,[{mark:"К1",profile:"Тр.140х4",mass_kg:120.5,length_mm:4144,parts:K1parts},
+// (and its row «1 % на сварку»: 1 % of the parts, 120,5 / 1,01 → 1 kg, as the sheet rounds — the engineer 11.12.2026)
+assert.deepEqual(spec,[{mark:"К1",profile:"Тр.140х4",mass_kg:120.5,length_mm:4144,parts:K1parts,weld_kg:1,weld_pct:1,weld_calc:true},
  {mark:"К2",profile:"Тр.140х4",mass_kg:null,length_mm:4144,parts:K1parts,parts_by:"К1",same:"К1",mirror:true}]);// (П7-2 «обратна П3-2» — зеркально: same, mirror — 053 КМД л.17.2)
 // The plan takes the parts for the mark from its assembly sheet; the placed member, its card and the exported page carry
 // them.

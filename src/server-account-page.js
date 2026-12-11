@@ -292,7 +292,8 @@
  // «каша» about one long line): all — «все разделы», almost all — «все, кроме: …», otherwise the list in the menu's order.
  const grantHtml=(grants,objects,sections)=>{
   if(!grants?.length)return'<div class="ir-acc-g none">Нет доступа ни к одному объекту</div>';
-  return grants.map(g=>{const o=objects.find(x=>Number(x.id)===Number(g.objectId));
+  const at=new Map(objects.map((o,i)=>[Number(o.id),i]));
+  return grants.slice().sort((a,b)=>(at.get(Number(a.objectId))??1e9)-(at.get(Number(b.objectId))??1e9)).map(g=>{const o=objects.find(x=>Number(x.id)===Number(g.objectId));
    const have=sections.filter(x=>g.sections.includes(x.key)),miss=sections.filter(x=>!g.sections.includes(x.key));
    const what=g.whole||!miss.length?"все разделы":miss.length<=3?"все разделы, кроме: "+miss.map(x=>x.name).join(", "):have.map(x=>x.name).join(", ");
    return`<div class="ir-acc-g"><span class="ir-acc-tag ${g.canEdit?"edit":""}">${g.canEdit?"изменяет":"просмотр"}</span><b>${esc(o?o.name:"объект №"+g.objectId)}</b><span class="what">${esc(what)}</span></div>`}).join("")
@@ -313,7 +314,7 @@
    box.querySelector("[data-mailset]")?.addEventListener("click",async()=>{if(window.irMailSettings?.open)await irMailSettings.open(d);await info();mailNote()})};
   const load=async()=>{
    if(!list.childElementCount){st.className="ir-acc-st";st.textContent="Загружаем…"}
-   try{const [people,objs]=await Promise.all([call("ai-settings:server-people"),call("ai-settings:server-objects")]);objects=objs||[];
+   try{const [people,objs]=await Promise.all([call("ai-settings:server-people"),call("ai-settings:server-objects")]);objects=byStatus(objs);
     const on=people.filter(p=>p.online).length;
     st.textContent="";d.querySelector("[data-count]").textContent="Сейчас в программе: "+on+" из "+people.length;
     list.innerHTML=people.map(p=>`<div class="ir-acc-person" data-id="${esc(p.id)}"><div class="who"><strong>${esc(p.name||p.email)}</strong><span class="ir-acc-role ${p.role==="admin"?"admin":""}">${esc(p.roleName)}</span>${presence(p)}<small>${esc(p.email)}</small></div>
@@ -506,6 +507,9 @@
   drawN();
  }
  const STATUS_TAG=st=>/заверш/i.test(st)?"done":/подгот/i.test(st)?"prep":"work";
+ // every list of objects: «В работе» → «Подготовка» → the rest (the engineer 11.12.2026), the order inside kept
+ const byStatus=list=>{const rk=window.irObjectRank||(st=>{const s=String(st||"").trim().toLowerCase();return !s||/в работе/.test(s)?0:/подгот/.test(s)?1:2});
+  return sarr(list).map((o,i)=>({o,i})).sort((a,b)=>rk(a.o?.status)-rk(b.o?.status)||a.i-b.i).map(x=>x.o)};
  const objWord=n=>n%10===1&&n%100!==11?"объект":n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?"объекта":"объектов";
  // The notification when the sending ends — one, not two on top of each other (the engineer, 11.11.2026 «их 2 друг на
  // друга накладываются»): the program in front — a card in its corner; the program behind other windows or rolled
@@ -776,7 +780,7 @@
   $("[data-all]").onclick=()=>{objects.filter(match).forEach(o=>{const id=Number(o.id);if(!chosen.includes(id))chosen.push(id)});draw()};
   $("[data-none]").onclick=()=>{chosen=[];draw()};
   drawCov();
-  try{objects=sarr(await irProject.data.objects.list());if(!objects.some(o=>STATUS_TAG(o.status||"")==="done"))tab="all";
+  try{objects=byStatus(await irProject.data.objects.list());if(!objects.some(o=>STATUS_TAG(o.status||"")==="done"))tab="all";
    draw()}catch(e){bad(e)}
   {const ids=objects.map(o=>Number(o.id)),lkm=FOLD?flocks:locks;let k=0;
    const one=async()=>{while(k<ids.length){const id=ids[k++];
@@ -924,7 +928,7 @@
   };
   try{
    const [site,all]=await Promise.all([call("ai-settings:server-site-objects"),irProject.data.objects.list()]);
-   onSite=new Set(sarr(site?.objects).map(x=>Number(x.rid)));objects=sarr(all);
+   onSite=new Set(sarr(site?.objects).map(x=>Number(x.rid)));objects=byStatus(all);
    chosen=new Set([...onSite].filter(id=>objects.some(o=>Number(o.id)===id)));draw();
    // сколько фото каждого объекта отмечено в шапку — на кнопке строки
    Promise.all(objects.map(async o=>{const m=await irProject.data.forObject(o.id).section("object-meta").list().catch(()=>[]);const n=heroOf(m).length;if(n)heroN.set(Number(o.id),n)})).then(()=>{if(d.isConnected)draw()})

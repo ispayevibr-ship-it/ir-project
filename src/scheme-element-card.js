@@ -158,7 +158,7 @@
    '<div class="ec-badge"><span class="ec-status '+cls+'"'+(e.status_title?' title="'+esc(e.status_title)+'"':"")+'>'+esc((e.status_label||"")+(e.status_date?" "+e.status_date:""))+'</span>'+
    (e.status_more?'<small>'+esc(e.status_more)+'</small>':"")+
    // (what came of its mark by the waybills — the engineer 08.12.2026 «выведи на схеме что по накладным пришло»)
-   (e.delivery_more?'<small class="ec-dlv" style="color:#2f74d0">'+esc(e.delivery_more)+'</small>':"")+'</div>'+trimSketchBox(e)
+   (e.delivery_more?'<small class="ec-dlv" style="color:#1e6bff">'+esc(e.delivery_more)+'</small>':"")+'</div>'+trimSketchBox(e)
  }
  // The note of a part of the specification with its grade of steel told apart: the grade stands in the note column of the
  // assembly sheets of the 053 КМД («отв. С355», «скос С245»), the reading took «С» for a bracket or lost it — the card
@@ -192,6 +192,8 @@
   return cs.length===1?Object.assign({},r,{section:"−"+cs[0]+"×"+tt}):r
  }
  // Kilograms as the report writes them: «74», «4,6».
+ // (a number as the sheet writes it: whole with spaces, a fraction with its comma)
+ function wr(v){var n=num(v);return n===Math.round(n)?fmt(n):String(n).replace(".",",")}
  function kgs(v){var n=num(v);return n>=100?fmt(n):String(Math.round(n*10)/10).replace(".",",")}
  // «041-2025 КМД л. 79, 80.pdf, лист 2» → «041-2025 КМД л. 79, 80, л. 2».
  function sheetName(v){return String(v||"").replace(/\.pdf\b/gi,"").replace(/\s*[·,]\s*лист\s+/g,", л. ").trim()}
@@ -224,10 +226,12 @@
   var colors=e.model&&e.model.colors||{},lit=e.model?e.model.lit:null,kgm=typeof e.kgm==="function"?e.kgm:function(){return null};
   var body=rows.map(function(r){
    r=lostDigit(r);
-   var pos=r.pos===null||r.pos===undefined?"":String(r.pos),n=num(r.count),L=num(r.length_mm),one=num(r.mass_kg),per=one>0?0:kgm(r.section),kg=n>0?one>0?one*n:per>0&&L>0?per*L/1000*n:0:0,c=colors[pos];
+   var pos=r.pos===null||r.pos===undefined?"":String(r.pos),n=num(r.count),L=num(r.length_mm),all=num(r.all_kg),one=num(r.mass_kg),per=one>0||all>0?0:kgm(r.section),kg=all>0?all:n>0?one>0?one*n:per>0&&L>0?per*L/1000*n:0:0,c=colors[pos];
    return'<tr'+(pos?' data-ec-pos="'+esc(pos)+'"'+(lit===pos?' class="on"':""):"")+'><td><span class="ec-sw"'+(c?' style="background:'+esc(c)+'"':"")+'></span>'+esc(pos||"—")+'</td>'+
     '<td>'+esc(r.section||"сечение не прочитано")+(noteOf(r)?'<div class="ec-note">'+esc(noteOf(r))+'</div>':"")+'</td><td class="ec-n">'+(L>0?esc(fmt(L)):"")+'</td><td class="ec-n">'+(n>0?esc(fmt(n)):"")+'</td>'+
-    '<td class="ec-n'+(kg&&!(one>0)?' ec-calc" title="По сортаменту: '+esc(kgs(per))+' кг/м':"")+'">'+(kg?esc(kgs(kg)):"")+'</td></tr>'}).join("");
+    '<td class="ec-n'+(kg&&!(one>0)&&!(all>0)?' ec-calc" title="По сортаменту: '+esc(kgs(per))+' кг/м':"")+'">'+(kg?esc(all>0?wr(all):kgs(kg)):"")+'</td></tr>'}).join("");
+  // (the row «1 % на сварку» of the sheet's specification — the engineer 11.12.2026 «кстати почему не показываешь процент на сварку»)
+  var wk=num(p.weld_kg);if(wk>0)body+='<tr class="ec-weld"><td></td><td>'+esc(wr(num(p.weld_pct)||1))+' % на сварку</td><td class="ec-n"></td><td class="ec-n"></td><td class="ec-n">'+esc(wr(wk))+'</td></tr>';
   return'<div class="ec-parts-box"><table class="ec-parts"><thead><tr><th>Поз</th><th>Сечение</th><th class="ec-n">L</th><th class="ec-n">Шт</th><th class="ec-n">кг</th></tr></thead><tbody>'+body+'</tbody></table>'+
    (p.sheet?'<p class="ec-parts-src">Спецификация: '+esc(sheetName(p.sheet))+(p.by?" · как "+esc(p.by):"")+'</p>':"")+(p.note?'<p class="ec-parts-src">'+esc(p.note)+'</p>':"")+'</div>'
  }
