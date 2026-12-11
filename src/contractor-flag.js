@@ -1,11 +1,12 @@
 "use strict";
 /*
- * IR Project: «Под флагом генподрядчика» — one setting of the object (the engineer, 11.12.2026 «логотип где ставится, тоже должен быть от генподрядчика» — the program's own object window too; «на всем объекте сделать
+ * IR Project: «Под флагом генподрядчика» — one setting of the object (the engineer, 11.12.2026 «на всем объекте сделать
  * под флагом генподрядчика … или лучше сделать выборку какие разделы от генподрядчика, тогда и схемы и все остальное
  * где уже стоит от генподрядчика можно убрать»; «и чат также будет»).
  *
  * Kept in the object's «object-meta» as the record `contractor_flag`: data {on: true|false, parts: {report, scheme,
- * daily, schedule, chat, finance, program}}. When `on`, every chosen part shows the general contractor's name and logo instead of ours
+ * daily, schedule, chat, finance}}. Only outputs and what is shown publicly change: inside the program everything stays
+ * our company's (the engineer, 11.12.2026 «только в выгрузках и что публично показывается … внутри программы все остается фирмы»). When `on`, every chosen part shows the general contractor's name and logo instead of ours
  * (the object card's «Генподрядчик» and its logo `general_contractor_logo`). The separate boxes of the exports are gone:
  * they follow this setting. Set in the object's card (src/app.js, the form «Редактирование объекта»).
  */
@@ -16,8 +17,7 @@
   {key:"daily",name:"Ежедневные отчёты (выгрузка)"},
   {key:"schedule",name:"График работ (HTML, PDF, Excel)"},
   {key:"chat",name:"Чат объекта в телефоне"},
-  {key:"finance",name:"Финансы (выгрузка отчёта)"},
-  {key:"program",name:"Окно объекта в программе (логотип в меню, название в 3D схеме)"}
+  {key:"finance",name:"Финансы (выгрузка отчёта)"}
  ];
  const TYPE="contractor_flag";
  const allOn=()=>Object.fromEntries(PARTS.map(p=>[p.key,true]));

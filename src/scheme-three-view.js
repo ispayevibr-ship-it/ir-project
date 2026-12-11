@@ -14730,13 +14730,10 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
    var seq=++signSeq;
    signGroup.children.slice().forEach(function(m){signGroup.remove(m);if(m.geometry)m.geometry.dispose()});
    var given=P.company&&typeof P.company==="object"?P.company:null;
-   // (in the program's window: under the general contractor's flag — part «program» of src/contractor-flag.js — his name)
-   var F=window.irContractorFlag,gcP=!given&&F&&F.forPart?F.forPart(P.objectId,"program").catch(function(){return null}):Promise.resolve(null);
-   var got=given?Promise.resolve(given):gcP.then(function(gc){if(gc&&gc.name)return{name:gc.name,logo:""};
-    return window.irProject&&window.irProject.company&&window.irProject.company.get?window.irProject.company.get().then(function(c){
+   var got=given?Promise.resolve(given):window.irProject&&window.irProject.company&&window.irProject.company.get?window.irProject.company.get().then(function(c){
     var logo=String(c&&c.logo||"");if(!logo||/^data:image\//i.test(logo)||!(window.irProject.images&&window.irProject.images.read))return{name:c&&c.name,logo:logo};
     return window.irProject.images.read(logo).then(function(src){return{name:c&&c.name,logo:/^data:image\//i.test(String(src||""))?src:""}},function(){return{name:c&&c.name,logo:""}})
-   }):null});
+   }):Promise.resolve(null);
    got.then(function(c){
     if(seq!==signSeq||!alive)return;var name=String(c&&c.name||"").trim();
     if(name)signBuild(name)
