@@ -420,7 +420,17 @@ handle("ai-montage:journal-add",(_e,{objectId,elementId,comment,objectName,actio
  const letterFile=async({format,html,docx}={})=>format==="pdf"?await execDocs.pdfOf(String(html||"")):Buffer.from(docx||[]);
  // Вход на сервер компании и панель администратора (src/server-account.js, src/server-account-page.js): почта — логин,
  // доступ к объектам и разделам задаёт администратор, приглашение уходит письмом этой же почтой.
- account=require("./server-account").createServerAccount({getUserDataPath,safeStorage,fetch:netFetch,mail,objects:()=>database.listObjects(),appVersion});
+ // WhatsApp с номером и текстом: приложение, если оно есть на компьютере (зарегистрирован whatsapp://), иначе WhatsApp Web
+// в браузере — без окна Windows «Получите приложение…» (инженер 03.12.2026, у него WhatsApp Web). Письма и пароль входа.
+async function openWhatsApp(phone,text){
+ let ph=String(phone||"").replace(/\D/g,"");if(/^8\d{10}$/.test(ph))ph="7"+ph.slice(1);
+ const q=(ph?"phone="+ph+"&":"")+(text?"text="+encodeURIComponent(String(text)):"");let app_=false;
+ try{app_=!!require("electron").app.getApplicationNameForProtocol("whatsapp://")}catch{}
+ if(app_)try{await shell.openExternal(ph||text?"whatsapp://send?"+q:"whatsapp://")}catch{app_=false}
+ if(!app_)await shell.openExternal(ph||text?"https://web.whatsapp.com/send?"+q:"https://web.whatsapp.com/")
+ return app_
+}
+account=require("./server-account").createServerAccount({getUserDataPath,safeStorage,fetch:netFetch,mail,objects:()=>database.listObjects(),appVersion,whatsapp:openWhatsApp});
  const accountCall=(name,fn)=>handle("ai-settings:server-"+name,(_e,v={})=>fn(v||{}));
  accountCall("info",()=>account.info());accountCall("login",v=>account.login(v));accountCall("refresh",()=>account.refresh());
  accountCall("logout",()=>account.logout());accountCall("password",v=>account.changePassword(v));accountCall("name",v=>account.setName(v));
@@ -507,10 +517,7 @@ accountCall("open-site",({path}={})=>{const p=path==="/_/"?"/_/":"/";return shel
   let clip=false;if(process.platform==="win32")clip=await new Promise(ok=>require("node:child_process").execFile("powershell.exe",["-NoProfile","-NonInteractive","-Command","Set-Clipboard -LiteralPath $env:IR_WA_FILE"],{env:{...process.env,IR_WA_FILE:file},windowsHide:true,timeout:15000},err=>ok(!err)));
   // Приложение WhatsApp, если оно есть на компьютере (зарегистрирован whatsapp://), иначе WhatsApp Web в браузере —
   // без окна Windows «Получите приложение…» (инженер 03.12.2026, у него WhatsApp Web). Чат выбирает сам.
-  const q=(ph?"phone="+ph+"&":"")+(text?"text="+encodeURIComponent(String(text)):"");let app_=false;
-  try{app_=!!require("electron").app.getApplicationNameForProtocol("whatsapp://")}catch{}
-  if(app_)try{await shell.openExternal(ph||text?"whatsapp://send?"+q:"whatsapp://")}catch{app_=false}
-  if(!app_)await shell.openExternal(ph||text?"https://web.whatsapp.com/send?"+q:"https://web.whatsapp.com/")
+  const app_=await openWhatsApp(ph,text);
   if(!clip)try{shell.showItemInFolder(file)}catch{}
   return{path:file,clip,app:app_}});
  // Вложение к письму: файлы с компьютера (до 20 МБ всего).

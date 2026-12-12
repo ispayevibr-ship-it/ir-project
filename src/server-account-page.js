@@ -27,7 +27,7 @@
 .ir-acc-body{padding:18px 24px;display:grid;gap:12px}
 .ir-acc-body label{display:grid;gap:4px;font-size:11.5px;font-weight:600;color:#3c5568}
 .ir-acc-body input:not([type=checkbox]):not([type=radio]),.ir-acc-body select{height:36px;border:1px solid #cfdbe5;border-radius:8px;padding:0 10px;font:inherit;background:#fff;color:#1d3247}
-.ir-acc-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ir-acc-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
 .ir-acc-help{padding:10px 12px;border-radius:9px;background:#eaf3fb;border:1px solid #d3e4f2;color:#2f5876;font-size:11.5px}
 .ir-acc-help.warn{background:#fff6e5;border-color:#f0dcb0;color:#7a5410}
 .ir-acc-st{min-height:18px;font-size:12px;white-space:pre-line}
@@ -219,11 +219,12 @@
   if(u&&window.irAccess?.setRole){const want=LOCAL_ROLE[u.role]||"guest";if(irAccess.role()!==want)irAccess.setRole(want)}
   // права роли (Панель администратора → «Роли и права»): разделы и действия в окнах программы
   try{window.irAccess?.setPerms?.(u?u.perms||null:null)}catch{}
-  const label=u?(u.name||u.email.split("@")[0])+" · "+u.roleName.replace(/ \(.*\)$/,""):"Войти";
+  const login_=u?(u.email||u.phone||""):"";
+  const label=u?(u.name||login_.split("@")[0])+" · "+u.roleName.replace(/ \(.*\)$/,""):"Войти";
   try{localStorage.setItem("ir-account-label",label)}catch{}
-  try{const id=u&&u.email?String(u.email).toLowerCase():"";if((localStorage.getItem("ir-account-id")||"")!==id){if(id)localStorage.setItem("ir-account-id",id);else localStorage.removeItem("ir-account-id")}}catch{}
+  try{const id=login_?login_.toLowerCase():"";if((localStorage.getItem("ir-account-id")||"")!==id){if(id)localStorage.setItem("ir-account-id",id);else localStorage.removeItem("ir-account-id")}}catch{}
   for(const doc of docs()){
-   doc.querySelectorAll("#profileBadge").forEach(b=>{b.textContent=label;b.title=u?u.email+" — "+u.roleName:"Войти в программу: почта и пароль"})
+   doc.querySelectorAll("#profileBadge").forEach(b=>{b.textContent=label;b.title=u?login_+" — "+u.roleName:"Войти в программу: почта или телефон и пароль"})
   }
   try{window.dispatchEvent(new CustomEvent("ir-account",{detail:state}))}catch{}
   return state
@@ -235,8 +236,8 @@
  function login(anchorDoc,{first}={}){
   const doc=anchorDoc||document;
   return new Promise(resolve=>{
-   const d=dialog(doc,"",head("Вход в программу","Логин — ваша почта. Пароль пришёл в письме, его можно сменить после входа.")+
-    `<form><div class="ir-acc-body"><label>Почта<input name="email" type="email" autocomplete="username" value="${esc(state?.lastEmail||"")}" required></label>
+   const d=dialog(doc,"",head("Вход в программу","Логин — ваша почта или номер телефона. Пароль пришёл в письме или в WhatsApp, его можно сменить после входа.")+
+    `<form><div class="ir-acc-body"><label>Почта или телефон<input name="email" type="text" inputmode="email" autocomplete="username" value="${esc(state?.lastEmail||"")}" placeholder="name@site.kz или +7 701 123 45 67" required></label>
     <label>Пароль<input name="password" type="password" autocomplete="current-password" required></label>
     <div class="ir-acc-st" data-st></div></div>
     <div class="ir-acc-foot"><button type="button" class="ir-acc-btn link" data-old title="Старый вход по паролю роли — без сервера">Вход без сервера</button><span class="grow"></span>
@@ -254,7 +255,7 @@
  }
 
  function changePassword(doc){
-  const d=dialog(doc,"",head("Сменить пароль",state?.user?.email||"")+
+  const d=dialog(doc,"",head("Сменить пароль",state?.user?.email||state?.user?.phone||"")+
    `<form><div class="ir-acc-body"><label>Старый пароль<input name="old" type="password" autocomplete="current-password" required></label>
    <label>Новый пароль (не короче 8 знаков)<input name="pw" type="password" autocomplete="new-password" minlength="8" required></label>
    <label>Новый пароль ещё раз<input name="pw2" type="password" autocomplete="new-password" minlength="8" required></label>
@@ -271,7 +272,7 @@
 
  // The name of the person signed in (the browser question box does not work in the program's window — an own dialog).
  function rename(doc){
-  const d=dialog(doc,"",head("Изменить имя",state?.user?.email||"")+
+  const d=dialog(doc,"",head("Изменить имя",state?.user?.email||state?.user?.phone||"")+
    `<form><div class="ir-acc-body"><label>Имя (видно в письмах и в истории изменений)<input name="name" value="${esc(state?.user?.name||"")}" maxlength="200" placeholder="Фамилия Имя"></label>
    <div class="ir-acc-st" data-st></div></div>
    <div class="ir-acc-foot"><span class="grow"></span><button type="button" class="ir-acc-btn" data-close>Отмена</button><button type="submit" class="ir-acc-btn main" data-go>Сохранить</button></div></form>`);
@@ -310,25 +311,28 @@
   const st=d.querySelector("[data-st]"),list=d.querySelector("[data-list]");
   let objects=[];
   const mailNote=()=>{const box=d.querySelector("[data-mail]");
-   box.innerHTML=state.mailReady?"":`<div class="ir-acc-help warn">Почта программы не настроена — письмо с паролем не уйдёт, пароль будет показан здесь, передайте его сами. <button type="button" class="ir-acc-btn small" data-mailset>Настроить почту</button></div>`;
+   box.innerHTML=state.mailReady?"":`<div class="ir-acc-help warn">Почта программы не настроена — письмо с паролем не уйдёт. Впишите человеку телефон — пароль уйдёт в WhatsApp, иначе он будет показан здесь, передайте его сами. <button type="button" class="ir-acc-btn small" data-mailset>Настроить почту</button></div>`;
    box.querySelector("[data-mailset]")?.addEventListener("click",async()=>{if(window.irMailSettings?.open)await irMailSettings.open(d);await info();mailNote()})};
   const load=async()=>{
    if(!list.childElementCount){st.className="ir-acc-st";st.textContent="Загружаем…"}
    try{const [people,objs]=await Promise.all([call("ai-settings:server-people"),call("ai-settings:server-objects")]);objects=byStatus(objs);
     const on=people.filter(p=>p.online).length;
     st.textContent="";d.querySelector("[data-count]").textContent="Сейчас в программе: "+on+" из "+people.length;
-    list.innerHTML=people.map(p=>`<div class="ir-acc-person" data-id="${esc(p.id)}"><div class="who"><strong>${esc(p.name||p.email)}</strong><span class="ir-acc-role ${p.role==="admin"?"admin":""}">${esc(p.roleName)}</span>${presence(p)}<small>${esc(p.email)}</small></div>
+    for(const p of people)p.login=p.email||p.phone;
+    list.innerHTML=people.map(p=>`<div class="ir-acc-person" data-id="${esc(p.id)}"><div class="who"><strong>${esc(p.name||p.login)}</strong><span class="ir-acc-role ${p.role==="admin"?"admin":""}">${esc(p.roleName)}</span>${presence(p)}<small>${esc([p.email,p.phone].filter(Boolean).join(" · "))}</small></div>
      <div class="acts">${p.id===state.user.id?'<button type="button" class="ir-acc-btn small" data-rename>Изменить имя</button><button type="button" class="ir-acc-btn small" data-pw>Сменить свой пароль</button>':`<button type="button" class="ir-acc-btn small" data-edit>Доступ</button><button type="button" class="ir-acc-btn small" data-reset>Новый пароль</button><button type="button" class="ir-acc-btn small danger" data-del>Убрать</button>`}</div>
      <div class="grants">${p.role==="admin"?'<div class="ir-acc-g"><span class="ir-acc-tag edit">изменяет</span><b>Все объекты</b><span class="what">все разделы</span></div>':grantHtml(p.grants,objects,state.sections)}</div></div>`).join("")||'<div class="ir-acc-help">Пока никого нет.</div>';
     list.querySelectorAll(".ir-acc-person").forEach(row=>{const p=people.find(x=>x.id===row.dataset.id);
      row.querySelector("[data-pw]")?.addEventListener("click",()=>changePassword(d));
      row.querySelector("[data-rename]")?.addEventListener("click",()=>rename(d.ownerDocument).then(load));
      row.querySelector("[data-edit]")?.addEventListener("click",()=>editor(d,{person:p,objects}).then(r=>{if(!r)return;load().then(()=>{if(r.note){st.className="ir-acc-st ok";st.textContent=r.note}})}));
-     row.querySelector("[data-reset]")?.addEventListener("click",async()=>{if(!await irConfirm("Выдать "+(p.name||p.email)+" новый пароль? Старый перестанет работать, новый уйдёт письмом на "+p.email+"."))return;
+     row.querySelector("[data-reset]")?.addEventListener("click",async()=>{if(!await irConfirm("Выдать "+(p.name||p.login)+" новый пароль? Старый перестанет работать, новый "+[p.email?"уйдёт письмом на "+p.email:"",p.phone?"откроется в WhatsApp на "+p.phone+" — нажмите «Отправить»":""].filter(Boolean).join(", а также ")+"."))return;
       st.className="ir-acc-st";st.textContent="Выдаём новый пароль…";
-      try{const r=await call("ai-settings:server-reset",{id:p.id});st.className="ir-acc-st ok";st.textContent="";if(r.mailed)st.textContent="Новый пароль отправлен на "+p.email+".";else shown(d,p.email,r.password,r.mailError)}
+      try{const r=await call("ai-settings:server-reset",{id:p.id});st.className="ir-acc-st ok";
+       st.textContent=[r.mailed?"Новый пароль отправлен на "+p.email+".":"",r.whatsapp?"WhatsApp открыт с сообщением на "+p.phone+" — нажмите в нём «Отправить».":""].filter(Boolean).join(" ");
+       if(!r.mailed&&!r.whatsapp)shown(d,p.login,r.password,r.mailError||r.waError)}
       catch(e){st.className="ir-acc-st err";st.textContent=errText(e)}});
-     row.querySelector("[data-del]")?.addEventListener("click",async()=>{if(!await irConfirm("Убрать "+(p.name||p.email)+"? Человек больше не сможет войти в программу."))return;
+     row.querySelector("[data-del]")?.addEventListener("click",async()=>{if(!await irConfirm("Убрать "+(p.name||p.login)+"? Человек больше не сможет войти в программу."))return;
       try{await call("ai-settings:server-remove",{id:p.id});load()}catch(e){st.className="ir-acc-st err";st.textContent=errText(e)}})})}
    catch(e){st.className="ir-acc-st err";st.textContent=errText(e)}
   };
@@ -976,7 +980,7 @@
  // The password is shown only when the letter could not go — once, to be passed on by the administrator himself.
  function shown(parent,email,password,why){
   const d=dialog(parent.ownerDocument,"",head("Пароль не отправлен",email)+
-   `<div class="ir-acc-body"><div class="ir-acc-help warn">Письмо не ушло${why?": "+esc(why):""}. Передайте пароль сами (лично или по телефону) — после закрытия окна он больше нигде не показывается.</div>
+   `<div class="ir-acc-body"><div class="ir-acc-help warn">Пароль не ушёл${why?": "+esc(why):""}. Передайте пароль сами (лично или по телефону) — после закрытия окна он больше нигде не показывается.</div>
    <div>Логин: <strong>${esc(email)}</strong></div><div class="ir-acc-pass">${esc(password)}</div></div>
    <div class="ir-acc-foot"><span class="grow"></span><button type="button" class="ir-acc-btn" data-copy>Копировать</button><button type="button" class="ir-acc-btn main" data-close>Готово</button></div>`);
   d.querySelector("[data-copy]").onclick=()=>{try{navigator.clipboard.writeText("Логин: "+email+"\nПароль: "+password)}catch{}};
@@ -991,14 +995,15 @@
     <div class="ir-acc-secs" ${whole?"hidden":""}>${sections.map(s=>`<label class="ir-acc-check"><input type="checkbox" value="${esc(s.key)}" ${g&&!g.whole&&g.sections.includes(s.key)?"checked":""}><span>${esc(s.name)}</span></label>`).join("")}</div></div></div>`};
   return new Promise(resolve=>{
    let changed=null;
-   const d=dialog(doc,"wide",head(person?"Доступ: "+(person.name||person.email):"Дать доступ",person?person.email:"Человек получит письмо: логин — почта, пароль — созданный программой (потом сменит сам).")+
-    `<form><div class="ir-acc-body"><div class="ir-acc-row"><label>Почта${person?"":" (логин)"}<input name="email" type="email" value="${esc(person?.email||"")}" ${person?"disabled":"required"} placeholder="name@site.kz"></label>
+   const d=dialog(doc,"wide",head(person?"Доступ: "+(person.name||person.email||person.phone):"Дать доступ",person?[person.email,person.phone].filter(Boolean).join(" · "):"Логин — почта или номер телефона. Пароль создаёт программа: уходит письмом на почту и сообщением в WhatsApp на номер (вы нажимаете «Отправить»), вместе со ссылкой на мобильный чат.")+
+    `<form><div class="ir-acc-body"><div class="ir-acc-row"><label>Почта<input name="email" type="email" value="${esc(person?.email||"")}" ${person?.email?"disabled":""} placeholder="name@site.kz"></label>
+    <label>Телефон (WhatsApp)<input name="phone" type="tel" value="${esc(person?.phone||"")}" placeholder="+7 701 123 45 67"></label>
     <label>Имя<input name="name" value="${esc(person?.name||"")}" placeholder="Фамилия Имя"></label></div>
     <label>Роль<select name="role">${Object.entries(roles).map(([k,v])=>`<option value="${k}" ${(person?.roleId||person?.role||"foreman")===k?"selected":""}>${esc(v)}</option>`).join("")}</select></label>
     <div class="ir-acc-help" data-rolehelp></div>
     <div data-objs><div style="font-size:11.5px;font-weight:600;color:#3c5568;margin-bottom:6px">Объекты, которые человек видит</div><div class="ir-acc-objs">${objects.map(objHtml).join("")||'<div class="ir-acc-help">В программе пока нет объектов.</div>'}</div></div>
     <div class="ir-acc-st" data-st></div></div>
-    <div class="ir-acc-foot"><span class="grow"></span><button type="button" class="ir-acc-btn" data-close>Отмена</button><button type="submit" class="ir-acc-btn main" data-go>${person?"Сохранить":"Дать доступ и отправить письмо"}</button></div></form>`);
+    <div class="ir-acc-foot"><span class="grow"></span><button type="button" class="ir-acc-btn" data-close>Отмена</button><button type="submit" class="ir-acc-btn main" data-go>${person?"Сохранить":"Дать доступ и отправить пароль"}</button></div></form>`);
    d.addEventListener("close",()=>resolve(changed),{once:true});
    const f=d.querySelector("form"),st=d.querySelector("[data-st]"),go=d.querySelector("[data-go]");
    const roleHelp=()=>{const r=(state.roleList||[]).find(x=>x.id===f.role.value)?.level||f.role.value;d.querySelector("[data-rolehelp]").textContent=
@@ -1020,12 +1025,16 @@
     const g=grants(),bad=g.find(x=>!x.whole&&!x.sections.length);
     if(bad){st.className="ir-acc-st err";st.textContent="Отметьте хотя бы один раздел у «"+(objects.find(o=>o.id===bad.objectId)?.name||"объекта")+"» или выберите «Весь объект».";return}
     if(f.role.value!=="admin"&&!g.length&&!await irConfirm("Не отмечен ни один объект — человек войдёт, но ничего не увидит. Продолжить?"))return;
-    go.disabled=true;st.className="ir-acc-st";st.textContent=person?"Сохраняем…":"Создаём вход и отправляем письмо…";
+    if(!person&&!f.email.value.trim()&&!f.phone.value.trim()){st.className="ir-acc-st err";st.textContent="Впишите почту или номер телефона — это логин.";f.email.focus();return}
+    go.disabled=true;st.className="ir-acc-st";st.textContent=person?"Сохраняем…":"Создаём вход и отправляем пароль…";
     try{
-     if(person){await call("ai-settings:server-update",{id:person.id,name:f.name.value,role:f.role.value,grants:g});changed={note:"Сохранено: "+(f.name.value||person.email)+"."};d.close();return}
-     const r=await call("ai-settings:server-invite",{email:f.email.value,name:f.name.value,role:f.role.value,grants:g});changed=true;
-     if(r.mailed)changed={note:"Готово: "+(r.person.name||r.person.email)+" — письмо с логином и паролем отправлено на "+r.person.email+"."};
-     else{changed={note:"Вход для "+r.person.email+" создан, письмо не ушло — пароль показан отдельно."};shown(parent,r.person.email,r.password,r.mailError)}
+     if(person){const up={id:person.id,name:f.name.value,role:f.role.value,grants:g};
+      if(f.phone.value.trim()!==(person.phone||""))up.phone=f.phone.value;if(!person.email&&f.email.value.trim())up.email=f.email.value;
+      await call("ai-settings:server-update",up);changed={note:"Сохранено: "+(f.name.value||person.email||person.phone)+"."+(up.phone?" Пароль на новый номер — кнопкой «Новый пароль».":"")};d.close();return}
+     const r=await call("ai-settings:server-invite",{email:f.email.value,phone:f.phone.value,name:f.name.value,role:f.role.value,grants:g});changed=true;
+     const who=r.person.name||r.person.email||r.person.phone;
+     if(r.mailed||r.whatsapp)changed={note:"Готово: "+who+" — "+[r.mailed?"письмо с логином и паролем отправлено на "+r.person.email:"",r.whatsapp?"WhatsApp открыт с сообщением на "+r.person.phone+" (ссылка на чат, логин, пароль) — нажмите в нём «Отправить»":""].filter(Boolean).join("; ")+"."};
+     else{changed={note:"Вход для "+(r.person.email||r.person.phone)+" создан, пароль не ушёл — он показан отдельно."};shown(parent,r.person.email||r.person.phone,r.password,r.mailError||r.waError)}
      d.close()
     }catch(e){st.className="ir-acc-st err";st.textContent=errText(e)}finally{go.disabled=false}}
   })
@@ -1144,7 +1153,7 @@
   }
   async function load(){
    const s=await info(),u=s?.signedIn?s.user:null;
-   dot("[data-me]",u?"ok":"");q("[data-met]").textContent=u?(u.name||u.email)+" · "+u.roleName:"не выполнен — нажмите «Войти»";
+   dot("[data-me]",u?"ok":"");q("[data-met]").textContent=u?(u.name||u.email||u.phone)+" · "+u.roleName:"не выполнен — нажмите «Войти»";
    q("[data-login]").hidden=Boolean(u);q("[data-sync]").hidden=!u;q("[data-panel]").hidden=u?.role!=="admin";q("[data-db]").hidden=u?.role!=="admin";
    try{const y=await call("ai-settings:server-sync-info");const [k,t]=syncText(y);dot("[data-sy]",y.enabled?k||"ok":"");q("[data-syt]").textContent=y.enabled?t:"выключена"+(u?" — профиль → «Синхронизация» → «Включить»":"")}
    catch(e){dot("[data-sy]");q("[data-syt]").textContent=errText(e)}
@@ -1186,7 +1195,7 @@
   const u=state?.signedIn?state.user:null;
   if(!u){void login(doc);return}
   const m=doc.createElement("div");m.className="ir-acc-menu";
-  m.innerHTML=`<div class="me"><strong>${esc(u.name||u.email)}</strong><small>${esc(u.email)}</small><small>${esc(u.roleName)}</small></div>
+  m.innerHTML=`<div class="me"><strong>${esc(u.name||u.email||u.phone)}</strong><small>${esc([u.email,u.phone].filter(Boolean).join(" · "))}</small><small>${esc(u.roleName)}</small></div>
    ${u.role==="admin"?'<button type="button" data-panel>Панель администратора</button>':""}<button type="button" data-sync>Синхронизация</button><button type="button" data-name>Изменить имя</button><button type="button" data-pw>Сменить пароль</button><button type="button" class="danger" data-out>Выйти</button>`;
   doc.body.appendChild(m);
   const r=anchor.getBoundingClientRect(),vw=doc.defaultView.innerWidth;

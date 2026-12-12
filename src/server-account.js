@@ -43,6 +43,13 @@ const SECTIONS=[
  {key:"timesheet",name:"Табель",keys:["timesheet"],parent:"reports"},
 ];
 const EMAIL=/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
+// Номер телефона — второй логин (инженер 12.12.2026 «доступ в программу и чат мобильный … не только по почте, но и по
+// ватсапу»): 8 701 123 45 67, +7 (701) 123-45-67, 7011234567 → +77011234567; не номер Казахстана/России — "".
+function phoneOf(v){
+ let d=String(v||"").replace(/\D/g,"");
+ if(d.length===11&&/^[78]/.test(d))d=d.slice(1);
+ return/^\d{10}$/.test(d)&&/^[3-9]/.test(d)?"+7"+d:""
+}
 
 // ---- роли и права (просьба инженера 12.11.2026 «сделай систему прав настройки прямо в программе, чтобы администратор
 // решал кому какие права и название Администратор, Инженер и тд тоже мог менять») ----
@@ -184,6 +191,8 @@ function fill(t,v){
 // The server's answer in words the engineer understands.
 function explain(status,body,fallback){
  const fields=body&&body.data&&typeof body.data==="object"?body.data:{};
+ if(fields.phone?.code==="validation_not_unique")return"Человек с этим номером телефона уже есть";
+ if(fields.phone)return"Неверный номер телефона: +7 и 10 цифр";
  if(fields.email?.code==="validation_not_unique")return"Человек с этой почтой уже есть";
  if(fields.email)return"Неверный адрес почты";
  if(fields.oldPassword)return"Старый пароль введён неверно";
@@ -198,7 +207,7 @@ function explain(status,body,fallback){
  return fallback||("Сервер ответил: "+(body?.message||status))
 }
 
-function createServerAccount({getUserDataPath,safeStorage,fetch,mail,objects,appVersion,machine,timers=true}){
+function createServerAccount({getUserDataPath,safeStorage,fetch,mail,objects,appVersion,machine,whatsapp,timers=true}){
  const file=()=>path.join(getUserDataPath(),"server-account.json");
  const load=()=>{try{return JSON.parse(fs.readFileSync(file(),"utf8"))||{}}catch{return{}}};
  const store=v=>{fs.mkdirSync(path.dirname(file()),{recursive:true});fs.writeFileSync(file(),JSON.stringify(v,null,1),"utf8")};
@@ -222,7 +231,7 @@ function createServerAccount({getUserDataPath,safeStorage,fetch,mail,objects,app
   return{role:r.id,name:r.name,sections,actions}
  }
  const person=r=>{if(!r)return null;const lv=r.role||"guest",ro=roleOf(r.id,lv);
-  return{id:r.id,email:r.email||"",name:r.full_name||"",role:lv,roleId:ro.id,roleName:ro.name,perms:permsOf(ro,lv),verified:Boolean(r.verified),created:r.created||""}};
+  return{id:r.id,email:r.email||"",phone:r.phone||"",name:r.full_name||"",role:lv,roleId:ro.id,roleName:ro.name,perms:permsOf(ro,lv),verified:Boolean(r.verified),created:r.created||""}};
 
  // Ошибка сети с настоящей причиной (15.11.2026: окно писало «Нет связи», а сервер работал — причина не была видна).
  // net:true — до сервера не дошли или он не успел ответить; всё остальное синхронизация считает ошибкой, а не обрывом связи.
@@ -298,12 +307,12 @@ function createServerAccount({getUserDataPath,safeStorage,fetch,mail,objects,app
  // What the window shows: who is signed in (without the token).
  function info(){
   const d=load();
-  return{server:server(),signedIn:Boolean(d.token&&d.user),user:d.user||null,lastEmail:d.lastEmail||d.user?.email||"",
+  return{server:server(),signedIn:Boolean(d.token&&d.user),user:d.user||null,lastEmail:d.lastEmail||d.user?.email||d.user?.phone||"",
    checkedAt:d.checkedAt||"",adminTrusted:isAdmin(),roles:Object.fromEntries(roleConfig().roles.map(r=>[r.id,r.name])),roleList:roleConfig().roles.map(r=>({id:r.id,name:r.name,level:r.level})),sections:SECTIONS.map(({key,name,levels})=>({key,name,levels})),mailReady:Boolean(mail?.info?.().ready)}
  }
  async function login({email,password}={}){
-  const identity=String(email||"").trim().toLowerCase();
-  if(!EMAIL.test(identity))throw Error("Введите почту");if(!password)throw Error("Введите пароль");
+  const raw=String(email||"").trim(),identity=EMAIL.test(raw)?raw.toLowerCase():phoneOf(raw);
+  if(!identity)throw Error(/@/.test(raw)||!raw?"Введите почту или номер телефона":"Неверный номер телефона: +7 и 10 цифр");if(!password)throw Error("Введите пароль");
   const r=await api("/api/collections/users/auth-with-password",{method:"POST",auth:false,body:{identity,password:String(password)}});
   store({...load(),server:server(),token:secret(r.token),user:person(r.record),lastEmail:identity,checkedAt:new Date().toISOString()});
   await pullRoles().catch(()=>{});store({...load(),user:person(r.record)});
@@ -331,7 +340,7 @@ function createServerAccount({getUserDataPath,safeStorage,fetch,mail,objects,app
   if(String(password||"").length<8)throw Error("Новый пароль — не короче 8 знаков");
   await api(`/api/collections/users/records/${d.user.id}`,{method:"PATCH",body:{oldPassword:String(oldPassword||""),password:String(password),passwordConfirm:String(password)}});
   // the server ends every sign-in of this person after a new password — sign in again with it
-  return login({email:d.user.email,password})
+  return login({email:d.user.email||d.user.phone,password})
  }
  async function setName({name}={}){
   const d=load();if(!d.user)throw Error("Войдите в программу");
@@ -377,7 +386,7 @@ function createServerAccount({getUserDataPath,safeStorage,fetch,mail,objects,app
   store({...load(),roles:row});restamp();return row
  }
  // своя запись (имя роли и права) — по новым ролям
- function restamp(){const d=load(),u=d.user;if(!u)return;store({...d,user:person({id:u.id,email:u.email,full_name:u.name,role:u.role,verified:u.verified,created:u.created})})}
+ function restamp(){const d=load(),u=d.user;if(!u)return;store({...d,user:person({id:u.id,email:u.email,phone:u.phone,full_name:u.name,role:u.role,verified:u.verified,created:u.created})})}
  async function pushRoles(cfg){
   const row={roles:cfg.roles.map(r=>r.id==="admin"?{id:r.id,name:r.name}:{id:r.id,name:r.name,sections:r.sections,actions:r.actions,mobile:r.mobile}),people:cfg.people,at:new Date().toISOString()};
   const it=await rolesRecord();
@@ -495,6 +504,19 @@ function createServerAccount({getUserDataPath,safeStorage,fetch,mail,objects,app
   try{const text=fill(t.text,v);await mail.send({to:to||email,subject:fill(t.subject,v),text,html:textHtml(text),noCopy:true});return{mailed:true}}
   catch(e){return{mailed:false,mailError:String(e?.message||e)}}
  }
+ // Пароль в WhatsApp (инженер 12.12.2026 «Через ваш WhatsApp, одной кнопкой», «Там ссылка на чат, логин и пароль в
+ // ватсапе сообщение»): программа открывает WhatsApp администратора с готовым сообщением на номер человека, он жмёт «Отправить».
+ function waText({phone,email,name,password,again}){
+  const base=server().replace(/\/+$/,"");
+  return[(name?"Здравствуйте, "+name+"!":"Здравствуйте!"),"",
+   again?"Вам выдан новый пароль для входа в IR Project.":"Вам открыт доступ в IR Project.","",
+   "Мобильный чат: "+base+"/m","Логин: "+phone+(email?" (или "+email+")":""),"Пароль: "+password,"",
+   "Тем же логином и паролем входите и в программу на компьютере. Пароль можно сменить в профиле. Не пересылайте это сообщение."].join("\n")
+ }
+ async function waSend(v){
+  if(!whatsapp)return{whatsapp:false,waError:"WhatsApp открывается после перезапуска программы"};
+  try{await whatsapp(v.phone,waText(v));return{whatsapp:true}}catch(e){return{whatsapp:false,waError:String(e?.message||e)}}
+ }
  const template=()=>{const own=load().letters||{};const out={};
   for(const k of Object.keys(LETTERS))out[k]={subject:own[k]?.subject||LETTERS[k].subject,text:own[k]?.text||LETTERS[k].text,own:Boolean(own[k])};
   return out};
@@ -523,22 +545,28 @@ function createServerAccount({getUserDataPath,safeStorage,fetch,mail,objects,app
   try{await mail.send({to:me.email,subject:"Проверка: "+p.subject,text:p.text,noCopy:true});return{mailed:true,to:me.email}}
   catch(e){throw Error("Письмо не ушло: "+String(e?.message||e))}
  }
- async function invite({email,name,role,grants}={}){
+ async function invite({email,phone,name,role,grants}={}){
   requireAdmin();
-  const address=String(email||"").trim().toLowerCase();if(!EMAIL.test(address))throw Error("Неверный адрес почты");
+  const address=String(email||"").trim().toLowerCase();if(address&&!EMAIL.test(address))throw Error("Неверный адрес почты");
+  const ph=phoneOf(phone);if(String(phone||"").trim()&&!ph)throw Error("Неверный номер телефона: +7 и 10 цифр");
+  if(!address&&!ph)throw Error("Впишите почту или номер телефона — это логин");
   await pullRoles().catch(()=>{});
   const cfg=roleConfig(),ro=cfg.roles.find(x=>x.id===role)||cfg.roles.find(x=>x.id==="foreman"),r=ro.level,password=generatePassword();
-  const u=await api("/api/collections/users/records",{method:"POST",body:{email:address,emailVisibility:true,verified:true,password,passwordConfirm:password,role:r,finance:financeOf(ro),full_name:String(name||"").trim().slice(0,200)}});
+  const u=await api("/api/collections/users/records",{method:"POST",body:{...(address?{email:address}:{}),phone:ph,emailVisibility:true,verified:true,password,passwordConfirm:password,role:r,finance:financeOf(ro),full_name:String(name||"").trim().slice(0,200)}});
   await assignRole(u.id,ro.id);
   if(r!=="admin")await writeGrants(u.id,grants);
-  const sent=await letter({email:address,name:String(name||"").trim(),role:r,roleName:ro.name,password,grants:r==="admin"?[]:grants});
-  // the password is shown to the administrator only when the letter did not go — to pass it on himself
-  return{person:person(u),...sent,...(sent.mailed?{}:{password})}
+  const nm=String(name||"").trim();
+  const sent=address?await letter({email:address,name:nm,role:r,roleName:ro.name,password,grants:r==="admin"?[]:grants}):{mailed:false};
+  const wa=ph?await waSend({phone:ph,email:address,name:nm,password}):{whatsapp:false};
+  // the password is shown to the administrator only when neither the letter nor WhatsApp went — to pass it on himself
+  return{person:person(u),...sent,...wa,...(sent.mailed||wa.whatsapp?{}:{password})}
  }
- async function update({id,name,role,grants}={}){
+ async function update({id,name,role,grants,phone,email}={}){
   requireAdmin();if(!id)throw Error("Не выбран человек");
   if(id===load().user?.id&&role&&role!=="admin")throw Error("Себе роль администратора не снимайте — иначе панель закроется");
   const body={};if(name!==undefined)body.full_name=String(name||"").trim().slice(0,200);
+  if(phone!==undefined){const ph=phoneOf(phone);if(String(phone||"").trim()&&!ph)throw Error("Неверный номер телефона: +7 и 10 цифр");body.phone=ph;if(!ph&&!email){const cur=await api(`/api/collections/users/records/${id}`);if(!cur?.email)throw Error("Без номера у человека не останется логина — впишите почту или оставьте номер")}}
+  if(email){const a=String(email).trim().toLowerCase();if(!EMAIL.test(a))throw Error("Неверный адрес почты");body.email=a;body.emailVisibility=true}
   if(role){await pullRoles().catch(()=>{});if(!roleConfig().roles.some(x=>x.id===role))throw Error("Нет такой роли");body.role=await assignRole(id,role);body.finance=financeOf(roleConfig().roles.find(x=>x.id===role))}
   const u=Object.keys(body).length?await api(`/api/collections/users/records/${id}`,{method:"PATCH",body}):null;
   if(grants!==undefined)await writeGrants(id,(u?.role||role)==="admin"?[]:grants);
@@ -549,14 +577,15 @@ function createServerAccount({getUserDataPath,safeStorage,fetch,mail,objects,app
   if(id===load().user?.id)throw Error("Свой пароль меняйте через «Сменить пароль»");
   const password=generatePassword();
   const u=await api(`/api/collections/users/records/${id}`,{method:"PATCH",body:{password,passwordConfirm:password}});
-  const sent=await letter({email:u.email,name:u.full_name,role:u.role,roleName:roleOf(u.id,u.role).name,password,again:true});
-  return{...sent,...(sent.mailed?{}:{password})}
+  const sent=u.email?await letter({email:u.email,name:u.full_name,role:u.role,roleName:roleOf(u.id,u.role).name,password,again:true}):{mailed:false};
+  const wa=u.phone?await waSend({phone:u.phone,email:u.email,name:u.full_name,password,again:true}):{whatsapp:false};
+  return{...sent,...wa,...(sent.mailed||wa.whatsapp?{}:{password})}
  }
  async function remove({id}={}){
   requireAdmin();if(!id)throw Error("Не выбран человек");if(id===load().user?.id)throw Error("Себя удалить нельзя");
   await api(`/api/collections/users/records/${id}`,{method:"DELETE"});return{ok:true}
  }
- return{info,login,refresh,logout,changePassword,setName,people,rolesGet,rolesSet,pullRoles,invite,update,resetPassword,remove,heartbeat,isAdmin,api,upload,form,download,list,letterTemplate,setLetterTemplate,previewLetter,testLetter}
+ return{phoneOf,info,login,refresh,logout,changePassword,setName,people,rolesGet,rolesSet,pullRoles,invite,update,resetPassword,remove,heartbeat,isAdmin,api,upload,form,download,list,letterTemplate,setLetterTemplate,previewLetter,testLetter}
 }
 
-module.exports={createServerAccount,generatePassword,explain,fill,textHtml,LETTERS,SECTIONS,ROLES,SERVER,ROLE_ACTIONS,MOBILE_ACTIONS,defaultRoles,normalizeRoles,levelOf};
+module.exports={createServerAccount,phoneOf,generatePassword,explain,fill,textHtml,LETTERS,SECTIONS,ROLES,SERVER,ROLE_ACTIONS,MOBILE_ACTIONS,defaultRoles,normalizeRoles,levelOf};
