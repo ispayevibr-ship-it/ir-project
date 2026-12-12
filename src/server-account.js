@@ -193,7 +193,8 @@ function explain(status,body,fallback){
  if(status===401)return"Вход истёк — войдите снова";
  if(status===403)return"Нет прав: это может только администратор";
  if(status===404)return"Не найдено на сервере (или нет прав)";
- if(status===429)return"Слишком много попыток — подождите минуту";
+ // вход закрыт после неверных паролей (pb_hooks/ir_login_guard.pb.js) — сервер пишет по-русски, на сколько минут
+ if(status===429)return/[а-я]/i.test(String(body?.message||""))?String(body.message):"Слишком много попыток — подождите минуту";
  return fallback||("Сервер ответил: "+(body?.message||status))
 }
 
