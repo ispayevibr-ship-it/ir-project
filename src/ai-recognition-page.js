@@ -232,7 +232,7 @@ window.irAiRecognitionPage=async function(objectId){
      l.map(d=>'<div class="ir-set-file'+(String(d.id)===String(selected)?' sel':'')+'" data-ms-select="'+d.id+'">'+(canEdit?'<input type="checkbox" data-ms-pick="'+d.id+'" '+(picked.has(String(d.id))?'checked':'')+'>':'')+
       '<span class="ir-set-fname" title="'+esc(d.name)+'">'+esc(String(d.name).replace(/\.pdf$/iu,""))+'</span><span class="muted">'+sheetCount(d)+'</span>'+
       (readable(d)?(()=>{const st=fileStat(d),on=anaSet().has(String(d.id));return'<span class="ir-ana-chip '+st.k+'">'+esc(st.t)+'</span>'+
-       (canEdit&&st.k!=="off"?'<label class="ir-ana-pick" title="'+(st.k==="done"?'Файл уже прочитан, его марки в схеме. Галочка — прочитать его ещё раз при следующем анализе. Без галочки остаётся прошлый анализ.':'Прочитать этот файл при следующем анализе')+'"><input type="checkbox" data-ana-pick="'+d.id+'" '+(on?'checked':'')+'> '+(st.k==="done"?'прочитать заново':'в анализ')+'</label>':'')})():'')+
+       (canEdit?'<label class="ir-ana-pick" title="'+(st.k==="off"?'Все листы файла сняты справа. Галочка вернёт все листы и прочитает файл при следующем анализе.':st.k==="done"?'Файл уже прочитан, его марки в схеме. Галочка — прочитать его ещё раз при следующем анализе. Без галочки остаётся прошлый анализ.':'Прочитать этот файл при следующем анализе')+'"><input type="checkbox" data-ana-pick="'+d.id+'" '+(on?'checked':'')+'> '+(st.k==="done"?'прочитать заново':'в анализ')+'</label>':'')})():'')+
       '<span class="'+(typed(d)&&(workOf(d)||!works.length)?'ok':'bad')+'">'+(typed(d)&&(workOf(d)||!works.length)?'✓':'!')+'</span>'+
       (canEdit?'<button class="link" data-ms-remove="'+d.id+'" title="Удалить из IR Project AI">✕</button>':'')+'</div>').join("")+'</div>':'')+'</div>'}).join("")+'</div>'
  }
@@ -798,7 +798,11 @@ window.irAiRecognitionPage=async function(objectId){
   on("[data-ms-work-bulk-apply]",()=>{const w=app.querySelector("[data-ms-work-bulk]")?.value;if(w)setWorkTypes(pdfs.filter(d=>!workOf(d)).map(d=>({id:d.id,workTypeIds:[w]})))});
   on("[data-ms-bulk-apply]",()=>{const kind=app.querySelector("[data-ms-bulk]")?.value;if(kind)setKinds(pdfs.filter(d=>!typed(d)).map(d=>({id:d.id,kind})))});
   on("[data-ms-remove]",e=>{const d=pdfs.find(x=>String(x.id)===e.currentTarget.dataset.msRemove);if(d)removeDocs([d])});
-  on("[data-ana-pick]",e=>{const k=e.target.dataset.anaPick;anaSel=anaSet();if(e.target.checked)anaSel.add(k);else anaSel.delete(k);render()});
+  on("[data-ana-pick]",async e=>{const k=e.target.dataset.anaPick,want=e.target.checked;anaSel=anaSet();if(want)anaSel.add(k);else anaSel.delete(k);
+   // (a file with all its sheets unticked: the tick brings its sheets back — the tick alone read nothing, 053 МС л.1.2 «0 из 1»;
+   // the engineer 12.12.2026 «уже несколько раз кидал на анализ»)
+   const d=pdfs.find(x=>String(x.id)===k);if(want&&d&&allOff(d)&&bridge.setExcluded){try{const doc=await bridge.setExcluded(id,d.id,[]);setPdfs(pdfs.map(x=>String(x.id)===k?doc:x));const c=sheetCache.get(k);if(c?.sheets)c.excluded=new Set()}catch(err){error=(typeof irErrText==="function"?irErrText(err):String(err.message||err))}}
+   render()});
   // кнопки карточки комплекта: все файлы карточки в анализ / убрать (инженер 09.12.2026 «сделать все убрать и все в анализ»)
   on("[data-set-ana]",e=>{const b=e.currentTarget,k=b.dataset.setAna,on1=b.dataset.on==="1";anaSel=anaSet();for(const d of pdfs)if(setKey(d)===k&&readable(d)){if(on1)anaSel.add(String(d.id));else anaSel.delete(String(d.id))}render()});
   on("[data-ana-pre]",e=>{const k=e.currentTarget.dataset.anaPre;anaSel=k==="fresh"?null:new Set(k==="all"?pdfs.filter(readable).map(d=>String(d.id)):[]);render()});
