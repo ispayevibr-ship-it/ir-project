@@ -67,7 +67,7 @@ function createKnowledgeBase({getUserDataPath,repoDir=REPO_DIR}){
    // A vessel on supports (чан): the entry with the most parts.
    const v=e.result.vessel;if(v?.is_vessel&&(!r.vessel||(v.parts||[]).length>(r.vessel.parts||[]).length))r.vessel=v;
    // A scheme the engineer checked (Схема проверена): placed as it is, before everything else.
-   if(e.result.verified?.elements?.length&&(!r.verified||e.result.verified.at>r.verified.at))r.verified={...e.result.verified,title:e.title||""}
+   if(e.result.verified?.elements?.length&&(!r.verified||e.result.verified.at>r.verified.at))r.verified={...e.result.verified,title:e.title||"",files:(e.files||[]).map(f=>f.sha256).filter(Boolean)}
   }
   return r
  }

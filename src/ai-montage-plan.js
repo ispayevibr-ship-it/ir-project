@@ -126,11 +126,14 @@ function mergeGrids(schemes){
   if(shared.length>=4&&Math.max(...deltas)-Math.min(...deltas)<=150){const m=[...deltas].sort((a,b)=>a-b);return m[m.length>>1]}
   // An elevation draws the axes of the next building at its ends without their true span (a break, «О8 О9» side by
   // side): it fits when most of its shared axes agree; the odd ones out are left alone.
-  if(!elevation)return null;
+  // Claude's own grid of a set read with a checked scheme of another set (ИР-71535 КМД over the checked КМ1–КМ3,
+  // 12.12.2026): its outer rows «А», «М» are the КМД lines 500 mm beyond Б and Л, the checked grid's А and М are the
+  // annexes' rows 6200 and 3000 away — ten rows agree, the two odd ones are left alone; it was rejected whole.
+  if(!elevation&&!(loose&&shared.length>=6))return null;
   const best=deltas.map(d=>deltas.filter(o=>Math.abs(o-d)<=50)).sort((a,b)=>b.length-a.length)[0];
   return best.length>=2&&best.length*3>=deltas.length*2?best[0]:null
  };
- let elevation=false;
+ let elevation=false,loose=false;
  // Add schemes that share axes with the frame, repeating until nothing changes.
  let pending=schemes.filter(s=>s!==base),progress=true;
  // A scheme drawn as it is, or turned by 90° on its sheet (lettered axes across, numbered up — annexes of a long
@@ -140,7 +143,7 @@ function mergeGrids(schemes){
   progress=false;
   // Plans first: an elevation only finds its place in the frame they make.
   for(const s of [...pending].sort((a,b)=>(a.kind==="elevation")-(b.kind==="elevation"))){
-   let fit=null;elevation=s.kind==="elevation";
+   let fit=null;elevation=s.kind==="elevation";loose=s.kind==="claude";
    // An elevation of a wall is drawn as seen from outside or inside: its axes may run either way (055-2026 КМД М1.5 «по ряду
    // "К"»: О3 at the left, О2 at the right — the main grid has О2 left of О3). A plan is never mirrored.
    for(const v of elevation?[...VARIANTS,{swap:false,fx:-1,fy:1}]:VARIANTS){
@@ -2213,7 +2216,7 @@ function verifiedScheme(ai){
  const sx=(g.x_spans_mm||g.spans_x_mm||[]).map(Number),sy=(g.y_spans_mm||g.spans_y_mm||[]).map(Number);
  const fx=Math.max(1000,...v.elements.map(e=>Math.max(e.x_mm||0,e.x2_mm||0)+(e.radius_mm||0))),fy=Math.max(1000,...v.elements.map(e=>Math.max(e.y_mm||0,e.y2_mm||0)+(e.radius_mm||0)));
  const ok=ax.length>=2&&ay.length>=2&&sx.length===ax.length-1&&sy.length===ay.length-1,secOf=sectionOfSet(v);
- return{kind:"verified",title:"Проверенная схема"+(v.title?" · "+v.title:""),at:v.at,axesX:ok?ax:["1","2"],axesY:ok?ay:["А","Б"],spansX:ok?sx:[fx],spansY:ok?sy:[fy],
+ return{kind:"verified",title:"Проверенная схема"+(v.title?" · "+v.title:""),at:v.at,files:v.files||[],axesX:ok?ax:["1","2"],axesY:ok?ay:["А","Б"],spansX:ok?sx:[fx],spansY:ok?sy:[fy],
   // Joints are kept once per sheet (verified.joints) and named by the elements.
   placements:withNodes(v,v.elements.map(e=>({...e,...(typeof e.joint==="string"?{joint:v.joints?.[e.joint]||undefined}:{}),...(e.section?{}:secOf(e)),levels_from:"проверено инженером",confidence:"high",notes:["Как в проверенной инженером схеме"]}))),warnings:[]}
 }
@@ -2489,8 +2492,13 @@ function buildPlan(draft,ai=null,heights={},opts={}){
  // Assembly drawings never provide placements, even if a detail looks like a grid.
  // (a view of a mounting scheme read by msSchemes replaces the old reading of that sheet as a developed wall: it took the
  // labels of the КМ on the 053 МС л.1.3 — Рр, Рц1 — for marks of the КМД)
- const fromMs=ver?new Map():msSchemes(draft.pages,catalog,skipped);
- if(!ver)for(const p of draft.pages||[])if(p.docType!=="КМД сборочные")[...(p.schemes||[]).filter(s=>!(fromMs.get(p)||[]).length||s.kind!=="elevation"),...(fromMs.get(p)||[])].forEach((s,index)=>{
+ // The checked scheme holds only its own files: the other drawings of the same analysis are read as always (КМ1–КМ3
+ // checked, КМД 053/054/055 ticked with them «в анализ» 12.12.2026 — the КМД was dropped whole, none of it placed).
+ const verSha=new Set(ver?.files||[]),docSha=new Map((draft.source?.documents||[]).map(d=>[d.documentId,d.sha256]));
+ const rest=ver?(draft.pages||[]).filter(p=>verSha.size?!verSha.has(docSha.get(p.documentId)):p.docType!=="КМ"):(draft.pages||[]);
+ const restOn=!ver||rest.length>0,kmChecked=Boolean(ver)&&restOn&&!rest.some(p=>p.docType==="КМ");
+ const fromMs=restOn?msSchemes(rest,catalog,skipped):new Map();
+ if(restOn)for(const p of rest)if(p.docType!=="КМД сборочные")[...(p.schemes||[]).filter(s=>!(fromMs.get(p)||[]).length||s.kind!=="elevation"),...(fromMs.get(p)||[])].forEach((s,index)=>{
   const key=p.page+":"+index,decision=decisions.get(key);
   const manual=Number.isFinite(Number(heights[key]?.z0_mm))&&Number.isFinite(Number(heights[key]?.z1_mm))&&heights[key].z0_mm!==""&&heights[key].z1_mm!=="";
   const info={key,page:p.page,index,title:s.title,file:p.sourceName||"",volume:volumeOf(p),sheet:p.pdfPage||p.page,count:(s.placements||[]).length,
@@ -2538,12 +2546,12 @@ function buildPlan(draft,ai=null,heights={},opts={}){
  }
  // Members Claude found that the geometry did not: a scheme of their own, on Claude's grid (merged by axis names).
  // Walls of panels the АР sheets placed are not taken from Claude again.
- const localClaude=ver?[]:claudeLocal(ai,draft.pages||[]);
+ const localClaude=restOn?claudeLocal(ai,rest):[];
  localClaude.forEach((s,i)=>{const key="claude-local-"+(i+1);
   const info={key,page:0,index:key,title:s.title,file:"",sheet:"",count:s.placements.length,
    place:typeof heights[key]?.place==="boolean"?heights[key].place:true,reason:"Определено Claude по листу без осей здания — на колоннах КМ того же размера, проверьте",docType:s.docType,manual:false,z0_mm:null,z1_mm:null};
   schemeInfo.push(info);if(info.place)candidates.push({scheme:s,info,decision:null})});
- const fromClaude=ver?null:claudeScheme(ai,candidates,{wallPanels:!fromAr});
+ const fromClaude=restOn?claudeScheme(ai,candidates,{wallPanels:!fromAr}):null;
  if(fromClaude){
   const key="claude",s=fromClaude;
   const info={key,page:0,index:"claude",title:s.title,file:"",sheet:"",count:s.placements.length,
@@ -2885,7 +2893,9 @@ function buildPlan(draft,ai=null,heights={},opts={}){
  for(const e of elements){
   const k=[normMark(e.mark),e.geometry_type,Math.round(e.x_mm/100),Math.round(e.y_mm/100),Math.round((e.x2_mm??0)/100),Math.round((e.y2_mm??0)/100),Math.round(e.z0_mm/100),Math.round((e.z1_mm??e.z0_mm)/100),Math.round((e.radius_mm||0)/100),e.sector_deg>0?Math.round(e.sector_start_deg):""].join("|");
   // A verified scheme is one drawing: its close members (lattice of a two-branch column, rails) are all real.
-  if(e.levels!=="проверено инженером"&&seen.has(k)){skipped.push({mark:e.mark,page:e.page,reason:"Повтор на другом листе"});continue}
+  // (and it is no repeat for the other drawings of the analysis either: the КМД read with it is its own layer)
+  if(e.levels==="проверено инженером"){unique.push(e);continue}
+  if(seen.has(k)){skipped.push({mark:e.mark,page:e.page,reason:"Повтор на другом листе"});continue}
   seen.add(k);unique.push(e)
  }
  // A flight is drawn on two plans (going up from one, arriving at the next): one of them.
@@ -2901,6 +2911,10 @@ function buildPlan(draft,ai=null,heights={},opts={}){
  for(const a of cols)for(const b of cols){
   if(a===b||drop.has(a)||drop.has(b)||a.page===b.page&&a.file===b.file||normMark(a.mark)!==normMark(b.mark)||a.doc!==b.doc)continue;
   if(Math.hypot(a.x_mm-b.x_mm,a.y_mm-b.y_mm)>=2500||Math.abs(a.z0_mm-b.z0_mm)>100)continue;
+  // (a member of the checked scheme is no repeat of a column read off another drawing of the analysis, nor that one of
+  // it: the КМД reading has its own layer — Ст1 of the stair wall on 03 КМ2 л.14 gave way to the Ст1 of the «Промежут.
+  // монт. схема (по КМ2)» 1 m off, four of the fourteen were gone once the КМД was read with the checked КМ, 12.12.2026)
+  if(a.levels==="проверено инженером"||b.levels==="проверено инженером")continue;
   const [oa,ob]=[off(a),off(b)];if(Math.abs(oa-ob)<200&&Math.hypot(a.x_mm-b.x_mm,a.y_mm-b.y_mm)>=300)continue;
   const worse=oa>ob?a:b;drop.add(worse);skipped.push({mark:worse.mark,page:worse.page,reason:"Повтор на другом листе (смещён от осей)"})
  }
@@ -2942,7 +2956,9 @@ function buildPlan(draft,ai=null,heights={},opts={}){
      axis_x:v?.name||"",axis_y:h?.name||"",confidence:"medium",layout:{column:{w_mm:400,d_mm:400}},key:"exsym:"+c.info.page+":"+Math.round(x)+":"+Math.round(y),
      notes:["План КМД: колонна соседнего здания без марки"+(v?" по оси «"+v.name+"»":"")+(h?" в ряду «"+h.name+"»":"")+" — условно, бетон, до кровли своего здания, не металл, вне веса и проверок"]})}}
   if(add.length)unique.push(...add)}
- const byPlace=kmdByPlace(unique,draft,merged);
+ // (the КМ only as the checked scheme, the КМД read with it: the КМД goes onto the members of the КМ by place after the
+ // placement as when it is read alone — the two-branch columns with their lattice, the columns «ждёт сборочный лист»)
+ const byPlace=kmChecked?undefined:kmdByPlace(unique,draft,merged);
  // КМ и КМД — два отдельных слоя схемы (решение инженера 05.12.2026: «разделим и сделаем отдельно КМ и КМД», «не только
  // в ведомости, а всю схему саму», «отключаю АР и КМ, показывается только КМД»): лист КМД, найденный по месту на элементе
  // КМ (его ярус, его длина), не ложится на этот элемент — элемент КМ остаётся как в КМ, а рядом свой элемент КМД той же
@@ -2952,14 +2968,14 @@ function buildPlan(draft,ai=null,heights={},opts={}){
  seatBases(unique,draft,merged,catalog);
  seatColumnLattices(unique,merged,catalog);
  seatWallRails(unique,merged,catalog);
- deckFrames(unique);
+ deckFrames(unique,kmChecked?e=>e.levels==="проверено инженером"||e.fitting_type==="deck"&&!e.kmd_copy:null);
  for(const e of unique){const st=instanceStatus(e);e.instance_status=st.status;if(st.reasons.length)e.instance_reasons=st.reasons}
  // What the notes of the set require (steel, bolts, welding, welds, coating, fire, corrosion, loads, norms), each value with
  // the sheets it is written on — src/ai-sheet-details.js
  const requirements={};
  for(const p of draft.pages||[])for(const [k,list] of Object.entries(p.details?.requirements||{})){const to=requirements[k]||(requirements[k]=[]);
   for(const x of list){const sheet=(p.sourceName||"").replace(/\.pdf$/iu,"")+" стр. "+(p.pdfPage||p.page);let r=to.find(y=>y.value===x.value);if(!r){r={value:x.value,text:(x.text||[])[0]||"",sheets:[]};to.push(r)}if(r.sheets.length<6&&!r.sheets.includes(sheet))r.sheets.push(sheet)}}
- return{grid:merged.grid,posX:merged.posX,posY:merged.posY,measured,elements:unique,skipped,schemes:schemeInfo,problems,ready:unique.length>0,catalog,requirements}
+ return{grid:merged.grid,posX:merged.posX,posY:merged.posY,measured,elements:unique,skipped,schemes:schemeInfo,problems,ready:unique.length>0,catalog,requirements,kmChecked}
 }
 // The status of a placed element (ТЗ монтажных схем п. 24). «Подтверждено» — the engineer checked it; «вычислено» —
 // its place and levels come from the drawings (scheme, section, the mark's sheet, notes, Claude reading the sheet);
@@ -3604,7 +3620,11 @@ function sectionHeight(profile){
 // already gave over the cell is not repeated. Members of buildings (roofs, floors) are left alone: only the beams of
 // platforms, landings, porches, raised floors and walkways (not the frame of an annex filed with the platforms).
 const DECKED=/площадк|крыльц|фальшпол|мостик|настил/i;
-function deckFrames(elements){
+function deckFrames(elements,only){
+ // (only the members of the КМ when the КМД is read with its checked scheme: the beams of the КМД tower 054 М1.4–М1.6 cut
+ // the cells of the crane platform КМ3 л.20–24 otherwise, its deck ПВ 510 moved through the guard Ог2 — 9 clashes,
+ // 12.12.2026; the КМД lays its own deck — kmdDeck)
+ const all=elements;if(only)elements=elements.filter(only);
  const own=e=>e.geometry_type==="beam"&&!e.fitting_type&&Math.abs(e.z0_mm-e.z1_mm)<=20&&!/каркас/i.test(e.name||"")&&(e.group==="platforms"||DECKED.test(e.name||"")&&e.group!=="guards"||e.type_key==="stair_landing"||e.type_key==="platform_beam");
  // A flight: a flight element, a sloped stair beam, or a stringer (косоур, тетива) of a platform's stair.
  const beams=elements.filter(own),decks=elements.filter(e=>e.fitting_type==="deck"),flights=elements.filter(e=>e.x2_mm!=null&&Math.abs(e.z1_mm-e.z0_mm)>300&&(e.fitting_type==="flight"||e.group==="stairs"&&e.geometry_type==="beam"||/косоур|тетив/i.test(e.name||"")));
@@ -3706,7 +3726,7 @@ function deckFrames(elements){
     note:dp?"Настил "+dp+" по раме балок площадки (на верх балок) — по ведомости элементов площадки или её ступеням":"Настил по раме балок площадки (на верх балок) — марка настила по чертежу не прочитана, проверьте"})
   }
  }
- elements.push(...added);
+ all.push(...added);
  return added
 }
 // Distance from the heel of an angle of a chord to its axis, mm, by the areas of its legs («∟140×10» — 38.7; the first
