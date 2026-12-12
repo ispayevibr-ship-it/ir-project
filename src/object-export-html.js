@@ -41,7 +41,8 @@
   async function worker(){
    while(cursor<keys.length){
     const key=keys[cursor++];
-    try{const result=await irProject.images.read(key);if(dataUrl(result))output.set(key,result)}
+    // (lighter for the file: src/scheme-export-html.js shrinkImage — the engineer, 12.12.2026 «только до 10 мб»)
+    try{let result=await irProject.images.read(key);if(dataUrl(result)&&window.irSchemeHtmlExport?.shrinkImage)result=await window.irSchemeHtmlExport.shrinkImage(result).catch(()=>result);if(dataUrl(result))output.set(key,result)}
     catch(error){console.warn("Object HTML: photo unavailable",error)}
     if(onPhoto)onPhoto(output.size,keys.length)
    }
@@ -730,6 +731,22 @@
   const doc=new DOMParser().parseFromString(html,"text/html"),slim=slimCss(parts,s=>doc.querySelector(s));
   parts.forEach((p,i)=>{if(p&&p.length>slim[i].length){const at=html.indexOf(p);if(at>=0)html=html.slice(0,at)+slim[i]+html.slice(at+p.length)}});
   return html
+ }
+ // One picture written once (the engineer, 12.12.2026: the report of 13,5 MB did not open in WhatsApp, «только до 10 мб»): a
+ // photo of the gallery stood twice — the tile and its enlarged view — 2,9 MB of the 13,5; the second and later times of a
+ // picture now name the first, and the page puts the picture in when opened (the report shows with its scripts anyway).
+ function dedupeImages(html,nonce){
+  const first=new Map();let n=0,same=0;
+  html=html.replace(/<img\b([^>]*?)\ssrc="(data:image\/[^"]{4000,})"/g,(m,attrs,src)=>{
+   if(!first.has(src)){first.set(src,{id:0,at:m});return m}
+   const f=first.get(src);if(!f.id)f.id=++n;same++;
+   return'<img'+attrs+' src="data:," data-ir-same="'+f.id+'"'
+  });
+  if(!same)return html;
+  for(const [src,f] of first)if(f.id){const at=html.indexOf(f.at);if(at>=0)html=html.slice(0,at)+f.at.replace(/^<img\b/,'<img data-ir-src="'+f.id+'"')+html.slice(at+f.at.length)}
+  const js='<script nonce="'+nonce+'">(function(){[].forEach.call(document.querySelectorAll("img[data-ir-same]"),function(i){var s=document.querySelector(\'img[data-ir-src="\'+i.getAttribute("data-ir-same")+\'"]\');if(s)i.src=s.getAttribute("src")})})();</script>';
+  const end=html.lastIndexOf("</body>");
+  return end>=0?html.slice(0,end)+js+html.slice(end):html+js
  }
  // The montage scheme kept packed in the report (the engineer, 06.11.2026 «Уменьшить размер выгруженного отчета»): its page
  // — with the list of every element — written escaped took about 2,8 MB; packed (gzip, as the scheme packs its own scripts)
@@ -2176,7 +2193,7 @@
    const fileName=selection.underContractor?redactCompanyIdentity(name,companyHeader.ownName).trim()||"Объект":name;
    if(selection.share){
     await bar.step(.96,"Отправка отчёта на сервер компании");
-    const r=await irProject.ai.invoke("ai-settings:server-report-share",{objectId:id,objectName:object.name||object.short_name||"",label:object.short_name||object.name||"",title:reportName,html});
+    const r=await irProject.ai.invoke("ai-settings:server-report-share",{objectId:id,objectName:object.name||object.short_name||"",label:object.short_name||object.name||"",title:reportName,html:dedupeImages(html,nonce)});
     bar.done();bar=null;showReportLink(id,r);return true
    }
    if(selection.pdf){
@@ -2186,7 +2203,7 @@
     return!!r
    }
    await bar.step(.96,"Сохранение файла");
-   const result=await irProject.reportExport.html(html,fileName+".html");
+   const result=await irProject.reportExport.html(dedupeImages(html,nonce),fileName+".html");
    if(result&&typeof window.irProjectNotice==="function")window.irProjectNotice("HTML-отчёт объекта сохранён. Файл доступен только для просмотра.","success");
    return result
   }catch(error){

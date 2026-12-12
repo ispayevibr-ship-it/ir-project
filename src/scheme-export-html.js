@@ -585,8 +585,21 @@
   // engineer, 15.11.2026 «вкладку с металлом как в км ведомости … из схемы и рядом из км ведомости»).
   if(!Array.isArray(d.specs))try{var sp=await fetch("../knowledge/specs-km.json").then(function(r){return r.ok?r.json():null}),nc=function(v){return String(v||"").replace(/\s+/g,"").replace(/[.\-–_]/g,"").toUpperCase()},labs=(d.works||[]).map(function(w){return nc(w.label)}).concat([nc(d.work)]);
    d.specs=(sp&&sp.records||[]).filter(function(r){return labs.some(function(l){return l&&l.indexOf(nc(r.code))>=0})})}catch(_e){d.specs=[]}
+  // (the views of nodes from the sheets — the heaviest of the scheme, pictures gzip does not press — re-encoded lighter)
+  if(d.nodeCrops&&typeof d.nodeCrops==="object")try{var nc={},memo=new Map();for(var ck of Object.keys(d.nodeCrops)){var cv=d.nodeCrops[ck];nc[ck]=cv&&cv.url?Object.assign({},cv,{url:await shrinkImage(cv.url,memo)}):cv}d.nodeCrops=nc}catch(_e){}
   try{libs.packed=await gzip64(payload(d,libs))}catch(_e){libs.packed=""}
   return page(d,libs)
+ }
+ // A picture of the file made lighter (the engineer, 12.12.2026 «Файл в ватсапе не дает открыть, только до 10 мб пишет» —
+ // «а сжатие нельзя?»): a JPEG photo or view of a node written again as WebP 80 % of the same size in pixels — by eye the
+ // same, a third to a half lighter; left as it was where it does not get lighter, and small pictures and PNG (logos, with
+ // their transparency) not touched. memo — one picture met twice re-encoded once. Shared with the report of the object.
+ function shrinkImage(url,memo){
+  url=String(url||"");if(!/^data:image\/jpe?g;base64,/i.test(url)||url.length<30000||typeof document==="undefined")return Promise.resolve(url);
+  if(memo&&memo.has(url))return memo.get(url);
+  var p=new Promise(function(ok){var im=new Image();im.onload=function(){try{var c=document.createElement("canvas");c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext("2d").drawImage(im,0,0);
+   var w=c.toDataURL("image/webp",.8);ok(/^data:image\/webp;base64,/.test(w)&&w.length<url.length*.9?w:url)}catch(_e){ok(url)}};im.onerror=function(){ok(url)};im.src=url});
+  if(memo)memo.set(url,p);return p
  }
  // The general contractor of the object: the name of the object's card and its logo (object-meta general_contractor_logo).
  async function contractorOf(id){
@@ -608,5 +621,5 @@
   var html=await build(d);
   return window.irProject.reportExport.html(html,safeFile((d.object.name||"Объект")+" — монтажная схема — "+d.title)+".html")
  }
- window.irSchemeHtmlExport={save:save,build:build,page:page,viewer:viewer,payload:payload,gzip64:gzip64,unpack:UNPACK};
+ window.irSchemeHtmlExport={save:save,build:build,page:page,viewer:viewer,payload:payload,gzip64:gzip64,unpack:UNPACK,shrinkImage:shrinkImage};
 })();
