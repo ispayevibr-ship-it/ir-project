@@ -117,7 +117,10 @@ function kmdOwnSection(ownRaw,kmRaw){
  const own=String(ownRaw||"").trim(),sp=String(kmRaw||"").trim();
  const kind=v=>{const t=String(v||"");return/□|▢|^гн|^Гн|кв\.?\s*тр/iu.test(t)?"box":/^круг|^кр\.?\s*\d|^○/iu.test(t)?"rod":/^L|∟|уголок/iu.test(t)?"angle":/^\[|швел/iu.test(t)?"channel":/^Тр|Ø|∅|ø/u.test(t)?"round":/^I|двутавр|сварн|−\d+\s*[×x]|\d+\s*[ШБК]\d/iu.test(t)?"ibeam":""};
  const a=kind(own),b=kind(sp);
- if(a&&b&&(a!==b||(!/\d/.test(sp)&&/\d/.test(own))))return own.replace(/(\d)\s*[хx]\s*(\d)/giu,"$1×$2");
+ // (the КМ with no size at all — the Т1 of КМ2 л.4 has no section on its sheets, the 055 КМД л.33 made by it gives
+ // «Круг Ø16» for У120–У123: the own section, they stood «Труба» without a size — the engineer 12.12.2026
+ // «ведомость металла как ты распознаешь»)
+ if(a&&((b&&a!==b)||(/\d/.test(own)&&!/\d/.test(sp))))return own.replace(/(\d)\s*[хx]\s*(\d)/giu,"$1×$2");
  return null}
 // The vertical brace between two trusses drawn on its own assembly sheet of the КМД by the struts of the КМ («Вертикальная
 // связь по фермам» 055-2026 КМД л.41–43 ИР-71535: У126, У127, У128 — the top strut «-1» and the bottom one «-2» L63×5
@@ -553,7 +556,12 @@ function kmdRailFill(payloads,imported,out,qtyOf){
   // (nor one with no section of its own and no railing of the КМ within 3 m: В91 of the 054 «Ограждение защитное (после
   // монтажа ж.б. перекрытия)» stood as a girder of a conventional section over the beam of the frame О1–О3 at +4,050 —
   // the engineer 12.12.2026 снимок, «наврятли»)
-  if(!k0&&!p0){if(!String(payloads[r.i].data.profile_name||"").trim())payloads[r.i].railOff=true;continue}const kg=kgOf?kgOf(payloads[r.i].data.mark):0;if(!kg||!k0||r.q.sl>.1)continue;
+  // (pack №518: a guess with no section of its own is not placed off the line of a railing of the КМ at all — the rungs
+  // and stiles of the ladder Л5 КМ3 л.28 within 3 m kept В91 of the 054 М1.1 after the engineer's new «Анализ», Claude
+  // gave it Л+390…И at +4,050 — the engineer 12.12.2026 «так и не исправил?»; one copied along a railing of the КМ stays
+  // by alongOf)
+  if(!String(payloads[r.i].data.profile_name||"").trim()){payloads[r.i].railOff=true;continue}
+  if(!k0&&!p0)continue;const kg=kgOf?kgOf(payloads[r.i].data.mark):0;if(!kg||!k0||r.q.sl>.1)continue;
   const same=(o,k)=>Math.abs(o.L-k.L)<=60&&(Math.hypot(o.g[0]-k.g[0],o.g[1]-k.g[1])<=60&&Math.hypot(o.g[3]-k.g[3],o.g[4]-k.g[4])<=60||Math.hypot(o.g[0]-k.g[3],o.g[1]-k.g[4])<=60&&Math.hypot(o.g[3]-k.g[0],o.g[4]-k.g[1])<=60);
   let w=0,ok=true;for(const o of kr){if(o.col||Math.abs(o.g[2]-k0.g[2])>1500||!same(o,k0))continue;if(!o.w)ok=false;w+=o.w}
   const pw=p0&&p0.w?p0.w*Math.abs(p0.g[5]-p0.g[2])/1000:0;if(!ok||!w)continue;if(kg/(w*r.q.L/1000+2*pw)<.85)payloads[r.i].railOff=true}
@@ -670,7 +678,7 @@ function kmdChainFill(payloads,imported,out){
 let ibeamKg=null;
 function sectionKgm(p){const s=String(p||"").replace(/\s+/gu,"").replace(/[хХ×*]/gu,"x");let m;
  if((m=/^2(L.+)$/iu.exec(s)))return 2*railKgm(m[1]);
- if((m=/^(?:I|І|Двутавр)?(\d{2,3}(?:Б|Ш|К)\d(?:\.5)?)$/u.exec(s))){
+ if((m=/^(?:I|І|[Дд]вутавр)?(\d{2,3}(?:Б|Ш|К)\d(?:\.5)?)$/u.exec(s))){
   if(!ibeamKg){ibeamKg=new Map();try{const fs=require("node:fs"),path=require("node:path"),dir=require("./ai-global-kb").GLOBAL_DIR;
    for(const f of["profiles-ibeams-26020.json","profiles-ibeams-parallel.json"])for(const r of JSON.parse(fs.readFileSync(path.join(dir,f),"utf8")).records||[]){const k=String(r.id||"").replace(/^ibeam-\d+-/u,"");if(r.mass_kg_m>0&&!ibeamKg.has(k))ibeamKg.set(k,r.mass_kg_m)}}catch{}}
   return ibeamKg.get(m[1])||0}
@@ -713,15 +721,24 @@ function kmdMarkFill(payloads,imported,out,qtyOf){
  for(const [i,j] of out){const d=payloads[i]?.data;if(!d||d.source_section!=="КМД")continue;const m=normMark(d.mark);if(!allOf.has(m))allOf.set(m,[]);allOf.get(m).push(j);if(!kb.has(j))continue;if(!byMark.has(m))byMark.set(m,[]);byMark.get(m).push({i,j})}
  const dseg=(p,g)=>{const a=[g[0],g[1],g[2]],ab=[g[3]-g[0],g[4]-g[1],g[5]-g[2]],L=ab.reduce((q,v)=>q+v*v,0),t=L?Math.max(0,Math.min(1,p.reduce((q,v,n)=>q+(v-a[n])*ab[n],0)/L)):0;return Math.hypot(...p.map((v,n)=>v-a[n]-t*ab[n]))};
  const ends=g=>[[g[0],g[1],g[2]],[g[3],g[4],g[5]]],touch=(c,g)=>ends(c.g).some(p=>dseg(p,g)<=300)||ends(g).some(p=>dseg(p,c.g)<=300);
+ // (the same member of the КМ at another level of the same place in plan — П123, П129 of the 053 КМД л.31 «Требуется» 8
+ // each, the plan 053 МС л.1.6 shows 4, the section 1-1 of л.1.2 gives each leader to both beams Тб1 +13,455 and +15,425
+ // between the columns: the upper ones were not in the КМД layer, 4 × 101 and 4 × 104 кг short, 12.12.2026)
+ const twinLevel=(c,g)=>{const same=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<=60,[p0,p1]=ends(c.g),[q0,q1]=ends(g);
+  return(same(p0,q0)&&same(p1,q1)||same(p0,q1)&&same(p1,q0))&&Math.abs((c.g[2]+c.g[5])/2-(g[2]+g[5])/2)>=300};
  for(const [m,rows] of byMark){const pl=payloads[rows[0].i],d=pl.data,k0=kb.get(rows[0].j);if(rows.some(r=>kb.get(r.j).m!==k0.m))continue;
-  const w=sectionKgm(d.profile_name||k0.p),reg=(Number(qtyOf.kg(d.mark,d))||0)*Math.max(1,Number(qtyOf(d.mark,d))||1);if(!(w>0)||!(reg>0))continue;
+  // (the section as Claude wrote it «двутавр 35Б2» — no kg of a metre, П123 of the 053 was never filled: the КМ's own)
+  const w=sectionKgm(d.profile_name)||sectionKgm(k0.p),reg=(Number(qtyOf.kg(d.mark,d))||0)*Math.max(1,Number(qtyOf(d.mark,d))||1);if(!(w>0)||!(reg>0))continue;
   let have=(allOf.get(m)||[]).reduce((q,j)=>q+w*(kb.get(j)?.k||pairK(imported[j]?.data))*lenOf(j)/1000,0);if(!(reg>1.4*have))continue;
   const taken=rows.map(r=>kb.get(r.j)),pool=[];let grow=true;
+  // (pieces of the mark by the register: its pieces placed anywhere, not only those on a beam of the КМ — П48 of the 053
+  // two on Рп1 and two «на другой отметке»: the other level was no piece lacking; one piece by the register — no twin)
+  const qn=Math.max(1,Number(qtyOf(d.mark,d))||1),placedN=payloads.slice(0,n0).filter(q=>q?.data?.source_section==="КМД"&&normMark(q.data.mark)===m&&!q.data.v_half).length,twinOn=qn>1&&placedN<qn;
   while(grow){grow=false;for(const c of kb.values()){if(used.has(c.j)||pool.includes(c)||c.m!==k0.m||(c.p&&k0.p&&!sameKindOfSection(c.p,k0.p)))continue;
-   if([...taken,...pool].some(t=>touch(c,t.g))){pool.push(c);grow=true}}}
+   if([...taken,...pool].some(t=>touch(c,t.g))||twinOn&&taken.some(t=>twinLevel(c,t.g))){pool.push(c);grow=true}}}
   // (a mark of several pieces by the register — no more than the pieces it lacks: В159 of the 054 4 × 14 kg, two
   // diagonals taken; by the mass of its own L63×5 the fill took three more, 5 diagonals for 4)
-  const qn=Math.max(1,Number(qtyOf(d.mark,d))||1),cap=qn>1?qn-rows.filter(r=>!payloads[r.i]?.data?.v_half).length:Infinity;if(cap<=0)continue;
+  const cap=qn>1?qn-Math.max(placedN,rows.filter(r=>!payloads[r.i]?.data?.v_half).length):Infinity;if(cap<=0)continue;
   if(!pool.length)continue;const all=pool.reduce((q,c)=>q+w*c.k*c.L/1000,0);let pick=pool.length<=cap?pool:[];
   if(have+all>1.25*reg||pool.length>cap){const ctr=taken.map(t=>[(t.g[0]+t.g[3])/2,(t.g[1]+t.g[4])/2]),dist=c=>Math.min(...ctr.map(q=>Math.hypot((c.g[0]+c.g[3])/2-q[0],(c.g[1]+c.g[4])/2-q[1])));
    pick=[];for(const c of [...pool].sort((a,b)=>dist(a)-dist(b))){if(have>=reg||pick.length>=cap)break;pick.push(c);have+=w*c.k*c.L/1000}}
@@ -2141,7 +2158,13 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   const workOf=e=>{
    const doc=e.page>0?pageDoc.get(Number(e.page)):"";if(doc)return pick(e,docWork.get(doc)||[]);
    const vol=/^КМ\d/u.test(e.doc||"")?e.doc:volumeOfName(e.source_sheet);
-   const byVol=vol?sourceDocs.filter(x=>volumeOfName(x.name)===vol):[];if(byVol.length===1)return pick(e,byVol[0].work);
+   // (a volume of the КМ — «КМ2 л.14» of the checked КМ set — goes by the files of that volume, not a КМД file named
+   // «Промежут. монт. схема (по КМ2)»; with no such file in the analysis (the КМ sheets all off, only the КМД read) — the
+   // work type of the object of that volume: 214 elements of КМ2 stood in КМ1 and КМ3 — Рц1, Ст1, Сг-9, П1… — the
+   // engineer 12.12.2026 «ведомость металла как ты распознаешь»)
+   const wText=id=>{const x=works.get(String(id||""));return[x?.title,x?.data?.work_type,x?.data?.project_code,x?.data?.project_code_2].filter(Boolean).join(" ")};
+   const byVol=vol?sourceDocs.filter(x=>volumeOfName(x.name)===vol&&!/КМД/u.test(x.name)&&x.work.length&&!x.work.some(w=>/КМД/u.test(wText(w)))):[];if(byVol.length===1)return pick(e,byVol[0].work);
+   if(vol&&!byVol.length){const wv=[...works.keys()].filter(id=>volumeOfName(wText(id))===vol&&!/КМД/u.test(wText(id)));if(wv.length===1)return wv[0]}
    const byFile=sourceDocs.filter(x=>x.name&&x.name===e.file);if(byFile.length===1)return pick(e,byFile[0].work);
    // No sheet of its own (the trims of the АР made from the joints of its panels, «база знаний»): the work types of the
    // drawings of its section (АР, ТХ) — not the first steel work type of a mixed set (ИР-71535, the engineer
@@ -3450,4 +3473,4 @@ function sheetGirtOf(det){if(!det)return null;const n=v=>Number.isFinite(Number(
  const hs=v.holes.filter(h=>Array.isArray(h)&&Number.isFinite(Number(h[0]))&&!Number(h[3])).map(h=>Number(h[0])).sort((a,b)=>a-b),gs=[];
  for(const h of hs){const last=gs[gs.length-1];if(last&&h-last.hi<=400){last.hi=h;last.n++}else gs.push({lo:h,hi:h,n:1})}
  return{Ls,groups:gs.map(q=>(q.lo+q.hi)/2)}}
-module.exports={kmdGapFill,kmdOwnSection,kmdTieLevels,kmdDeck,kmdRailFill,railKgm,sheetTiersOf,tierRoomOf,stepForTier,sheetSpanFit,sheetGirtOf,tierCutsOf,sameElement,markParts,createMontage,SCHEMA,SYSTEM,mergeParts,mergeMarks,sameElementKey,matchPlaced,kmdOverKm,kmdAlongKm,kmdOnKmLine,kmdOffFrame,kmdPartsInWhole,kmdByKmSpec,capPreliminary,sameKindOfSection,kmdBetweenAxes,kmdLatticeFill};
+module.exports={kmdMarkFill,kmdGapFill,kmdOwnSection,kmdTieLevels,kmdDeck,kmdRailFill,railKgm,sheetTiersOf,tierRoomOf,stepForTier,sheetSpanFit,sheetGirtOf,tierCutsOf,sameElement,markParts,createMontage,SCHEMA,SYSTEM,mergeParts,mergeMarks,sameElementKey,matchPlaced,kmdOverKm,kmdAlongKm,kmdOnKmLine,kmdOffFrame,kmdPartsInWhole,kmdByKmSpec,capPreliminary,sameKindOfSection,kmdBetweenAxes,kmdLatticeFill};

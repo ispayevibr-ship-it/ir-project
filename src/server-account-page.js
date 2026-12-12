@@ -351,7 +351,8 @@
   let data;try{data=await call("ai-settings:server-roles-get")}catch(e){alert(errText(e));return null}
   const LV=[["edit","Изменяет"],["view","Просмотр"],["none","Скрыт"]];
   const roles=data.roles.map(r=>JSON.parse(JSON.stringify(r)));
-  let cur=roles.find(r=>r.id!=="admin")?.id||roles[0].id,seq=0;
+  let cur=roles.find(r=>r.id!=="admin")?.id||roles[0].id,seq=0,tab="prog";
+  const MOB=Array.isArray(data.mobile)?data.mobile:[];
   return new Promise(resolve=>{
    let result=null;
    const d=dialog(parent.ownerDocument,"wide ir-acc-scroll",head("Роли и права","Названия ролей и что каждая может. Объекты человеку по-прежнему отмечаются в «Доступ»; роль решает, что он делает в разделах.")+
@@ -366,16 +367,23 @@
     `<button type="button" class="ir-acc-btn small" data-new style="margin-top:6px">＋ Новая роль</button>`;
     listEl.querySelectorAll("button.r").forEach(b=>b.onclick=()=>{cur=b.dataset.id;paint()});
     listEl.querySelector("[data-new]").onclick=()=>{const base=role()&&role().id!=="admin"?role():roles.find(r=>r.id==="foreman");
-     const r={id:"new"+(++seq),name:"Новая роль",sections:{...base.sections},actions:{...base.actions}};roles.push(r);cur=r.id;paint();edit.querySelector("[data-name]").select()}};
+     const r={id:"new"+(++seq),name:"Новая роль",sections:{...base.sections},actions:{...base.actions},mobile:{...(base.mobile||{})}};roles.push(r);cur=r.id;paint();edit.querySelector("[data-name]").select()}};
    const paintEdit=()=>{const r=role(),admin=r.id==="admin";
     edit.innerHTML=`<label class="n">Название роли<input data-name maxlength="60" value="${esc(r.name)}"></label>
-     ${admin?'<div class="ir-acc-help">У администратора все права: все объекты и разделы, люди и доступы, роли, сайт. Здесь меняется только название.</div>':`
+     ${MOB.length?`<div class="ir-acc-tabs" style="margin:10px 0 6px"><button type="button" class="ir-acc-btn small${tab==="prog"?" main":""}" data-tab="prog">Программа</button><button type="button" class="ir-acc-btn small${tab==="mob"?" main":""}" data-tab="mob">Мобильный чат</button></div>`:""}
+     ${admin?'<div class="ir-acc-help">У администратора все права: все объекты и разделы, люди и доступы, роли, сайт'+(MOB.length?", в мобильном чате — всё":"")+'. Здесь меняется только название.</div>':tab==="mob"?`
+     <div class="ir-acc-help">Что эта роль делает в мобильном чате a-ts.kz/m. Какие разделы чат показывает — по вкладке «Программа». Записать в раздел (отчёт, фото, накладную) можно, только если там «Изменяет» и объект отмечен в «Доступ» с правом изменять.</div>
+     <div class="ir-roles-acts">${MOB.map(a=>`<label class="ir-acc-check"><input type="checkbox" data-mob="${esc(a.key)}" ${r.mobile?.[a.key]!==false?"checked":""}><span>${esc(a.name)}</span></label>`).join("")}</div>
+     <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button type="button" class="ir-acc-btn small" data-moball="1">Всё включить</button><button type="button" class="ir-acc-btn small" data-moball="0">Всё выключить</button></div>`:`
      <table class="ir-roles-tbl"><thead><tr><th>Раздел объекта</th><th>Право</th></tr></thead><tbody>${data.sections.map(s=>`<tr><td>${esc(s.name)}</td><td><span class="ir-seg" data-sec="${esc(s.key)}">${LV.filter(([v])=>!s.levels||s.levels.includes(v)).map(([v,t])=>`<button type="button" data-v="${v}" class="${r.sections[s.key]===v?"on":""}">${t}</button>`).join("")}</span></td></tr>`).join("")}</tbody></table>
      <div class="ir-roles-sub">Действия</div><div class="ir-roles-acts">${data.actions.map(a=>`<label class="ir-acc-check"><input type="checkbox" data-act="${esc(a.key)}" ${r.actions[a.key]?"checked":""}><span>${esc(a.name)}</span></label>`).join("")}</div>
      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button type="button" class="ir-acc-btn small" data-all="edit">Всё изменяет</button><button type="button" class="ir-acc-btn small" data-all="view">Всё только просмотр</button>${r.builtin?"":'<span class="grow"></span><button type="button" class="ir-acc-btn small danger" data-del>Удалить роль</button>'}</div>`}`;
     const nm=edit.querySelector("[data-name]");nm.oninput=()=>{r.name=nm.value;const b=[...listEl.querySelectorAll("button.r")].find(x=>x.dataset.id===r.id)?.querySelector("span");if(b)b.textContent=nm.value||"Без названия"};
     edit.querySelectorAll(".ir-seg").forEach(seg=>seg.querySelectorAll("button").forEach(b=>b.onclick=()=>{r.sections[seg.dataset.sec]=b.dataset.v;seg.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b))}));
     edit.querySelectorAll("[data-act]").forEach(c=>c.onchange=()=>{r.actions[c.dataset.act]=c.checked});
+    edit.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;paintEdit()});
+    edit.querySelectorAll("[data-mob]").forEach(c=>c.onchange=()=>{r.mobile={...(r.mobile||{}),[c.dataset.mob]:c.checked}});
+    edit.querySelectorAll("[data-moball]").forEach(b=>b.onclick=()=>{r.mobile=Object.fromEntries(MOB.map(a=>[a.key,b.dataset.moball==="1"]));paintEdit()});
     edit.querySelectorAll("[data-all]").forEach(b=>b.onclick=()=>{for(const s of data.sections)r.sections[s.key]=b.dataset.all;paintEdit()});
     edit.querySelector("[data-del]")?.addEventListener("click",async()=>{if(!await irConfirm("Удалить роль «"+r.name+"»?"))return;roles.splice(roles.indexOf(r),1);cur=roles.find(x=>x.id!=="admin").id;paint()})};
    const paint=()=>{paintList();paintEdit()};

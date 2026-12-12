@@ -45,7 +45,10 @@ function titleMarks(str){
  // Steel grades (С245, C345-3) look like marks but are not.
  const marks=(String(str).match(MARK)||[]).filter(m=>!STEEL.test(m)&&!/^Ст\d/u.test(m));
  if(!marks.length)return null;
- const rest=String(str).replace(MARK,"").replace(/обр(?:атн[оа])?\.?|зеркально|[(),;\s]/giu,"");
+ // (with «обр.» written out by a learned abbreviation — «П22-1, П23-1 (обратна (зеркальное исполнение марки) П22-1)»,
+ // 053 КМД л.21, 22: the title was no title, the sheet had no views and П22-1/П23-1 no parts on their places, 1,3 т
+ // short each; 055 КМД л.7-18 У88–У101, л.27-33 У106/У107 the same — `obrLong`)
+ const rest=String(str).replace(MARK,"").replace(/зеркальн(?:ое|ая|ый|о)?\s+исполнени[ея](?:\s+марк[иа])?|обр(?:атн[оа])?\.?|зеркально|[(),;\s]/giu,"");
  return rest?null:[...new Set(marks)]
 }
 

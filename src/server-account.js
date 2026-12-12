@@ -57,16 +57,33 @@ const ROLE_ACTIONS=[
  // 03.12.2026 «дай администратору возможность исправлять ведомость марок»: у администратора всегда, другим — галочкой
  {key:"marks_fix",name:"Исправлять ведомость марок, уже используемую в отчётах (правка, удаление, пересчёт кг ↔ т)"},
 ];
+// Мобильный чат a-ts.kz/m (инженер 12.12.2026 «Роли и права раздели на программу и мобильный чат, а также сделай функции
+// добавления отчетов, фото к объекту (если правами разрешено). Функции выгрузки отчета по объекту»): что роль делает в чате.
+// Что чат показывает — по разделам вкладки «Программа»; записать в раздел — ещё и право «изменяет» там и в «Доступ».
+const MOBILE_ACTIONS=[
+ {key:"chat",name:"Вход в мобильный чат"},
+ {key:"report",name:"Отчёт за день (текстом и фото рукописного)"},
+ {key:"photos",name:"Фото к объекту (в «Фотографии объекта»)"},
+ {key:"delivery",name:"Накладные поставки"},
+ {key:"expense",name:"Расходы: чек, накладная, акт, вручную"},
+ {key:"certs",name:"Квал. удостоверения и работники"},
+ {key:"morning",name:"Утренний доклад"},
+ {key:"ask",name:"Вопросы Claude администратора"},
+ {key:"objreport",name:"Отчёт по объекту: ссылка и сводка файлом"},
+ {key:"scheme",name:"Монтажная схема по ссылке"},
+];
+const MOBILE_GUEST=["chat","objreport","scheme"];
+const mobileAll=v=>Object.fromEntries(MOBILE_ACTIONS.map(a=>[a.key,typeof v==="function"?v(a.key):v]));
 const ROLE_LEVELS=["edit","view","none"];
 const ROLES_KEY="roles_config",ROLES_RID=2,ROLES_MAX=20;
 function defaultRoles(){
  const all=v=>Object.fromEntries(SECTIONS.map(s=>[s.key,v]));
  return[
-  {id:"admin",name:"Администратор",fixed:true,sections:all("edit"),actions:{create:true,delete:true,export:true,marks_fix:true}},
+  {id:"admin",name:"Администратор",fixed:true,sections:all("edit"),actions:{create:true,delete:true,export:true,marks_fix:true},mobile:mobileAll(true)},
   // «Финансы» по умолчанию только у администратора (02.12.2026): остальным раздел даёт администратор в «Роли и права»
-  {id:"pto",name:"Инженер ПТО",sections:{...all("edit"),finance:"none"},actions:{create:true,delete:true,export:true}},
-  {id:"foreman",name:"Прораб",sections:{...all("edit"),finance:"none"},actions:{create:false,delete:true,export:true}},
-  {id:"guest",name:"Гость",sections:{...all("view"),finance:"none"},actions:{create:false,delete:false,export:true}},
+  {id:"pto",name:"Инженер ПТО",sections:{...all("edit"),finance:"none"},actions:{create:true,delete:true,export:true},mobile:mobileAll(true)},
+  {id:"foreman",name:"Прораб",sections:{...all("edit"),finance:"none"},actions:{create:false,delete:true,export:true},mobile:mobileAll(true)},
+  {id:"guest",name:"Гость",sections:{...all("view"),finance:"none"},actions:{create:false,delete:false,export:true},mobile:mobileAll(k=>MOBILE_GUEST.includes(k))},
  ]
 }
 // Приводит сохранённое к порядку: встроенные роли всегда есть, у администратора все права, лишнее отбрасывается.
@@ -78,14 +95,16 @@ function normalizeRoles(cfg){
   const sections={},actions={};
   for(const s of SECTIONS){const v=r?.sections?.[s.key],pv=s.parent?r?.sections?.[s.parent]:"";let lv=ROLE_LEVELS.includes(v)?v:ROLE_LEVELS.includes(pv)?pv:(base?.sections?.[s.key]||"view");if(s.levels&&!s.levels.includes(lv))lv=s.levels[0];sections[s.key]=lv}
   for(const a of ROLE_ACTIONS){const v=r?.actions?.[a.key];actions[a.key]=typeof v==="boolean"?v:Boolean(base?.actions?.[a.key])}
-  return{name,sections,actions}
+  const mobile={};
+  for(const a of MOBILE_ACTIONS){const v=r?.mobile?.[a.key];mobile[a.key]=typeof v==="boolean"?v:base?.mobile?typeof base.mobile[a.key]==="boolean"?base.mobile[a.key]:true:true}
+  return{name,sections,actions,mobile}
  };
  const roles=defaultRoles().map(d=>{const r=saved.find(x=>x&&x.id===d.id);const c=clean(r,d);
   return d.fixed?{...d,name:c.name}:{id:d.id,builtin:true,...c}});
  for(const r of saved){
   if(roles.length>=ROLES_MAX)break;
   const id=String(r?.id||"");if(!/^r[a-z0-9]{3,20}$/.test(id)||roles.some(x=>x.id===id))continue;
-  roles.push({id,...clean(r,{name:"Роль",sections:Object.fromEntries(SECTIONS.map(s=>[s.key,"view"])),actions:{}})})
+  roles.push({id,...clean(r,{name:"Роль",sections:Object.fromEntries(SECTIONS.map(s=>[s.key,"view"])),actions:{},mobile:mobileAll(true)})})
  }
  roles.forEach(r=>{r.level=levelOf(r)});
  const people={};
@@ -350,7 +369,7 @@ function createServerAccount({getUserDataPath,safeStorage,fetch,mail,objects,app
  // своя запись (имя роли и права) — по новым ролям
  function restamp(){const d=load(),u=d.user;if(!u)return;store({...d,user:person({id:u.id,email:u.email,full_name:u.name,role:u.role,verified:u.verified,created:u.created})})}
  async function pushRoles(cfg){
-  const row={roles:cfg.roles.map(r=>r.id==="admin"?{id:r.id,name:r.name}:{id:r.id,name:r.name,sections:r.sections,actions:r.actions}),people:cfg.people,at:new Date().toISOString()};
+  const row={roles:cfg.roles.map(r=>r.id==="admin"?{id:r.id,name:r.name}:{id:r.id,name:r.name,sections:r.sections,actions:r.actions,mobile:r.mobile}),people:cfg.people,at:new Date().toISOString()};
   const it=await rolesRecord();
   if(it)await api(`/api/collections/meta/records/${it.id}`,{method:"PATCH",body:{row,deleted:false}});
   else await api("/api/collections/meta/records",{method:"POST",body:{rid:ROLES_RID,key:ROLES_KEY,row,device:0}});
@@ -360,7 +379,7 @@ function createServerAccount({getUserDataPath,safeStorage,fetch,mail,objects,app
  async function rolesGet(){
   requireAdmin();await pullRoles().catch(()=>{});
   const cfg=roleConfig();
-  return{roles:cfg.roles,sections:SECTIONS.map(({key,name,levels})=>({key,name,levels})),actions:ROLE_ACTIONS,
+  return{roles:cfg.roles,sections:SECTIONS.map(({key,name,levels})=>({key,name,levels})),actions:ROLE_ACTIONS,mobile:MOBILE_ACTIONS,
    counts:Object.fromEntries(cfg.roles.map(r=>[r.id,0]))}
  }
  // Сохранить роли; у людей с изменённой ролью уровень на сервере ставится по новым правам.
@@ -530,4 +549,4 @@ function createServerAccount({getUserDataPath,safeStorage,fetch,mail,objects,app
  return{info,login,refresh,logout,changePassword,setName,people,rolesGet,rolesSet,pullRoles,invite,update,resetPassword,remove,heartbeat,isAdmin,api,upload,form,download,list,letterTemplate,setLetterTemplate,previewLetter,testLetter}
 }
 
-module.exports={createServerAccount,generatePassword,explain,fill,textHtml,LETTERS,SECTIONS,ROLES,SERVER,ROLE_ACTIONS,defaultRoles,normalizeRoles,levelOf};
+module.exports={createServerAccount,generatePassword,explain,fill,textHtml,LETTERS,SECTIONS,ROLES,SERVER,ROLE_ACTIONS,MOBILE_ACTIONS,defaultRoles,normalizeRoles,levelOf};

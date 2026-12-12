@@ -455,6 +455,18 @@ const rowKg=r=>{const n=Number(r.count)||1,L=Number(r.length_mm)||0,s=String(r.s
 const secKey=x=>String(x||"").toLowerCase().replace(/[×xх*]/gu,"x").replace(/[−–—-]/gu,"-").replace(/\s+/gu,"");
 function sheetTwins(p){const sh=p?.sheet;if(p?.docType!=="КМД сборочные"||!sh?.spec?.length)return p;
  const has=e=>(e?.parts||[]).some(r=>r.section||r.pos!=null);let spec=sh.spec,ch=false;
+ // A mark of a family the stamp names that the reading cut to the family on a sheet of tiered marks: its tier as read.
+ // And the family's other tiers, twins of the tiers of the mark it is made by on that sheet. (053 КМД л.22 «Колонна П22,
+ // П23»: «П23-1» read and cut to «П23» — no placed column takes the rows of «П23», П23-1 stood with the body only, 2 282
+ // of 3 096 кг; П23-2 is not in the table read — the twin of П22-2 1 289 кг, as the register gives it, 12.12.2026)
+ {const tier=m=>(/-(\d+)$/u.exec(String(m||""))||[])[1]||"",fam=m=>String(m||"").replace(/-\d+$/u,"");
+  const named=new Set(stampNames(sh.stamp?.name).map(r=>r.mark));
+  if(spec.some(e=>tier(e.mark))&&spec.some(e=>!tier(e.mark))){const cut=[];
+   spec=spec.map(e=>{const by=e.parts_by||e.same;if(tier(e.mark)||!named.has(e.mark)||fam(e.read_as)!==e.mark||!tier(e.read_as)||!by||fam(by)===e.mark||spec.some(o=>o.mark===e.read_as))return e;
+    ch=true;cut.push({mark:e.read_as,by});return{...e,mark:e.read_as,read_as:e.mark,tier_restored:true}});
+   for(const c of cut)for(const o of spec){const t=tier(o.mark),m=fam(c.mark)+"-"+t;
+    if(!t||fam(o.mark)!==fam(c.by)||o.mark===c.by||!has(o)||!(Number(o.mass_kg)>0)||spec.some(x=>x.mark===m))continue;
+    spec=[...spec,{mark:m,profile:o.profile,mass_kg:Number(o.mass_kg),length_mm:o.length_mm,parts:o.parts.map(x=>({...x})),parts_by:o.mark,same:o.mark,mirror:true,twin_of_tier:c.mark}];ch=true}}}
  const own=spec.filter(e=>e.same&&!e.parts_by&&has(e)).map(e=>{const b=spec.find(o=>o.mark===e.same&&o!==e);
   if(!b||!has(b)||b.parts_by===e.mark||e.parts.length*2>b.parts.length)return e;
   const rows=b.parts.map(r=>({...r})),used=new Set();let dm=0;
