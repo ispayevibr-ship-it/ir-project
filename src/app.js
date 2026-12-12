@@ -111,7 +111,7 @@ async function renderHomePortfolio(objects){
   let incomplete=false;
   const bundles=await Promise.all(objects.map(async o=>{
    const load=async section=>{try{return arr(await objectSection(o.id,section).list())}catch(e){console.warn("Home portfolio:",o.id,section,e);incomplete=true;return[]}};
-   const [w,m,raw,schedule,objectMeta]=await Promise.all([load("work-types"),load("marks"),load("reports"),o.status==="В работе"?load("schedule"):Promise.resolve([]),load("object-meta")]);
+   const [w,m,raw,schedule,objectMeta]=await Promise.all([load("work-types"),load("marks"),load("reports"),o.status==="В работе"?load("schedule"):Promise.resolve([]),load("object-meta")]);window.irWorkNames?.setNoWork?.(o.id,w);
    const reports=raw.map(rec).filter(r=>time(r)>0).sort((a,b)=>time(b)-time(a)||val(b.id)-val(a.id));
    const numbers=new Map([...reports].sort((a,b)=>val(a.id)-val(b.id)).map((x,i)=>[x.id,i+1]));
    return{object:o,shortName:String(objectMeta.find(x=>x.record_type==="object_short_name"||x.data?.entity_type==="object_short_name")?.data?.value||o.name),active:o.status==="В работе",reports,numbers,progress:completion(w,m,reports),late:o.status==="В работе"?lateWorkRows(schedule,w,m,reports):[]};
@@ -139,7 +139,7 @@ async function renderHomePortfolio(objects){
     ?dailySummaries.slice(0,2).map(t=>'<span class="hpr-summary-line">'+esc(t)+'</span>').join("")+(dailySummaries.length>2?'<small class="hpr-volume-more">+ ещё '+(dailySummaries.length-2)+' пункт.</small>':"")
     :shown.length
     ?shown.map(w=>'<span class="hpr-volume-row"><span class="hpr-volume-name" title="'+esc(w.name)+'">'+esc(w.name)+'</span><strong class="hpr-volume-value">'+(w.service?(w.done?"✓ Выполнено":"Не выполнено"):pretty(w.total)+" "+esc(w.unit))+'</strong></span>').join("")+(all.length>3?'<small class="hpr-volume-more">+ ещё '+(all.length-3)+' видов работ</small>':"")
-    :'<small class="hpr-volume-empty">Работы не проводились</small>';
+    :'<small class="hpr-volume-empty">'+esc(window.irWorkNames?.noWork?.(x.obj.id)||"Работы не проводились")+'</small>';
    return '<button class="home-portfolio-report" type="button" data-home-object="'+esc(x.obj.id)+'" data-home-report="'+esc(r.id)+'" title="'+esc(x.obj.name)+'">'+
     '<span class="hpr-head"><span class="hpr-date">'+esc(day(r))+'</span><span class="hpr-number">Отчёт №'+x.num+'</span></span>'+
     '<strong class="hpr-object">'+esc(x.shortName||x.obj.name)+'</strong>'+

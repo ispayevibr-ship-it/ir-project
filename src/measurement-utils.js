@@ -27,6 +27,23 @@
   return noun+parsed.suffix
  };
  window.irWorkNames={category:workKind,format:formatName,base:v=>formatName(v),mount:v=>formatName(v,"mount"),delivery:v=>formatName(v,"delivery")};
+ // A day without works says which works were not done (инженер 12.12.2026: «пишет работы не проводились, надо написать
+ // Монтажные работы не проводились — если это монтаж»): by the work types of the object — монтаж → «Монтажные работы
+ // не проводились», изготовление → «Работы по изготовлению не проводились», only one other work type → by its name.
+ const NO_WORK="Работы не проводились",noWorkCache=new Map();
+ const workCategory=r=>{const d=r?.data||r||{},saved=String(d.work_category||"");if(["installation","fabrication","other"].includes(saved))return saved;const name=normalizeName(d.work_type||r?.title||""),raw=String(d.work_type||r?.title||"").trim().toLowerCase();if(String(d.unit||"").trim().toLowerCase()==="услуга"||d.accounting_type==="service"||d.has_marks===false)return"other";if(raw.includes("изготов"))return"fabrication";if(raw.includes("монтаж")||workKind(name))return"installation";return"other"};
+ const noWorkText=list=>{
+  const rows=(Array.isArray(list)?list:[]).filter(r=>r&&!(r.data||r).deleted&&!(r.data||r).hidden),cats=new Set(rows.map(workCategory));
+  if(cats.has("installation")&&cats.has("fabrication"))return"Монтажные работы и работы по изготовлению не проводились";
+  if(cats.has("installation"))return"Монтажные работы не проводились";
+  if(cats.has("fabrication"))return"Работы по изготовлению не проводились";
+  const names=[...new Set(rows.map(r=>String((r.data||r).work_type||r.title||"").trim()).filter(Boolean))];
+  return names.length===1?"Работы «"+names[0]+"» не проводились":NO_WORK
+ };
+ window.irWorkNames.noWorkText=noWorkText;
+ window.irWorkNames.noWork=oid=>noWorkCache.get(String(oid??""))||NO_WORK;
+ window.irWorkNames.primeNoWork=async oid=>{const id=String(oid??"");if(!id)return NO_WORK;try{const list=await window.irProject?.data?.forObject(id)?.section("work-types")?.list();if(Array.isArray(list))noWorkCache.set(id,noWorkText(list))}catch(_e){}return window.irWorkNames.noWork(id)};
+ window.irWorkNames.setNoWork=(oid,list)=>{const t=noWorkText(list);if(oid!=null)noWorkCache.set(String(oid),t);return t};
  // A work type saved in one tab (or made by the placement of the montage scheme) is known at once in every other tab
  // and window of the program: «Виды работ», the montage scheme and its drawings show the new name without reopening.
  // One tab tells the others through the shared storage (its «storage» event reaches every other page).

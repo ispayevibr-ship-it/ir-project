@@ -123,7 +123,7 @@
    reportMetric("weather","Погода",weather+(temp?" · "+temp:""),wind?"Ветер: "+wind:"")+
    reportMetric("people","Люди",exportFormat(reportCountPeople(r))+" чел.")+
    reportMetric("equipment","Техника",exportFormat(reportCountEquipment(r))+" ед.")+
-   reportMetric("volume","Выполнено",volume.length?volume.join(" · "):(works.length?works.length+" работ":"Работы не проводились"))+
+   reportMetric("volume","Выполнено",volume.length?volume.join(" · "):(works.length?works.length+" работ":EXP_NOWORK))+
    '<span class="ir-export-daily-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></div>'
  }
  function reportChips(records,mode){
@@ -156,9 +156,9 @@
   return realMark?'<b>'+esc(realMark)+'</b>'+(name?'<small class="ir-export-work-mark-name">'+esc(name)+'</small>':""):esc(name||"—")
  }
 
- let EXP_CODE2=new Map(),EXP_CTRS=[];const expCtrs=id=>EXP_CTRS.filter(c=>(!Array.isArray(c.data?.show_in)||c.data.show_in.includes("export"))&&id&&(c.data?.work_type_ids||[]).map(String).includes(String(id))).map(c=>{const d=c.data||{},m=String(d.date||"").match(/^(\d{4})-(\d{2})-(\d{2})/);return"Договор № "+(d.number||"—")+(m?" от "+m[3]+"."+m[2]+"."+m[1]:"")});
+ let EXP_CODE2=new Map(),EXP_CTRS=[],EXP_NOWORK="Работы не проводились";const expCtrs=id=>EXP_CTRS.filter(c=>(!Array.isArray(c.data?.show_in)||c.data.show_in.includes("export"))&&id&&(c.data?.work_type_ids||[]).map(String).includes(String(id))).map(c=>{const d=c.data||{},m=String(d.date||"").match(/^(\d{4})-(\d{2})-(\d{2})/);return"Договор № "+(d.number||"—")+(m?" от "+m[3]+"."+m[2]+"."+m[1]:"")});
  function reportWorkTable(works,markNames){
-  if(!works.length)return'<p class="ir-export-muted">Работы не проводились</p>';
+  if(!works.length)return'<p class="ir-export-muted">'+esc(EXP_NOWORK)+'</p>';
   const rows=works.map(w=>{
    const service=reportService(w),status=service?(w.completed===true||w.service_completed===true||w.status==="done"?"Выполнено":"Не выполнено"):exportFormat(reportVolume(w))+" "+String(w.unit||"");
    return'<tr><td><b>'+esc(workLabel(w.work_type||w.type||"Работа","mount"))+'</b></td><td>'+esc([w.project_code||w.code,w.project_code_2||EXP_CODE2.get(String(w.work_type_id||""))].map(v=>String(v||"").trim()).filter(Boolean).join(" / ")||"—")+'</td><td>'+reportMarkLabel(w,markNames)+'</td><td>'+esc(w.qty??w.count??w.quantity??"—")+'</td><td><b>'+esc(status)+'</b></td></tr>'
@@ -190,7 +190,7 @@
   const note=[r.note,r.extra].map(v=>String(v||"").trim()).filter(Boolean);
   return '<div class="ir-export-dsum">'+
    (sum.length?box("Сводка за день",'<ul class="ir-export-dsum-list">'+sum.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul>',1):"")+
-   box("Выполненные работы",works.length?reportWorkTable(works,markNames):'<p class="ir-export-dsum-none">Работы не проводились</p>',1)+
+   box("Выполненные работы",works.length?reportWorkTable(works,markNames):'<p class="ir-export-dsum-none">'+esc(EXP_NOWORK)+'</p>',1)+
    reportAdditionalWorks(r).replace('class="ir-export-daily-additional"','class="ir-export-daily-additional ir-export-dsum-box ir-export-dsum-wide"')+
    (people.length?box("Работники",reportChips(people,"people")):"")+
    (resp.length?box("Ответственные",reportChips(resp,"responsible")):"")+
@@ -814,7 +814,7 @@
   // The montage scheme — the page of the exported scheme itself (src/scheme-export-html.js, build), opened in a frame
   // when «Монтажная схема» is chosen: the same 3D, panel, card and nodes as the «HTML» button gives.
   if(key==="scheme"&&support.schemePage)return'<div class="ir-export-group ir-export-scheme3d-group" id="section-scheme"><section class="ir-export-section ir-export-scheme3d-section"><header class="ir-export-section-head"><h2>Монтажная схема</h2></header><div class="ir-export-scheme3d" id="ir-export-scheme3d"><div class="ir-export-scheme3d-wait">Монтажная схема открывается…</div></div></section></div>';
-  EXP_CODE2=new Map((support.workTypes||[]).map(r=>[String(r.id),String(r.data?.project_code_2||"").trim()]));const body=key==="reports"?renderDailyReports(rows,images,support.markNames):key==="work-types"?renderExportWorkTypes(rows,support.marks||[],support.reports||[]):key==="marks"?renderMarkSection(rows,support.workTypes||[],support.reports||[],images):
+  EXP_CODE2=new Map((support.workTypes||[]).map(r=>[String(r.id),String(r.data?.project_code_2||"").trim()]));EXP_NOWORK=window.irWorkNames?.noWorkText?.(support.workTypes||[])||"Работы не проводились";const body=key==="reports"?renderDailyReports(rows,images,support.markNames):key==="work-types"?renderExportWorkTypes(rows,support.marks||[],support.reports||[]):key==="marks"?renderMarkSection(rows,support.workTypes||[],support.reports||[],images):
    key==="deliveries"?extras.deliveries(rows,support.workTypes||[]):key==="photos"?extras.recentPhotos(support.reports||[],images,rows):
    key==="scheme"?extras.schemeHtml(extras.schemeData(rows,support.schemeDetails||[])):["schedule","acted-days","penalties"].includes(key)?"":
    key==="letters"?renderLetters(rows):key==="workers"?renderWorkers(rows):key==="executive-docs"?renderExecDocs(rows,support.workTypes||[],support.reports||[]):key==="fasteners"?renderFasteners(rows,support.fastenersAcc):key==="warehouse"?renderWarehouse(rows):renderRows(rows,key,images);
