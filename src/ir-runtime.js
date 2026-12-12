@@ -3732,6 +3732,11 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
   // sheet —: the masses of both marks of the register summed; it stood «нет массы», the engineer 09.12.2026)
   if(!linked&&/,/.test(String(c.mark||""))){const w=recordWorkId(c),ms=String(c.mark).split(/\s*,\s*/).filter(Boolean).map(mk=>{const l=marksByWorkName.get(markLookupKey(w,mk))||[];return l.length===1?markMass({},l[0]):null});
    if(ms.length>1&&ms.every(v=>v>0))return Math.round(ms.reduce((a,v)=>a+v,0)*10)/10}
+  // (a whole truss of the КМД — «У124» 055 КМД л.34-36 — linked to the row of one of its shipping parts «У124-8» 0,163 т:
+  // the mass of the whole — the parts «У124-1…-8» of the register summed, 6 812 кг; the card stood «по ведомости 163 кг»)
+  if(linked&&c&&c.mark){const own=norm(c.mark),lm=norm(linked.mark||linked.title);if(own&&lm!==own&&lm.startsWith(own+"-")&&/^\d+$/.test(lm.slice(own.length+1))){
+   const w=String(linked.work_type_id||""),ps=marks.filter(x=>String(x.work_type_id||"")===w&&(t=>t.startsWith(own+"-")&&/^\d+$/.test(t.slice(own.length+1)))(norm(x.mark||x.title))),ks=ps.map(p=>markMass({},p));
+   if(ps.length>1&&ks.every(v=>v>0))return Math.round(ks.reduce((a,v)=>a+v,0)*10)/10}}
   const m=num(linked?.mass_kg);if(m>0)return m;
   // (the mass of one piece from the engineer's register of marks — «Вес в кг, ед.» of the «Ведомость отправочных марок»
   // 054 КМД, kept as «1 ед.» in the unit of the work type: т → ×1000; the КМД tab stood «нет массы» for every mark of

@@ -441,6 +441,20 @@ function stampSlip(p){const sh=p?.sheet;if(p?.docType!=="КМД сборочны
  for(const r of spec)if(!(r.parts||[]).length){const o=spec.find(x=>x!==r&&(x.parts||[]).length&&(r.same&&x.mark===r.same||Number(x.mass_kg)>0&&Number(x.mass_kg)===Number(r.mass_kg)));if(o)Object.assign(r,{parts:o.parts.map(x=>({...x})),parts_by:o.mark,mirror:true,profile:r.profile||o.profile,mass_kg:r.mass_kg||o.mass_kg,length_mm:r.length_mm||o.length_mm})}
  const req=(sh.required||[]).length===ttl.length&&!(sh.required||[]).some(r=>ttl.includes(r.mark))?sh.required.map((r,i)=>({...r,mark:ttl[i],read_as:r.mark})):sh.required;
  return{...p,sheet:{...sh,spec,required:req}}}
+// The views of an assembly sheet titled with the marks of another sheet (055 КМД л.17 «Прогон покрытия У98, У99» —
+// its main view titled «У96, У97 (Обр. У96)», the title of л.16 copied): the places, plates and holes of its views went
+// to У96, which л.16 had given already, and У98, У99 stood without a part of the sheet — 384 of 579 кг. The marks of
+// the stamp when none of the views' marks is of the stamp and every one of them is the stamp of another sheet of the
+// draft (the engineer 13.12.2026 «иди по маркам»).
+function viewSlip(p,elsewhere){const sh=p?.sheet;if(p?.docType!=="КМД сборочные"||!sh)return p;
+ const ttl=stampNames(sh.stamp?.name).map(r=>r.mark);if(!ttl.length)return p;
+ const vm=[...new Set([...(sh.views||[]).flatMap(v=>v.marks||[]),...(sh.place||[]).map(m=>m.mark),...(sh.plates||[]).map(m=>m.mark)].filter(Boolean))];
+ if(!vm.length||vm.some(m=>ttl.includes(m))||!vm.every(m=>elsewhere.has(m)))return p;
+ const to=m=>{const i=vm.indexOf(m);return i>=0?ttl[Math.min(i,ttl.length-1)]:m};
+ const ren=a=>Array.isArray(a)?a.map(m=>({...m,mark:to(m.mark),read_as:m.mark,sheet_slip:"вид"})):a;
+ const views=(sh.views||[]).map(v=>({...v,marks:(v.marks||[]).map(to),read_as:v.marks}));
+ const drill=sh.drill&&Array.isArray(sh.drill.views)?{...sh.drill,views:sh.drill.views.map(v=>({...v,marks:(v.marks||[]).map(to)}))}:sh.drill;
+ return{...p,sheet:{...sh,views,place:ren(sh.place),plates:ren(sh.plates),drill,view_slip:vm}}}
 // The marks of one assembly sheet that share their parts (the engineer 11.12.2026 «Добей веса которых не хватает по
 // каждой марке»): (1) a mark of «Требуется» the specification has no rows for and another mark of the same mass has —
 // its twin, mirrored: П92-1 of П91-1, 053 КМД л.49.2, 2 278 кг each; (2) a mark «по» another with a few rows of its own —
@@ -492,6 +506,9 @@ function sheetTwins(p){const sh=p?.sheet;if(p?.docType!=="КМД сборочн�
  return ch?{...p,sheet:{...sh,spec}}:p}
 function buildCatalog(draft,ai=null){
  if((draft.pages||[]).some(p=>stampSlip(p)!==p))draft={...draft,pages:draft.pages.map(stampSlip)};
+ {const st=new Map();for(const p of draft.pages||[])if(p?.docType==="КМД сборочные")for(const r of stampNames(p.sheet?.stamp?.name))st.set(r.mark,(st.get(r.mark)||0)+1);
+  const vs=p=>{const own=new Set(stampNames(p?.sheet?.stamp?.name).map(r=>r.mark));return viewSlip(p,new Set([...st.keys()].filter(m=>!own.has(m))))};
+  if((draft.pages||[]).some(p=>vs(p)!==p))draft={...draft,pages:draft.pages.map(vs)}}
  if((draft.pages||[]).some(p=>sheetTwins(p)!==p))draft={...draft,pages:draft.pages.map(sheetTwins)};
  const map=new Map();
  const volumes=new Set((draft.pages||[]).filter(p=>p.docType==="КМ").map(volumeOf).filter(Boolean));
@@ -3925,4 +3942,4 @@ function borrowParts(spec){
    const sec=String(m1.section).replace(/^Тр(?:уба)?\.?\s*квадратн[а-яё]*\s*/iu,"□").replace(/(\d)\s*[хx]\s*(\d)/gu,"$1×$2");
    return{...r,profile:sec,length_mm:m1.length_mm||r.length_mm,parts:[],parts_by:o.mark,borrowed:true,borrowed_parts:[...best.set.map(x=>x.pos),...own.map(x=>x.pos)]}}
   return r})}
-module.exports={msMirror,stampSlip,sheetTwins,borrowParts,onTopFit,claudeLocal,seatOnKm,sheetNums,msSchemes,symbolTurn,kmdApart,bareMarkOf,bareLetters,withBareMarks,kmdByPlace,tierParts,stampMarks,arScheme,snapBand,overRun,arTrims,frameProfiles,depthOf,instanceStatus,sheetNodes,jointNote,platesBySpec,gussetsBySpec,gussetHoles,typeFor,deckFrames,sectionHeight,seatFramed,seatColumnLattices,seatWallRails,buildPlan,buildCatalog,markKey,scopeOf,volumeOf,mergeGrids,groupFor,normMark,GROUPS,cumulative,seatBases,seatOnChords,raiseVerticalBraces,trimGuardPosts,sectionOutliers,roofProfiles,roofLine,roofOnColumns,purlinsOnBeams,hangTracks,relevelNeighbours,oneLadder};
+module.exports={msMirror,stampSlip,viewSlip,sheetTwins,borrowParts,onTopFit,claudeLocal,seatOnKm,sheetNums,msSchemes,symbolTurn,kmdApart,bareMarkOf,bareLetters,withBareMarks,kmdByPlace,tierParts,stampMarks,arScheme,snapBand,overRun,arTrims,frameProfiles,depthOf,instanceStatus,sheetNodes,jointNote,platesBySpec,gussetsBySpec,gussetHoles,typeFor,deckFrames,sectionHeight,seatFramed,seatColumnLattices,seatWallRails,buildPlan,buildCatalog,markKey,scopeOf,volumeOf,mergeGrids,groupFor,normMark,GROUPS,cumulative,seatBases,seatOnChords,raiseVerticalBraces,trimGuardPosts,sectionOutliers,roofProfiles,roofLine,roofOnColumns,purlinsOnBeams,hangTracks,relevelNeighbours,oneLadder};
