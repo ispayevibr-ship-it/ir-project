@@ -205,7 +205,11 @@
   var m=e.model||{},out=[],kg=[];
   if(e.sheet)out.push(sheetName(e.sheet));
   if(num(e.mass_kmd)>0)kg.push("масса "+kgs(e.mass_kmd)+" кг (КМД)");
-  if(num(m.mass_kg)>0)kg.push((kg.length?"по модели ":"масса по модели ")+kgs(m.mass_kg)+" кг");
+  // (with the «1 % на сварку» of the КМД sheet: the mass of the mark on the sheet and in the register is the parts plus
+  // the weld, the model draws the parts only — П1-1 053 КМД л.1-6: parts 7 425 + 75 = 7 500 kg, the model 7 426,6 kg; the
+  // engineer, 13.12.2026 «каждую марку должна соответсвовать ведомости марок весу, как по кмд»)
+  var w=num(m.mass_kg)>0?weldOf(e):null;
+  if(num(m.mass_kg)>0)kg.push((kg.length?"по модели ":"масса по модели ")+kgs(num(m.mass_kg)+(w?w.kg:0))+" кг"+(w?" (с "+wr(w.pct)+" % на сварку "+wr(w.kg)+" кг)":""));
   if(kg.length)out.push(kg.join(", "));
   // (no notes of the placing — how it was put, by how much moved, «проверьте…»: kept for the checks and for Claude, not
   // in the card, the export, the report — the engineer, 19.11.2026 «эти описания зачем?»)
@@ -224,6 +228,13 @@
   '<div class="ec-looks"><span>Ракурс:</span>'+LOOKS.map(function(l){return'<button type="button" data-ec-look="'+l[0]+'">'+l[1]+'</button>'}).join("")+'</div>'}
  // The parts: position (its colour on the model), section with its note, length, count, kilograms — of the specification
  // where the sheet gives the mass of a part, else by the sortament (pale, with a hint).
+ // The weld of the КМД sheet: its row «1 % на сварку», else the mass of the mark less its parts when that is 0,5…1,6 % of them.
+ function weldOf(e,sumKg,allKg){
+  var p=e.spec&&Array.isArray(e.spec.rows)&&e.spec.rows.length?e.spec:null;if(!p)return null;
+  if(sumKg===undefined){sumKg=0;allKg=true;p.rows.forEach(function(r){r=lostDigit(r);var n=num(r.count),all=num(r.all_kg),one=num(r.mass_kg),L=num(r.length_mm),per=one>0||all>0?0:(typeof e.kgm==="function"?e.kgm(r.section):0),kg=all>0?all:n>0?one>0?one*n:per>0&&L>0?per*L/1000*n:0:0;if(kg>0)sumKg+=kg;else allKg=false})}
+  var wk=num(p.weld_kg);if(!(wk>0)&&allKg&&sumKg>0){var mk=num(p.mass_kg)||num(e.mass_kmd),rem=mk-sumKg;if(rem>=sumKg*.005&&rem<=sumKg*.016)wk=Math.round(rem)}
+  return wk>0?{kg:wk,pct:num(p.weld_pct)||1}:null
+ }
  function parts(e){
   // (without a КМД: the positions the model gives of its pieces, model.spec, with a note that they are conventional)
   var p=e.spec&&Array.isArray(e.spec.rows)&&e.spec.rows.length?e.spec:e.model&&e.model.spec,rows=p&&Array.isArray(p.rows)?p.rows:[];if(!rows.length)return"";
@@ -239,8 +250,8 @@
   // (read before the row was read — an analysis before 11.12.2026: the mass of the mark less its parts, when that is the
   // «1 %» of the sheet, 0,5…1,6 % of the parts — П32-1 053 КМД л.26-29: 5 540 − 5 485 = 55 kg; the engineer, 11.12.2026,
   // «ГДЕ ПРОЦЕНТ НА СВАРКУ?»)
-  var wk=num(p.weld_kg);if(!(wk>0)&&allKg&&sumKg>0){var mk=num(p.mass_kg)||num(e.mass_kmd),rem=mk-sumKg;if(rem>=sumKg*.005&&rem<=sumKg*.016)wk=Math.round(rem)}
-  if(wk>0)body+='<tr class="ec-weld"><td></td><td>'+esc(wr(num(p.weld_pct)||1))+' % на сварку</td><td class="ec-n"></td><td class="ec-n"></td><td class="ec-n">'+esc(wr(wk))+'</td></tr>';
+  var w=weldOf(e,sumKg,allKg);
+  if(w)body+='<tr class="ec-weld"><td></td><td>'+esc(wr(w.pct))+' % на сварку</td><td class="ec-n"></td><td class="ec-n"></td><td class="ec-n">'+esc(wr(w.kg))+'</td></tr>';
   return'<div class="ec-parts-box"><table class="ec-parts"><thead><tr><th>Поз</th><th>Сечение</th><th class="ec-n">L</th><th class="ec-n">Шт</th><th class="ec-n">кг</th></tr></thead><tbody>'+body+'</tbody></table>'+
    (p.sheet?'<p class="ec-parts-src">Спецификация: '+esc(sheetName(p.sheet))+(p.by?" · как "+esc(p.by):"")+'</p>':"")+(p.note?'<p class="ec-parts-src">'+esc(p.note)+'</p>':"")+'</div>'
  }

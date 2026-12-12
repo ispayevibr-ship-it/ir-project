@@ -96,6 +96,11 @@ function holeCallouts(texts){
   if((m=DIA.exec(s))){d=+m[1].replace(",",".");n=m[2]?+m[2]:null}
   else if(SIGN.test(s)){const num=flat.find(o=>o!==t&&/^\d{1,2}(?:[.,]\d)?$/.test(String(o.str).trim())&&Math.abs(o.y-t.y)<z*0.4&&o.x>t.x&&o.x-(t.x+(t.width||z*0.6))<z*0.6);
    if(num){d=+String(num.str).trim().replace(",",".");used.add(num)}}
+  // (the count first, the diameter after it with no sign — «12 отв. 60» над «в плите», «отв. 51» над «в шайбе», 055 КМД
+  // л.19-22 «1 - 1» of У102-1…У105-1: the base plate's 12 holes and the washers' were not named, the cut not read, the
+  // washers поз. 3, 4 not drawn — 190 kg of each — `countFirst`)
+  else if((m=/^(?:(\d{1,3})\s*)?отв\.?$/u.exec(s))){const num=flat.find(o=>o!==t&&/^\d{1,2}(?:[.,]\d)?$/.test(String(o.str).trim())&&Math.abs(o.y-t.y)<z*0.4&&o.x>t.x&&o.x-(t.x+(t.width||z*0.6*s.length))<z*1.2);
+   if(num){d=+String(num.str).trim().replace(",",".");n=m[1]?+m[1]:null;used.add(num);const w=num.x+(num.width||z*0.6*String(num.str).length)-t.x;if(d>=5&&d<=60){out.push({d,n,x:t.x,y:t.y,size:z,width:Math.max(w,z*1.6)});continue}}}
   if(!d||d<5||d>60)continue;
   if(n===null){const c=flat.find(o=>{const m2=COUNT.exec(String(o.str).trim());return m2&&o.y>t.y&&o.y-t.y<z*1.8&&Math.abs(o.x-t.x)<z*2.5});if(c)n=+COUNT.exec(String(c.str).trim())[1]}
   out.push({d,n,x:t.x,y:t.y,size:z,width:Math.max(t.width||0,z*1.6)})
@@ -420,6 +425,11 @@ function ownerOf(g,texts,titled,strokes=[]){
  // 172 pt —, no title of a view or cut over it nearer and as long a view as its marks': its main view, as when nearer —
  // its cuts and parts by it; without it no cut of the sheet had a level, «5», «7», «8», «12» unplaced)
  const mainFar=near&&overIt(near.title_at)&&box(near.title_at)<=300&&fits(near)&&!titles.some(o=>overIt(o.at)&&box(o.at)<box(near.title_at));
+ // (no title by it, its middle out of the nearest view's frame on the sheet by 100 pt and more — the geometric scheme of
+ // the column drawn apart at 1:100, 053 КМД л.22 by П22-2: its line 19 458 long counted the view of П22-2 6 830 long as
+ // a plate drawn apart, no part of П22-2 placed —: no member's view, `outside`)
+ if(near&&!mainFar&&near.box){const m={x:g.u.x*(g.s0+g.s1)/2+g.n.x*(g.lo+g.hi)/2,y:g.u.y*(g.s0+g.s1)/2+g.n.y*(g.lo+g.hi)/2},b=near.box;
+  if(Math.max(b.x0-m.x,m.x-b.x1,b.y0-m.y,m.y-b.y1)>=100)return{title:"",view:null,outside:true}}
  return{title:near?near.title:"",view:near||null,...(mainFar?{main:true}:{})}
 }
 // Holes of the sheet by view of a member: [{title, marks, scale, length_mm, band_mm, holes:[{at_mm, off_mm, d_mm, sign,
@@ -591,6 +601,10 @@ function sheetHoles({texts=[],segments=[],widthPt=0,heightPt=0}={},{views=[],all
    if(end.length<2||!over.length)return null;const ke=median(end.map(kOf));if(!end.every(d=>Math.abs(kOf(d)-ke)<=ke*0.03)||median(over.map(kOf))<ke*1.2)return null;
    const k=SCALES.find(s=>Math.abs(s-ke)<=ke*0.03);return k?{k,n:PT/k,count:end.length}:null};
   for(const g of scaled){const e=ends(g);if(e&&e.k!==g.sc.k)g.sc=Object.assign(e,{list:g.sc.list,agree:g.sc.agree})}
+  // (a standard scale only one or two dimensions by it agree with by chance — a bolt pitch «60» at 1:2 — while many of
+  // them along it and across it are at a scale of their own: that one — 053 КМД л.21.2 «Вид Б» of П21-2 at 1:16.5, read
+  // at 1:2, its parts «11», «13», «19»…«22», «26», «28»…«31» with no place, 279 kg of П21-2 not drawn — `fewAgree`)
+  for(const g of scaled)if(g.sc.count<=2&&!chance(g)){const o=own(g);if(o&&o.count>=Math.max(6,3*g.sc.count))g.sc=Object.assign(o,{list:g.sc.list,agree:g.sc.agree})}
   const by=new Map();for(const g of scaled)if(!chance(g))by.set(g.sc.k,(by.get(g.sc.k)||0)+1);
   const k=[...by].sort((a,b)=>b[1]-a[1])[0]?.[0];
   for(const g of scaled)if(chance(g)){const o=own(g);if(o)g.sc=o;else if(k&&k!==g.sc.k)g.sc={k,n:PT/k,count:0}}
@@ -603,7 +617,7 @@ function sheetHoles({texts=[],segments=[],widthPt=0,heightPt=0}={},{views=[],all
   if(ko)for(const g of left){const al=g.sc.list.filter(d=>d.flat===flat(g)),at=al.filter(d=>Math.abs(kOf(d)-ko)<=ko*0.02);
    // (or two, all its dimensions along it — 053 КМД л.17.1 «Вид А» of П3-2: «5545», «680» at 1:12, the main view's)
    if(at.length>=3&&at.length>=0.6*al.length||at.length>=2&&at.length===al.length){g.sc={k:ko,n:PT/ko,count:at.length};scaled.push(g)}}}
- for(const g of scaled){alongOf(g);g.who=ownerOf(g,texts,titled,strokes);if(!g.who.detail)members.push(g)}
+ for(const g of scaled){alongOf(g);g.who=ownerOf(g,texts,titled,strokes);if(!g.who.detail&&!g.who.outside)members.push(g)}
  // (a line of a view running on past the length its view says, where another of its lines from the same start ends at
  // it: the drawing of another member under it — the lower part П3-1 drawn on under П3-2, 053 КМД л.17.1, the web line
  // of 5 575 read 8 818 and every part balloned on it measured on that and dropped by the 3D —: as long as the others)
@@ -680,6 +694,14 @@ function sheetHoles({texts=[],segments=[],widthPt=0,heightPt=0}={},{views=[],all
   // (`alike`: in a plate drawn apart a circle as large as one a callout names is such a hole too — ГПЭС Ф2-1 «1-1»:
   // «Ø40» on a leader to one of its four holes, no number)
   if(alike)for(const h of signsOf){if(h.call||h.shape!=="circle")continue;const o=signsOf.find(o=>o.call&&!o.call.by&&o.shape==="circle"&&Math.abs(o.size-h.size)<0.6);if(o)h.call={...o.call,by:"alike"}}
+  // (a callout on the shelf of a position's balloon — «(2) 12 отв. 60 в плите» by the base plate «1 - 1» of У102-1, 055
+  // КМД л.19-22, its leader to the plate, not to a hole —: names the plate's circles when it counts as many of them as
+  // are drawn there and stands by the plate — `countFirst`)
+  if(alike){const free=signsOf.filter(h=>!h.call&&h.shape==="circle");
+   if(free.length&&free.length===signsOf.filter(h=>h.shape==="circle").length){const L=g.s1-g.s0,W=g.hi-g.lo;
+    const c=calls.filter(c=>!c.hole&&c.n===free.length&&(()=>{const sa=c.x*g.u.x+c.y*g.u.y,o=c.y*g.n.y+c.x*g.n.x;return sa>=g.s0-L&&sa<=g.s1+L&&o>=g.lo-W&&o<=g.hi+W})())
+     .sort((a,b)=>dist(a,{x:(g.s0+g.s1)/2*g.u.x+(g.lo+g.hi)/2*g.n.x,y:(g.s0+g.s1)/2*g.u.y+(g.lo+g.hi)/2*g.n.y})-dist(b,{x:(g.s0+g.s1)/2*g.u.x+(g.lo+g.hi)/2*g.n.x,y:(g.s0+g.s1)/2*g.u.y+(g.lo+g.hi)/2*g.n.y}))[0];
+    if(c)for(const h of free)h.call={...c,by:"count"}}}
   // A sign's middle is where an extension line of a dimension runs through it (a sign drawn a little off it): taken
   // there, along and across (a member drawn along the sheet or upright).
   const square=Math.abs(g.u.x)>0.999||Math.abs(g.u.y)>0.999,ends=f=>square?[...new Set(dims.filter(d=>d.flat===f).flatMap(d=>[d.lo,d.hi]))]:[];
@@ -758,9 +780,20 @@ function sheetHoles({texts=[],segments=[],widthPt=0,heightPt=0}={},{views=[],all
  // alike, К112 «3 - 3»)
  {const area=b=>Math.max(0,b.x1-b.x0)*Math.max(0,b.y1-b.y0),meet=(a,b)=>area({x0:Math.max(a.x0,b.x0),x1:Math.min(a.x1,b.x1),y0:Math.max(a.y0,b.y0),y1:Math.min(a.y1,b.y1)});
   const mixed=new Set();
+  // (or two strips of it side by side, as long, between its sides and the traverses of the base drawn over it — 053 КМД
+  // л.22 «1 - 1» of П22-1: the plate 1050×670 read 1050×190 twice, 5 of its 12 holes —: one plate when its ends are drawn
+  // as lines across both and the gap — not two plates side by side, К112 «3 - 3» — `strips`)
+  const strips=(a,b,A,B)=>{if(a.dir!==b.dir||mixed.has(a)||mixed.has(b)||Math.abs(a.plate_mm[0]-b.plate_mm[0])>2)return false;const flat=a.dir==="по горизонтали";
+   const [a0,a1,c0,c1]=flat?[A.x0,A.x1,A.y0,A.y1]:[A.y0,A.y1,A.x0,A.x1],[b0,b1,d0,d1]=flat?[B.x0,B.x1,B.y0,B.y1]:[B.y0,B.y1,B.x0,B.x1],L=a1-a0,w=Math.max(c1-c0,d1-d0);
+   if(Math.abs(a0-b0)>0.02*L+1||Math.abs(a1-b1)>0.02*L+1)return false;const lo=Math.min(c0,d0),hi=Math.max(c1,d1),gap=Math.max(c0,d0)-Math.min(c1,d1);if(!(gap>0)||gap>4*w)return false;
+   // (a line across both and the gap at each end)
+   const across=e=>{const iv=[];for(const q of segs){const pa=flat?q.a.x:q.a.y,pb=flat?q.b.x:q.b.y,oa=flat?q.a.y:q.a.x,ob=flat?q.b.y:q.b.x;
+     if(Math.abs(pa-e)>1||Math.abs(pb-e)>1)continue;iv.push([Math.min(oa,ob),Math.max(oa,ob)])}
+    iv.sort((p,q)=>p[0]-q[0]);let at=lo;for(const [p,q] of iv){if(p>at+1)break;at=Math.max(at,q)}return at>=hi-1};
+   return across(Math.min(a0,b0))&&across(Math.max(a1,b1))};
   for(let again=true;again;){again=false;
    for(let i=0;i<sections.length&&!again;i++)for(let j=i+1;j<sections.length&&!again;j++){const a=sections[i],b=sections[j],A=placeOf.get(a),B=placeOf.get(b);
-    if(a.title!==b.title||a.marks.join()!==b.marks.join()||a.scale!==b.scale||!(mixed.has(a)||mixed.has(b)||a.dir!==b.dir)||meet(A,B)<0.25*Math.min(area(A),area(B)))continue;
+    if(a.title!==b.title||a.marks.join()!==b.marks.join()||a.scale!==b.scale||!(mixed.has(a)||mixed.has(b)||a.dir!==b.dir)&&!strips(a,b,A,B)||meet(A,B)<0.25*Math.min(area(A),area(B))&&!strips(a,b,A,B))continue;
     if(![...a.holes,...b.holes].every(h=>h.pt))continue;
     const U={x0:Math.min(A.x0,B.x0),x1:Math.max(A.x1,B.x1),y0:Math.min(A.y0,B.y0),y1:Math.max(A.y1,B.y1)},n=PT/Number(a.scale.slice(2)),flat=U.x1-U.x0>=U.y1-U.y0;
     const holes=[];for(const h of [...a.holes,...b.holes]){const at=Math.round(((flat?h.pt.x-U.x0:h.pt.y-U.y0))/n),off=Math.round(((flat?h.pt.y-(U.y0+U.y1)/2:h.pt.x-(U.x0+U.x1)/2))/n);
