@@ -438,8 +438,46 @@ function stampSlip(p){const sh=p?.sheet;if(p?.docType!=="КМД сборочны
  for(const r of spec)if(!(r.parts||[]).length){const o=spec.find(x=>x!==r&&(x.parts||[]).length&&(r.same&&x.mark===r.same||Number(x.mass_kg)>0&&Number(x.mass_kg)===Number(r.mass_kg)));if(o)Object.assign(r,{parts:o.parts.map(x=>({...x})),parts_by:o.mark,mirror:true,profile:r.profile||o.profile,mass_kg:r.mass_kg||o.mass_kg,length_mm:r.length_mm||o.length_mm})}
  const req=(sh.required||[]).length===ttl.length&&!(sh.required||[]).some(r=>ttl.includes(r.mark))?sh.required.map((r,i)=>({...r,mark:ttl[i],read_as:r.mark})):sh.required;
  return{...p,sheet:{...sh,spec,required:req}}}
+// The marks of one assembly sheet that share their parts (the engineer 11.12.2026 «Добей веса которых не хватает по
+// каждой марке»): (1) a mark of «Требуется» the specification has no rows for and another mark of the same mass has —
+// its twin, mirrored: П92-1 of П91-1, 053 КМД л.49.2, 2 278 кг each; (2) a mark «по» another with a few rows of its own —
+// those rows instead of the other's rows of their section and nearest length, the rest the other's: П89-1 «по П87-1»
+// with поз. 47–49 for поз. 30, 29, 9 (2 316 = 2 320 − 3,5 кг), it had the 3 rows only; П90-1 «по П89-1» the same.
+// The mass of a row of a specification: its own, else a plate −W×t or an angle L A×(B×)t by its size (kg, all pieces).
+const rowKg=r=>{const n=Number(r.count)||1,L=Number(r.length_mm)||0,s=String(r.section||"").replace(/[×xх*]/gu,"x").replace(/\s+/gu,"");
+ if(Number(r.mass_kg)>0)return r.mass_kg*n;let m;
+ if((m=/^[−–—-](\d+)x(\d+(?:[.,]\d+)?)$/u.exec(s))&&L>0)return +m[1]*parseFloat(m[2].replace(",","."))*L*7.85e-6*n;
+ if((m=/^[LL∟](\d+)x(?:(\d+)x)?(\d+(?:[.,]\d+)?)$/u.exec(s))&&L>0){const a=+m[1],b=+(m[2]||m[1]),t=parseFloat(m[3].replace(",","."));return(a+b-t)*t*L*7.85e-6*n}
+ return null};
+const secKey=x=>String(x||"").toLowerCase().replace(/[×xх*]/gu,"x").replace(/[−–—-]/gu,"-").replace(/\s+/gu,"");
+function sheetTwins(p){const sh=p?.sheet;if(p?.docType!=="КМД сборочные"||!sh?.spec?.length)return p;
+ const has=e=>(e?.parts||[]).some(r=>r.section||r.pos!=null);let spec=sh.spec,ch=false;
+ const own=spec.filter(e=>e.same&&!e.parts_by&&has(e)).map(e=>{const b=spec.find(o=>o.mark===e.same&&o!==e);
+  if(!b||!has(b)||b.parts_by===e.mark||e.parts.length*2>b.parts.length)return e;
+  const rows=b.parts.map(r=>({...r})),used=new Set();let dm=0;
+  // (a plate takes the place of a plate of its thickness and nearest size: П80 −405×16 for П78 поз. 3 −460×16, 053 КМД л.46)
+  const pl=x=>{const m=/^-(\d+)x(\d+(?:[.,]\d+)?)$/u.exec(secKey(x));return m?{w:+m[1],t:m[2]}:null};
+  for(const r of e.parts){const k=secKey(r.section),pr=pl(r.section);let best=-1,d=Infinity;
+   rows.forEach((x,i)=>{if(used.has(i)||!k||!(x.length_mm>0&&r.length_mm>0))return;const px=pl(x.section);
+    const dd=pr&&px?(px.t===pr.t?Math.abs(px.w-pr.w)/pr.w+Math.abs(x.length_mm-r.length_mm)/r.length_mm:Infinity):secKey(x.section)===k?Math.abs(x.length_mm-r.length_mm)/r.length_mm:Infinity;
+    if(dd<=.35&&dd<d){d=dd;best=i}});
+   dm+=(rowKg(r)??NaN)-(best>=0?rowKg(rows[best])??NaN:0);
+   if(best>=0){rows[best]={...r};used.add(best)}else rows.push({...r})}
+  // (only when the masses of «Требуется» agree — П22-2 053 КМД л.21 «по П22-1» with its own 7 rows is 1 289 кг, not
+  // the 3 096 of П22-1 with them: its rows are its own)
+  const mb=Number(b.mass_kg)||0,me=Number(e.mass_kg)||0;if(!(mb>0&&me>0&&Math.abs(mb+dm-me)<=Math.max(.03*me,4)))return e;
+  ch=true;return{...e,parts:rows,parts_merged:b.mark,own_rows:e.parts.map(r=>r.pos)}});
+ if(ch){const by=new Map(own.map(e=>[e.mark,e]));spec=spec.map(e=>by.get(e.mark)||e).map(e=>e.parts_by&&by.get(e.parts_by)?.parts_merged?{...e,parts:by.get(e.parts_by).parts.map(r=>({...r}))}:e)}
+ const req=sh.required||[],mass=m=>Number(req.find(r=>r.mark===m)?.mass_kg)||0;
+ // (a sheet of a few marks only: on 053 КМД л.30-32 of 41 marks one mass is not one mark)
+ if(req.length<=4)for(const r of req){if(spec.some(e=>e.mark===r.mark)||!(mass(r.mark)>0))continue;
+  const o=spec.filter(e=>has(e)&&!e.parts_by&&(mass(e.mark)||Number(e.mass_kg))===mass(r.mark));
+  if(o.length!==1)continue;
+  spec=[...spec,{mark:r.mark,profile:o[0].profile,mass_kg:mass(r.mark),length_mm:o[0].length_mm,parts:o[0].parts.map(x=>({...x})),parts_by:o[0].mark,same:o[0].mark,mirror:true,twin_of_required:true}];ch=true}
+ return ch?{...p,sheet:{...sh,spec}}:p}
 function buildCatalog(draft,ai=null){
  if((draft.pages||[]).some(p=>stampSlip(p)!==p))draft={...draft,pages:draft.pages.map(stampSlip)};
+ if((draft.pages||[]).some(p=>sheetTwins(p)!==p))draft={...draft,pages:draft.pages.map(sheetTwins)};
  const map=new Map();
  const volumes=new Set((draft.pages||[]).filter(p=>p.docType==="КМ").map(volumeOf).filter(Boolean));
  map.multi=volumes.size>1;
@@ -499,9 +537,10 @@ function buildCatalog(draft,ai=null){
    if(!r.profile&&r.profile_read&&!e.profile_read)e.profile_read={value:r.profile_read,from:where(p)+" · спецификация"};
    // Its parts as the specification of its assembly sheet lists them (position, section, length, count, note): the first
    // sheet that lists them («все позиции по К32» — those of К32).
-   // (with the mass of all of a row as the sheet writes it and the row «1 % на сварку» — the card shows them as the sheet)
+   // (with the mass of all of a row as the sheet writes it and the row «1 % на сварку» — the card shows them as the sheet;
+   // up to 80 rows — П87-1 053 КМД л.48.2 has 46, поз. 41–46 with the chord L160×10 5 775 were cut at 40, 11.12.2026)
    if(p.docType==="КМД сборочные"&&r.parts?.length&&!e.parts)e.parts={sheet:where(p),...(r.parts_by?{by:r.parts_by}:{}),...(r.weld_kg>0?{weld_kg:r.weld_kg,weld_pct:r.weld_pct||1}:{}),...(r.mass_kg>0?{mass_kg:r.mass_kg}:{}),
-    rows:r.parts.slice(0,40).map(x=>({pos:x.pos??null,section:x.section||"",length_mm:x.length_mm??null,count:x.count??null,...(x.mass_kg>0?{mass_kg:x.mass_kg}:{}),...(x.all_kg>0?{all_kg:x.all_kg}:{}),...(x.note?{note:x.note}:{})}))}}
+    rows:r.parts.slice(0,80).map(x=>({pos:x.pos??null,section:x.section||"",length_mm:x.length_mm??null,count:x.count??null,...(x.mass_kg>0?{mass_kg:x.mass_kg}:{}),...(x.all_kg>0?{all_kg:x.all_kg}:{}),...(x.note?{note:x.note}:{})}))}}
  }
  // An I-beam whose letter OCR lost on its sheet («двутавр 3512» for 35Ш2) and that sheet does not write elsewhere: the
  // letter the other sheets of the set give that number, when they give one.
@@ -2793,6 +2832,7 @@ function buildPlan(draft,ai=null,heights={},opts={}){
  // A truss with its geometric scheme is seated by it: the end over the column named at the left of the scheme (К1 of
  // «К1 … К2») is its left end, and the bottom chord there rests on the top of that column (or on the bottom chord of a
  // supporting truss). Trusses of the same direction whose ends name no column take the direction of their neighbours.
+ msMirror(elements,catalog);
  heldByClaude(elements);
  seatTrusses(elements,catalog);
  seatOnChords(elements);
@@ -3230,6 +3270,48 @@ function relevelNeighbours(elements){
   e.z0_mm=z0??z1;e.z1_mm=z1??z0;
   if(e.levels!=="по соседним балкам"){e.levels="по соседним балкам";e.note=[String(e.note||"").replace(/Отметк[^;]*(;\s*)?/u,""),"Отметки по балкам, к которым примыкает"].filter(Boolean).join("; ")}
  }
+}
+// A section of a mounting scheme drawn along one row, whose marks the plan puts on another row too («13, 14, 15» by the
+// rows Б and Л of the 053 МС л.1.1, «17» by both rows of л.1.6; the section 1-1 of л.1.2 is drawn by the row Б only):
+// where Claude's answer puts a mark of that section on a parallel row (held — the sheets placed the mark), the section is
+// repeated there for every mark of it whose «Требуется» is at least twice what the section shows (П13–П17, П124, П134 —
+// 2, 8 by the sheets; the columns of a row have their own marks, the section 2-2 marks by the row Е — 1 — stay). Row Л
+// had none of them: 8 t of braces and brake beams, the engineer 11.12.2026 «Все веса должны соответствовать по
+// сборочным чертежам» (`msMirror`).
+function msMirror(elements,catalog){
+ // (a column of the view — a point: П42 К8 of the 1-1 by the row Б stands by the row Л too)
+ const P=e=>e.geometry_type==="column"?[e.x_mm,e.y_mm,e.x_mm,e.y_mm]:[e.x_mm,e.y_mm,e.x2_mm,e.y2_mm];
+ const views=new Map();
+ for(const e of elements){if(!e.ms_view||e.claude_held||e.mirrored||!P(e).every(Number.isFinite))continue;
+  (views.get(e.scheme)||views.set(e.scheme,[]).get(e.scheme)).push(e)}
+ const held=elements.filter(e=>e.claude_held&&P(e).every(Number.isFinite));
+ let added=0;const extra=[];
+ for(const list of views.values()){
+  // (the line of the view: one Y for a section along a lettered row, one X along a numbered one)
+  const alongX=list.every(e=>{const p=P(e);return Math.abs(p[3]-p[1])<50&&Math.abs(p[1]-P(list[0])[1])<100}),alongY=!alongX&&list.every(e=>{const p=P(e);return Math.abs(p[2]-p[0])<50&&Math.abs(p[0]-P(list[0])[0])<100});
+  if(!alongX&&!alongY)continue;
+  const c0=alongX?P(list[0])[1]:P(list[0])[0],u=e=>{const p=P(e);return alongX?[Math.min(p[0],p[2]),Math.max(p[0],p[2])]:[Math.min(p[1],p[3]),Math.max(p[1],p[3])]};
+  // (stretches meet: half their shorter one in common; a column with a column or a stretch — within 300 mm)
+  const meet=(a,b,c,d)=>b-a<1||d-c<1?Math.min(b,d)-Math.max(a,c)>=-300:Math.min(b,d)-Math.max(a,c)>=.5*Math.min(b-a,d-c);
+  const marks=new Set(list.map(e=>normMark(e.mark))),offs=new Set();
+  for(const h of held){const k=normMark(h.mark);if(!marks.has(k))continue;const ph=P(h);
+   const par=alongX?Math.abs(ph[3]-ph[1])<50:Math.abs(ph[2]-ph[0])<50;if(!par)continue;
+   const off=Math.round(((alongX?ph[1]:ph[0])-c0)/10)*10;if(Math.abs(off)<2000)continue;
+   const [a,b]=u(h);if(list.some(e=>{if(normMark(e.mark)!==k||(e.geometry_type==="column")!==(h.geometry_type==="column"))return false;const [c,d]=u(e);return meet(a,b,c,d)}))offs.add(off)}
+  if(!offs.size)continue;
+  const byMark=new Map();for(const e of list){const k=normMark(e.mark);(byMark.get(k)||byMark.set(k,[]).get(k)).push(e)}
+  for(const [k,es] of byMark){const cat=catalog?.get?.(markKey(es[0].doc||"КМД",k)),need=Number(cat?.count);if(!(need>=2))continue;
+   // (pieces in the view: records over about the same stretch — the two diagonals of a cross — are one)
+   const groups=[];for(const e of es){const [a,b]=u(e),g=groups.find(g=>meet(a,b,g[0],g[1])&&(b-a>=1||Math.abs(a-g[0])<=300));if(!g)groups.push([a,b])}
+   // (and pieces end to end — the halves of a V or of a cross П100, П136, П19, two halves of one mark split by the leader
+   // П144 — one)
+   groups.sort((a,b)=>a[0]-b[0]);for(let i=groups.length-1;i>0;i--)if(groups[i][1]-groups[i][0]>=1&&groups[i-1][1]-groups[i-1][0]>=1&&Math.abs(groups[i][0]-groups[i-1][1])<=150){groups[i-1][1]=Math.max(groups[i-1][1],groups[i][1]);groups.splice(i,1)}
+   let have=groups.length;if(have*2>need)continue;
+   for(const off of [...offs].sort((x,y)=>Math.abs(x)-Math.abs(y))){if(have+groups.length>need)break;have+=groups.length;
+    es.forEach(e=>{extra.push({...e,key:e.key+"m"+off,...(alongX?{y_mm:e.y_mm+off,...(Number.isFinite(e.y2_mm)?{y2_mm:e.y2_mm+off}:{})}:{x_mm:e.x_mm+off,...(Number.isFinite(e.x2_mm)?{x2_mm:e.x2_mm+off}:{})}),mirrored:true,
+     note:[e.note,"тот же разрез по параллельному ряду — марка на плане и там, «Требуется» "+need+" шт."].filter(Boolean).join("; ")});added++})}}}
+ elements.push(...extra);
+ return added
 }
 // Claude's elements of a mark the sheets placed too (`claudeScheme` held): when every element the sheets made of that
 // mark stands without levels of its own («нет отметок» — typical, conditional), Claude's take its place; otherwise
@@ -3811,4 +3893,4 @@ function borrowParts(spec){
    const sec=String(m1.section).replace(/^Тр(?:уба)?\.?\s*квадратн[а-яё]*\s*/iu,"□").replace(/(\d)\s*[хx]\s*(\d)/gu,"$1×$2");
    return{...r,profile:sec,length_mm:m1.length_mm||r.length_mm,parts:[],parts_by:o.mark,borrowed:true,borrowed_parts:[...best.set.map(x=>x.pos),...own.map(x=>x.pos)]}}
   return r})}
-module.exports={stampSlip,borrowParts,onTopFit,claudeLocal,seatOnKm,sheetNums,msSchemes,symbolTurn,kmdApart,bareMarkOf,bareLetters,withBareMarks,kmdByPlace,tierParts,stampMarks,arScheme,snapBand,overRun,arTrims,frameProfiles,depthOf,instanceStatus,sheetNodes,jointNote,platesBySpec,gussetsBySpec,gussetHoles,typeFor,deckFrames,sectionHeight,seatFramed,seatColumnLattices,seatWallRails,buildPlan,buildCatalog,markKey,scopeOf,volumeOf,mergeGrids,groupFor,normMark,GROUPS,cumulative,seatBases,seatOnChords,raiseVerticalBraces,trimGuardPosts,sectionOutliers,roofProfiles,roofLine,roofOnColumns,purlinsOnBeams,hangTracks,relevelNeighbours,oneLadder};
+module.exports={msMirror,stampSlip,sheetTwins,borrowParts,onTopFit,claudeLocal,seatOnKm,sheetNums,msSchemes,symbolTurn,kmdApart,bareMarkOf,bareLetters,withBareMarks,kmdByPlace,tierParts,stampMarks,arScheme,snapBand,overRun,arTrims,frameProfiles,depthOf,instanceStatus,sheetNodes,jointNote,platesBySpec,gussetsBySpec,gussetHoles,typeFor,deckFrames,sectionHeight,seatFramed,seatColumnLattices,seatWallRails,buildPlan,buildCatalog,markKey,scopeOf,volumeOf,mergeGrids,groupFor,normMark,GROUPS,cumulative,seatBases,seatOnChords,raiseVerticalBraces,trimGuardPosts,sectionOutliers,roofProfiles,roofLine,roofOnColumns,purlinsOnBeams,hangTracks,relevelNeighbours,oneLadder};

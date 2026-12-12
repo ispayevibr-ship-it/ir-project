@@ -1291,6 +1291,9 @@ const stampMarks=stamp=>[...new Set(String(stamp?.name||"").split(" · ").flatMa
 // the words after the previous marks. [{mark, name}].
 const STAMP_MARK=/^([А-ЯЁA-Z]{1,3})(\d{1,4})$/u;
 function stampNames(str){
+ // (a mark written with a space after its letters — «Стропильная ферма П 91-1, П92-1» of 053 КМД л.49.2 — is one mark: the
+ // stamp gave П92-1 only, and the specification of П91-1 was taken for a slip and named П92-1, 11.12.2026)
+ str=String(str||"").replace(/(^|[\s,(])(?!КМД?\s|АР\s|КЖ\s)([А-ЯЁ]{1,3})\s+(?=\d{1,4}\s*[-–]\s*\d{1,2}(?!\d))/gu,"$1$2");
  const words=String(str||"").replace(/[·,;]/gu," ").replace(/\s*[-–—]\s*(?=[А-ЯЁA-Z]{1,3}\d|\d)/gu,"-").split(/\s+/u).filter(Boolean);
  const out=[],parts=partMarks(str);let run=[],afterMarks=false;
  for(let w of words){

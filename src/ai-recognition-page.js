@@ -195,11 +195,15 @@ window.irAiRecognitionPage=async function(objectId){
  // Which files go into the analysis (the engineer 08.12.2026 «заставляешь делать анализы по 15 минут»): each file says
  // whether the last analysis read it, and as it is now; by default only the new and the changed go, the rest keep it.
  const readable=d=>typed(d)&&d.kind!=="Не анализировать";
- const fileStat=d=>{const f=view?.fileState?.[String(d.id)];if(!f)return{k:"new",t:"Новый — не анализировался"};
+ // (a file with all its sheets unticked on the right is not read at all — it said «Новый — не анализировался» and stood
+ // ticked «в анализ», КМ1–КМ3 and АР «0 из 41»; the engineer 12.12.2026 «почему каждый раз выключен анализ стоит?»,
+ // «не пойму эту систему»)
+ const allOff=d=>{const t=pagesOf(d);return t>0&&exOf(d)>=t};
+ const fileStat=d=>{if(allOff(d))return{k:"off",t:"Все листы сняты — не читается"};const f=view?.fileState?.[String(d.id)];if(!f)return{k:"new",t:"Новый — не анализировался"};
   if(f.sha256&&d.sha256&&f.sha256!==d.sha256)return{k:"changed",t:"Изменён после анализа"};if(f.partial)return{k:"changed",t:"Прочитан не весь — анализ был остановлен"};
   const at=f.at?new Date(f.at):null;return{k:"done",t:"Проанализирован"+(at&&!isNaN(at)?" "+String(at.getDate()).padStart(2,"0")+"."+String(at.getMonth()+1).padStart(2,"0"):"")}};
  const anaSet=()=>{if(anaSel)return new Set([...anaSel].filter(k=>pdfs.some(d=>String(d.id)===k&&readable(d))));
-  return new Set(pdfs.filter(d=>readable(d)&&(!view||fileStat(d).k!=="done")).map(d=>String(d.id)))};
+  return new Set(pdfs.filter(d=>readable(d)&&!allOff(d)&&(!view||fileStat(d).k!=="done")).map(d=>String(d.id)))};
  const anaIds=()=>{const a=anaSet(),all=pdfs.filter(readable);return a.size&&a.size<all.length?[...a]:null};
  const exOf=d=>{const c=sheetCache.get(String(d.id));return c?.excluded?.size??(d.excluded||[]).length};
  function anaBar(){
@@ -228,7 +232,7 @@ window.irAiRecognitionPage=async function(objectId){
      l.map(d=>'<div class="ir-set-file'+(String(d.id)===String(selected)?' sel':'')+'" data-ms-select="'+d.id+'">'+(canEdit?'<input type="checkbox" data-ms-pick="'+d.id+'" '+(picked.has(String(d.id))?'checked':'')+'>':'')+
       '<span class="ir-set-fname" title="'+esc(d.name)+'">'+esc(String(d.name).replace(/\.pdf$/iu,""))+'</span><span class="muted">'+sheetCount(d)+'</span>'+
       (readable(d)?(()=>{const st=fileStat(d),on=anaSet().has(String(d.id));return'<span class="ir-ana-chip '+st.k+'">'+esc(st.t)+'</span>'+
-       (canEdit?'<label class="ir-ana-pick" title="Отметить файл для анализа"><input type="checkbox" data-ana-pick="'+d.id+'" '+(on?'checked':'')+'> в анализ</label>':'')})():'')+
+       (canEdit&&st.k!=="off"?'<label class="ir-ana-pick" title="'+(st.k==="done"?'Файл уже прочитан, его марки в схеме. Галочка — прочитать его ещё раз при следующем анализе. Без галочки остаётся прошлый анализ.':'Прочитать этот файл при следующем анализе')+'"><input type="checkbox" data-ana-pick="'+d.id+'" '+(on?'checked':'')+'> '+(st.k==="done"?'прочитать заново':'в анализ')+'</label>':'')})():'')+
       '<span class="'+(typed(d)&&(workOf(d)||!works.length)?'ok':'bad')+'">'+(typed(d)&&(workOf(d)||!works.length)?'✓':'!')+'</span>'+
       (canEdit?'<button class="link" data-ms-remove="'+d.id+'" title="Удалить из IR Project AI">✕</button>':'')+'</div>').join("")+'</div>':'')+'</div>'}).join("")+'</div>'
  }

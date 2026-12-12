@@ -343,7 +343,8 @@
     while(i<q.length){var a=mid(q[i++]);kmd.forEach(function(b){if(done.has(b))return;var p=mid(b);if(Math.hypot(p[0]-a[0],p[1]-a[1])<=2000){done.add(b);q.push(b)}})}
     q.sort(function(a,b){return(b.geometryType==="column")-(a.geometryType==="column")});
     // (only a column's piece — deck sheets, railings, braces of one mark side by side stay a piece each)
-    if(q[0].geometryType==="column")out.push(q);else q.forEach(function(o){out.push([o])})});
+    // (a cross — the two diagonals of the mark crossing at the middle, П153 — one piece)
+    if(q[0].geometryType==="column")out.push(q);else{var cs=new Set();q.forEach(function(o){if(cs.has(o))return;cs.add(o);var pc=[o],a=mid(o);q.forEach(function(b){if(cs.has(b))return;var p=mid(b);if(Math.hypot(p[0]-a[0],p[1]-a[1])<=300){cs.add(b);pc.push(b)}});out.push(pc)})}});
    return out
   }
   function list(){
