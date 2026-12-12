@@ -282,15 +282,36 @@
  const verifiedTables=()=>verifiedP||(verifiedP=Promise.resolve(window.irProject?.ai?.invoke?.("ai-documents:fasteners-kmd")).catch(()=>null).then(d=>d?.records?d:fromFile()));
  async function load(oid){
   const root=irProject.data.forObject(oid),get=k=>root.section(k).list().catch(()=>[]);
-  const [manual,marks,works,reports,scheme,logs,verified]=await Promise.all([get("fasteners"),get("marks"),get("work-types"),get("reports"),get("scheme"),get("ai-project-log"),verifiedTables()]);
+  const [own,marks,works,reports,scheme,logs,verified]=await Promise.all([get("fasteners"),get("marks"),get("work-types"),get("reports"),get("scheme"),get("ai-project-log"),verifiedTables()]);
   // (the montage fasteners of the sheets go into the register and the reports, flagged «монтажный» — the engineer, 03.12.2026
   // «монтажные входят в отчет (просто указать что монтажные)»)
+  const manual=own.filter(r=>(r.record_type||"fastener")!=="by_mark"),byMark=own.find(r=>r.record_type==="by_mark")||null;
   const manualRows=fromManual(manual),drawn=fromDrawings({logs,scheme,verified}),auto=drawn,montage=[],base={marks:montageMarks(marks,works),reports};
   // The register against the drawings; a row of the register without its marks goes where the drawings put it.
   const check=manualRows.length&&auto.length?compare(manualRows,account({...base,rows:auto}).rows):null;
   if(check)for(const l of check.lines)if(!l.row.marks.length&&!l.row.chunks.length&&l.drawn){if(l.drawn.chunks?.length)l.row.chunks=l.drawn.chunks.map(x=>({...x}));else if(l.drawn.marks.length)l.row.marks=l.drawn.marks.map(x=>({...x}));if(l.row.chunks.length||l.row.marks.length)l.row.marks_from="чертёж"}
-  return{manual,manualRows,autoRows:auto,montageRows:montage,rows:manualRows.length?manualRows:auto,mode:manualRows.length?"manual":"auto",check,...base}
+  const out={manual,manualRows,autoRows:auto,montageRows:montage,rows:manualRows.length?manualRows:auto,mode:manualRows.length?"manual":"auto",check,...base};
+  publish(oid,out.rows,byMark);
+  return out
  }
+ // Метизы по маркам для мобильного чата a-ts.kz/m (инженер 12.12.2026 п.8 «болты по марке»: «сколько болтов на П1-1»):
+ // одна запись раздела «fasteners» record_type "by_mark" — {at, rows:[{text, unit_kg, marks:"П1-1:8; П2:4"}]}, строки
+ // ведомости, у которых есть марки (сборочные листы КМД: N на 1 шт. марки). Пишется, когда изменилась; ручная ведомость
+ // её не видит (fromManual — только "fastener"). Без права на раздел — не пишется.
+ const pubBusy=new Map();
+ function publish(oid,rows,old){
+  try{if(window.irAccess&&!irAccess.canEdit("fasteners"))return;
+   const list=arr(rows).filter(r=>arr(r.marks).length).map(r=>({text:r.text,unit_kg:r.unit_kg??null,marks:marksText(r.marks)}));
+   const sig=JSON.stringify(list),prev=old?JSON.stringify(arr(old.data?.rows)):"[]";if(sig===prev||pubBusy.get(String(oid))===sig)return;
+   pubBusy.set(String(oid),sig);const api=irProject.data.forObject(oid).section("fasteners"),data={at:new Date().toISOString(),rows:list};
+   (old?(list.length?api.update(old.id,{record_type:"by_mark",title:"Метизы по маркам",data}):api.remove(old.id)):list.length?api.create({record_type:"by_mark",title:"Метизы по маркам",data}):Promise.resolve()).catch(()=>{}).finally(()=>pubBusy.delete(String(oid)))
+  }catch{}
+ }
+ // Открыт объект — через 20 с ведомость метизов считается в фоне один раз за запуск (и сводка для чата обновляется).
+ const seenObj=new Set();
+ const onRoute=()=>{const m=/^#\/objects\/object\/(\d+)/.exec(location.hash||"");if(!m||seenObj.has(m[1]))return;seenObj.add(m[1]);const oid=m[1];
+  setTimeout(()=>{if(window.irAccess&&!irAccess.canEdit("fasteners"))return;load(oid).catch(()=>{})},20000)};
+ if(typeof window!=="undefined"&&window.addEventListener){window.addEventListener("hashchange",onRoute);setTimeout(onRoute,0)}
  // The register with its use: overall, or for one daily report (before it, on its day, through it). dayMarks: the marks
  // mounted on the report's day that no fastener row goes with (their sheets have no fastener table).
  function account(data,report=null){

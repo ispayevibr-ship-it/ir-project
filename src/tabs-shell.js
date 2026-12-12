@@ -15,7 +15,7 @@
  const storeKey=isDetached?"ir-project-tabs-detached-"+params.get("detached"):"ir-project-tabs-v1";
  const frames=new Map(),objectsCache=new Map(),MAX_TABS=12;
  let order=[],activeId="",serial=0,restoring=false;
- const sections={"reports":"Ежедневные отчёты","marks":"Ведомость марок","fasteners":"Ведомость метизов","executive-docs":"Исполнительная документация","letters":"Исходящие письма","warehouse":"Склад (ТМЦ)","trash":"Корзина","work-types":"Виды работ","schedule":"График работ","deliveries":"Поставки","scheme":"Монтажная схема","ai-recognition":"ИИ-распознавание","extra-works":"Доп. работы","acted-days":"Актированные дни","penalties":"Штрафы","finance":"Финансы","photos":"Фотографии объекта","workers":"Работники"};
+ const sections={"reports":"Ежедневные отчёты","marks":"Ведомость марок","fasteners":"Ведомость метизов","executive-docs":"Исполнительная документация","letters":"Исходящие письма","warehouse":"Склад (ТМЦ)","timesheet":"Табель","trash":"Корзина","work-types":"Виды работ","schedule":"График работ","deliveries":"Поставки","scheme":"Монтажная схема","ai-recognition":"ИИ-распознавание","extra-works":"Доп. работы","acted-days":"Актированные дни","penalties":"Штрафы","finance":"Финансы","photos":"Фотографии объекта","workers":"Работники"};
  // (a page's own state after «?» — the delivery being edited, a page of a list: «?mode=edit&id=…», «?page=2» — and
  // «/workers» are pages too; without them the address was taken as wrong and «Эту страницу в новом окне», «Дублировать
  // вкладку» opened «Все объекты» — the engineer 03.12.2026 «открываю страницу в новом окне ведомость марок, а меня кидает на все объекты»)
@@ -65,7 +65,8 @@
   penalties:'<path d="M12 3 2.5 20h19L12 3Z"/><path d="M12 9v5m0 3v.2"/>',
   finance:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 9h18m-14 6h4"/>',
   workers:'<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 14.2c3 .2 5.5 2.6 5.5 5.8"/>',
-  warehouse:'<path d="M3 9.5 12 4l9 5.5V20H3z"/><path d="M7 20v-7h10v7M7 16.5h10"/>'
+  warehouse:'<path d="M3 9.5 12 4l9 5.5V20H3z"/><path d="M7 20v-7h10v7M7 16.5h10"/>',
+  timesheet:'<rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9.5h18M8 3v3M16 3v3M7 13h2M11 13h2M15 13h2M7 16.5h2M11 16.5h2"/>'
  };
  function iconForRoute(route){
   const match=String(route||"").match(/^\/objects\/object\/\d+(?:\/([^/]+))?/);
@@ -685,7 +686,7 @@
   const id=order.find(x=>cleanRoute(frames.get(x)?.route||"")===r);if(id){if(id!==activeId)selectTab(id);return true}
   createTab(r,true);return true};
  // Back along the pages of a tab.
- const HOME_BACK=new Set(["back","actedBack","deliveriesBack","financeBack","marksBack","fastenersBack","execDocsBack","lettersBack","trashBack","penaltiesBack","objectPhotosBack","reportsBack","scheduleBack","schemeBack","unifiedBack","warehouseBack","wtBack"]);
+ const HOME_BACK=new Set(["back","actedBack","deliveriesBack","financeBack","marksBack","fastenersBack","execDocsBack","lettersBack","trashBack","penaltiesBack","objectPhotosBack","reportsBack","scheduleBack","schemeBack","unifiedBack","warehouseBack","timesheetBack","wtBack"]);
  function goBack(tab){
   const trail=tab?.trail||[];if(trail.length<2)return false;
   try{const child=tab.frame.contentWindow;trail.pop();tab.goingBack=true;child.location.hash=trail[trail.length-1];return true}catch{tab.goingBack=false;return false}

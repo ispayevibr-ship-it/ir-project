@@ -23,6 +23,7 @@ function nice(row,d){
  if(t==="finance_enc"||t==="finance_check")return"";
  if(String(t).startsWith("finance"))return join([title||"Финансы",d.who||d.name,money(d.amount),dmy(d.date)]);
  if(t==="wh_move")return join([({in:"Приход",out:"Выдача",back:"Возврат",off:"Списание"})[d.op]||"Склад",d.name,(Number(d.qty)||0).toLocaleString("ru-RU")+" "+(d.unit||"шт"),d.who,dmy(d.date)]);
+ if(t==="day"&&Array.isArray(d.rows))return join(["Табель",dmy(d.date),(d.rows.length)+" чел."]);
  if(t==="contract")return"Договор № "+(d.number||"—")+(d.date?" от "+dmy(d.date):"");
  if(t==="schedule_item")return join(["Срок: "+(d.work_type||title),[dmy(d.start_date),dmy(d.end_date)].filter(Boolean).join("–")]);
  if(row.section_key==="photos")return join(["Фото",d.date?"от "+dmy(d.date):"",d.original_name||d.name]);

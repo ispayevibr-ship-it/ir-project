@@ -39,6 +39,8 @@ const SECTIONS=[
  {key:"workers",name:"Работники",keys:[],parent:"reports"},
  // «Склад (ТМЦ)» (09.12.2026): свои записи раздела "warehouse"; пока роль право не задала — как «Ежедневные отчёты»
  {key:"warehouse",name:"Склад (ТМЦ)",keys:["warehouse"],parent:"reports"},
+ // «Табель» (12.12.2026): записи раздела "timesheet", день объекта; пока роль право не задала — как «Ежедневные отчёты»
+ {key:"timesheet",name:"Табель",keys:["timesheet"],parent:"reports"},
 ];
 const EMAIL=/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
 
@@ -71,8 +73,15 @@ const MOBILE_ACTIONS=[
  {key:"ask",name:"Вопросы Claude администратора"},
  {key:"objreport",name:"Отчёт по объекту: ссылка и сводка файлом"},
  {key:"scheme",name:"Монтажная схема по ссылке"},
+ // инженер 12.12.2026 «в меню не забудь добавить, а также роли и права»: каждая новая возможность чата — своя галочка
+ {key:"docs",name:"Чертежи и чертёж по марке"},
+ {key:"rphoto",name:"Фото к отчёту за день"},
+ {key:"share",name:"Отправка в WhatsApp"},
+ {key:"voice",name:"Голосовой ввод отчёта"},
+ {key:"timesheet",name:"Табель"},
+ {key:"push",name:"Уведомления на телефон"},
 ];
-const MOBILE_GUEST=["chat","objreport","scheme"];
+const MOBILE_GUEST=["chat","objreport","scheme","docs","share","push"];
 const mobileAll=v=>Object.fromEntries(MOBILE_ACTIONS.map(a=>[a.key,typeof v==="function"?v(a.key):v]));
 const ROLE_LEVELS=["edit","view","none"];
 const ROLES_KEY="roles_config",ROLES_RID=2,ROLES_MAX=20;
