@@ -204,7 +204,7 @@ function scaleNear(dims,box,{all=false}={}){
 }
 // The edges of members: long lines of one direction and one offset joined (an edge broken by a gusset drawn over it
 // is one line); dash-dot and dashed lines (an axis, a hidden web) are not edges — their pieces are short.
-function edgeLines(segs,dimLine,{widthPt=0,heightPt=0,thick=null}={}){
+function edgeLines(segs,dimLine,{widthPt=0,heightPt=0,thick=null,titles=[]}={}){
  // (when the lines carry widths, an edge is a thick line: an extension line run on from it is no part of it, ГПЭС К17а)
  const pieces=segs.filter(s=>s.l>=40&&(!thick||thick(s))).map(s=>{
   let u={x:(s.b.x-s.a.x)/s.l,y:(s.b.y-s.a.y)/s.l};
@@ -250,7 +250,19 @@ function edgeLines(segs,dimLine,{widthPt=0,heightPt=0,thick=null}={}){
    iv.push([Math.max(L.s0,Math.min(a,b)),Math.min(L.s1,Math.max(a,b))])}
   iv.sort((x,y)=>x[0]-y[0]);let cov=0,e=-Infinity;for(const [a,b] of iv){if(b<=e)continue;cov+=b-Math.max(a,e);e=b}return cov>=(L.s1-L.s0)*0.9};
  // (kept apart, for a view no band of which is found otherwise — not to split the band of another view by its web's weld)
- const out=lines.flatMap(L=>edge(L)&&!apart(L)?[L]:runs(L));out.welded=lines.filter(L=>!(edge(L)&&!apart(L))&&welded(L));return out
+ // (an edge kept whole, with a short run at an end — a third of the longest run at most — beyond a gap over 100 pt that
+ // holds the title of a view across the line («2 - 2», «Вид Б»): the run is of that view, no part of the edge — 053 КМД
+ // л.69, л.80 the flanges of П1-3…П11-3 to the column's foot at 1239 pt, the edges of the base plate in «2 - 2» under
+ // them 193 pt on: the column read 3543 mm for 2434, its parts all thrown off in 3D)
+ const titleIn=(L,a,b)=>titles.some(t=>{const x=t.x+(t.width||0)/2,y=t.y-(t.size||8)/2,sp=x*L.u.x+y*L.u.y,op=x*L.n.x+y*L.n.y;
+  return sp>a&&sp<b&&Math.abs(op-L.off)<=Math.max(100,2*(t.width||0))});
+ const trimEnds=L=>{if(!titles.length)return L;const rs=[];for(const q of L.pieces.slice().sort((a,b)=>a.s0-b.s0)){const r=rs[rs.length-1];if(r&&q.s0-r.s1<=100){r.pieces.push(q);r.s1=Math.max(r.s1,q.s1)}else rs.push({pieces:[q],s0:q.s0,s1:q.s1})}
+  const most=Math.max(...rs.map(r=>r.s1-r.s0)),short=r=>r.s1-r.s0<=most/3;
+  while(rs.length>1&&short(rs[rs.length-1])&&titleIn(L,rs[rs.length-2].s1,rs[rs.length-1].s0))rs.pop();
+  while(rs.length>1&&short(rs[0])&&titleIn(L,rs[0].s1,rs[1].s0))rs.shift();
+  if(rs[0].s0===L.s0&&rs[rs.length-1].s1===L.s1)return L;
+  const T={...L,pieces:rs.flatMap(r=>r.pieces),s0:rs[0].s0,s1:rs[rs.length-1].s1};measure(T);return edge(T)?T:L};
+ const out=lines.flatMap(L=>edge(L)&&!apart(L)?[trimEnds(L)]:runs(L));out.welded=lines.filter(L=>!(edge(L)&&!apart(L))&&welded(L));return out
 }
 // The member's view around a sign: the nearest edge on each side of it, of one direction, the sign within their
 // length; of two directions — the longer edges (the member, not a stiffener across it).
@@ -424,7 +436,7 @@ function sheetHoles({texts=[],segments=[],widthPt=0,heightPt=0}={},{views=[],all
  const dimLine=q=>dims.some(d=>(d.flat?Math.abs(q.u.y)<0.001&&Math.abs(d.line-q.a.y)<0.6:Math.abs(q.u.x)<0.001&&Math.abs(d.line-q.a.x)<0.6)&&q.s0<=d.hi+1&&q.s1>=d.lo-1);
  // (a line through the middles of holes is their gauge line, not an edge)
  const gauge=L=>signs.some(h=>{const sh=h.x*L.u.x+h.y*L.u.y;return Math.abs(h.x*L.n.x+h.y*L.n.y-L.off)<Math.max(0.5,h.size*0.15)&&sh>=L.s0-1&&sh<=L.s1+1});
- const thick=thickOf(segs),crossers=thick?segs.filter(thick):segs,allEdges=edgeLines(segs,dimLine,{widthPt,heightPt,thick}),edges=allEdges.filter(L=>!gauge(L)),titled=views.filter(v=>v.marks?.length&&v.title_at),len=L=>L.s1-L.s0;
+ const thick=thickOf(segs),crossers=thick?segs.filter(thick):segs,allEdges=edgeLines(segs,dimLine,{widthPt,heightPt,thick,titles:texts.filter(t=>{const x=String(t.str||"").trim();return CUT.test(x)||VID.test(x)})}),edges=allEdges.filter(L=>!gauge(L)),titled=views.filter(v=>v.marks?.length&&v.title_at),len=L=>L.s1-L.s0;
  // The signs between the same two edges: one view of one part.
  const groups=new Map();
  // A sign in a plate at a member's end (a plate in the plane of its web run on past its end, its holes in it — ГПЭС
