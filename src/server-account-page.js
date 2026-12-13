@@ -326,14 +326,16 @@
      row.querySelector("[data-pw]")?.addEventListener("click",()=>changePassword(d));
      row.querySelector("[data-rename]")?.addEventListener("click",()=>rename(d.ownerDocument).then(load));
      row.querySelector("[data-edit]")?.addEventListener("click",()=>editor(d,{person:p,objects}).then(r=>{if(!r)return;load().then(()=>{if(r.note){st.className="ir-acc-st ok";st.textContent=r.note}})}));
-     row.querySelector("[data-reset]")?.addEventListener("click",async()=>{if(!await irConfirm("Выдать "+(p.name||p.login)+" новый пароль? Старый перестанет работать, новый "+[p.email?"уйдёт письмом на "+p.email:"",p.phone?"откроется в WhatsApp на "+p.phone+" — нажмите «Отправить»":""].filter(Boolean).join(", а также ")+"."))return;
+     row.querySelector("[data-reset]")?.addEventListener("click",async()=>{if(!await irConfirm("Выдать «"+(p.name||p.login)+"» новый пароль? Старый перестанет работать, новый "+[p.email?"уйдёт письмом на "+p.email:"",p.phone?"откроется в WhatsApp на "+p.phone+" — нажмите «Отправить»":""].filter(Boolean).join(", а также ")+"."))return;
       st.className="ir-acc-st";st.textContent="Выдаём новый пароль…";
       try{const r=await call("ai-settings:server-reset",{id:p.id});st.className="ir-acc-st ok";
        st.textContent=[r.mailed?"Новый пароль отправлен на "+p.email+".":"",r.whatsapp?"WhatsApp открыт с сообщением на "+p.phone+" — нажмите в нём «Отправить».":""].filter(Boolean).join(" ");
        if(!r.mailed&&!r.whatsapp)shown(d,p.login,r.password,r.mailError||r.waError)}
       catch(e){st.className="ir-acc-st err";st.textContent=errText(e)}});
-     row.querySelector("[data-del]")?.addEventListener("click",async()=>{if(!await irConfirm("Убрать "+(p.name||p.login)+"? Человек больше не сможет войти в программу."))return;
-      try{await call("ai-settings:server-remove",{id:p.id});load()}catch(e){st.className="ir-acc-st err";st.textContent=errText(e)}})})}
+     row.querySelector("[data-del]")?.addEventListener("click",async()=>{const who="«"+(p.name||p.login)+"»";if(!await irConfirm("Убрать "+who+"? Человек больше не сможет войти в программу."))return;
+      // 1.12.630: the result in a message on top, not only in the line above the list (scrolled away, unseen: «убрал, а он не убирается»)
+      try{await call("ai-settings:server-remove",{id:p.id});row.remove();const n=who+" убран: войти в программу больше не сможет.";st.className="ir-acc-st ok";st.textContent=n;window.irProjectNotice?.(n,"success");load()}
+      catch(e){const m="Не удалось убрать "+who+": "+errText(e);st.className="ir-acc-st err";st.textContent=m;window.irProjectNotice?window.irProjectNotice(m,"error"):alert(m)}})})}
    catch(e){st.className="ir-acc-st err";st.textContent=errText(e)}
   };
   d.querySelector("[data-reload]").onclick=load;

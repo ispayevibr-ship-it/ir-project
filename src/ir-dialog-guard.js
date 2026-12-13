@@ -40,7 +40,13 @@
   const opened=[...document.querySelectorAll("dialog[open]")].filter(d=>d.isConnected);
   return opened.at(-1)||document.body||document.documentElement
  };
+ // 1.12.630: a window of the program opened in the top document (the users window «Доступ», …) covers the tab below
+ // it, so a question or a message made by the tab stayed under it (the engineer, 13.12.2026 «нажал убрать и окошко
+ // появляется за окошком»). While the top document has an open window, the tab asks the top document to show it.
+ const upper=name=>{try{const t=window.top;if(!t||t===window||typeof t[name]!=="function")return null;
+  return[...t.document.querySelectorAll("dialog[open]")].some(x=>x.isConnected)?t[name]:null}catch{return null}};
  function showMessage(message,type="error"){
+  const up=upper("irProjectNotice");if(up)return up(message,type);
   const tone=["success","error","warning","info"].includes(type)?type:"error";
   // 1.12.565: технический текст ошибки → понятное пояснение, сам текст — под «Подробнее» (src/ir-errors.js).
   const plain=String(message??""),f=typeof window.irErrorFriendly==="function"?window.irErrorFriendly(plain):null;
@@ -103,6 +109,7 @@
  // engineer, 03.12.2026 «кнопки во всей программе сделай»). irConfirm(text) → Promise<boolean>; pages await it.
  const VERB=/^(Удалить|Убрать|Восстановить|Вернуть|Выйти|Заменить|Перенести|Обновить|Закрыть|Отправить|Снять|Выдать|Обработать|Открыть)(?![а-яё])/i;
  function irConfirm(message,opts){
+  const up=upper("irConfirm");if(up)return Promise.resolve(up(message,opts));
   return new Promise(resolve=>{
    const text=String(message??"").trim(),o=opts||{};
    const verb=o.ok||(text.match(VERB)?.[1])||(/Продолжить\?\s*$/.test(text)?"Продолжить":"Да");
