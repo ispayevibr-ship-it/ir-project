@@ -371,8 +371,9 @@ function kmdAlongKm(payloads,imported,kmdOf,qtyOf){
  kmdStairFill(payloads,imported,out);
  kmdDeckFill(payloads,imported,out,kmdOf,qtyOf);
  kmdMarkFill(payloads,imported,out,qtyOf);
- kmdLatticeFill(payloads,imported,out,qtyOf);
  kmdGapFill(payloads,imported,out,qtyOf);
+ // (after the gap fill — its copies keep the order of creation they had)
+ kmdLatticeFill(payloads,imported,out,qtyOf);
  return out
 }
 // A mark of the КМД of several pieces, each a member of the КМ of one mark, with fewer pieces than the register and a
@@ -413,7 +414,7 @@ function kmdLatticeFill(payloads,imported,out,qtyOf){
  if(typeof qtyOf!=="function"||typeof qtyOf.kg!=="function")return 0;
  const seg=d=>{const v=[d.absolute_x_mm,d.absolute_y_mm,d.z0_mm,d.absolute_x2_mm,d.absolute_y2_mm,d.end_z_mm??d.z1_mm??d.z0_mm].map(Number);return v.every(Number.isFinite)?v:null};
  const kgOf=d=>{const g=seg(d);if(!g)return 0;return sectionKgm(d.profile_name||d.profile||"")*Math.hypot(g[3]-g[0],g[4]-g[1],g[5]-g[2])/1000};
- const used=new Set(out.values()),n0=payloads.length,done=new Set(),allOf=new Map();let added=0;
+ const used=new Set(out.values()),n0=payloads.length,done=new Set(),allOf=new Map();let added=0,flatN=0;
  for(const [i,j] of out){const d=payloads[i]?.data;if(!d||d.source_section!=="КМД")continue;const m=normMark(d.mark);allOf.set(m,(allOf.get(m)||0)+kgOf(imported[j]?.data||{}))}
  for(const [i,j] of [...out]){if(i>=n0)continue;const pl=payloads[i],d=pl.data,k=imported[j]?.data||{};
   if(d.source_section!=="КМД"||d.v_half||d.split_from||(k.source_section||"КМ")!=="КМ"||k.truss)continue;
@@ -421,12 +422,21 @@ function kmdLatticeFill(payloads,imported,out,qtyOf){
   const m=normMark(k.mark||"");if(!m||done.has(m+"|"+j))continue;done.add(m+"|"+j);
   const qn=Math.max(1,Number(qtyOf(d.mark,d))||1),reg=(Number(qtyOf.kg(d.mark,d))||0)*qn,have=allOf.get(normMark(d.mark))||0;if(!(have>0)||!(reg>1.3*have))continue;
   const u=[(a[3]-a[0])/L,(a[4]-a[1])/L],off=(x,y)=>Math.abs((x-a[0])*u[1]-(y-a[1])*u[0]),t=(x,y)=>(x-a[0])*u[0]+(y-a[1])*u[1];
-  const zt=Math.max(a[2],a[5]),zb=Math.min(a[2],a[5]),pool=[];
+  const zt=Math.max(a[2],a[5]),zb=Math.min(a[2],a[5]),pool=[],flat=[];
+  // a level strut lying flat in the plan (053 КМД л.10-16 л.2 П14, П20: two chords L90×8 on the branches of the two-branch
+  // columns, 1 250 / 1 500 apart, posts [12 and diagonals L63×5 between them — Рпк1 КМ1 л.8 at +6,700): the КМД took one
+  // chord, 58 kg of 177; its twin chord (same section, parallel, as long) and the lattice on one side of it at its level,
+  // up to 2 m off its line in the plan, go to the mark as well (only together with the twin chord).
+  const lvl=Math.abs(a[2]-a[5])<=50,side=(x,y)=>(x-a[0])*u[1]-(y-a[1])*u[0],sk0=c=>String((imported[c]?.data||{}).profile_name||(imported[c]?.data||{}).profile||"").replace(/\s+/gu,"").replace(/[хХx×*]/gu,"x");
   imported.forEach((r,c)=>{if(c===j||used.has(c))return;const q=r?.data||{};if((q.source_section||"КМ")!=="КМ"||q.truss||normMark(q.mark||"")!==m)return;const g=seg(q);if(!g)return;
-   if(Math.max(off(g[0],g[1]),off(g[3],g[4]))>150)return;const t0=t(g[0],g[1]),t1=t(g[3],g[4]);if(Math.min(t0,t1)<-50||Math.max(t0,t1)>L+50)return;
-   if(Math.min(g[2],g[5])<zb-3000||Math.max(g[2],g[5])>zt+300)return;const sk=x=>String(x.profile_name||x.profile||"").replace(/\s+/gu,"").replace(/[хХx×*]/gu,"x");if(sk(q)===sk(k))return;pool.push({c,g,kg:kgOf(q)})});
+   const t0=t(g[0],g[1]),t1=t(g[3],g[4]);if(Math.min(t0,t1)<-50||Math.max(t0,t1)>L+50)return;const sk=x=>String(x.profile_name||x.profile||"").replace(/\s+/gu,"").replace(/[хХx×*]/gu,"x");
+   if(lvl){const s0=side(g[0],g[1]),s1=side(g[3],g[4]);if(Math.abs(g[2]-a[2])<=300&&Math.abs(g[5]-a[2])<=300&&Math.max(Math.abs(s0),Math.abs(s1))<=2000&&Math.max(Math.abs(s0),Math.abs(s1))>150&&
+     (sk(q)!==sk(k)||Math.min(Math.abs(s0),Math.abs(s1))>=500&&Math.abs(s0-s1)<=50&&Math.abs(Math.abs(t1-t0)-L)<=.1*L))flat.push({c,g,kg:kgOf(q),sg:Math.sign(s0+s1)})}
+   if(Math.max(off(g[0],g[1]),off(g[3],g[4]))>150)return;
+   if(Math.min(g[2],g[5])<zb-3000||Math.max(g[2],g[5])>zt+300)return;if(sk(q)===sk(k))return;pool.push({c,g,kg:kgOf(q)})});
+  if(!pool.length&&flat.length){const sg=Math.sign(flat.reduce((q,x)=>q+x.sg,0))||1;const f=flat.filter(x=>x.sg===sg);if(f.some(x=>sk0(x.c)===sk0(j))){pool.push(...f);flatN++}}
   if(!pool.length)continue;const all=pool.reduce((q,x)=>q+x.kg,0);if(have+all>1.3*reg)continue;allOf.set(normMark(d.mark),have+all);
-  for(const x of pool){const g=x.g;used.add(x.c);const{parts,plates,...rest}=d;
+  for(const x of pool){const g=x.g;used.add(x.c);const{parts,plates,...rest}=d;if(flatN&&x.sg!==undefined){delete rest.place;delete rest.drill;delete rest.cuts;rest.profile_name=imported[x.c]?.data?.profile_name||rest.profile_name}
    payloads.push({...pl,data:{...rest,absolute_x_mm:g[0],absolute_y_mm:g[1],z0_mm:g[2],absolute_x2_mm:g[3],absolute_y2_mm:g[4],end_z_mm:g[5],z1_mm:g[5],v_half:true,split_from:"+ "+normMark(d.mark)}});
    out.set(payloads.length-1,x.c);added++}}
  return added

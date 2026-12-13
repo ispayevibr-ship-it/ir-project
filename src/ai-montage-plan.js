@@ -695,6 +695,20 @@ function buildCatalog(draft,ai=null){
   if(e.z0_mm===null&&m.has_levels&&m.z1_mm>m.z0_mm){e.z0_mm=m.z0_mm;e.z1_mm=m.z1_mm;e.levelsFrom="Claude"}
   e.sources.push("Claude"+(m.sheet?" · "+m.sheet:""))
  }
+ // A whole truss of the КМД shipped in parts — У124 055 КМД л.34-36: «У124-1…-8», each with its specification on the
+ // sheets of one file, the whole with none —: the whole's parts are the rows of all its parts, each marked with its part,
+ // the mass their sum; the whole truss on the scheme grew its gussets by the rows of one part (У124-4, 1 354 kg) and weighed
+ // 6 077 kg at 6 812 by the register (the engineer 13.12.2026 «каждую марку должна соответсвовать ведомости марок весу,
+ // как по кмд») — `wholeParts`. Only a truss: the tiers «П31-1», «П31-2» of a column are pieces of their own.
+ for(const [k,e] of map){if(e.parts||/-\d+$/u.test(k))continue;
+  const own=[...map].filter(([kk,x])=>kk.startsWith(k+"-")&&/^-\d+$/u.test(kk.slice(k.length))&&x.parts?.rows?.length).sort((a,b)=>+a[0].slice(k.length+1)-+b[0].slice(k.length+1)).map(x=>x[1]);
+  if(own.length<2||!own.every(x=>/ферм/iu.test(String(x.name||""))))continue;
+  const file=s=>String(s||"").replace(/,\s*лист\s*\d+\s*$/u,"");if(new Set(own.map(x=>file(x.parts.sheet))).size!==1)continue;
+  const all=[...map].filter(([kk])=>kk.startsWith(k+"-")&&/^-\d+$/u.test(kk.slice(k.length))).map(x=>x[1]),kg=all.reduce((a,x)=>a+(Number(x.mass_kg)||Number(x.parts?.mass_kg)||0),0),wk=own.reduce((a,x)=>a+(Number(x.parts.weld_kg)||0),0);
+  e.parts={sheet:own[0].parts.sheet,whole_of:own.map(x=>x.mark),...(wk>0?{weld_kg:Math.round(wk*10)/10,weld_pct:own[0].parts.weld_pct||1}:{}),...(kg>0?{mass_kg:Math.round(kg*10)/10}:{}),
+   rows:own.flatMap(x=>x.parts.rows.map(r=>({...r,note:(r.note?r.note+" · ":"")+x.mark,of:x.mark}))).slice(0,120)};
+  e.sources.push(own[0].parts.sheet+" · спецификации частей "+own.map(x=>x.mark).join(", "))
+ }
  for(const e of map.values())e.sources=[...new Set(e.sources)].slice(0,8);
  return map
 }

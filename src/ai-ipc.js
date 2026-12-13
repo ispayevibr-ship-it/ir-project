@@ -163,10 +163,16 @@ function registerAll({ipcMain,getUserDataPath,safeStorage,netFetch,dialog:native
  // remote method 'update:check': TypeError: Object has been destroyed» — the program window closed, the window of the
  // scheme open: the updater of main.js sent to the closed one and the check failed). Its listeners are put again here
  // (main.js comes with the installer only), after main.js has set its own.
- setTimeout(()=>{try{const {app,BrowserWindow}=require("electron"),upd=require(require("path").join(app.getAppPath(),"src","updater.js")),ev=upd&&upd.updater;if(!ev||typeof ev.on!=="function")return;
+ // The check and the download of the hot copy of updater.js (1.12.628, the engineer 13.12.2026 «update:check: HTTP 403»):
+ // the installed updater asked api.github.com, 60 requests an hour to an internet address without a key; the copy asks
+ // the git refs and raw files. main.js calls updates.check()/download() of the installed module at each call — they are
+ // put over by those of the copy, its events go to the windows the same way.
+ setTimeout(()=>{try{const {app,BrowserWindow}=require("electron"),path=require("path"),fs=require("fs"),upd=require(path.join(app.getAppPath(),"src","updater.js")),ev=upd&&upd.updater;if(!ev||typeof ev.on!=="function")return;
+  const evs=[ev];try{const hotFile=path.join(__dirname,"updater.js");if(path.resolve(hotFile)!==path.resolve(app.getAppPath(),"src","updater.js")&&fs.existsSync(hotFile)){const hot=require(hotFile);
+   if(typeof hot?.check==="function"&&typeof hot?.download==="function"&&hot.updater&&typeof hot.updater.on==="function"){upd.check=()=>hot.check();upd.download=async()=>{const r=await hot.download();try{upd.cleanupStaleRuntime()}catch{}return r};evs.push(hot.updater)}}}catch(error){console.warn("IR Project: hot updater",error&&error.message)}
   const all=p=>BrowserWindow.getAllWindows().forEach(w=>{try{if(!w.isDestroyed()&&!w.webContents.isDestroyed())w.webContents.send("update:status",p)}catch{}});
   const map={"update-available":i=>({type:"available",...i}),"update-not-available":i=>({type:"current",...i}),"download-progress":p=>({type:"progress",percent:Math.round(p.percent),transferred:p.transferred,total:p.total}),"update-downloaded":i=>({type:"downloaded",version:i.version}),"error":e=>({type:"error",message:e&&e.message})};
-  for(const n of Object.keys(map)){ev.removeAllListeners(n);ev.on(n,x=>all(map[n](x||{})))}
+  for(const e of evs)for(const n of Object.keys(map)){e.removeAllListeners(n);e.on(n,x=>all(map[n](x||{})))}
  }catch(error){console.warn("IR Project: update status to all windows",error&&error.message)}},0);
  handle("ai-settings:window-open",(e,{route,hidden}={})=>{
   const r=String(route||"");if(r.length>350||!/^\/(?:objects(?:\/object\/\d+(?:\/[a-z0-9_-]+)*)?|workers)(?:\?[a-z0-9_=&%.+-]{0,200})?$/i.test(r))return false;

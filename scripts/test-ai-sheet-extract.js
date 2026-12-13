@@ -210,7 +210,8 @@ assert.deepEqual(spec,[{mark:"К1",profile:"Тр.140х4",mass_kg:120.5,length_mm
  const k=extractSheet({widthPt:1684,heightPt:1191,texts:t});
  assert.deepEqual(k.spec.map(r=>[r.mark,r.profile,r.length_mm,r.mass_kg]),[["К77","Св.I40КС2",10335,2480]]);
  assert.deepEqual(k.required.map(r=>[r.mark,r.count,r.mass_kg]),[["К77",1,2480]]);
- assert.deepEqual(k.unread,[{table:"Спецификация",text:"В0"}]);
+ // (since 13.12.2026 a label of letters no listed mark has — «В0» by К77 — is not taken for a label at all, so not «unread»)
+ assert.ok(!k.unread?.length);
  const {specCells}=require("../src/ai-sheet-extract");
  assert.deepEqual(specCells(t.filter(x=>!/обутаёр/.test(x.str)).concat(o("бутавр",1249,114),o("С253",1317,113))).filter(c=>c.kind==="section").map(c=>Math.round(c.y)),[95],"«двутавр С255» without its size is read again");
  assert.deepEqual(["СВ. бутавр 4ОКС2 (С253","сё. двутавр 40КС2 (255","Пуголок125х80х10"].map(normProfile),["Св.I40КС2","Св.I40КС2","L125х80х10"])}
@@ -299,7 +300,7 @@ assert.deepEqual(spec,[{mark:"К1",profile:"Тр.140х4",mass_kg:120.5,length_mm
  assert.deepEqual(s,[["Ф60","I30Ш2",5850],["Ф61","I30Ш2",5850],["Ф62","I30Ш2",6010],["Ф63","I30Ш2",6010]],JSON.stringify(s));
  const u=[...hdr,o("Тр. 120х4",167,1261,14),o("1095",266,1261),o("1",311,1261),o("15,6",369,1261,13),o("16",414,1261),o("В60",67,1282,14),o("22",455,1282,14),o("1% на сварку",221,1310,14),
   o("Все детали по В60",169,1332,14),o("21",414,1332),o("В61",67,1354,14),o("22",455,1354,14),o("1% на сварку",221,1380,14)];
- assert.deepEqual(specTable(u,["В60","В61"]).map(r=>[r.mark,r.profile,r.length_mm]),[["В60","Тр.120х4",1095],["В61","Тр.120х4",1095]]);
+ assert.deepEqual(specTable(u,["В60","В61"]).map(r=>[r.mark,r.profile,r.length_mm]),[["В60","Тр.□120х4",1095],["В61","Тр.□120х4",1095]] /* 15,6 кг на 1 095 мм — квадратная труба (с 13.12.2026 знак по массе метра) */);
  const w=[...hdr,o("Св. двутавр 50ШС2",167,1261,14),o("4311",266,1261),o("В42",67,1282,14),o("1343",455,1282,14),o("1% на сварку",221,1310,14),
   o("двутавр 25Ш2",167,1332,14),o("7800",266,1332),o("ВА3",67,1354,14),o("436",455,1354,14),o("1% на сварку",221,1380,14),
   o("Тр. 80х4",167,1402,14),o("2890",266,1402),o("33",455,1424,14),o("1% на сварку",221,1450,14),

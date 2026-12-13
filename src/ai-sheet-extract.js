@@ -617,6 +617,12 @@ function bareSection(sec,kgPerM){
  const best=kinds.map(([sign,w])=>({sign,d:Math.abs(w-kgPerM)/kgPerM})).sort((x,y)=>x.d-y.d)[0];
  return best&&best.d<=.12?best.sign+m[1]+"х"+m[2]:null
 }
+// A tube «Тр.180х5» whose box sign the reading lost (055 КМД л.30 У112): a square tube when the mass of one part by its
+// length is that of a square tube A×A×s, within 6 %, and not that of a round one.
+function tubeBox(sec,kg,len){
+ const m=/^(Тр\.?\s*)(\d{2,3})\s*[хx×]\s*(\d{1,2}(?:[,.]\d)?)$/u.exec(String(sec).trim());if(!m||!(kg>0)||!(len>0))return sec;
+ const a=Number(m[2]),t=Number(m[3].replace(",",".")),per=kg/len*1000,sq=4*t*(a-t)*.00785,rd=Math.PI*(a-t)*t*.00785;
+ return Math.abs(per-sq)<=sq*.06&&Math.abs(per-rd)>rd*.1?"Тр.□"+m[2]+"х"+m[3]:sec}
 // The header of a «Спецификация» table under its title: the words of its columns, «Марка», «Сечение», «Длина».
 // The title stands over the middle of the table, so «Марка» may be some 300 left of it (К76: 124); the marks' column is
 // the «Марка» nearest left of «Сечение» (another table's header farther left is not it; «Марка стали» is right of it).
@@ -981,9 +987,15 @@ function specTable(texts,order=[]){
   const rows=[];for(const r of all){if(rows.length&&r.y-rows[rows.length-1].y>80)break;rows.push(r)}
   // (a mark of the stamp whose letter the reading took for a «1» — «13-2» of П3-2, 053 КМД л.17.2 —: that mark, when the
   // stamp or «Требуется» lists it)
-  const lostLetter=str=>{const m=/^[1Il|І](\d{1,3}(?:-\d{1,3})?)$/u.exec(String(str).trim());if(!m)return null;
+  // (the italic «У» read as a «5» — 055 КМД л.27-33 «5112» of У112, «5114» of У114: that mark too)
+  const lostLetter=str=>{const m=/^[1Il|І5](\d{1,3}(?:-\d{1,3})?)$/u.exec(String(str).trim());if(!m)return null;
    const hit=order.filter(o=>o.replace(/^[А-ЯЁA-Z]{1,3}/u,"")===m[1]);return hit.length===1?hit:null};
-  const labelMarks=t=>titleMarks(t.str)||lostLetter(t.str);
+  // A label read off a sheet in curves whose letters no mark of «Требуется» or the stamp has is the side stamp of the page
+  // frame beside the column («РЧ0» by «Взам. инв. №» of 055 КМД л.30 — the table took it for its only label and named
+  // none of У112…У114), not a mark.
+  // (its first letter only: «ВА5» is В45 read badly)
+  const letters=new Set(order.map(o=>/^[А-ЯЁA-Z]/u.exec(o)?.[0]).filter(Boolean));
+  const labelMarks=t=>{const ms=titleMarks(t.str);if(ms&&t.ocr&&letters.size&&!ms.some(m=>letters.has(m[0])))return lostLetter(t.str);return ms||lostLetter(t.str)};
   const isLabel=t=>Math.abs(t.x-markH.x)<45&&labelMarks(t);
   const byMark=new Map(),seq=[];let previous=null;
   // A bare size the table types by the mass of one of its rows is that section in the rows whose length or mass the
@@ -1055,6 +1067,9 @@ function specTable(texts,order=[]){
    const sec=secOf(r),len=lenOf(r);if(!len||!sectionLike(sec))return false;const p=partRow(r,sec,len),M=Number(m.str.replace(",","."));
    const all=(p.count||1)*(p.mass_kg||0);return all>0&&Math.abs(M-all)<=Math.max(1,M*0.02)};
   const groups=specGroups(rows,{lenX:lenH.x-10,whole:r=>wholeRow(r,isLabel),single});
+  // (The row «1 % на сварку» by its words, or a bare «1%» left of the lengths: «12%» in the masses of a part row is «124»
+  // read badly — 053 КМД л.1-6 П9-1, П10-1 поз. 18 −250×25 1260 ×2 61,8 / 124 was taken for the weld row and lost.)
+  const weldRow=r=>r.items.some(t=>WELD_ROW.test(t.str)&&(t.x<lenH.x-10||!/^\d{1,2}\s*%$/u.test(String(t.str).trim())));
   const names=markNames(groups.map(g=>g.flatMap(r=>r.items).filter(isLabel).flatMap(l=>labelMarks(l).map(mark=>({mark,l})))),order);
   // A label the reading lost a digit of («П6» where every listed mark of its letter has two — 053 КМД л.30.2 П46), or one a
   // group above already has («П56» under П57 for П58): no name — the group is named by its place among the others below.
@@ -1075,6 +1090,7 @@ function specTable(texts,order=[]){
      if(as)sec=as
     }
     if(!(sec&&ROLLED.test(sec))&&!sectionLike(sec))sec=twinOf(r)||sec;
+    if(len&&/^Тр\.?\s*\d/u.test(sec))sec=tubeBox(sec,Number(partOf(r)?.str.replace(",",".")),Number(len.str));
     // (A member's word whose size the reading lost: «абутавр С253» of «Сб. двутавр 40КС2 (С255)».)
     if(/ут[ао][вбёд]р|швел|труба|^Св\.I/iu.test(sec)&&!sectionLike(sec))word=true;
     const line=r.items.map(t=>t.str).join(" "),ref=/(?:обратн[ао]|(?:позиции|детали)\s+по|по)\s+(?:марке\s+)?([А-ЯЁA-Z]{1,3}\d{1,4}(?:[-.]\d{1,3})?)/iu.exec(line);
@@ -1088,9 +1104,9 @@ function specTable(texts,order=[]){
     if(r.items.some(t=>/(?:все\s+)?(?:позиции|детали)\s+по|обратн[ао]/iu.test(t.str)&&!/позиции\s+\d/iu.test(t.str)))derived=true;
     if(/кроме/iu.test(line))except=true;
     {const m=r.items.find(t=>massAt(t)&&/^\d+(?:[,.]\d+)?$/.test(t.str));if(m)mass=Number(m.str.replace(",","."))}
-    if(r.items.some(t=>WELD_ROW.test(t.str))){const w=allOf(r),pc=/(\d{1,2}(?:[,.]\d)?)\s*%/u.exec(r.items.map(t=>t.str).join(" "));weld={kg:w>0?w:null,pct:pc?Number(pc[1].replace(",",".")):1}}
+    if(weldRow(r)){const w=allOf(r),pc=/(\d{1,2}(?:[,.]\d)?)\s*%/u.exec(r.items.map(t=>t.str).join(" "));weld={kg:w>0?w:null,pct:pc?Number(pc[1].replace(",",".")):1}}
     // (each row with a section or a length a part of the mark)
-    if((sectionLike(sec)||len)&&!r.items.some(t=>WELD_ROW.test(t.str)))parts.push(partRow(r,sectionLike(sec)?sec:"",len));
+    if((sectionLike(sec)||len)&&!weldRow(r))parts.push(partRow(r,sectionLike(sec)?sec:"",len));
     // The member itself: an I-beam, channel or tube before angles and plates, then the longest; a length the
     // OCR lost does not disqualify it.
     if(sec&&ROLLED.test(sec)&&sectionLike(sec)){
@@ -1112,7 +1128,10 @@ function specTable(texts,order=[]){
    // A group whose member row the reading could not make out (a length or masses, no section): the sheet's «Выборка
    // металла» may still name it.
    const lost=!best&&!base&&g.some(r=>(lenOf(r)||numsOf(r).length>=2)&&!sectionLike(secOf(r))&&!r.items.some(t=>WELD_ROW.test(t.str)||/позиц|детали\s+по|обратн|по[дб]о[дб]н/iu.test(t.str)));
-   if(!labels.length){if(best||base||lost||g.some(r=>lenOf(r)))seq.push({best,base,mass,back,like:like&&back,lost,guessed,mirror,weld,parts:derived?null:parts,partsBy:derived&&back&&!except&&!parts.some(p=>p.section)?back:""});if(base||best)previous=base||{profile:normProfile(best.sec),length_mm:best.len||null};return}
+   // («Обратна» whose mark the reading lost, 055 КМД л.30 У113 under У112, л.29 У111 under У110: the mark of the group above —
+   // named after the table is read —, its parts too, mirrored.)
+   const guessParts=guessed&&!except&&!parts.some(p=>p.section),obr=guessParts&&g.some(r=>r.items.some(t=>/обратн/iu.test(t.str)));
+   if(!labels.length){if(best||base||lost||g.some(r=>lenOf(r)))seq.push({best,base,mass,back,like:like&&back,lost,guessed,guessParts,obr,mirror,weld,parts:derived?null:parts,partsBy:derived&&back&&!except&&!parts.some(p=>p.section)?back:""});if(base||best)previous=base||{profile:normProfile(best.sec),length_mm:best.len||null};return}
    seq.push({marks:labels.map(x=>x.mark),back});
    for(const {mark,l,fixed} of labels)if(!byMark.get(mark)?.profile){
     const e=base?{mark,profile:base.profile,length_mm:base.length_mm,mass_kg:mass,same:back,ocr:Boolean(l.ocr)}
@@ -1162,8 +1181,11 @@ function specTable(texts,order=[]){
    if(u.parts?.length)e.parts=u.parts;else if(u.partsBy)e.parts_by=u.partsBy;
    if(u.mirror)e.mirror=true;
    if(u.weld)e.weld=u.weld;
-   byMark.set(mark,e)
+   byMark.set(mark,e);u.named=mark
   });
+  seq.forEach((u,i)=>{if(!u.guessParts||!u.named)return;const e=byMark.get(u.named);if(!e||e.parts?.length||e.parts_by)return;
+   let k=i-1;while(k>=0&&!(seq[k].marks?.length||seq[k].named))k--;const up=k>=0?(seq[k].marks?.at(-1)||seq[k].named):"";
+   if(up&&up!==u.named){e.parts_by=up;e.like=e.like||up;if(u.obr)e.mirror=true}});
   for(const e of byMark.values()){const b=e.parts_by&&byMark.get(e.parts_by);if(b?.parts)e.parts=b.parts.map(p=>({...p}))}
   // The row «1 % на сварку» of a mark (the engineer 11.12.2026 «кстати почему не показываешь процент на сварку»): its mass
   // as the sheet writes it when near that per cent of the mark; the reading lost it — that per cent of the parts, the
