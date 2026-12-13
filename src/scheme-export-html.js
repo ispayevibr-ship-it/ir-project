@@ -170,6 +170,12 @@
   "html.dark #stage3d .ir-three-legend{background:#1b2633e6;color:#d5e2ee;border-color:#2b3744}html.dark #stage3d .ir-three-more:not(.on){background:#1f2a36;color:#e6ebf1;border-color:#2b3744}",
   "html.dark #stage3d .ir-three-views{background:#1f2a36}html.dark #stage3d .ir-three-views button:not(.active){background:transparent;color:#c9d6e3;border-color:transparent}html.dark #stage3d .ir-three-views button:not(.active):hover{background:#2a3847}",
   "html.dark #stage3d .ir-three-footer{background:#1b2633f0;border-color:#2b3744;color:#d5e2ee}html.dark #stage3d .ir-three-toolbar{border-color:#2b3744}",
+  // the element card in the dark too (the engineer, 13.12.2026 снимок: белые кнопки узлов и «Характеристика»)
+  "html.dark .ec-block,html.dark .ec-section{background:#212c39;border-color:#2c3846;color:var(--ink)}html.dark .ec-drawings{background:#17302a;border-color:#2c5a43}html.dark .ec-drawings.ec-warn{background:#332b16;border-color:#6b5a24}",
+  "html.dark .ec-chip,html.dark .ec-tools button,html.dark .ec-looks button{background:#1f2a36;border-color:#33414f;color:#e6ebf1}html.dark .ec-chip:hover,html.dark .ec-tools button:hover,html.dark .ec-looks button:hover{border-color:#6aa6ff;color:#9cc4ff}",
+  "html.dark .ec-nodes>span,html.dark .ec-looks span,html.dark .ec-more,html.dark .ec-badge small,html.dark .ec-note,html.dark .ec-calc,html.dark .ec-parts th,html.dark .ec-block p.ec-muted,html.dark .ec-block p.ec-src,html.dark .ec-src-title{color:#a6b5c5}",
+  "html.dark .ec-found.ec-ok{color:#6fd3a0}html.dark .ec-found.ec-warn,html.dark .ec-block p.ec-check,html.dark .ec-facts.ec-warn{color:#e8c56a}html.dark .ec-coords>div{border-color:#26313d}html.dark .ec-parts th,html.dark .ec-parts td{border-color:#2c3846}html.dark .ec-parts tr.on td{background:#1d3352}",
+  "html.dark .ec-status{background:#3a2020;color:#f2a3a3}html.dark .ec-status.ec-ok{background:#173025;color:#8fe0b5}html.dark .ec-status.ec-partial{background:#3a3016;color:#f3d48a}html.dark .ec-sw{background:#56636f}",
   "@media(max-width:900px){html.dark #stage3d .ir-three-toolbar{background:#1b2633e6}}"
  ].join("\n");
 
