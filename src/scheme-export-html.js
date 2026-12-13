@@ -71,7 +71,7 @@
   ".card{position:absolute;left:12px;top:122px;width:340px;max-width:calc(100% - 24px);max-height:calc(100% - 180px);overflow:auto;z-index:15;box-shadow:0 8px 24px rgba(15,30,60,.18)}",
   ".card[hidden]{display:none}.card .side-close{margin-left:8px}",
   ".side{position:absolute;top:0;right:0;bottom:0;width:360px;max-width:92vw;padding:10px;background:var(--bg,#eef2f7);box-shadow:-8px 0 24px rgba(15,30,60,.18);transform:translateX(105%);transition:transform .2s ease;z-index:20}",
-  ".wrap.open .side{transform:none}.side .sum{padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px}.side .sum>div{min-width:0}",
+  ".wrap.open .side{transform:none}.side .sum{padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px}.side .sum>div{min-width:0}.side .sum>div.wide{grid-column:1/-1}",
   ".side-close{float:right;font:inherit;border:1px solid var(--line);background:#fff;border-radius:8px;padding:3px 9px;cursor:pointer}",
   "#panel{font-weight:600}",
   ".stage{position:relative;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;min-height:0}",
@@ -156,7 +156,21 @@
   ".ec-parts-src{margin:4px 0 0;color:#6b7f8e;font-size:11px}",
   "@media(max-width:900px){.stage-bar{justify-content:flex-start}.side{width:100vw;max-width:100vw}}",
   ".ir-three-footer .ir-three-st{display:inline-flex;align-items:center;gap:6px;margin-right:16px}.ir-three-footer .ir-three-st i{width:11px;height:11px;border-radius:3px;display:inline-block}",
-    "@media print{.stage-bar,.side{display:none}}"
+    "@media print{.stage-bar,.side{display:none}}",
+  // The dark mode of the whole page, not only of the 3D (the engineer 13.12.2026 «мы ж вроде делали если темный режим, все
+  // становится другим»): the moon puts html.dark — the header, the bar, the panel, the cards dark (paintBg)
+  "html.dark{--bg:#121820;--card:#1b2430;--ink:#e6ebf1;--muted:#9aa9ba;--line:#2c3846;--accent:#6aa6ff;color-scheme:dark}",
+  "html.dark .stage-bar{background:#161e28}html.dark .stage-bar button,html.dark .stage-bar select,html.dark .stage-bar label,html.dark .side-close,html.dark .box select,html.dark .box input{background:#1f2a36;color:var(--ink)}",
+  "html.dark .hx-co img{background:#fff;border-radius:8px;padding:3px}html.dark .hx .pin{color:#6aa6ff}",
+  "html.dark .sum .bar,html.dark .prog .bar,html.dark .load-bar{background:#2c3846}html.dark .groups-actions button{background:#1f2a36;color:var(--ink)}",
+  "html.dark .mk,html.dark .still figure,html.dark .still details{background:var(--card)}html.dark .mk-h:hover,html.dark .mk-l .it:hover{background:#223040}html.dark .mk.open>.mk-h{background:#22303f;border-color:#2c3846}",
+  "html.dark .mk .chip{background:#22385a;color:#b9d3ff}html.dark .mk-l .it{border-color:#26313d}html.dark .mk-l .it.on{background:#1d3352}",
+  "html.dark .warn{background:#3a3016;border-color:#6b5a24;color:#f3e2b0}html.dark .inst{background:#173025;border-color:#2c5a43;color:#bfe3cc}html.dark .fast{background:#24221c;border-color:#4a4536;color:var(--ink)}",
+  "html.dark .still th,html.dark .still td{border-color:#26313d}html.dark .ec-note,html.dark .ec-calc,html.dark .ec-parts-src{color:#9aa9ba}",
+  "html.dark #stage3d .ir-three-legend{background:#1b2633e6;color:#d5e2ee;border-color:#2b3744}html.dark #stage3d .ir-three-more:not(.on){background:#1f2a36;color:#e6ebf1;border-color:#2b3744}",
+  "html.dark #stage3d .ir-three-views{background:#1f2a36}html.dark #stage3d .ir-three-views button:not(.active){background:transparent;color:#c9d6e3;border-color:transparent}html.dark #stage3d .ir-three-views button:not(.active):hover{background:#2a3847}",
+  "html.dark #stage3d .ir-three-footer{background:#1b2633f0;border-color:#2b3744;color:#d5e2ee}html.dark #stage3d .ir-three-toolbar{border-color:#2b3744}",
+  "@media(max-width:900px){html.dark #stage3d .ir-three-toolbar{background:#1b2633e6}}"
  ].join("\n");
 
  // The read-only page: filters → visible elements → the same 3D module of the program.
@@ -216,6 +230,7 @@
   function building(v,what){lastStep=performance.now();if(window.__irLoad)window.__irLoad(.12+.86*Math.max(0,Math.min(1,v)),what||"Построение модели")}
   function firstPaint(){
    if(window.__irLoad)window.__irLoad(1);
+   paintSum();
    // (once the 3D is up, a later picture — after a filter or a closed card — checks nothing again: the field may be hidden
    // then, the report showing another section, and it took the working 3D for a broken one — the engineer, 09.11.2026:
    // «Поле 3D-схемы получилось высотой 0 пкс»)
@@ -415,7 +430,7 @@
   // Переключение где-нибудь сделай иконкой просто»): the moon — to the dark, the sun — back to the light.
   var paintBg=function(){var dark=S.bg==="dark",b=$("bgBtn");
    b.innerHTML=dark?'<svg class="ic" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>':'<svg class="ic" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/></svg>';
-   b.title=dark?"Светлый фон":"Тёмный фон";b.setAttribute("aria-label",b.title);b.setAttribute("aria-pressed",String(dark))};
+   document.documentElement.classList.toggle("dark",dark);b.title=dark?"Светлый фон":"Тёмный фон";b.setAttribute("aria-label",b.title);b.setAttribute("aria-pressed",String(dark))};
   paintBg();$("bgBtn").onclick=function(){S.bg=S.bg==="dark"?"standard":"dark";paintBg();draw3d()};
   // The side panel: closed until opened; a click on an element opens it on the element's card.
   var panel=function(open){$("wrap").classList.toggle("open",open);$("panel").setAttribute("aria-expanded",String(open))};
@@ -436,11 +451,15 @@
   $("helpBtn").onclick=function(){$("help").hidden=!$("help").hidden};
   $("full").onclick=function(){var st=$("stage");if(document.fullscreenElement)document.exitFullscreen();else if(st.requestFullscreen)st.requestFullscreen()};
   function paintSum(){
-   var b=document.querySelectorAll(".sum b");if(b.length<4)return;var e=layEls(),mo=0,pa=0;
-   e.forEach(function(c){if(c.status==="mounted")mo++;else if(c.status==="partial")pa++});
-   if(!layOff.size&&b[0].dataset.v==null)return;["v0","v1","v2","v3"].forEach(function(_,i){if(b[i].dataset.v==null)b[i].dataset.v=b[i].textContent});
-   var v=layOff.size?[e.length,mo,pa,e.length-mo-pa]:[0,1,2,3].map(function(i){return b[i].dataset.v});
-   for(var i=0;i<4;i++)b[i].textContent=String(v[i])}
+   if(!$("sumMk"))return;var e=layEls(),pc=function(l){var f=window.irSchemePieces;try{return f?f(l):l.length}catch(x){return l.length}},
+    st=function(k){return e.filter(function(c){return c.status===k})},f=function(n){return String(n).replace(/\B(?=(\d{3})+(?!\d))/g," ")},x=function(id,t){var n=$(id);if(n)n.textContent=t};
+   var mk=new Set();e.forEach(function(c){if(c.mark)mk.add(c.work+"|"+c.mark)});
+   var all=pc(e),mo=pc(st("mounted")),pa=pc(st("partial"));
+   x("sumMk",f(mk.size));x("sumMkPc",f(all)+" шт.");x("sumMo",f(mo));x("sumPa",f(pa));x("sumWa",f(Math.max(0,all-mo-pa)));
+   // the register of the work types whose elements are mostly in the layers shown (КМД on — the marks of the КМД)
+   if(!D.reg)return;var by={},rt=0,rd=0;D.elements.forEach(function(c){var w=by[c.work]||(by[c.work]={n:0,i:0});w.n++;if(inLay(c))w.i++});
+   D.reg.forEach(function(r){var w=by[r.id];if(w&&w.i*2>=w.n){rt+=r.total;rd+=r.mounted}});
+   var p=rt?Math.round(rd/rt*100):0;x("sumPct",p+"%");x("sumPcs",f(rd)+" из "+f(rt)+" шт.");var bar=$("sumBar");if(bar)bar.style.width=p+"%"}
   window.addEventListener("ir-sec-off",function(ev){var d=ev.detail||{};if(String(d.objectId)!=="export:"+D.objectId)return;
    layOff=new Set((d.off||[]).map(String));
    groups();sections();list();paintSum();var c=$("cnt");if(c)c.textContent=shown().filter(inLay).length+" из "+layEls().length});
@@ -496,8 +515,12 @@
   // (18.11.2026, later: «IR Project» itself is the link, right on the scheme at the bottom, not a strip with a second link)
   var foot='<a class="fx" href="https://a-ts.kz/ir-project/" target="_blank" rel="noopener" title="Страница IR Project">IR Project</a>';
   var pct=s.total?Math.round(s.mounted/s.total*100):0;
-  var sum='<section class="sum"><div><span>Элементов на схеме</span><b>'+s.placed+'</b></div><div><span>Смонтировано</span><b class="ok">'+s.placedMounted+'</b></div><div><span>Частично</span><b class="partial">'+s.placedPartial+'</b></div>'+
-   '<div><span>Не смонтировано</span><b class="wait">'+(s.placed-s.placedMounted-s.placedPartial)+'</b></div>'+(s.total?'<div><span>По ведомости марок</span><b>'+pct+'%</b> <small>'+s.mounted+' из '+s.total+' шт.</small><div class="bar"><i style="width:'+pct+'%"></i></div></div>':"")+'</section>';
+  // (the engineer 13.12.2026 «Элементов на схеме 2197 убери, поставь Марок сколько», «почему 49021 марка? если кмд
+  // включен?»: marks — the distinct marks and their pieces as the switch «КМД» counts them, the statuses in pieces, «По
+  // ведомости марок» — only of the work types of the layers switched on — paintSum; here what a page without scripts shows)
+  var mk0=new Set((d.elements||[]).map(function(c){return c.work+"|"+c.mark}).filter(function(k){return!/\|$/.test(k)})).size;
+  var sum='<section class="sum"><div><span>Марок на схеме</span><b id="sumMk">'+mk0+'</b> <small id="sumMkPc">'+s.placed+' шт.</small></div><div><span>Смонтировано</span><b class="ok" id="sumMo">'+s.placedMounted+'</b></div><div><span>Частично</span><b class="partial" id="sumPa">'+s.placedPartial+'</b></div>'+
+   '<div><span>Не смонтировано</span><b class="wait" id="sumWa">'+(s.placed-s.placedMounted-s.placedPartial)+'</b></div>'+(s.total||d.reg?'<div class="wide"><span>По ведомости марок</span><b id="sumPct">'+pct+'%</b> <small id="sumPcs">'+s.mounted+' из '+s.total+' шт.</small><div class="bar"><i id="sumBar" style="width:'+pct+'%"></i></div></div>':"")+'</section>';
   var body='<main class="wrap" id="wrap">'+head+'<div class="area"><section class="stage" id="stage"><div class="stage-bar">'+
    '<label><input type="checkbox" id="labels"> Марки</label><label><input type="checkbox" id="dims"> Размеры</label>'+
    // (the background light or dark by one icon — the engineer, 06.11.2026; viewer, paintBg)

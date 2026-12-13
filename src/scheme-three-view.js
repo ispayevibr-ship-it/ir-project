@@ -1465,7 +1465,7 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
    // (the exported scheme and the report — without «Вид ▾» and «Документация ▾», one button «Максимальное качество»: the
    // engineer 12.12.2026 «убери еще из выгруженного отчета и схемы выгруженной вид и документацию, сделай кнопку
    // максимальное качество», «в программе оставь»; the lists stay hidden for the code that reads them)
-   (P.report?'<button type="button" class="ir-three-more" id="irThreeBestBtn" aria-pressed="false" title="Все болты со всеми фасками и гранями на любом расстоянии, блеск серебристой стали, повышенная чёткость. Выключено — легче видеокарте"><span>Максимальное качество</span></button>':
+   (P.report?'<button type="button" class="ir-three-more ir-three-best" id="irThreeBestBtn" aria-pressed="false" title="Включить максимальное качество схемы (требует много производительности)" aria-label="Включить максимальное качество схемы (требует много производительности)"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.4 5.6L20 11l-5.6 2.4L12 19l-2.4-5.6L4 11l5.6-2.4z"/><path d="M19 3v4M17 5h4"/></svg></button>':
    '<button type="button" class="ir-three-more" id="irThreeMore" aria-haspopup="true" aria-expanded="false" aria-controls="irThreeOpts" title="Цвет, сетка, оси, узлы, детали"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>Вид</span><b aria-hidden="true">▾</b></button>'+
    // «Узлы и стыки» and «Ведомость металла» under one button «Документация ▾»; «Инструменты ▾» gone (the engineer 03.12.2026
    // «перенеси Узлы и Стыки, Ведомость металла в общую вкладку», «инструменты убери, там полная фигня»): the tape and the
@@ -18337,6 +18337,9 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
      var nj=nodeJoin(rs),cs=new Set();g.forEach(function(j){if(cs.has(j))return;cs.add(j);n++;var st=[j];while(st.length){var a=st.pop();g.forEach(function(i){if(!cs.has(i)&&(Math.hypot(ps[i][0]-ps[a][0],ps[i][1]-ps[a][1])<=300||nj(i,a)||twinBeam(rs[i],rs[a])||flatJoin(rs[i],rs[a]))){cs.add(i);st.push(i)}})}})})});
    return n
   }
+  // (the summary of the exported scheme and the report counts the pieces of the marks as the switch «КМД» does — a КМД mark
+  // drawn of several members one piece; the engineer 13.12.2026 «Элементов на схеме 2197 убери, поставь Марок сколько»)
+  try{window.irSchemePieces=function(l){return kmdPieceCount(l)+l.filter(function(c){return c&&secOf(c)!=="КМД"}).length}}catch(e){}
   // The parts of the sheet's positions in the members `ids` of one КМД piece: dv — what to add to their volume to weigh
   // them as the list (by the blank × the pieces drawn, at most the list's count) — card.
   var cardCountN=0;
@@ -19502,7 +19505,9 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
   root.querySelector("#irThreeBest").onchange=function(e){boltBest=bestLook=e.target.checked;applyLook();boltCells.forEach(function(c){c.shown=-2});invalidate()};
   // (the button of the exported scheme and the report — the same as the box in «Вид ▾» of the program)
   var bestBtn=root.querySelector("#irThreeBestBtn");if(bestBtn){var bestBox=root.querySelector("#irThreeBest");bestBtn.setAttribute("aria-pressed",String(!!bestBox.checked));bestBtn.classList.toggle("on",!!bestBox.checked);
-   bestBtn.onclick=function(){bestBox.checked=!bestBox.checked;bestBox.onchange({target:bestBox});bestBtn.setAttribute("aria-pressed",String(bestBox.checked));bestBtn.classList.toggle("on",bestBox.checked)}}
+   var bestTip=function(on){var t=on?"Выключить максимальное качество схемы":"Включить максимальное качество схемы (требует много производительности)";bestBtn.title=t;bestBtn.setAttribute("aria-label",t)};bestTip(!!bestBox.checked);
+   // (an icon, not the words — the engineer 13.12.2026 «прям кнопку иконкой сделай и подсказку просто …»)
+   bestBtn.onclick=function(){bestBox.checked=!bestBox.checked;bestBox.onchange({target:bestBox});bestBtn.setAttribute("aria-pressed",String(bestBox.checked));bestBtn.classList.toggle("on",bestBox.checked);bestTip(bestBox.checked)}}
   // (and into the sets drawn: the sets of the scene take only what is shown — the floor turned on stayed out of them)
   root.querySelector("#irThreeFloor").onchange=function(e){floorOn=e.target.checked;floorShow();rebatch();lit=null;paintHighlight();invalidate()};
   root.querySelector("#irThreeDetails").onchange=function(e){showDetails=e.target.checked;equipment.visible=showDetails;paintLegend();

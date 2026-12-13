@@ -748,8 +748,11 @@ window.irSchemePage=async function(objectId,opts){
   return{state:total>0&&got>=total-1e-9?"full":"part",qty:got,total,docs:e.docs.slice(-3).map(d=>"№"+d.no+(d.day?" от "+d.day:"")).join(", ")+(e.docs.length>3?" и ещё "+(e.docs.length-3):"")}
  }
  const dlvFields=c=>{const d=deliveryOf(c);return d?{dlv:d.state,delivery_more:"Завезено "+fmt(d.qty)+(d.total?" из "+fmt(d.total):"")+" шт. · накл. "+d.docs}:{}};
+ // (the engineer 12–13.12.2026 «почему 49021 марка? если кмд включен?»: «По ведомости марок» of «Весь каркас» summed every
+ // mark of the object, of the work types not on the scheme too — only the work types shown on the scheme count)
+ const schemeOnly=list=>{if(!frameMode)return list;const live=new Set(enabledWorks().map(w=>w.id));return list.filter(m=>live.has(String(m.work_type_id||"")))};
  const statusCounts=()=>{
-  const m=activeMarks(),placed=records(),total=m.reduce((acc,x)=>acc+(markProgress(x)?.total||0),0),mounted=m.reduce((acc,x)=>acc+(markProgress(x)?.mounted||0),0),partial=placed.filter(x=>effectiveStatus(x)==="partial").length,done=placed.filter(x=>effectiveStatus(x)==="mounted").length;
+  const m=schemeOnly(activeMarks()),placed=records(),total=m.reduce((acc,x)=>acc+(markProgress(x)?.total||0),0),mounted=m.reduce((acc,x)=>acc+(markProgress(x)?.mounted||0),0),partial=placed.filter(x=>effectiveStatus(x)==="partial").length,done=placed.filter(x=>effectiveStatus(x)==="mounted").length;
   return{total,mounted,left:Math.max(0,total-mounted),pct:total?Math.round(mounted/total*100):0,placed:placed.length,placedMounted:done,placedPartial:partial}
  };
  // Cache the placed records once per database snapshot. The editor previously
@@ -1417,6 +1420,10 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
   // All the work types together: the exported page can show each apart, as the scheme does.
   const workCounts=new Map();for(const c of list){const w=workCounts.get(c.work)||{id:c.work,label:c.work?String(liveWorks.get(c.work).work_type||"Без названия")+([liveWorks.get(c.work).project_code,liveWorks.get(c.work).project_code_2].filter(x=>String(x||"").trim()).map(x=>" · "+x).join("")):"Без вида работ",count:0};w.count++;workCounts.set(c.work,w)}
   const currentWork=frameMode?null:enabledWorks().find(w=>w.id===activeWorkId);
+  // The register of each work type on the scheme — its marks, pieces and pieces mounted: the exported page counts «По
+  // ведомости марок» only of the layers switched on (КМД on — the КМД marks; 13.12.2026 «почему 49021 марка? если кмд включен?»)
+  const reg=[...workCounts.values()].filter(w=>w.id).map(w=>{const ms=marks.filter(m=>String(m.work_type_id||"")===w.id).map(markProgress).filter(x=>x&&x.total>0);
+   return{id:w.id,marks:ms.length,total:ms.reduce((a,x)=>a+x.total,0),mounted:ms.reduce((a,x)=>a+x.mounted,0)}});
   // (снимки узлов с листов чертежей, уже сделанные, — в выгрузку и отчёт: страница «Узлы и стыки» показывает их там же, 1.12.140)
   let nodeCrops=null;try{nodeCrops=await irProject.ai?.invoke?.("ai-documents:node-crops",{objectId:oid})||null}catch(_error){nodeCrops=null}
   // (the specifications of the КМ of these work types — the page «Ведомость металла» of the exported scheme and the report)
@@ -1427,7 +1434,7 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
   let secOff=[];try{const v=JSON.parse(localStorage.getItem("irSecOff:"+oid)||"[]");secOff=Array.isArray(v)?v.map(String):[]}catch(_e){secOff=[]}
   return{objectId:oid,nodeCrops,specs,porchMade,trimFixes:trimFixes(),removedTrims:removedTrimsNow(),secOff,object:{name:String(object.name||object.title||""),short:String(object.short_name||""),address:String(object.address||"")},title:activeGroup()?.label||"Все",
     axesX:[...axesX],axesY:[...axesY],spanX,spanY,gridDirX,gridDirY,gridX:Object.fromEntries(axisXPos),gridY:Object.fromEntries(axisYPos),background:currentBackground(),
-    elements:list,groups:[...counts.values()].sort((a,b)=>b.count-a.count),summary:statusCounts(),
+    elements:list,groups:[...counts.values()].sort((a,b)=>b.count-a.count),summary:statusCounts(),reg,
     work:frameMode?(workCounts.size>1?"Все виды работ":""):currentWork?currentWork.name+(currentWork.code?" · "+currentWork.code:""):"",works:frameMode&&workCounts.size>1?[...workCounts.values()].sort((a,b)=>b.count-a.count):[]}
  }
  async function exportSchemeHtml(btn){
