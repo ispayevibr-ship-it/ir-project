@@ -12,6 +12,10 @@
  * The subcontractor (`data.sub` {name, logo}) is filled in by the engineer himself — we work for him as sub-subcontractor
  * (the engineer, 14.12.2026 «я сам данные заполняю, мы субсубподрядчик»): under the flag the report's header shows
  * Заказчик, Генподрядчик and this Субподрядчик; our own company never stands there.
+ * The top of the object's card (Заказчик, Генподрядчик) is ours, for our program; under the flag the parties of the
+ * outputs are a separate set (the engineer, 14.12.2026 «вверху это наше, для нас, для нашей программы. а если под флагом
+ * генподрядчика то это для отчетности», «заказчик и генподрядчик верни как было»): `data.rep` {customer, gc} {name, logo}
+ * and `data.sub` — filled from the card when the block is first opened, then edited here.
  */
 (function(){
  const PARTS=[
@@ -32,6 +36,7 @@
  // its own setting it stays — for the scheme only — so the scheme's link does not change by itself.
  const oldScheme=id=>{try{return localStorage.getItem("irSchemeUnderContractor:"+String(id||""))==="1"}catch(_e){return false}};
  const subOf=x=>({name:String(x&&x.name||"").trim(),logo:String(x&&x.logo||"")});
+ const repOf=r=>({customer:subOf(r&&r.customer),gc:subOf(r&&r.gc)});
  // Who stands in the chain (the engineer, 14.12.2026 «есть заказчик, есть генподрядчик, есть субподрядчик и есть мы»;
  // «когда ставим выбираем кто и кто. Далее выбираем разделы и от кого показываем»): `show` — the parties of the headers
  // of the outputs, `from` — on whose behalf each part goes: gc | sub | own (own = as without the flag).
@@ -47,7 +52,7 @@
   }
   const sh=d&&d.show||{};
   const show={customer:sh.customer!==false,gc:sh.gc!==false,sub:sh.sub!=null?!!sh.sub:!!(sub.name||sub.logo),own:!!sh.own};
-  return{parts,from,show,sub,ownRole:String(d&&d.ownRole||"").trim()||OWN_ROLE}
+  return{parts,from,show,sub,rep:repOf(d&&d.rep),ownRole:String(d&&d.ownRole||"").trim()||OWN_ROLE}
  }
  async function read(id){
   const r=await record(id),d=r&&r.data||null;
@@ -58,12 +63,14 @@
   const cur=await record(id),was=cur&&cur.data||{};
   // the subcontractor and the chain stay as they were when the form did not send them
   const n=norm({from:state&&state.from||(state&&state.parts?Object.fromEntries(PARTS.map(p=>[p.key,state.parts[p.key]?"gc":"own"])):was.from),
-   parts:state&&state.parts||was.parts,show:state&&state.show||was.show,sub:state&&state.sub||was.sub,ownRole:state&&state.ownRole!=null?state.ownRole:was.ownRole});
+   parts:state&&state.parts||was.parts,show:state&&state.show||was.show,sub:state&&state.sub||was.sub,rep:state&&state.rep||was.rep,ownRole:state&&state.ownRole!=null?state.ownRole:was.ownRole});
   const sub=n.sub;
-  const payload={record_type:TYPE,title:"Под флагом генподрядчика",data:{entity_type:TYPE,on:!!(state&&state.on),parts:n.parts,from:n.from,show:n.show,ownRole:n.ownRole,sub}};
-  const oldLogo=String(was.sub&&was.sub.logo||"");
+  const payload={record_type:TYPE,title:"Под флагом генподрядчика",data:{entity_type:TYPE,on:!!(state&&state.on),parts:n.parts,from:n.from,show:n.show,ownRole:n.ownRole,sub,rep:n.rep}};
+  // logos replaced in the block are removed — never the card's own (the block starts from the card's logos)
+  const g=await gcOf(id).catch(()=>({})),keep=new Set([g.logoPath,g.customerLogo,sub.logo,n.rep.customer.logo,n.rep.gc.logo].filter(Boolean));
+  const olds=[was.sub&&was.sub.logo,was.rep&&was.rep.customer&&was.rep.customer.logo,was.rep&&was.rep.gc&&was.rep.gc.logo].map(x=>String(x||"")).filter(x=>x&&!keep.has(x));
   const saved=cur?await api(id).update(cur.id,payload):await api(id).create(payload);
-  if(oldLogo&&oldLogo!==sub.logo)try{await window.irProject.images.remove(oldLogo)}catch(_e){}
+  for(const x of new Set(olds))try{await window.irProject.images.remove(x)}catch(_e){}
   try{localStorage.removeItem("irSchemeUnderContractor:"+String(id||""))}catch(_e){}
   try{window.dispatchEvent(new CustomEvent("ir-contractor-flag-changed",{detail:{objectId:String(id),state:payload.data}}))}catch(_e){}
   return saved
@@ -74,14 +81,16 @@
   const lp=t=>{const r=A.find(x=>x&&x.record_type===t);return String(r&&r.data&&r.data.file_path||"")};
   return{o,name,logoPath:lp("general_contractor_logo"),customer:String(o&&o.customer||"").trim(),customerLogo:lp("customer_logo")}
  };
+ // The reporting party: the block's own, else the card's (an object saved before the block had parties).
+ const pick=(r,name,logo)=>r&&(r.name||r.logo)?{name:r.name,logoPath:r.logo}:{name,logoPath:logo};
  // On whose behalf this part goes: {name, logoPath, who: "gc"|"sub"} — or null (the part goes under our company).
  async function forPart(id,part){
   if(id==null||id==="")return null;
   try{
    const st=await read(id);if(!st.on||st.from[part]==="own"||!st.parts[part])return null;
    if(st.from[part]==="sub"){if(!st.sub.name)return null;return{name:st.sub.name,logoPath:st.sub.logo,who:"sub"}}
-   const g=await gcOf(id);if(!g.name)return null;
-   return{name:g.name,logoPath:g.logoPath,who:"gc"}
+   const g=await gcOf(id),p=pick(st.rep.gc,g.name,g.logoPath);if(!p.name)return null;
+   return{name:p.name,logoPath:p.logoPath,who:"gc"}
   }catch(_e){return null}
  }
  // The parties of the header of this part's output, in the chain's order: [{key, role, name, logoPath}] — or null when the
@@ -90,39 +99,36 @@
   if(id==null||id==="")return null;
   try{
    const st=await read(id);if(!st.on||!st.parts[part])return null;
-   const g=await gcOf(id),out=[];
-   if(st.show.customer&&g.customer)out.push({key:"customer",role:"Заказчик",name:g.customer,logoPath:g.customerLogo});
-   if(st.show.gc&&g.name)out.push({key:"gc",role:"Генподрядчик",name:g.name,logoPath:g.logoPath});
+   const g=await gcOf(id),out=[],cu=pick(st.rep.customer,g.customer,g.customerLogo),gc=pick(st.rep.gc,g.name,g.logoPath);
+   if(st.show.customer&&cu.name)out.push({key:"customer",role:"Заказчик",name:cu.name,logoPath:cu.logoPath});
+   if(st.show.gc&&gc.name)out.push({key:"gc",role:"Генподрядчик",name:gc.name,logoPath:gc.logoPath});
    if(st.show.sub&&(st.sub.name||st.sub.logo))out.push({key:"sub",role:"Субподрядчик",name:st.sub.name,logoPath:st.sub.logo});
    if(st.show.own){let c={};try{c=await window.irProject.company.get()||{}}catch(_e){}out.push({key:"own",role:st.ownRole,name:String(c.name||""),logoPath:String(c.logo||"")})}
    return out
   }catch(_e){return null}
  }
  const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
- // The block of the object's form: the box; when on — who is in the chain, the subcontractor's name and logo, and for each
- // part on whose behalf it goes.
+ // The block of the object's form: the box; when on — the parties for the outputs (each: in the header or not, name,
+ // logo), our company with its role, and for each part on whose behalf it goes.
+ const ROWS=[{key:"customer",name:"Заказчик"},{key:"gc",name:"Генподрядчик"},{key:"sub",name:"Субподрядчик"}];
  function formHtml(){
   const opt=FROM.map(f=>'<option value="'+f.key+'">'+esc(f.name)+'</option>').join("");
-  return'<div class="ir-gc-flag" id="irGcFlag"><label class="ir-gc-flag-main"><input type="checkbox" data-gc-on><span><strong>Под флагом генподрядчика</strong><small>Кто участвует и от чьего имени выгружается каждый раздел. Внутри программы всё остаётся нашей компании.</small></span></label>'+
+  return'<div class="ir-gc-flag" id="irGcFlag"><label class="ir-gc-flag-main"><input type="checkbox" data-gc-on><span><strong>Под флагом генподрядчика</strong><small>Только для выгрузок и ссылок: кто стоит в шапке и от чьего имени идёт каждый раздел. Заказчик и генподрядчик вверху карточки — для нашей программы, они не меняются.</small></span></label>'+
    '<div class="ir-gc-flag-body" data-gc-body hidden>'+
-   '<div class="ir-gc-flag-h">Участники <small>— в шапке отчёта и схемы, по порядку</small></div>'+
-   '<div class="ir-gc-flag-who">'+WHO.map(w=>'<label><input type="checkbox" data-gc-who="'+w.key+'"><span>'+esc(w.name)+'</span></label>').join("")+'</div>'+
-   '<p class="ir-gc-flag-note" data-gc-note hidden>Укажите генподрядчика выше — без него разделы «от генподрядчика» остаются от нашей компании.</p>'+
-   '<div class="ir-gc-flag-sub-grid">'+
-   '<span class="ir-gc-flag-sub-lbl" data-gc-ownf>Наша роль</span><input type="text" data-gc-own-role data-gc-ownf placeholder="'+OWN_ROLE+'" autocomplete="off">'+
+   '<div class="ir-gc-flag-h">Участники для отчётности <small>— галочка: показывать в шапке отчёта и схемы, по порядку</small></div>'+
+   '<div class="ir-gc-flag-rows">'+ROWS.map(r=>'<div class="ir-gc-flag-row" data-gc-row="'+r.key+'">'+
+    '<label class="ir-gc-flag-role"><input type="checkbox" data-gc-who="'+r.key+'"><span>'+esc(r.name)+'</span></label>'+
+    '<input type="text" class="ir-gc-flag-name" data-gc-name="'+r.key+'" placeholder="Наименование" autocomplete="off">'+
+    '<div class="ir-gc-flag-sub-logo" data-gc-logo="'+r.key+'"><span>Нет логотипа</span></div>'+
+    '<button type="button" class="ir-gc-flag-btn" data-gc-pick="'+r.key+'">Выбрать…</button>'+
+    '<button type="button" class="ir-gc-flag-btn" data-gc-clear="'+r.key+'">Убрать</button></div>').join("")+
+   '<div class="ir-gc-flag-row ir-gc-flag-row-own"><label class="ir-gc-flag-role"><input type="checkbox" data-gc-who="own"><span>Наша компания</span></label>'+
+    '<input type="text" class="ir-gc-flag-name" data-gc-own-role data-gc-ownf placeholder="Роль: '+OWN_ROLE+'" autocomplete="off"></div>'+
    '</div>'+
+   '<p class="ir-gc-flag-note" data-gc-note hidden>Укажите генподрядчика — без него разделы «от генподрядчика» остаются от нашей компании.</p>'+
    '<div class="ir-gc-flag-h">Разделы — от кого выгружаются</div>'+
    '<div class="ir-gc-flag-parts">'+PARTS.map(p=>'<label><span>'+esc(p.name)+'</span><select data-gc-from="'+p.key+'">'+opt+'</select></label>').join("")+'</div>'+
    '</div></div>'
- }
- // The subcontractor — an ordinary party of the object's card next to the customer and the general contractor, with or
- // without the flag (the engineer, 14.12.2026 «сделай вообще чтобы указывалось все, заказчик, генподрядчик, субподрядчик …
- // под флагом генподрядчика просто условие»). Kept in the same record (data.sub).
- function subFieldHtml(){
-  return'<div class="object-party-field" data-gc-sub-field><label>Субподрядчик<input type="text" data-gc-sub-name placeholder="Наименование субподрядчика" autocomplete="off"></label>'+
-   '<div class="company-logo-editor object-party-logo-preview" data-gc-sub-preview><span>Логотип не выбран</span></div>'+
-   '<div class="object-party-logo-actions"><button type="button" data-gc-sub-pick>Выбрать логотип</button><button type="button" data-gc-sub-clear hidden>Убрать</button></div>'+
-   '<small class="file-hint">Рекомендуемый размер: 360×120 px</small></div>'
  }
  function style(){
   if(document.getElementById("ir-gc-flag-style"))return;
@@ -134,7 +140,12 @@
    ".ir-gc-flag-who{display:flex;flex-wrap:wrap;gap:8px 22px;margin-bottom:10px}.ir-gc-flag-who label{align-items:center;font-size:12.5px;font-weight:600;color:#2b4c63}"+
    ".ir-gc-flag-parts{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:6px 18px}.ir-gc-flag .ir-gc-flag-parts label{display:grid;grid-template-columns:minmax(0,1fr) 170px;align-items:center;gap:10px;font-size:12.5px;font-weight:600;color:#2b4c63;cursor:default}"+
    ".ir-gc-flag .ir-gc-flag-parts select{width:100%;height:32px;box-sizing:border-box;margin:0;padding:0 8px;font:inherit;font-size:12.5px;border:1px solid #c9dfef;border-radius:6px;background:#fff;color:#214a68}"+
-   ".ir-gc-flag [hidden]{display:none!important}.object-parties.ir-parties-three{grid-template-columns:repeat(3,minmax(0,1fr))}@media(max-width:900px){.object-parties.ir-parties-three{grid-template-columns:minmax(0,1fr)}}[data-gc-sub-field] [hidden]{display:none!important}"+
+   ".ir-gc-flag [hidden]{display:none!important}"+
+   ".ir-gc-flag-rows{display:grid;gap:8px;margin-bottom:10px}.ir-gc-flag-row{display:grid;grid-template-columns:150px minmax(0,1fr) 110px auto auto;gap:8px;align-items:center}"+
+   ".ir-gc-flag-row-own{grid-template-columns:150px minmax(0,1fr)}.ir-gc-flag .ir-gc-flag-role{align-items:center;font-size:12.5px;font-weight:600;color:#2b4c63}"+
+   ".ir-gc-flag .ir-gc-flag-row input.ir-gc-flag-name{width:100%;height:34px;box-sizing:border-box;margin:0;flex:none;font-size:13px;padding:0 10px}"+
+   ".ir-gc-flag-row.is-off .ir-gc-flag-name,.ir-gc-flag-row.is-off .ir-gc-flag-sub-logo{opacity:.5}.ir-gc-flag-btn:disabled{opacity:.45;cursor:default}"+
+   "@media(max-width:760px){.ir-gc-flag-row{grid-template-columns:1fr 1fr}.ir-gc-flag-row .ir-gc-flag-name{grid-column:1/-1}}"+
    ".ir-gc-flag-note{margin:0 0 8px;color:#a2670c;font-size:11.5px}"+
    ".ir-gc-flag-sub{margin:12px 0 0 27px;padding-top:10px;border-top:1px dashed #c9dfef}.ir-gc-flag-sub-title{display:flex;align-items:baseline;gap:8px;color:#214a68;font-size:13px;font-weight:700;margin-bottom:8px}.ir-gc-flag-sub-title small{color:#69879b;font-weight:500;font-size:11.5px}"+
    ".ir-gc-flag-sub-grid{display:grid;grid-template-columns:96px minmax(0,1fr);gap:8px 10px;align-items:center}.ir-gc-flag-sub-lbl{font-size:12px;font-weight:600;color:#4b6a80}"+
@@ -147,51 +158,58 @@
    "body.dark .ir-gc-flag,html.dark .ir-gc-flag,[data-theme=dark] .ir-gc-flag{background:#16232f;border-color:#2c4458}body.dark .ir-gc-flag-main strong,[data-theme=dark] .ir-gc-flag-main strong{color:#cfe3f3}body.dark .ir-gc-flag-parts label,[data-theme=dark] .ir-gc-flag-parts label{color:#c4d6e4}";
   document.head.append(st)
  }
- // Puts the block into the form after the «Генподрядчик» field and fills it: the object's setting, or off for a new one.
+ // Puts the block into the form after the card's parties and fills it: the object's setting, or off for a new one. The
+ // parties not set in the block yet start from the card (name and logo).
  async function mountForm(form,id){
   style();
+  form.querySelectorAll("[data-gc-sub-field]").forEach(x=>x.remove());form.querySelector(".object-parties")?.classList.remove("ir-parties-three");
   let box=form.querySelector("#irGcFlag");
   if(!box){const anchor=form.querySelector(".object-parties");if(!anchor)return;anchor.insertAdjacentHTML("afterend",formHtml());box=form.querySelector("#irGcFlag")}
-  const parties=form.querySelector(".object-parties");
-  if(parties&&!form.querySelector("[data-gc-sub-field]")){parties.insertAdjacentHTML("beforeend",subFieldHtml());parties.classList.add("ir-parties-three")}
   const st=id?await read(id):Object.assign({on:false},norm(null));
-  const q=x=>box.querySelector(x)||form.querySelector(x),qa=x=>[...box.querySelectorAll(x)];
-  const on=q("[data-gc-on]"),body=q("[data-gc-body]"),note=q("[data-gc-note]");
+  const g=id?await gcOf(id).catch(()=>({})):{};
+  const q=x=>box.querySelector(x),qa=x=>[...box.querySelectorAll(x)];
+  const on=q("[data-gc-on]"),body=q("[data-gc-body]"),note=q("[data-gc-note]"),ownRole=q("[data-gc-own-role]");
   on.checked=!!st.on;
   qa("[data-gc-who]").forEach(x=>{x.checked=!!st.show[x.dataset.gcWho]});
   qa("[data-gc-from]").forEach(x=>{x.value=st.from[x.dataset.gcFrom]||"gc"});
-  const gcInput=form.elements.general_contractor;
-  const subName=q("[data-gc-sub-name]"),prev=q("[data-gc-sub-preview]"),clear=q("[data-gc-sub-clear]"),ownRole=q("[data-gc-own-role]");
   ownRole.value=st.ownRole===OWN_ROLE?"":st.ownRole;
-  // a logo chosen in this form and not saved yet is removed when another is chosen (the form's cancel leaves it)
-  box._subLogo=st.sub&&st.sub.logo||"";box._subSaved=box._subLogo;subName.value=st.sub&&st.sub.name||"";
-  const show=async()=>{clear.hidden=!box._subLogo;let url="";if(box._subLogo)try{url=await window.irProject.images.read(box._subLogo)}catch(_e){}prev.innerHTML=url?'<img src="'+esc(url)+'" alt="Логотип субподрядчика">':'<span>Логотип не выбран</span>'};
-  q("[data-gc-sub-pick]").onclick=async()=>{
-   let x="";try{x=await window.irProject.company.selectLogo()}catch(e){alert("Логотип не загружен: "+(e&&e.message||e));return}
-   if(!x)return;if(box._subLogo&&box._subLogo!==box._subSaved)try{await window.irProject.images.remove(box._subLogo)}catch(_e){}
-   box._subLogo=x;show()
-  };
-  clear.onclick=async()=>{if(box._subLogo&&box._subLogo!==box._subSaved)try{await window.irProject.images.remove(box._subLogo)}catch(_e){}box._subLogo="";show()};
-  show();
+  const start={customer:pick(st.rep.customer,g.customer||"",g.customerLogo||""),gc:pick(st.rep.gc,g.name||"",g.logoPath||""),sub:{name:st.sub.name,logoPath:st.sub.logo}};
+  // logos chosen in this form and not saved yet are removed when another is chosen (the form's cancel leaves them)
+  box._logo={};box._saved={};
+  for(const r of ROWS){
+   const k=r.key,v=start[k]||{name:"",logoPath:""};
+   q('[data-gc-name="'+k+'"]').value=v.name||"";box._logo[k]=v.logoPath||"";box._saved[k]=box._logo[k];
+   const prev=q('[data-gc-logo="'+k+'"]'),clear=q('[data-gc-clear="'+k+'"]');
+   const show=async()=>{clear.disabled=!box._logo[k];let url="";if(box._logo[k])try{url=await window.irProject.images.read(box._logo[k])}catch(_e){}prev.innerHTML=url?'<img src="'+esc(url)+'" alt="">':'<span>Нет логотипа</span>'};
+   const drop=async()=>{const x=box._logo[k];if(x&&x!==box._saved[k]&&x!==g.logoPath&&x!==g.customerLogo)try{await window.irProject.images.remove(x)}catch(_e){}};
+   q('[data-gc-pick="'+k+'"]').onclick=async()=>{
+    let x="";try{x=await window.irProject.company.selectLogo()}catch(e){alert("Логотип не загружен: "+(e&&e.message||e));return}
+    if(!x)return;await drop();box._logo[k]=x;show()
+   };
+   clear.onclick=async()=>{await drop();box._logo[k]="";show()};
+   show()
+  }
   const who=k=>{const x=q('[data-gc-who="'+k+'"]');return!!(x&&x.checked)};
   const sync=()=>{
    body.hidden=!on.checked;
-   const gcName=String(gcInput&&gcInput.value||"").trim();
-   qa("[data-gc-ownf]").forEach(x=>{x.hidden=!who("own")});
+   qa("[data-gc-row]").forEach(x=>x.classList.toggle("is-off",!who(x.dataset.gcRow)));
+   qa("[data-gc-ownf]").forEach(x=>{x.disabled=!who("own")});
    // «от кого» — only from the parties in the chain (and our company always)
    qa("[data-gc-from]").forEach(sel=>{[...sel.options].forEach(o=>{o.disabled=o.value!=="own"&&!who(o.value)});if(sel.selectedOptions[0]&&sel.selectedOptions[0].disabled)sel.value="own"});
+   const gcName=String(q('[data-gc-name="gc"]').value||"").trim();
    note.hidden=!(on.checked&&!gcName&&qa("[data-gc-from]").some(x=>x.value==="gc"))
   };
   on.onchange=sync;qa("[data-gc-who]").forEach(x=>{x.onchange=sync});qa("[data-gc-from]").forEach(x=>{x.onchange=sync});
-  if(gcInput)gcInput.addEventListener("input",sync);sync()
+  q('[data-gc-name="gc"]').addEventListener("input",sync);sync()
  }
  function readForm(form){
   const box=form.querySelector("#irGcFlag");if(!box)return null;
   const from={},parts={},show={};
   box.querySelectorAll("[data-gc-from]").forEach(x=>{from[x.dataset.gcFrom]=fromOf(x.value);parts[x.dataset.gcFrom]=x.value!=="own"});
   box.querySelectorAll("[data-gc-who]").forEach(x=>{show[x.dataset.gcWho]=x.checked});
-  const n=form.querySelector("[data-gc-sub-name]"),r=box.querySelector("[data-gc-own-role]");
-  return{on:box.querySelector("[data-gc-on]").checked,parts,from,show,ownRole:String(r&&r.value||"").trim(),sub:{name:String(n&&n.value||"").trim(),logo:String(box._subLogo||"")}}
+  const r=box.querySelector("[data-gc-own-role]"),L=box._logo||{};
+  const one=k=>{const n=box.querySelector('[data-gc-name="'+k+'"]');return{name:String(n&&n.value||"").trim(),logo:String(L[k]||"")}};
+  return{on:box.querySelector("[data-gc-on]").checked,parts,from,show,ownRole:String(r&&r.value||"").trim(),sub:one("sub"),rep:{customer:one("customer"),gc:one("gc")}}
  }
  // The object open in the window now (#/objects/object/<id>/…), for the pages that do not keep it.
  const hereId=()=>{try{const m=String(location.hash||"").match(/^#\/objects\/object\/(\d+)/);return m?m[1]:""}catch(_e){return""}};

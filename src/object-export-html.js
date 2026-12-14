@@ -887,7 +887,6 @@
   let chain=null,sub={name:"",logo:""},own={name:"",logo:""};
   try{const pp=await window.irContractorFlag?.partiesFor?.(object.id,"report");if(Array.isArray(pp)&&pp.length)chain=await Promise.all(pp.map(async p=>({key:p.key,role:p.role,name:String(p.name||""),logo:await readLogo(String(p.logoPath||""))})))}catch(error){console.warn("Object HTML: parties unavailable",error)}
   for(const p of chain||[]){if(p.key==="sub")sub=p;if(p.key==="own")own=p}
-  if(!chain)try{const st=await window.irContractorFlag?.read?.(object.id);if(st&&st.sub&&(st.sub.name||st.sub.logo))sub={name:String(st.sub.name||"").trim(),logo:await readLogo(String(st.sub.logo||""))}}catch(error){console.warn("Object HTML: subcontractor unavailable",error)}
   const brand=underContractor&&typeof underContractor==="object"?underContractor:null;
   const brandLogoOf=brand?await readLogo(String(brand.logoPath||"")):"";
   const identity={

@@ -5320,7 +5320,6 @@ if(bannerFile)try{bannerUrl=await irProject.images.read(bannerFile)}catch{}
  refreshVersion();setupObjectForm();
  const hero=app.querySelector(".object-overview-hero"),goObjects=()=>go("/objects"),edit=()=>openObjectForm(id);
  // субподрядчик — поле карточки объекта (src/contractor-flag.js, инженер 14.12.2026 «заказчик, генподрядчик, субподрядчик»)
- try{window.irContractorFlag?.read?.(id).then(st=>{const n=String(st?.sub?.name||"").trim(),info=hero.querySelector(".object-hero-info");if(!n||!info||info.querySelector("[data-hero-sub]"))return;const facts=info.querySelectorAll(".ovd-hero-fact"),el=document.createElement("span");el.className="ovd-hero-fact";el.dataset.heroSub="";el.innerHTML="Субподрядчик <b></b>";el.querySelector("b").textContent=n;(facts[facts.length-1]||info.firstChild)?.after?.(el)}).catch(()=>{})}catch(_e){}
  hero.querySelector("[data-hero-report]").onclick=()=>go(`/objects/object/${id}/reports/new`);hero.querySelector("[data-hero-edit]").onclick=edit;
  // кнопка «Выгрузить» вместо «⋮» (инженер 03.12.2026 «здесь вместо троеточия сделай кнопку выгрузить»)
  hero.querySelector("[data-hero-export]").onclick=()=>{const save=window.irObjectHtmlExport?.save;if(typeof save==="function")void save(id);else alert("Экспорт HTML пока недоступен. Перезапустите IR Project.")};
