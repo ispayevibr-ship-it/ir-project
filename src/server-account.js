@@ -456,13 +456,15 @@ function createServerAccount({getUserDataPath,safeStorage,fetch,mail,objects,app
  async function people(){
   requireAdmin();
   await pullRoles().catch(()=>{});
-  const [users,rows,devs]=await Promise.all([list("users","sort=email"),list("access"),list("devices").catch(()=>[])]);
+  const [users,rows,devs,mrows]=await Promise.all([list("users","sort=email"),list("access"),list("devices").catch(()=>[]),list("m_access").catch(()=>null)]);
   await financeFlags(users).catch(()=>{});
   const by={};for(const a of rows)(by[a.user]||(by[a.user]=[])).push(a);
   const seen={};for(const v of devs){const at=Date.parse(String(v.updated||"").replace(" ","T"));if(!v.author||!at)continue;
    const s=seen[v.author]||(seen[v.author]={lastSeen:0,machines:[]});if(at>s.lastSeen)s.lastSeen=at;
    if(Date.now()-at<ONLINE_MS)s.machines.push(v.machine||"ПК")}
-  return users.map(u=>{const s=seen[u.id];return{...person(u),grants:grantsOf(by[u.id]||[]),
+  // объекты мобильного чата — отдельно от доступа к программе (null — сервер ещё без m_access)
+  const mob={};if(mrows)for(const a of mrows)(mob[a.user]||(mob[a.user]=[])).push(Number(a.object_rid));
+  return users.map(u=>{const s=seen[u.id];return{...person(u),grants:grantsOf(by[u.id]||[]),mobile:mrows?(mob[u.id]||[]):null,
    online:Boolean(s?.machines.length),onlineOn:s?.machines||[],lastSeen:s?.lastSeen?new Date(s.lastSeen).toISOString():""}})
  }
  // The rows of `access` → per object: whole or by sections, may change or only view.
@@ -498,6 +500,15 @@ function createServerAccount({getUserDataPath,safeStorage,fetch,mail,objects,app
    else{if(Boolean(a.can_edit)!==w.can_edit)await api(`/api/collections/access/records/${a.id}`,{method:"PATCH",body:{can_edit:w.can_edit}});want.delete(k)}
   }
   for(const w of want.values())await api("/api/collections/access/records",{method:"POST",body:{user:userId,...w}})
+ }
+ // Объекты мобильного чата a-ts.kz/m (инженер 14.12.2026 «мне нужно разделить доступы в программу и мобильного чата»):
+ // коллекция m_access сервера, строка на объект; что человек может в чате — права роли «Мобильный чат». Программе не даёт ничего.
+ async function writeMobile(userId,ids){
+  const want=new Set((Array.isArray(ids)?ids:[]).map(Number).filter(n=>Number.isInteger(n)&&n>0));
+  let have;try{have=await list("m_access",`filter=${encodeURIComponent(`user='${userId}'`)}`)}
+  catch(e){throw Error("Сервер ещё не обновлён для отдельного доступа к мобильному чату — сохраните «Мобильный чат» после обновления сервера")}
+  for(const a of have){if(want.has(Number(a.object_rid)))want.delete(Number(a.object_rid));else await api(`/api/collections/m_access/records/${a.id}`,{method:"DELETE"})}
+  for(const id of want)await api("/api/collections/m_access/records",{method:"POST",body:{user:userId,object_rid:id}})
  }
  const objectNames=grants=>{
   let all=[];try{all=objects?.()||[]}catch{}
@@ -555,7 +566,7 @@ function createServerAccount({getUserDataPath,safeStorage,fetch,mail,objects,app
   try{await mail.send({to:me.email,subject:"Проверка: "+p.subject,text:p.text,noCopy:true});return{mailed:true,to:me.email}}
   catch(e){throw Error("Письмо не ушло: "+String(e?.message||e))}
  }
- async function invite({email,phone,name,role,grants}={}){
+ async function invite({email,phone,name,role,grants,mobile}={}){
   requireAdmin();
   const address=String(email||"").trim().toLowerCase();if(address&&!EMAIL.test(address))throw Error("Неверный адрес почты");
   const ph=phoneOf(phone);if(String(phone||"").trim()&&!ph)throw Error("Неверный номер телефона: +7 и 10 цифр");
@@ -565,13 +576,14 @@ function createServerAccount({getUserDataPath,safeStorage,fetch,mail,objects,app
   const u=await api("/api/collections/users/records",{method:"POST",body:{...(address?{email:address}:{}),phone:ph,emailVisibility:true,verified:true,password,passwordConfirm:password,role:r,finance:financeOf(ro),full_name:String(name||"").trim().slice(0,200)}});
   await assignRole(u.id,ro.id);
   if(r!=="admin")await writeGrants(u.id,grants);
+  if(r!=="admin"&&mobile!==undefined)await writeMobile(u.id,mobile);
   const nm=String(name||"").trim();
   const sent=address?await letter({email:address,name:nm,role:r,roleName:ro.name,password,grants:r==="admin"?[]:grants}):{mailed:false};
   const wa=ph?await waSend({phone:ph,email:address,name:nm,password}):{whatsapp:false};
   // the password is shown to the administrator only when neither the letter nor WhatsApp went — to pass it on himself
   return{person:person(u),...sent,...wa,...(sent.mailed||wa.whatsapp?{}:{password})}
  }
- async function update({id,name,role,grants,phone,email}={}){
+ async function update({id,name,role,grants,mobile,phone,email}={}){
   requireAdmin();if(!id)throw Error("Не выбран человек");
   if(id===load().user?.id&&role&&role!=="admin")throw Error("Себе роль администратора не снимайте — иначе панель закроется");
   const body={};if(name!==undefined)body.full_name=String(name||"").trim().slice(0,200);
@@ -580,6 +592,7 @@ function createServerAccount({getUserDataPath,safeStorage,fetch,mail,objects,app
   if(role){await pullRoles().catch(()=>{});if(!roleConfig().roles.some(x=>x.id===role))throw Error("Нет такой роли");body.role=await assignRole(id,role);body.finance=financeOf(roleConfig().roles.find(x=>x.id===role))}
   const u=Object.keys(body).length?await api(`/api/collections/users/records/${id}`,{method:"PATCH",body}):null;
   if(grants!==undefined)await writeGrants(id,(u?.role||role)==="admin"?[]:grants);
+  if(mobile!==undefined&&(u?.role||role)!=="admin")await writeMobile(id,mobile);
   return{ok:true}
  }
  async function resetPassword({id}={}){

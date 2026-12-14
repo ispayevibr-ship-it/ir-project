@@ -84,6 +84,7 @@
 .ir-acc-role{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:20px;background:#e3eef8;color:#1d4f75;font-size:11px;font-weight:650}
 .ir-acc-role.admin{background:#1d4f75;color:#fff}
 .ir-acc-objs{display:grid;gap:8px;max-height:46vh;overflow:auto;padding-right:4px}
+.ir-acc-mobjs{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:6px 14px;max-height:24vh;overflow:auto;border:1px solid #d9e4ee;border-radius:10px;padding:10px 12px;background:#fff}
 .ir-acc-obj{border:1px solid #d9e4ee;border-radius:10px;background:#fff;padding:10px 12px}
 .ir-acc-obj.on{border-color:#8fb8dc;background:#f7fbff}
 .ir-acc-body .ir-acc-check{display:flex;align-items:center;gap:8px;font-weight:500;color:#1d3247;font-size:12.5px}
@@ -316,12 +317,13 @@
   const load=async()=>{
    if(!list.childElementCount){st.className="ir-acc-st";st.textContent="Загружаем…"}
    try{const [people,objs]=await Promise.all([call("ai-settings:server-people"),call("ai-settings:server-objects")]);objects=byStatus(objs);
+    state.mobileOk=people.every(p=>p.mobile!==null);
     const on=people.filter(p=>p.online).length;
     st.textContent="";d.querySelector("[data-count]").textContent="Сейчас в программе: "+on+" из "+people.length;
     for(const p of people)p.login=p.email||p.phone;
     list.innerHTML=people.map(p=>`<div class="ir-acc-person" data-id="${esc(p.id)}"><div class="who"><strong>${esc(p.name||p.login)}</strong><span class="ir-acc-role ${p.role==="admin"?"admin":""}">${esc(p.roleName)}</span>${presence(p)}<small>${esc([p.email,p.phone].filter(Boolean).join(" · "))}</small></div>
      <div class="acts">${p.id===state.user.id?'<button type="button" class="ir-acc-btn small" data-rename>Изменить имя</button><button type="button" class="ir-acc-btn small" data-pw>Сменить свой пароль</button>':`<button type="button" class="ir-acc-btn small" data-edit>Доступ</button><button type="button" class="ir-acc-btn small" data-reset>Новый пароль</button><button type="button" class="ir-acc-btn small danger" data-del>Убрать</button>`}</div>
-     <div class="grants">${p.role==="admin"?'<div class="ir-acc-g"><span class="ir-acc-tag edit">изменяет</span><b>Все объекты</b><span class="what">все разделы</span></div>':grantHtml(p.grants,objects,state.sections)}</div></div>`).join("")||'<div class="ir-acc-help">Пока никого нет.</div>';
+     <div class="grants">${p.role==="admin"?'<div class="ir-acc-g"><span class="ir-acc-tag edit">изменяет</span><b>Все объекты</b><span class="what">все разделы</span></div>':grantHtml(p.grants,objects,state.sections)}${p.role!=="admin"&&Array.isArray(p.mobile)?`<div class="ir-acc-g"><span class="ir-acc-tag">чат</span><b>Мобильный чат</b><span class="what">${p.mobile.length?esc(p.mobile.map(id=>objects.find(o=>Number(o.id)===Number(id))?.name||"объект №"+id).join(", ")):"нет объектов"}</span></div>`:""}</div></div>`).join("")||'<div class="ir-acc-help">Пока никого нет.</div>';
     list.querySelectorAll(".ir-acc-person").forEach(row=>{const p=people.find(x=>x.id===row.dataset.id);
      row.querySelector("[data-pw]")?.addEventListener("click",()=>changePassword(d));
      row.querySelector("[data-rename]")?.addEventListener("click",()=>rename(d.ownerDocument).then(load));
@@ -991,6 +993,8 @@
  }
  function editor(parent,{person,objects}){
   const doc=parent.ownerDocument,sections=state.sections||[],roles=state.roles||{};
+  // объекты мобильного чата — отдельно от доступа к программе (инженер 14.12.2026 «разделить доступы в программу и мобильного чата»)
+  const mobOk=person?Array.isArray(person.mobile):state.mobileOk!==false;
   const g0=Object.fromEntries((person?.grants||[]).map(g=>[g.objectId,g]));
   const objHtml=o=>{const g=g0[o.id];const whole=!g||g.whole;
    return`<div class="ir-acc-obj ${g?"on":""}" data-obj="${o.id}"><label class="ir-acc-check"><input type="checkbox" data-on ${g?"checked":""}><span><strong>${esc(o.name)}</strong>${o.status&&o.status!=="В работе"?" · "+esc(o.status):""}</span></label>
@@ -1005,7 +1009,10 @@
     <label>Имя<input name="name" value="${esc(person?.name||"")}" placeholder="Фамилия Имя"></label></div>
     <label>Роль<select name="role">${Object.entries(roles).map(([k,v])=>`<option value="${k}" ${(person?.roleId||person?.role||"foreman")===k?"selected":""}>${esc(v)}</option>`).join("")}</select></label>
     <div class="ir-acc-help" data-rolehelp></div>
-    <div data-objs><div style="font-size:11.5px;font-weight:600;color:#3c5568;margin-bottom:6px">Объекты, которые человек видит</div><div class="ir-acc-objs">${objects.map(objHtml).join("")||'<div class="ir-acc-help">В программе пока нет объектов.</div>'}</div></div>
+    <div data-objs><div style="font-size:11.5px;font-weight:600;color:#3c5568;margin-bottom:6px">Программа — объекты, которые человек видит</div><div class="ir-acc-objs">${objects.map(objHtml).join("")||'<div class="ir-acc-help">В программе пока нет объектов.</div>'}</div></div>
+    <div data-mob class="ir-acc-mob"><div style="font-size:11.5px;font-weight:600;color:#3c5568;margin:10px 0 4px">Мобильный чат — объекты (отдельно от программы)</div>
+    <div class="ir-acc-help">${mobOk?"Отмеченные объекты человек видит в мобильном чате. Что он там может — галочки роли: «Роли и права» → «Мобильный чат» (Посмотреть, Загрузить, Выгрузить). Доступа к программе это не даёт, а доступ к программе выше не даёт ничего в чате.":"Сервер ещё не обновлён — отдельный доступ к мобильному чату заработает после обновления сервера."}</div>
+    <div class="ir-acc-mobjs">${objects.map(o=>`<label class="ir-acc-check"><input type="checkbox" data-mobj="${o.id}" ${mobOk?"":"disabled"} ${(person?.mobile||[]).map(Number).includes(Number(o.id))?"checked":""}><span>${esc(o.name)}${o.status&&o.status!=="В работе"?" · "+esc(o.status):""}</span></label>`).join("")||'<div class="ir-acc-help">В программе пока нет объектов.</div>'}</div></div>
     <div class="ir-acc-st" data-st></div></div>
     <div class="ir-acc-foot"><span class="grow"></span><button type="button" class="ir-acc-btn" data-close>Отмена</button><button type="submit" class="ir-acc-btn main" data-go>${person?"Сохранить":"Дать доступ и отправить пароль"}</button></div></form>`);
    d.addEventListener("close",()=>resolve(changed),{once:true});
@@ -1015,7 +1022,7 @@
     r==="pto"?"Видит отмеченные объекты, может заводить новые (свои видит сразу); что меняет в разделах — по правам роли («Роли и права»).":
     r==="foreman"?"Видит отмеченные объекты и разделы; меняет — где отмечено «Может изменять» и где разрешает роль («Роли и права»).":
     "Только смотрит отмеченное, ничего не меняет.";
-    d.querySelector("[data-objs]").hidden=r==="admin";d.querySelectorAll("[data-edit]").forEach(x=>{x.disabled=r==="guest";if(r==="guest")x.checked=false})};
+    d.querySelector("[data-objs]").hidden=r==="admin";d.querySelector("[data-mob]").hidden=r==="admin";d.querySelectorAll("[data-edit]").forEach(x=>{x.disabled=r==="guest";if(r==="guest")x.checked=false})};
    f.role.onchange=roleHelp;roleHelp();
    d.querySelectorAll(".ir-acc-obj").forEach(box=>{
     const more=box.querySelector(".ir-acc-obj-more"),secs=box.querySelector(".ir-acc-secs");
@@ -1028,14 +1035,15 @@
    f.onsubmit=async ev=>{ev.preventDefault();
     const g=grants(),bad=g.find(x=>!x.whole&&!x.sections.length);
     if(bad){st.className="ir-acc-st err";st.textContent="Отметьте хотя бы один раздел у «"+(objects.find(o=>o.id===bad.objectId)?.name||"объекта")+"» или выберите «Весь объект».";return}
-    if(f.role.value!=="admin"&&!g.length&&!await irConfirm("Не отмечен ни один объект — человек войдёт, но ничего не увидит. Продолжить?"))return;
+    const mob=mobOk?[...d.querySelectorAll("[data-mobj]:checked")].map(x=>Number(x.dataset.mobj)):undefined;
+    if(f.role.value!=="admin"&&!g.length&&!(mob&&mob.length)&&!await irConfirm("Не отмечен ни один объект — ни в программе, ни в мобильном чате: человек войдёт, но ничего не увидит. Продолжить?"))return;
     if(!person&&!f.email.value.trim()&&!f.phone.value.trim()){st.className="ir-acc-st err";st.textContent="Впишите почту или номер телефона — это логин.";f.email.focus();return}
     go.disabled=true;st.className="ir-acc-st";st.textContent=person?"Сохраняем…":"Создаём вход и отправляем пароль…";
     try{
-     if(person){const up={id:person.id,name:f.name.value,role:f.role.value,grants:g};
+     if(person){const up={id:person.id,name:f.name.value,role:f.role.value,grants:g,...(mob?{mobile:mob}:{})};
       if(f.phone.value.trim()!==(person.phone||""))up.phone=f.phone.value;if(!person.email&&f.email.value.trim())up.email=f.email.value;
       await call("ai-settings:server-update",up);changed={note:"Сохранено: "+(f.name.value||person.email||person.phone)+"."+(up.phone?" Пароль на новый номер — кнопкой «Новый пароль».":"")};d.close();return}
-     const r=await call("ai-settings:server-invite",{email:f.email.value,phone:f.phone.value,name:f.name.value,role:f.role.value,grants:g});changed=true;
+     const r=await call("ai-settings:server-invite",{email:f.email.value,phone:f.phone.value,name:f.name.value,role:f.role.value,grants:g,...(mob?{mobile:mob}:{})});changed=true;
      const who=r.person.name||r.person.email||r.person.phone;
      if(r.mailed||r.whatsapp)changed={note:"Готово: "+who+" — "+[r.mailed?"письмо с логином и паролем отправлено на "+r.person.email:"",r.whatsapp?"WhatsApp открыт с сообщением на "+r.person.phone+" (ссылка на чат, логин, пароль) — нажмите в нём «Отправить»":""].filter(Boolean).join("; ")+"."};
      else{changed={note:"Вход для "+(r.person.email||r.person.phone)+" создан, пароль не ушёл — он показан отдельно."};shown(parent,r.person.email||r.person.phone,r.password,r.mailError||r.waError)}
