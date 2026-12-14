@@ -850,9 +850,12 @@
    {tone:"customer",role:"Заказчик",name:parties.customerName,logo:parties.customerLogo},
    // нет генподрядчика (поле пустое) — его карточки нет (просьба инженера 12.11.2026)
    ...(String(parties.contractorName||"").trim()?[{tone:"contractor",role:"Генподрядчик",name:parties.contractorName,logo:parties.contractorLogo}]:[]),
-   // под флагом генподрядчика своя фирма — «Субподрядчик» (просьба инженера 14.12.2026 «Заказчик, Генподрядчик, Субподрядчик»);
-   // имя — меткой SUB_NAME: выгрузка под флагом вычищает своё имя из всего отчёта, метка ставится обратно после этого
-   ...(parties.underContractor&&String(parties.contractorName||"").trim()?[{tone:"own",role:"Субподрядчик",name:SUB_NAME,logo:parties.ownLogo}]:[{tone:"own",role:"Исполнитель",name:parties.ownName,logo:parties.ownLogo}])
+   // под флагом генподрядчика — «Субподрядчик», которого инженер вписал сам в настройке флага; наша фирма (мы —
+   // субсубподрядчик) не указывается (инженер 14.12.2026 «Заказчик, Генподрядчик, Субподрядчик», «я сам данные заполняю,
+   // мы субсубподрядчик»). Имя — меткой SUB_NAME: выгрузка под флагом вычищает своё имя из всего отчёта, метка — после
+   ...(parties.underContractor&&String(parties.contractorName||"").trim()
+    ?(String(parties.subName||"").trim()||parties.subLogo?[{tone:"own",role:"Субподрядчик",name:String(parties.subName||"").trim()?SUB_NAME:"",logo:parties.subLogo}]:[])
+    :[{tone:"own",role:"Исполнитель",name:parties.ownName,logo:parties.ownLogo}])
   ];
   return'<section class="ir-export-companies'+(cards.length===2?' ir-export-companies-two':cards.length===1?' ir-export-companies-one':'')+'" aria-label="Участники строительства"><div class="ir-export-companies-grid">'+cards.map(p=>{
    const img=p.logo?'<img src="'+esc(p.logo)+'" alt="Логотип: '+esc(p.role)+'">':'<span class="ir-export-company-no-logo">Логотип не указан</span>';
@@ -877,17 +880,21 @@
   };
   const [customerLogo,contractorLogo,ownLogo]=await Promise.all([
    readLogo(filePath("customer_logo")),readLogo(filePath("general_contractor_logo")),
-   readLogo(String(profile?.logo||""))
+   underContractor?Promise.resolve(""):readLogo(String(profile?.logo||""))
   ]);
+  // the subcontractor the engineer typed into the flag's setting (src/contractor-flag.js)
+  let sub={name:"",logo:""};
+  if(underContractor)try{const st=await window.irContractorFlag?.read?.(object.id);if(st&&st.sub)sub={name:String(st.sub.name||"").trim(),logo:await readLogo(String(st.sub.logo||""))}}catch(error){console.warn("Object HTML: subcontractor unavailable",error)}
   const identity={
    customerName:String(object.customer||""),contractorName:String(object.general_contractor||""),
    ownName:String(profile?.name||""),customerLogo,contractorLogo,ownLogo,
+   subName:sub.name,subLogo:sub.logo,
    underContractor:Boolean(underContractor)
   };
   // (the logo in the report's menu: the company's own, or the general contractor's when the report goes under him — the
   // engineer, 06.11.2026 «логотип фирмы выведи, а если от генподрядчика (флаг генподрядчика) то его логотип»)
   const brandLogo=underContractor?contractorLogo:ownLogo,brandName=underContractor?identity.contractorName:identity.ownName;
-  return{markup:companyHeaderHtml(identity),ownName:identity.ownName,brandLogo,brandName}
+  return{markup:companyHeaderHtml(identity),ownName:identity.ownName,subName:identity.subName,brandLogo,brandName}
  }
  const SUB_NAME="\u2060IR_SUBCONTRACTOR_NAME\u2060";
  function redactCompanyIdentity(html,name){
@@ -2192,7 +2199,7 @@
    const reportName="Отчёт на "+exportedDate+"., "+String(object.short_name||object.name||"Объект").trim();
    html=html.replace(/<title>[^<]*<\/title>/,()=>"<title>"+esc(reportName)+"</title>");
    if(selection.underContractor)html=redactCompanyIdentity(html,companyHeader.ownName);
-    html=html.split(SUB_NAME).join(esc(companyHeader.ownName||"Не указано"));
+    html=html.split(SUB_NAME).join(esc(companyHeader.subName||""));
    const name=safeFile(reportName);
    const fileName=selection.underContractor?redactCompanyIdentity(name,companyHeader.ownName).trim()||"Объект":name;
    if(selection.share){

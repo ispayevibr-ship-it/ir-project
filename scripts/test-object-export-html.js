@@ -384,13 +384,19 @@ assert(source.includes('ir-export-company-meta')&&source.includes('ir-export-her
 assert(source.includes('body.ir-object-overview #app .ir-export-topnav-inner{display:flex!important;align-items:stretch!important;justify-content:space-between!important'),"desktop menu spans report width");
 assert(source.includes('body.ir-object-overview #app .ir-export-company-card{position:relative!important;display:grid!important;grid-template-columns:minmax(0,44%)'),"logos and names are side by side");
 assert(source.includes('body.ir-object-overview #app .object-overview-hero.ir-export-banner-only{position:relative!important;isolation:isolate!important;height:310px'),"hero uses larger photo presentation");
-const contractor=brandFns.companyHeaderHtml({...companies,underContractor:true});
-// под флагом генподрядчика: Заказчик, Генподрядчик, Субподрядчик (просьба инженера 14.12.2026)
+// под флагом генподрядчика без своего субподрядчика: Заказчик и Генподрядчик, нашей фирмы нет
+{const two=brandFns.companyHeaderHtml({...companies,underContractor:true});
+assert.equal((two.match(/<article class="ir-export-company-card ir-export-company-/g)||[]).length,2,"contractor mode without a subcontractor has customer and contractor");
+assert(!two.includes("Исполнитель")&&!two.includes("Субподрядчик")&&!two.includes("Qw=="),"own company is not shown under the contractor flag")}
+// с субподрядчиком, которого инженер вписал сам (14.12.2026 «я сам данные заполняю, мы субсубподрядчик»)
+const contractor=brandFns.companyHeaderHtml({...companies,underContractor:true,subName:"ТОО «Суб Строй»",subLogo:"data:image/png;base64,RA=="});
 assert.equal((contractor.match(/<article class="ir-export-company-card ir-export-company-/g)||[]).length,3,"contractor mode has customer, contractor and subcontractor");
-assert(contractor.indexOf("Заказчик")<contractor.indexOf("Генподрядчик")&&contractor.indexOf("Генподрядчик")<contractor.indexOf("Субподрядчик")&&!contractor.includes("Исполнитель"),"own company is the subcontractor under the contractor flag");
-assert(!contractor.includes("А-Темир"),"owner name is a marker until redaction is over");
-assert(source.includes('html=html.split(SUB_NAME).join(esc(companyHeader.ownName||"Не указано"))'),"subcontractor name is put back after redaction");
-{const back=brandFns.redactCompanyIdentity(contractor,companies.ownName).split("\u2060IR_SUBCONTRACTOR_NAME\u2060").join("ТОО «А-Темир Строй»");assert(back.includes("ТОО «А-Темир Строй»")&&!back.includes("IR_SUBCONTRACTOR_NAME"),"subcontractor card keeps the own name after redaction")}
+assert(contractor.indexOf("Заказчик")<contractor.indexOf("Генподрядчик")&&contractor.indexOf("Генподрядчик")<contractor.indexOf("Субподрядчик")&&!contractor.includes("Исполнитель"),"subcontractor card under the contractor flag");
+assert(contractor.includes("data:image/png;base64,RA==")&&!contractor.includes("Qw=="),"subcontractor logo is the engineer's, not ours");
+assert(!contractor.includes("Суб Строй")&&!contractor.includes("А-Темир"),"subcontractor name is a marker until redaction is over");
+assert(source.includes('html=html.split(SUB_NAME).join(esc(companyHeader.subName||""))'),"subcontractor name is put back after redaction");
+assert(source.includes("window.irContractorFlag?.read?.(object.id)"),"subcontractor comes from the flag setting");
+{const back=brandFns.redactCompanyIdentity(contractor,companies.ownName).split("\u2060IR_SUBCONTRACTOR_NAME\u2060").join("ТОО «Суб Строй»");assert(back.includes("ТОО «Суб Строй»")&&!back.includes("IR_SUBCONTRACTOR_NAME")&&!back.includes("А-Темир"),"subcontractor card keeps its name after redaction")}
 assert(contractor.includes("data:image/png;base64,QQ==")&&contractor.includes("data:image/png;base64,Qg=="),"customer and contractor logos are preserved");
 const redacted=brandFns.redactCompanyIdentity('<p>Исполнитель: ТОО &quot;А-Темир Строй&quot;</p><div>ТОО «А-Темир Строй»</div><span>ТОО "А-Темир Строй"</span>',companies.ownName);
 assert(!redacted.includes("А-Темир")&&!redacted.includes("Строй"),"name is redacted across HTML entities and quote styles");
