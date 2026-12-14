@@ -67,11 +67,11 @@
  function formHtml(){
   return'<div class="ir-gc-flag" id="irGcFlag"><label class="ir-gc-flag-main"><input type="checkbox" data-gc-on><span><strong>Под флагом генподрядчика</strong><small>Выбранные разделы выгружаются с названием и логотипом генподрядчика вместо нашей компании.</small></span></label>'+
    '<div class="ir-gc-flag-parts" data-gc-parts hidden>'+PARTS.map(p=>'<label><input type="checkbox" data-gc-part="'+p.key+'"><span>'+esc(p.name)+'</span></label>').join("")+'</div>'+
-   '<div class="ir-gc-flag-sub" data-gc-sub hidden><div class="ir-gc-flag-sub-title">Субподрядчик <small>(показывается в отчёте рядом с заказчиком и генподрядчиком; наша компания там не указывается)</small></div>'+
-   '<div class="ir-gc-flag-sub-row"><input type="text" data-gc-sub-name placeholder="Название субподрядчика" autocomplete="off">'+
-   '<div class="ir-gc-flag-sub-logo" data-gc-sub-preview><span>Логотип не выбран</span></div>'+
-   '<button type="button" class="ghost-btn" data-gc-sub-pick>Выбрать логотип</button><button type="button" class="ghost-btn" data-gc-sub-clear hidden>Убрать</button></div></div>'+
-   '<p class="ir-gc-flag-note" data-gc-note hidden>Укажите генподрядчика выше — без него разделы остаются от нашей компании.</p></div>'
+   '<p class="ir-gc-flag-note" data-gc-note hidden>Укажите генподрядчика выше — без него разделы остаются от нашей компании.</p>'+
+   '<div class="ir-gc-flag-sub" data-gc-sub hidden><div class="ir-gc-flag-sub-title">Субподрядчик<small>В отчёте — рядом с заказчиком и генподрядчиком</small></div>'+
+   '<div class="ir-gc-flag-sub-grid"><span class="ir-gc-flag-sub-lbl">Название</span><input type="text" data-gc-sub-name placeholder="ТОО «…»" autocomplete="off">'+
+   '<span class="ir-gc-flag-sub-lbl">Логотип</span><div class="ir-gc-flag-sub-row"><div class="ir-gc-flag-sub-logo" data-gc-sub-preview><span>нет</span></div>'+
+   '<button type="button" class="ir-gc-flag-btn" data-gc-sub-pick>Выбрать…</button><button type="button" class="ir-gc-flag-btn" data-gc-sub-clear hidden>Убрать</button></div></div></div></div>'
  }
  function style(){
   if(document.getElementById("ir-gc-flag-style"))return;
@@ -81,9 +81,13 @@
    ".ir-gc-flag-main strong{display:block;color:#214a68;font-size:13px}.ir-gc-flag-main small{display:block;margin-top:3px;color:#69879b;font-size:11.5px;font-weight:500}"+
    ".ir-gc-flag-parts{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:6px;margin:10px 0 0 27px}.ir-gc-flag-parts label{align-items:center;font-size:12.5px;font-weight:600;color:#2b4c63}"+
    ".ir-gc-flag-note{margin:8px 0 0 27px;color:#a2670c;font-size:11.5px}"+
-   ".ir-gc-flag-sub{margin:12px 0 0 27px;padding-top:10px;border-top:1px dashed #c9dfef}.ir-gc-flag-sub-title{color:#214a68;font-size:12.5px;font-weight:700;margin-bottom:6px}.ir-gc-flag-sub-title small{color:#69879b;font-weight:500;font-size:11px}"+
-   ".ir-gc-flag-sub-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.ir-gc-flag-sub-row input[type=text]{flex:1 1 220px;width:auto;height:auto;min-width:0;margin:0}"+
-   ".ir-gc-flag-sub-logo{width:96px;height:36px;border:1px solid #c9dfef;border-radius:6px;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:10px;color:#8aa2b3}.ir-gc-flag-sub-logo img{max-width:100%;max-height:100%;object-fit:contain}"+
+   ".ir-gc-flag-sub{margin:12px 0 0 27px;padding-top:10px;border-top:1px dashed #c9dfef}.ir-gc-flag-sub-title{display:flex;align-items:baseline;gap:8px;color:#214a68;font-size:13px;font-weight:700;margin-bottom:8px}.ir-gc-flag-sub-title small{color:#69879b;font-weight:500;font-size:11.5px}"+
+   ".ir-gc-flag-sub-grid{display:grid;grid-template-columns:72px minmax(0,1fr);gap:8px 10px;align-items:center}.ir-gc-flag-sub-lbl{font-size:12px;font-weight:600;color:#4b6a80}"+
+   ".ir-gc-flag .ir-gc-flag-sub-grid input[type=text]{width:100%;height:34px;box-sizing:border-box;margin:0;flex:none;font-size:13px;padding:0 10px}"+
+   ".ir-gc-flag-sub-row{display:flex;gap:8px;align-items:center}"+
+   ".ir-gc-flag-sub-logo{width:110px;height:34px;box-sizing:border-box;border:1px solid #c9dfef;border-radius:6px;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:11px;color:#8aa2b3}.ir-gc-flag-sub-logo img{max-width:100%;max-height:100%;object-fit:contain}"+
+   ".ir-gc-flag-btn{height:34px;box-sizing:border-box;padding:0 12px;border:1px solid #c9dfef;border-radius:6px;background:#fff;color:#2475b1;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap}.ir-gc-flag-btn:hover{background:#e6f1fb;border-color:#9fc5e3}.ir-gc-flag-btn[hidden]{display:none}"+
+   "body.dark .ir-gc-flag-btn,[data-theme=dark] .ir-gc-flag-btn{background:#0f1922;border-color:#2c4458;color:#8cc3ee}body.dark .ir-gc-flag-sub-lbl,[data-theme=dark] .ir-gc-flag-sub-lbl{color:#9fb7c9}"+
    "body.dark .ir-gc-flag-sub-title,[data-theme=dark] .ir-gc-flag-sub-title{color:#cfe3f3}body.dark .ir-gc-flag-sub-logo,[data-theme=dark] .ir-gc-flag-sub-logo{background:#0f1922;border-color:#2c4458}"+
    "body.dark .ir-gc-flag,html.dark .ir-gc-flag,[data-theme=dark] .ir-gc-flag{background:#16232f;border-color:#2c4458}body.dark .ir-gc-flag-main strong,[data-theme=dark] .ir-gc-flag-main strong{color:#cfe3f3}body.dark .ir-gc-flag-parts label,[data-theme=dark] .ir-gc-flag-parts label{color:#c4d6e4}";
   document.head.append(st)
@@ -100,7 +104,7 @@
   const subBox=box.querySelector("[data-gc-sub]"),subName=box.querySelector("[data-gc-sub-name]"),prev=box.querySelector("[data-gc-sub-preview]"),clear=box.querySelector("[data-gc-sub-clear]");
   // a logo chosen in this form and not saved yet is removed when another is chosen (the form's cancel leaves it)
   box._subLogo=st.sub&&st.sub.logo||"";box._subSaved=box._subLogo;subName.value=st.sub&&st.sub.name||"";
-  const show=async()=>{clear.hidden=!box._subLogo;let url="";if(box._subLogo)try{url=await window.irProject.images.read(box._subLogo)}catch(_e){}prev.innerHTML=url?'<img src="'+esc(url)+'" alt="Логотип субподрядчика">':'<span>Логотип не выбран</span>'};
+  const show=async()=>{clear.hidden=!box._subLogo;let url="";if(box._subLogo)try{url=await window.irProject.images.read(box._subLogo)}catch(_e){}prev.innerHTML=url?'<img src="'+esc(url)+'" alt="Логотип субподрядчика">':'<span>нет</span>'};
   box.querySelector("[data-gc-sub-pick]").onclick=async()=>{
    let x="";try{x=await window.irProject.company.selectLogo()}catch(e){alert("Логотип не загружен: "+(e&&e.message||e));return}
    if(!x)return;if(box._subLogo&&box._subLogo!==box._subSaved)try{await window.irProject.images.remove(box._subLogo)}catch(_e){}

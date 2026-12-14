@@ -56,6 +56,7 @@
   "*{box-sizing:border-box}html,body{margin:0}html.js,html.js body{height:100%}body{background:var(--bg);color:var(--ink);font:14px/1.4 'Segoe UI',system-ui,-apple-system,sans-serif}",
   ".hx{display:flex;flex-direction:column;align-items:center;text-align:center;gap:3px;padding:12px 20px;background:var(--card);border-bottom:1px solid var(--line)}",
   ".hx-co img{display:block;max-height:54px;max-width:150px;object-fit:contain}",
+  ".hx-pts{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 22px}.hx-pt{display:flex;align-items:center;gap:8px;text-align:left}.hx-pt img{display:block;max-height:40px;max-width:96px;object-fit:contain}.hx-pt i{display:none}.hx-pt span{font-size:12.5px;font-weight:600;line-height:1.25;max-width:240px}.hx-pt small{display:block;font-size:10.5px;font-weight:500;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}",
   ".hx h1{margin:4px 0 0;font-size:15px;line-height:1.25;max-width:900px}.hx .pin{flex:none;color:#1f5fbf}.hx .addr{color:var(--muted);font-size:13px}.hx .pin{vertical-align:-2px;margin-right:4px}",
   ".hx-date{font-weight:700;font-size:14px;color:var(--ink)}",
   ".fx{position:absolute;right:12px;bottom:10px;z-index:11;padding:4px 10px;border-radius:8px;background:var(--card);border:1px solid var(--line);font-size:13px;font-weight:700;color:var(--accent);text-decoration:none;opacity:.92}",
@@ -161,7 +162,7 @@
   // становится другим»): the moon puts html.dark — the header, the bar, the panel, the cards dark (paintBg)
   "html.dark{--bg:#121820;--card:#1b2430;--ink:#e6ebf1;--muted:#9aa9ba;--line:#2c3846;--accent:#6aa6ff;color-scheme:dark}",
   "html.dark .stage-bar{background:#161e28}html.dark .stage-bar button,html.dark .stage-bar select,html.dark .stage-bar label,html.dark .side-close,html.dark .box select,html.dark .box input{background:#1f2a36;color:var(--ink)}",
-  "html.dark .hx-co img{background:#fff;border-radius:8px;padding:3px}html.dark .hx .pin{color:#6aa6ff}",
+  "html.dark .hx-co img,html.dark .hx-pt img{background:#fff;border-radius:8px;padding:3px}html.dark .hx .pin{color:#6aa6ff}",
   "html.dark .sum .bar,html.dark .prog .bar,html.dark .load-bar{background:#2c3846}html.dark .groups-actions button{background:#1f2a36;color:var(--ink)}",
   "html.dark .mk,html.dark .still figure,html.dark .still details{background:var(--card)}html.dark .mk-h:hover,html.dark .mk-l .it:hover{background:#223040}html.dark .mk.open>.mk-h{background:#22303f;border-color:#2c3846}",
   "html.dark .mk .chip{background:#22385a;color:#b9d3ff}html.dark .mk-l .it{border-color:#26313d}html.dark .mk-l .it.on{background:#1d3352}",
@@ -515,7 +516,12 @@
   // the date without the time in bold — the company's name, the work and «Сделано в IR Project» gone from the header; after
   // the scheme, at the very bottom, «IR Project» and the link to its page)
   var day=String(d.date||"").split(",")[0].trim();
-  var head='<header class="hx">'+(d.company.logo?'<div class="hx-co"><img src="'+esc(d.company.logo)+'" alt="Логотип"></div>':"")+
+  // (under the general contractor's flag — the parties in a row as in the report: Заказчик, Генподрядчик, Субподрядчик; the
+  // engineer, 14.12.2026 «в отчете норм, а в схеме логотип генподрядчика, хотя мы под субподрядчиком»)
+  var pts=Array.isArray(d.company.parties)?d.company.parties.filter(function(p){return p&&(p.name||p.logo)}):[];
+  var coHtml=pts.length>1?'<div class="hx-pts">'+pts.map(function(p){return'<div class="hx-pt">'+(p.logo?'<img src="'+esc(p.logo)+'" alt="">':'<i></i>')+'<span><small>'+esc(p.role)+'</small>'+esc(p.name||"")+'</span></div>'}).join("")+'</div>'
+   :(d.company.logo?'<div class="hx-co"><img src="'+esc(d.company.logo)+'" alt="Логотип"></div>':"");
+  var head='<header class="hx">'+coHtml+
    '<h1>'+esc(d.object.name||"Объект")+'</h1>'+(d.object.address?'<div class="addr">'+PIN+esc(d.object.address)+'</div>':"")+
    (day?'<div class="hx-date">'+esc(day)+'</div>':"")+'</header>';
   // (18.11.2026, later: «IR Project» itself is the link, right on the scheme at the bottom, not a strip with a second link)
@@ -636,7 +642,16 @@
    var o=await window.irProject.data.objects.get(id),name=String(o&&o.general_contractor||"").trim();if(!name)return null;
    var rows=await window.irProject.data.forObject(id).section("object-meta").list().catch(function(){return[]});
    var row=(Array.isArray(rows)?rows:[]).filter(function(r){return r&&r.record_type==="general_contractor_logo"})[0];
-   return{name:name,logo:await logoOf({logo:row&&row.data&&row.data.file_path||""})}
+   var logo=await logoOf({logo:row&&row.data&&row.data.file_path||""}),cRow=(Array.isArray(rows)?rows:[]).filter(function(r){return r&&r.record_type==="customer_logo"})[0];
+   // (the parties of the header: the customer of the card, the contractor, the subcontractor the engineer entered in the flag
+   // block — our firm never; without a subcontractor — the contractor's logo alone, as before)
+   var sub=null;try{sub=window.irContractorFlag&&(await window.irContractorFlag.read(id)).sub}catch(_e){}
+   var parties=[];
+   if(sub&&(sub.name||sub.logo)){var cust=String(o&&o.customer||"").trim();
+    if(cust)parties.push({role:"Заказчик",name:cust,logo:await logoOf({logo:cRow&&cRow.data&&cRow.data.file_path||""})});
+    parties.push({role:"Генподрядчик",name:name,logo:logo});
+    parties.push({role:"Субподрядчик",name:String(sub.name||""),logo:await logoOf({logo:sub.logo||""})})}
+   return{name:name,logo:logo,parties:parties}
   }catch(_e){return null}
  }
  // «Под флагом генподрядчика» — настройка объекта с выбором разделов (src/contractor-flag.js, инженер 11.12.2026 «тогда и
