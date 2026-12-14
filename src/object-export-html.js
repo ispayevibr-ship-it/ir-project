@@ -850,7 +850,9 @@
    {tone:"customer",role:"Заказчик",name:parties.customerName,logo:parties.customerLogo},
    // нет генподрядчика (поле пустое) — его карточки нет (просьба инженера 12.11.2026)
    ...(String(parties.contractorName||"").trim()?[{tone:"contractor",role:"Генподрядчик",name:parties.contractorName,logo:parties.contractorLogo}]:[]),
-   ...(!(parties.underContractor&&String(parties.contractorName||"").trim())?[{tone:"own",role:"Исполнитель",name:parties.ownName,logo:parties.ownLogo}]:[])
+   // под флагом генподрядчика своя фирма — «Субподрядчик» (просьба инженера 14.12.2026 «Заказчик, Генподрядчик, Субподрядчик»);
+   // имя — меткой SUB_NAME: выгрузка под флагом вычищает своё имя из всего отчёта, метка ставится обратно после этого
+   ...(parties.underContractor&&String(parties.contractorName||"").trim()?[{tone:"own",role:"Субподрядчик",name:SUB_NAME,logo:parties.ownLogo}]:[{tone:"own",role:"Исполнитель",name:parties.ownName,logo:parties.ownLogo}])
   ];
   return'<section class="ir-export-companies'+(cards.length===2?' ir-export-companies-two':cards.length===1?' ir-export-companies-one':'')+'" aria-label="Участники строительства"><div class="ir-export-companies-grid">'+cards.map(p=>{
    const img=p.logo?'<img src="'+esc(p.logo)+'" alt="Логотип: '+esc(p.role)+'">':'<span class="ir-export-company-no-logo">Логотип не указан</span>';
@@ -875,7 +877,7 @@
   };
   const [customerLogo,contractorLogo,ownLogo]=await Promise.all([
    readLogo(filePath("customer_logo")),readLogo(filePath("general_contractor_logo")),
-   underContractor?Promise.resolve(""):readLogo(String(profile?.logo||""))
+   readLogo(String(profile?.logo||""))
   ]);
   const identity={
    customerName:String(object.customer||""),contractorName:String(object.general_contractor||""),
@@ -887,6 +889,7 @@
   const brandLogo=underContractor?contractorLogo:ownLogo,brandName=underContractor?identity.contractorName:identity.ownName;
   return{markup:companyHeaderHtml(identity),ownName:identity.ownName,brandLogo,brandName}
  }
+ const SUB_NAME="\u2060IR_SUBCONTRACTOR_NAME\u2060";
  function redactCompanyIdentity(html,name){
   const tokens=String(name||"").replace(/(?:&quot;|&#0*34;|&#x0*22;|&laquo;|&raquo;|["'«»“”„])/gi," ").trim().split(/\s+/).filter(Boolean);
   if(!tokens.length)return String(html);
@@ -2189,6 +2192,7 @@
    const reportName="Отчёт на "+exportedDate+"., "+String(object.short_name||object.name||"Объект").trim();
    html=html.replace(/<title>[^<]*<\/title>/,()=>"<title>"+esc(reportName)+"</title>");
    if(selection.underContractor)html=redactCompanyIdentity(html,companyHeader.ownName);
+    html=html.split(SUB_NAME).join(esc(companyHeader.ownName||"Не указано"));
    const name=safeFile(reportName);
    const fileName=selection.underContractor?redactCompanyIdentity(name,companyHeader.ownName).trim()||"Объект":name;
    if(selection.share){

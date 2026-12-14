@@ -385,8 +385,12 @@ assert(source.includes('body.ir-object-overview #app .ir-export-topnav-inner{dis
 assert(source.includes('body.ir-object-overview #app .ir-export-company-card{position:relative!important;display:grid!important;grid-template-columns:minmax(0,44%)'),"logos and names are side by side");
 assert(source.includes('body.ir-object-overview #app .object-overview-hero.ir-export-banner-only{position:relative!important;isolation:isolate!important;height:310px'),"hero uses larger photo presentation");
 const contractor=brandFns.companyHeaderHtml({...companies,underContractor:true});
-assert.equal((contractor.match(/<article class="ir-export-company-card ir-export-company-/g)||[]).length,2,"contractor mode has exactly two participants");
-assert(!contractor.includes("А-Темир")&&!contractor.includes("Наша компания")&&!contractor.includes("data:image/png;base64,Qw=="),"owner identity absent from header");
+// под флагом генподрядчика: Заказчик, Генподрядчик, Субподрядчик (просьба инженера 14.12.2026)
+assert.equal((contractor.match(/<article class="ir-export-company-card ir-export-company-/g)||[]).length,3,"contractor mode has customer, contractor and subcontractor");
+assert(contractor.indexOf("Заказчик")<contractor.indexOf("Генподрядчик")&&contractor.indexOf("Генподрядчик")<contractor.indexOf("Субподрядчик")&&!contractor.includes("Исполнитель"),"own company is the subcontractor under the contractor flag");
+assert(!contractor.includes("А-Темир"),"owner name is a marker until redaction is over");
+assert(source.includes('html=html.split(SUB_NAME).join(esc(companyHeader.ownName||"Не указано"))'),"subcontractor name is put back after redaction");
+{const back=brandFns.redactCompanyIdentity(contractor,companies.ownName).split("\u2060IR_SUBCONTRACTOR_NAME\u2060").join("ТОО «А-Темир Строй»");assert(back.includes("ТОО «А-Темир Строй»")&&!back.includes("IR_SUBCONTRACTOR_NAME"),"subcontractor card keeps the own name after redaction")}
 assert(contractor.includes("data:image/png;base64,QQ==")&&contractor.includes("data:image/png;base64,Qg=="),"customer and contractor logos are preserved");
 const redacted=brandFns.redactCompanyIdentity('<p>Исполнитель: ТОО &quot;А-Темир Строй&quot;</p><div>ТОО «А-Темир Строй»</div><span>ТОО "А-Темир Строй"</span>',companies.ownName);
 assert(!redacted.includes("А-Темир")&&!redacted.includes("Строй"),"name is redacted across HTML entities and quote styles");
