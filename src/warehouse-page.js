@@ -99,7 +99,7 @@
   function dialogHtml(){if(!canEdit())return"";return`<dialog id="whDialog" class="wh-dialog"><form id="whForm" novalidate autocomplete="off"><input type="hidden" name="id"><div class="wh-form-head"><h2 id="whTitle">Приход</h2><button type="button" class="wh-x" id="whX">×</button></div>
    <div class="wh-seg" id="whSeg">${Object.entries(OPS).map(([k,v])=>`<button type="button" data-seg="${k}">${v}</button>`).join("")}</div><input type="hidden" name="op">
    <div class="wh-grid"><label class="wh-wide">Наименование<input name="name" list="whNames" required placeholder="Болгарка Makita 125"></label>
-   <label>Количество<input name="qty" inputmode="decimal" required placeholder="1"></label><label>Ед.<input name="unit" list="whUnits" placeholder="шт"></label>
+   <label>Количество<input name="qty" inputmode="decimal" required></label><label>Ед.<input name="unit" list="whUnits" placeholder="шт"></label>
    <label data-f="kind">Вид<select name="kind"><option value="tool">Инструмент</option><option value="cons">Расходник</option></select></label>
    <label>Дата<input type="date" name="date" required></label>
    <label class="wh-wide" data-f="who"><span id="whWhoL">Кому</span><input name="who" list="whWorkers" placeholder="ФИО работника"></label>
@@ -133,7 +133,7 @@
     names.innerHTML=pool.map(it=>`<option value="${esc(it.name)}">`).join("");kindRow()};
    const kindRow=()=>{const it=items.find(x=>x.key===norm(E.name.value));f.querySelector('[data-f="kind"]').hidden=E.op.value!=="in"||!!it;if(it&&!E.id.value){E.unit.value=it.unit;E.kind.value=it.kind}};
    E.name.oninput=()=>{const it=items.find(x=>x.key===norm(E.name.value));if(it)E.unit.value=it.unit;else if(E.op.value==="in"&&!E.id.value)E.kind.value=kindOf(E.name.value);kindRow()};
-   const open=(op,m={})=>{f.reset();err.hidden=true;E.id.value=m.id||"";E.name.value=m.name||"";E.qty.value=m.qty?fmt(m.qty):"";E.unit.value=m.unit||"шт";E.kind.value=m.kind||kindOf(m.name);E.date.value=m.date||today();E.who.value=m.who||"";E.from.value=m.from||"";E.note.value=m.note||"";
+   const open=(op,m={})=>{f.reset();err.hidden=true;E.id.value=m.id||"";E.name.value=m.name||"";E.qty.value=m.qty?fmt(m.qty):"1";E.unit.value=m.unit||"шт";E.kind.value=m.kind||kindOf(m.name);E.date.value=m.date||today();E.who.value=m.who||"";E.from.value=m.from||"";E.note.value=m.note||"";
     f.querySelector("#whSeg").hidden=!!m.id;setOp(op);dlg.showModal();(m.name?E.qty:E.name).focus()};
    app.querySelectorAll("[data-op]").forEach(b=>b.onclick=()=>open(b.dataset.op,{name:b.dataset.name||"",who:b.dataset.who||""}));
    f.querySelectorAll("[data-seg]").forEach(b=>b.onclick=()=>setOp(b.dataset.seg));
