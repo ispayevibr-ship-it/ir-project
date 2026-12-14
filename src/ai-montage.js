@@ -2120,7 +2120,8 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
     if(set.length)return{rows:set,code:false,part:String(set[0].mark||set[0].title),set:set.map(m=>String(m.mark||m.title))}}
    return r};
   const workTitle=wid=>String(works.get(wid)?.data?.work_type||works.get(wid)?.title||"");
-  const touched=new Set(),notInRegister=[];
+  const touched=new Set(),notInRegister=[],kmRefOf=new Map();
+  const workLabel=wid=>{const w=works.get(String(wid||""));return w?[w.data?.project_code,w.data?.project_code_2,w.data?.work_type,w.title].join(" "):""},workVol=wid=>volumeOfName(workLabel(wid)),kmdWork=wid=>/КМД/u.test(workLabel(wid));
   // What the engineer took away himself (02.11.2026: «удаляю сэндвич-панели они все равно потом появляются»): an element
   // he deleted from the montage scheme (its record element_removed, src/ai-training.js journalAdd) is not placed again;
   // a mark he deleted from the register (mark_removed, src/marks-page.js) is not made again and its elements not placed
@@ -2259,7 +2260,11 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
     // A mark of another work type of his register (Бкр1, Фс1 of the КМ drawn on a КМД montage scheme for reference): that
     // element stands on the scheme by its own drawing — not «нет в вашей ведомости».
     if(!named.length&&!e0.register_add&&!ownVol){const other=[...new Set((all.length?all:inGiven(givenAll,e).rows).map(m=>String(m.work_type_id||"")).filter(w=>w&&w!==work))];
-     if(other.length){skipped.push({mark:e.mark,page:e.page||Number(e.source_page)||0,reason:"Марка вида работ «"+workTitle(other[0])+"» вашей ведомости — элемент на схеме по своему чертежу"});return}}
+     if(other.length){skipped.push({mark:e.mark,page:e.page||Number(e.source_page)||0,reason:"Марка вида работ «"+workTitle(other[0])+"» вашей ведомости — элемент на схеме по своему чертежу"});
+      // (and that element of the КМ is shown in the КМД layer too, as this КМД sheet gives it — `kmdRef` below)
+      if(sectionOf(e)==="КМД"&&e.page>0){const f=String(e.file||e0.file||"").replace(/\.pdf$/iu,"").trim(),k=normMark(e.mark).replace(/[\s\-‐‑–—]/gu,"");
+       if(f&&k&&/КМД/u.test(f)){const o=kmRefOf.get(k)||{sheets:new Set(),works:new Set(),vols:new Set()};o.sheets.add(f);other.forEach(w=>o.works.add(w));const v=workVol(work);if(v)o.vols.add(v);kmRefOf.set(k,o)}}
+      return}}
     if(!named.length&&!ownVol&&!(e0.register_add&&!goneMarks.has(normMark(e.mark)))){notInRegister.push(e.mark);skipped.push({mark:e.mark,page:e.page||Number(e.source_page)||0,reason:"Нет в ведомости марок вида работ «"+workTitle(work)+"» — ведомость задана вами, в неё ничего не добавляется",register:true});return}
    // (not a mark or a work type the program keeps itself — rows it made from the drawings, none of his: the КМ1–КМ3 of
    // ИР-71535, his own rows are the КМД; with the КМ files ticked again «в анализ» with the КМД 12.12.2026 every element of
@@ -2365,7 +2370,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   // makes one from the drawings. They go under a work type of their own ("из PDF"), so that a register the engineer
   // loaded is never mixed with them; quantity is the larger of "Требуется" and the number placed, mass from the sheets.
   // Everything below is written in one transaction (src/ai-db-batch.js): all of it or nothing.
-  const createdMarks=[],createdNames=[],enabled=[],movedMarks=[];let createdWork=null,previousGrid=null,created=0,same=0,outOfScope=0,kmdMerged=0,kmdPlaced=0,kmdCleared=0,kmdByKm=0,kmdGuessDropped=0;const kmdByKmMarks=new Set();const updated=[],removed=[],kept=[],keptEdited=[],missingNow=[],stillMissing=[],carried=[],kmdNoSection=[],kmdOff=[],kmdRailOff=[],kmdPrelimOff=[];
+  const createdMarks=[],createdNames=[],enabled=[],movedMarks=[];let createdWork=null,previousGrid=null,created=0,same=0,outOfScope=0,kmdRefN=0,kmdRefOf=new Map(),kmdMerged=0,kmdPlaced=0,kmdCleared=0,kmdByKm=0,kmdGuessDropped=0;const kmdByKmMarks=new Set();const updated=[],removed=[],kept=[],keptEdited=[],missingNow=[],stillMissing=[],carried=[],kmdNoSection=[],kmdOff=[],kmdRailOff=[],kmdPrelimOff=[];
   writes(database=>{
   const missing=payloads.filter(p=>!p.data.mark_id);
   if(missing.length){
@@ -2626,6 +2631,15 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   const bareR=m=>normMark(m).replace(/[\s\-‐‑–—]/gu,""),kmMarksR=new Set(imported.filter(r=>(r.data?.source_section||"КМ")==="КМ").map(r=>bareR(r.data?.mark)));
   const kmRef=new Set();payloads.forEach((p,i)=>{const d=p.data;if(d.source_section==="КМД"&&!/^existing_/u.test(String(d.type_key||""))&&kmMarksR.has(bareR(d.mark))&&!String(d.profile_name||"").trim()&&!d.drill&&!d.parts&&!d.plates&&!d.place&&!p.claude)kmRef.add(i)});
   for(const i of kmRef){matchOf.delete(i);payloads[i].kmRef=true}
+  // (and that member of the КМ is shown in the КМД layer too, as the КМД sheet gives it: the sheet's name in its
+  // param_sources.kmd_ref, the 3D builds it with the КМД — the crane runway of the 053 МС л.1.6 «Схема расположения
+  // элементов крановых путей …»: Бкр1, Р1, У1, Сгк1, Лш1 of the КМ1 were seen only with the КМ on — the engineer, 14.12.2026
+  // «ну и самое главное, где???», his rule of 12.12.2026 «Если в кмд ссылка на км, то только тогда берешь с км» — `kmdRef`;
+  // only the КМ volume the КМД set is made by: «053-2026 КМД (по …-КМ1)» — not the ригель Р1 of the КМ3)
+  {const wVol=workVol;
+   const refOf=new Map(kmRefOf);for(const i of kmRef){const d=payloads[i].data,k=bareR(d.mark),sh=String(d.source_file||d.source_document||"").replace(/\.pdf$/iu,"").trim();if(!sh)continue;
+    const v=wVol(d.work_type_id)||volumeOfName(d.source_document||"");const o=refOf.get(k)||{sheets:new Set(),works:new Set(),vols:new Set()};o.sheets.add(sh);if(v)(o.vols=o.vols||new Set()).add(v);refOf.set(k,o)}
+   kmdRefOf=refOf}
   const kmdOf=kmdOverKm(payloads,imported,matchOf,taken);
   kmdDeck(payloads,imported);
   // (the row of the set of the piece's own drawing when sets share a mark — В159 of the 054 КМД «Горизонтальная связь» 4 ×
@@ -3077,6 +3091,13 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   // 1000+ марок»): each row — how many pieces stand on the scheme and, for those that do not, why: no sheet of the КМД
   // yet, a sheet but no mounting scheme, a detail of a node, not found on the drawings of its work type read now.
   const regSheet=new Map();for(const pg of data.pages||[]){const sh=pg.sheet||{};for(const q of sh.required||[]){const k=normMark(q.mark);if(k&&!regSheet.has(k))regSheet.set(k,String(sh.stamp?.code||"").trim()+" л."+String(sh.stamp?.block?.sheet||pg.page||""))}}
+  // (the flag `kmd_ref` written last — the update of each matched member from its new reading above takes its param_sources
+  // whole; not a plate of a node, Лш1: a detail of the members the КМД draws itself — at 08/Е over the top of П37 it hung)
+  {for(const r of database.listEntity(oid,"scheme")){const d=r.data||{};if((d.source_section||"КМ")!=="КМ"||d.kmd_mark||d.kmd_file)continue;const o=kmdRefOf.get(normMark(d.mark).replace(/[\s\-‐‑–—]/gu,""));if(!o)continue;if(/^plate/u.test(String(d.type_key||"")))continue;
+    const w=String(d.work_type_id||"");if(kmdWork(w)||o.works.size&&!o.works.has(w)||o.vols&&o.vols.size&&!o.vols.has(workVol(w)))continue;
+    const ref=[...o.sheets].sort().join("; ");if(String(d.param_sources?.kmd_ref||"")===ref)continue;
+    const next={...d,param_sources:{...(d.param_sources&&typeof d.param_sources==="object"?d.param_sources:{}),kmd_ref:ref}};
+    if(database.updateEntity(oid,"scheme",r.id,{record_type:r.record_type||"scheme_column",title:r.title,data:next})){updated.push({id:r.id,record_type:r.record_type,title:r.title,data:d});r.data=next;kmdRefN++}}}
   // (a part of a piece — the other half of a «V», the posts and rails of a railing, the second stringer and the steps of
   // a flight, `split_from` — is not another piece of the mark: В187 7 in the register showed «на схеме 32»)
   const regOn=new Map();for(const r of database.listEntity(oid,"scheme")){const m=String(r.data?.mark_id||"");if(m&&r.record_type!=="scheme_grid"&&!r.data?.split_from)regOn.set(m,(regOn.get(m)||0)+1)}
@@ -3098,7 +3119,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    else why=byKmNow?"стоит по КМ — ждёт монтажную схему; на схеме меньше, чем в ведомости":"на схеме меньше, чем в ведомости";
    return{mark:m.mark||m.title||"",work:wt+(codeOf(w)?" · "+codeOf(w):""),qty,on,why,hid:[true,"true"].includes(works.get(w)?.data?.hidden)}}).filter(x=>x.mark).slice(0,3000);
   const offPart=kmdOff.filter(m=>wholeOf(normMark(m))),offFar=kmdOff.filter(m=>!wholeOf(normMark(m)));
-  const result={batch,created,same,total:payloads.length,updated:updated.length-keptEdited.length-missingNow.length,removed:removed.length,keptMounted:kept.length,keptEdited:keptEdited.length,missing:missingNow.length+stillMissing.length,outOfScope,kmdMerged,kmdPlaced,kmdCleared,kmdByKm,kmdByKmMarks:[...kmdByKmMarks],kmdGuessDropped,overQty,kmdNoSection:kmdNoSection.length,kmdOff:offFar.length,kmdOffMarks:[...new Set(offFar)].slice(0,60),kmdPartOfWhole:[...new Set(offPart)].slice(0,60),kmdNoSectionMarks:[...new Set(kmdNoSection)].slice(0,60),kmdPrelimOff:kmdPrelimOff.length,kmdPrelimOffMarks:[...new Set(kmdPrelimOff)].slice(0,60),
+  const result={batch,created,same,kmdRef:kmdRefN,total:payloads.length,updated:updated.length-keptEdited.length-missingNow.length,removed:removed.length,keptMounted:kept.length,keptEdited:keptEdited.length,missing:missingNow.length+stillMissing.length,outOfScope,kmdMerged,kmdPlaced,kmdCleared,kmdByKm,kmdByKmMarks:[...kmdByKmMarks],kmdGuessDropped,overQty,kmdNoSection:kmdNoSection.length,kmdOff:offFar.length,kmdOffMarks:[...new Set(offFar)].slice(0,60),kmdPartOfWhole:[...new Set(offPart)].slice(0,60),kmdNoSectionMarks:[...new Set(kmdNoSection)].slice(0,60),kmdPrelimOff:kmdPrelimOff.length,kmdPrelimOffMarks:[...new Set(kmdPrelimOff)].slice(0,60),
    preliminary,statuses,gridDiffs:gridDiffs.slice(0,40),linked,qtyDiffs:qtyDiffs.slice(0,200),marksCreated:createdMarks.length,marksCreatedList:createdNames.slice(0,60),marksMoved:movedMarks.length,notInRegister:notInRegister.length,notInRegisterMarks:[...new Set(notInRegister)].slice(0,100),notInRegisterList:[...new Map(skipped.filter(x=>x.register).map(x=>[normMark(x.mark),x])).values()].slice(0,300).map(x=>({mark:x.mark,...(refsOf(x.mark,x.page).length?{refs:refsOf(x.mark,x.page)}:{})})),removedByYou:removedByHim.length,removedByYouMarks:[...new Set(removedByHim)].slice(0,100),registerMissing:registerMissing.slice(0,200),registerAll,workCreated:Boolean(createdWork),byWork,skippedCount:skipped.length,skipped:skipped.slice(0,300).map(x=>{const r=x.page>0?refOf(x.page):null;return r?{...x,ref:r}:x}),gridMode,at:new Date().toISOString()};
   // (the rules of recognition this placement ran by — the pack of the closed repository, src/ai-scheme-pack.js RULES)
   try{const ri=rulesInfo?.();if(ri?.version)result.rules={version:ri.version,at:ri.at||""}}catch(_e){}

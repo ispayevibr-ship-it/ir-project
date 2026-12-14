@@ -359,6 +359,8 @@
   const roles=data.roles.map(r=>JSON.parse(JSON.stringify(r)));
   let cur=roles.find(r=>r.id!=="admin")?.id||roles[0].id,seq=0,tab="prog";
   const MOB=Array.isArray(data.mobile)?data.mobile:[];
+  // права чата группами, как вкладки меню чата (инженер 14.12.2026 «на загрузить, выгрузить, посмотреть»)
+  const MOBG=Array.isArray(data.mobileGroups)&&data.mobileGroups.length?data.mobileGroups:[["base","Мобильный чат"]];
   return new Promise(resolve=>{
    let result=null;
    const d=dialog(parent.ownerDocument,"wide ir-acc-scroll",head("Роли и права","Названия ролей и что каждая может. Объекты человеку по-прежнему отмечаются в «Доступ»; роль решает, что он делает в разделах.")+
@@ -379,7 +381,7 @@
      ${MOB.length?`<div class="ir-acc-tabs" style="margin:10px 0 6px"><button type="button" class="ir-acc-btn small${tab==="prog"?" main":""}" data-tab="prog">Программа</button><button type="button" class="ir-acc-btn small${tab==="mob"?" main":""}" data-tab="mob">Мобильный чат</button></div>`:""}
      ${admin?'<div class="ir-acc-help">У администратора все права: все объекты и разделы, люди и доступы, роли, сайт'+(MOB.length?", в мобильном чате — всё":"")+'. Здесь меняется только название.</div>':tab==="mob"?`
      <div class="ir-acc-help">Что эта роль делает в мобильном чате a-ts.kz/m. Какие разделы чат показывает — по вкладке «Программа». Записать в раздел (отчёт, фото, накладную) можно, только если там «Изменяет» и объект отмечен в «Доступ» с правом изменять.</div>
-     <div class="ir-roles-acts">${MOB.map(a=>`<label class="ir-acc-check"><input type="checkbox" data-mob="${esc(a.key)}" ${r.mobile?.[a.key]!==false?"checked":""}><span>${esc(a.name)}</span></label>`).join("")}</div>
+     ${MOBG.map(([g,t])=>{const l=MOB.filter(a=>(a.group||"base")===g);return l.length?`<div class="ir-roles-sub">${esc(t)}</div><div class="ir-roles-acts">${l.map(a=>`<label class="ir-acc-check"><input type="checkbox" data-mob="${esc(a.key)}" ${r.mobile?.[a.key]!==false?"checked":""}><span>${esc(a.name)}</span></label>`).join("")}</div>`:""}).join("")}
      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button type="button" class="ir-acc-btn small" data-moball="1">Всё включить</button><button type="button" class="ir-acc-btn small" data-moball="0">Всё выключить</button></div>`:`
      <table class="ir-roles-tbl"><thead><tr><th>Раздел объекта</th><th>Право</th></tr></thead><tbody>${data.sections.map(s=>`<tr><td>${esc(s.name)}</td><td><span class="ir-seg" data-sec="${esc(s.key)}">${LV.filter(([v])=>!s.levels||s.levels.includes(v)).map(([v,t])=>`<button type="button" data-v="${v}" class="${r.sections[s.key]===v?"on":""}">${t}</button>`).join("")}</span></td></tr>`).join("")}</tbody></table>
      <div class="ir-roles-sub">Действия</div><div class="ir-roles-acts">${data.actions.map(a=>`<label class="ir-acc-check"><input type="checkbox" data-act="${esc(a.key)}" ${r.actions[a.key]?"checked":""}><span>${esc(a.name)}</span></label>`).join("")}</div>

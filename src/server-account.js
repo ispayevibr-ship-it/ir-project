@@ -69,26 +69,36 @@ const ROLE_ACTIONS=[
 // Мобильный чат a-ts.kz/m (инженер 12.12.2026 «Роли и права раздели на программу и мобильный чат, а также сделай функции
 // добавления отчетов, фото к объекту (если правами разрешено). Функции выгрузки отчета по объекту»): что роль делает в чате.
 // Что чат показывает — по разделам вкладки «Программа»; записать в раздел — ещё и право «изменяет» там и в «Доступ».
+// группы (инженер 14.12.2026 «раздели права в мобильном также, на загрузить, выгрузить, посмотреть»): как вкладки меню чата
+const MOBILE_GROUPS=[["view","Посмотреть"],["add","Загрузить"],["out","Выгрузить"],["base","Общее"]];
 const MOBILE_ACTIONS=[
- {key:"chat",name:"Вход в мобильный чат"},
- {key:"report",name:"Отчёт за день (текстом и фото рукописного)"},
- {key:"photos",name:"Фото к объекту (в «Фотографии объекта»)"},
- {key:"delivery",name:"Накладные поставки"},
- {key:"expense",name:"Расходы: чек, накладная, акт, вручную"},
- {key:"certs",name:"Квал. удостоверения и работники"},
- {key:"morning",name:"Утренний доклад"},
- {key:"ask",name:"Вопросы Claude администратора"},
- {key:"objreport",name:"Отчёт по объекту: ссылка и сводка файлом"},
- {key:"scheme",name:"Монтажная схема по ссылке"},
- // инженер 12.12.2026 «в меню не забудь добавить, а также роли и права»: каждая новая возможность чата — своя галочка
- {key:"docs",name:"Чертежи и чертёж по марке"},
- {key:"rphoto",name:"Фото к отчёту за день"},
- {key:"share",name:"Отправка в WhatsApp"},
- {key:"voice",name:"Голосовой ввод отчёта"},
- {key:"timesheet",name:"Табель"},
- {key:"push",name:"Уведомления на телефон"},
+ {key:"chat",group:"base",name:"Вход в мобильный чат"},
+ {key:"ask",group:"base",name:"Вопросы Claude администратора"},
+ {key:"push",group:"base",name:"Уведомления на телефон"},
+ {key:"ready",group:"view",name:"Готовность, смонтировано за день и за период"},
+ {key:"vreports",group:"view",name:"Отчёты за день, люди и техника"},
+ {key:"vdeliv",group:"view",name:"Поставки (накладные)"},
+ {key:"vmarks",group:"view",name:"Ведомость марок и метизов"},
+ {key:"vwh",group:"view",name:"Склад (ТМЦ)"},
+ {key:"vsched",group:"view",name:"График работ, актированные дни, штрафы"},
+ {key:"vcerts",group:"view",name:"Квал. удостоверения работников"},
+ {key:"vts",group:"view",name:"Табель"},
+ {key:"docs",group:"view",name:"Чертежи и чертёж по марке"},
+ {key:"scheme",group:"view",name:"Монтажная схема по ссылке"},
+ {key:"report",group:"add",name:"Отчёт за день (текстом и фото рукописного)"},
+ {key:"rphoto",group:"add",name:"Фото к отчёту за день"},
+ {key:"voice",group:"add",name:"Голосовой ввод отчёта"},
+ {key:"photos",group:"add",name:"Фото к объекту (в «Фотографии объекта»)"},
+ {key:"delivery",group:"add",name:"Накладные поставки"},
+ {key:"expense",group:"add",name:"Расходы: чек, накладная, акт, вручную"},
+ {key:"certs",group:"add",name:"Квал. удостоверения и работники"},
+ {key:"timesheet",group:"add",name:"Табель — заполнить за день"},
+ {key:"objreport",group:"out",name:"Отчёт по объекту: ссылка и сводка файлом"},
+ {key:"morning",group:"out",name:"Утренний доклад"},
+ {key:"tsx",group:"out",name:"Табель за месяц файлом (Excel, JPG, PDF)"},
+ {key:"share",group:"out",name:"Отправка в WhatsApp"},
 ];
-const MOBILE_GUEST=["chat","objreport","scheme","docs","share","push"];
+const MOBILE_GUEST=["chat","push","ready","vreports","vdeliv","vmarks","vwh","vsched","vcerts","vts","objreport","scheme","docs","share"];
 const mobileAll=v=>Object.fromEntries(MOBILE_ACTIONS.map(a=>[a.key,typeof v==="function"?v(a.key):v]));
 const ROLE_LEVELS=["edit","view","none"];
 const ROLES_KEY="roles_config",ROLES_RID=2,ROLES_MAX=20;
@@ -398,7 +408,7 @@ function createServerAccount({getUserDataPath,safeStorage,fetch,mail,objects,app
  async function rolesGet(){
   requireAdmin();await pullRoles().catch(()=>{});
   const cfg=roleConfig();
-  return{roles:cfg.roles,sections:SECTIONS.map(({key,name,levels})=>({key,name,levels})),actions:ROLE_ACTIONS,mobile:MOBILE_ACTIONS,
+  return{roles:cfg.roles,sections:SECTIONS.map(({key,name,levels})=>({key,name,levels})),actions:ROLE_ACTIONS,mobile:MOBILE_ACTIONS,mobileGroups:MOBILE_GROUPS,
    counts:Object.fromEntries(cfg.roles.map(r=>[r.id,0]))}
  }
  // Сохранить роли; у людей с изменённой ролью уровень на сервере ставится по новым правам.
