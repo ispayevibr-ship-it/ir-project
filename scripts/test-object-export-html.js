@@ -388,15 +388,17 @@ assert(source.includes('body.ir-object-overview #app .object-overview-hero.ir-ex
 {const two=brandFns.companyHeaderHtml({...companies,underContractor:true});
 assert.equal((two.match(/<article class="ir-export-company-card ir-export-company-/g)||[]).length,2,"contractor mode without a subcontractor has customer and contractor");
 assert(!two.includes("Исполнитель")&&!two.includes("Субподрядчик")&&!two.includes("Qw=="),"own company is not shown under the contractor flag")}
-// с субподрядчиком, которого инженер вписал сам (14.12.2026 «я сам данные заполняю, мы субсубподрядчик»)
-const contractor=brandFns.companyHeaderHtml({...companies,underContractor:true,subName:"ТОО «Суб Строй»",subLogo:"data:image/png;base64,RA=="});
-assert.equal((contractor.match(/<article class="ir-export-company-card ir-export-company-/g)||[]).length,3,"contractor mode has customer, contractor and subcontractor");
-assert(contractor.indexOf("Заказчик")<contractor.indexOf("Генподрядчик")&&contractor.indexOf("Генподрядчик")<contractor.indexOf("Субподрядчик")&&!contractor.includes("Исполнитель"),"subcontractor card under the contractor flag");
-assert(contractor.includes("data:image/png;base64,RA==")&&!contractor.includes("Qw=="),"subcontractor logo is the engineer's, not ours");
-assert(!contractor.includes("Суб Строй")&&!contractor.includes("А-Темир"),"subcontractor name is a marker until redaction is over");
-assert(source.includes('html=html.split(SUB_NAME).join(esc(companyHeader.subName||""))'),"subcontractor name is put back after redaction");
-assert(source.includes("window.irContractorFlag?.read?.(object.id)"),"subcontractor comes from the flag setting");
-{const back=brandFns.redactCompanyIdentity(contractor,companies.ownName).split("\u2060IR_SUBCONTRACTOR_NAME\u2060").join("ТОО «Суб Строй»");assert(back.includes("ТОО «Суб Строй»")&&!back.includes("IR_SUBCONTRACTOR_NAME")&&!back.includes("А-Темир"),"subcontractor card keeps its name after redaction")}
+// цепочка флага (14.12.2026 «выбираем кто и кто. Далее выбираем разделы и от кого показываем»): участники по порядку
+const chain=[{key:"customer",role:"Заказчик",name:'АО "Заказчик"',logo:"data:image/png;base64,QQ=="},{key:"gc",role:"Генподрядчик",name:'ТОО "Генподрядчик"',logo:"data:image/png;base64,Qg=="},
+ {key:"sub",role:"Субподрядчик",name:"ТОО «Суб Строй»",logo:"data:image/png;base64,RA=="},{key:"own",role:"Субсубподрядчик",name:'ТОО "А-Темир Строй"',logo:"data:image/png;base64,Qw=="}];
+const contractor=brandFns.companyHeaderHtml({...companies,underContractor:true,chain});
+assert.equal((contractor.match(/<article class="ir-export-company-card ir-export-company-/g)||[]).length,4,"chain: four parties");
+assert(contractor.indexOf("Заказчик")<contractor.indexOf("Генподрядчик")&&contractor.indexOf("Генподрядчик")<contractor.indexOf("Субподрядчик")&&contractor.indexOf("Субподрядчик")<contractor.indexOf("Субсубподрядчик"),"chain order kept");
+assert(contractor.includes("data:image/png;base64,RA==")&&contractor.includes("Qw=="),"subcontractor and own logos");
+assert(!contractor.includes("Суб Строй")&&!contractor.includes("А-Темир"),"subcontractor and own names are markers until redaction is over");
+assert(source.includes('.split(OWN_NAME).join(esc(companyHeader.ownShown||""))'),"own name is put back after redaction");
+assert(source.includes("window.irContractorFlag?.partiesFor?.(object.id,\"report\")"),"chain comes from the flag setting");
+{const back=brandFns.redactCompanyIdentity(contractor,companies.ownName).split("\u2060IR_SUBCONTRACTOR_NAME\u2060").join("ТОО «Суб Строй»").split("\u2060IR_OWN_NAME\u2060").join('ТОО "А-Темир Строй"');assert(back.includes("ТОО «Суб Строй»")&&back.includes("А-Темир")&&!back.includes("IR_OWN_NAME"),"chain cards keep names after redaction")}
 assert(contractor.includes("data:image/png;base64,QQ==")&&contractor.includes("data:image/png;base64,Qg=="),"customer and contractor logos are preserved");
 const redacted=brandFns.redactCompanyIdentity('<p>Исполнитель: ТОО &quot;А-Темир Строй&quot;</p><div>ТОО «А-Темир Строй»</div><span>ТОО "А-Темир Строй"</span>',companies.ownName);
 assert(!redacted.includes("А-Темир")&&!redacted.includes("Строй"),"name is redacted across HTML entities and quote styles");

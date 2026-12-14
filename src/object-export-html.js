@@ -846,16 +846,15 @@
  }
 
  function companyHeaderHtml(parties){
-  const cards=[
+  // under the flag with its chain set in the object (src/contractor-flag.js partiesFor; the engineer, 14.12.2026 «выбираем
+  // кто и кто. Далее выбираем разделы и от кого показываем»): the chosen parties in order; the names of the subcontractor
+  // and of our company — markers, put back after the output under the flag has its own name taken out
+  const TONE={customer:"customer",gc:"contractor",sub:"own",own:"own"};
+  const cards=Array.isArray(parties.chain)&&parties.chain.length?parties.chain.map(p=>({tone:TONE[p.key]||"own",role:p.role,name:p.key==="sub"&&p.name?SUB_NAME:p.key==="own"&&p.name?OWN_NAME:p.name,logo:p.logo})):[
    {tone:"customer",role:"Заказчик",name:parties.customerName,logo:parties.customerLogo},
    // нет генподрядчика (поле пустое) — его карточки нет (просьба инженера 12.11.2026)
    ...(String(parties.contractorName||"").trim()?[{tone:"contractor",role:"Генподрядчик",name:parties.contractorName,logo:parties.contractorLogo}]:[]),
-   // под флагом генподрядчика — «Субподрядчик», которого инженер вписал сам в настройке флага; наша фирма (мы —
-   // субсубподрядчик) не указывается (инженер 14.12.2026 «Заказчик, Генподрядчик, Субподрядчик», «я сам данные заполняю,
-   // мы субсубподрядчик»). Имя — меткой SUB_NAME: выгрузка под флагом вычищает своё имя из всего отчёта, метка — после
-   ...(parties.underContractor&&String(parties.contractorName||"").trim()
-    ?(String(parties.subName||"").trim()||parties.subLogo?[{tone:"own",role:"Субподрядчик",name:String(parties.subName||"").trim()?SUB_NAME:"",logo:parties.subLogo}]:[])
-    :[{tone:"own",role:"Исполнитель",name:parties.ownName,logo:parties.ownLogo}])
+   ...(parties.underContractor?[]:[{tone:"own",role:"Исполнитель",name:parties.ownName,logo:parties.ownLogo}])
   ];
   return'<section class="ir-export-companies'+(cards.length===2?' ir-export-companies-two':cards.length===1?' ir-export-companies-one':'')+'" aria-label="Участники строительства"><div class="ir-export-companies-grid">'+cards.map(p=>{
    const img=p.logo?'<img src="'+esc(p.logo)+'" alt="Логотип: '+esc(p.role)+'">':'<span class="ir-export-company-no-logo">Логотип не указан</span>';
@@ -882,21 +881,25 @@
    readLogo(filePath("customer_logo")),readLogo(filePath("general_contractor_logo")),
    underContractor?Promise.resolve(""):readLogo(String(profile?.logo||""))
   ]);
-  // the subcontractor the engineer typed into the flag's setting (src/contractor-flag.js)
-  let sub={name:"",logo:""};
-  if(underContractor)try{const st=await window.irContractorFlag?.read?.(object.id);if(st&&st.sub)sub={name:String(st.sub.name||"").trim(),logo:await readLogo(String(st.sub.logo||""))}}catch(error){console.warn("Object HTML: subcontractor unavailable",error)}
+  // the chain of the flag's setting (src/contractor-flag.js): its parties with their logos
+  let chain=null,sub={name:"",logo:""},own={name:"",logo:""};
+  try{const pp=await window.irContractorFlag?.partiesFor?.(object.id,"report");if(Array.isArray(pp)&&pp.length)chain=await Promise.all(pp.map(async p=>({key:p.key,role:p.role,name:String(p.name||""),logo:await readLogo(String(p.logoPath||""))})))}catch(error){console.warn("Object HTML: parties unavailable",error)}
+  for(const p of chain||[]){if(p.key==="sub")sub=p;if(p.key==="own")own=p}
+  const brand=underContractor&&typeof underContractor==="object"?underContractor:null;
+  const brandLogoOf=brand?await readLogo(String(brand.logoPath||"")):"";
   const identity={
    customerName:String(object.customer||""),contractorName:String(object.general_contractor||""),
    ownName:String(profile?.name||""),customerLogo,contractorLogo,ownLogo,
-   subName:sub.name,subLogo:sub.logo,
+   subName:sub.name,subLogo:sub.logo,chain,
    underContractor:Boolean(underContractor)
   };
   // (the logo in the report's menu: the company's own, or the general contractor's when the report goes under him — the
   // engineer, 06.11.2026 «логотип фирмы выведи, а если от генподрядчика (флаг генподрядчика) то его логотип»)
-  const brandLogo=underContractor?contractorLogo:ownLogo,brandName=underContractor?identity.contractorName:identity.ownName;
-  return{markup:companyHeaderHtml(identity),ownName:identity.ownName,subName:identity.subName,brandLogo,brandName}
+  // (under the flag — of the party the report goes from: the general contractor or the subcontractor)
+  const brandLogo=brand?brandLogoOf:underContractor?contractorLogo:ownLogo,brandName=brand?String(brand.name||""):underContractor?identity.contractorName:identity.ownName;
+  return{markup:companyHeaderHtml(identity),ownName:identity.ownName,ownShown:own.name,subName:identity.subName,brandLogo,brandName}
  }
- const SUB_NAME="\u2060IR_SUBCONTRACTOR_NAME\u2060";
+ const SUB_NAME="\u2060IR_SUBCONTRACTOR_NAME\u2060",OWN_NAME="\u2060IR_OWN_NAME\u2060";
  function redactCompanyIdentity(html,name){
   const tokens=String(name||"").replace(/(?:&quot;|&#0*34;|&#x0*22;|&laquo;|&raquo;|["'«»“”„])/gi," ").trim().split(/\s+/).filter(Boolean);
   if(!tokens.length)return String(html);
@@ -1253,7 +1256,7 @@
     '<div class="ir-export-options-list">'+items.map(x=>'<label><input type="checkbox" data-export-key="'+esc(x.key)+'"'+(x.key==="finance"?"":" checked")+'><span>'+esc(workLabel(x.name))+(x.key==="finance"?' <small>(по умолчанию выключен)</small>':"")+'</span></label>').join("")+
     // («Под флагом генподрядчика» — не галочка выгрузки, а настройка объекта с выбором разделов: src/contractor-flag.js,
     // инженер 11.12.2026; здесь только строка, что отчёт уходит под флагом)
-    (gc?'<div class="ir-export-options-flag"><p style="margin:0">Под флагом генподрядчика «'+esc(gc.name)+'» — по настройке объекта</p></div></div>':'</div>')+
+    (gc?'<div class="ir-export-options-flag"><p style="margin:0">Под флагом генподрядчика: от имени '+(gc.who==="sub"?"субподрядчика":"генподрядчика")+' «'+esc(gc.name)+'» — по настройке объекта</p></div></div>':'</div>')+
     '<div class="ir-export-options-foot"><button type="button" data-export-cancel>Отмена</button><button type="button" data-export-link title="Отчёт на сервере компании: ссылку можно отправить заказчику — откроется в браузере и на телефоне, без программы">Поделиться ссылкой</button><button type="button" class="ir-export-save" data-export-pdf title="Тот же отчёт одним PDF-файлом: всё раскрыто, содержание с переходом к разделам">Выгрузить PDF</button><button type="button" class="ir-export-save" data-export-confirm>Выгрузить HTML</button></div>';
    document.body.append(dlg);
    const checks=[...dlg.querySelectorAll("input[data-export-key]")],ok=dlg.querySelector("[data-export-confirm]");
@@ -1358,7 +1361,7 @@
   const keys=selection.keys;
    bar=exportProgress();await bar.step(.03,"Логотипы и сведения о компаниях");
    const api=irProject.data.forObject(id,"export");
-   const companyHeader=await exportCompanyHeader(api,object,selection.underContractor);
+   const companyHeader=await exportCompanyHeader(api,object,selection.underContractor?gcFlag:false);
    await bar.step(.08,"Разделы объекта");
    const batches=await Promise.all(keys.map(async key=>{
     try{return[key,array(await api.section(key).list())]}
@@ -2199,7 +2202,7 @@
    const reportName="Отчёт на "+exportedDate+"., "+String(object.short_name||object.name||"Объект").trim();
    html=html.replace(/<title>[^<]*<\/title>/,()=>"<title>"+esc(reportName)+"</title>");
    if(selection.underContractor)html=redactCompanyIdentity(html,companyHeader.ownName);
-    html=html.split(SUB_NAME).join(esc(companyHeader.subName||""));
+    html=html.split(SUB_NAME).join(esc(companyHeader.subName||"")).split(OWN_NAME).join(esc(companyHeader.ownShown||""));
    const name=safeFile(reportName);
    const fileName=selection.underContractor?redactCompanyIdentity(name,companyHeader.ownName).trim()||"Объект":name;
    if(selection.share){

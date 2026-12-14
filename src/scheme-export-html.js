@@ -636,22 +636,22 @@
    var w=c.toDataURL("image/webp",.8);ok(/^data:image\/webp;base64,/.test(w)&&w.length<url.length*.9?w:url)}catch(_e){ok(url)}};im.onerror=function(){ok(url)};im.src=url});
   if(memo)memo.set(url,p);return p
  }
- // The general contractor of the object: the name of the object's card and its logo (object-meta general_contractor_logo).
+ // On whose behalf the scheme goes under the flag (src/contractor-flag.js forPart — the general contractor or the
+ // subcontractor) and the parties of its header (partiesFor — those chosen in the object, in their order; the engineer,
+ // 14.12.2026 «выбираем кто и кто. Далее выбираем разделы и от кого показываем»).
  async function contractorOf(id){
   try{
+   var F=window.irContractorFlag;
+   if(F&&F.forPart){
+    var b=await F.forPart(id,"scheme");if(!b||!b.name)return null;
+    var pp=F.partiesFor?await F.partiesFor(id,"scheme").catch(function(){return null}):null,parties=[];
+    for(var p of Array.isArray(pp)?pp:[])parties.push({role:p.role,name:String(p.name||""),logo:await logoOf({logo:p.logoPath||""})});
+    return{name:b.name,logo:await logoOf({logo:b.logoPath||""}),parties:parties}
+   }
    var o=await window.irProject.data.objects.get(id),name=String(o&&o.general_contractor||"").trim();if(!name)return null;
    var rows=await window.irProject.data.forObject(id).section("object-meta").list().catch(function(){return[]});
    var row=(Array.isArray(rows)?rows:[]).filter(function(r){return r&&r.record_type==="general_contractor_logo"})[0];
-   var logo=await logoOf({logo:row&&row.data&&row.data.file_path||""}),cRow=(Array.isArray(rows)?rows:[]).filter(function(r){return r&&r.record_type==="customer_logo"})[0];
-   // (the parties of the header: the customer of the card, the contractor, the subcontractor the engineer entered in the flag
-   // block — our firm never; without a subcontractor — the contractor's logo alone, as before)
-   var sub=null;try{sub=window.irContractorFlag&&(await window.irContractorFlag.read(id)).sub}catch(_e){}
-   var parties=[];
-   if(sub&&(sub.name||sub.logo)){var cust=String(o&&o.customer||"").trim();
-    if(cust)parties.push({role:"Заказчик",name:cust,logo:await logoOf({logo:cRow&&cRow.data&&cRow.data.file_path||""})});
-    parties.push({role:"Генподрядчик",name:name,logo:logo});
-    parties.push({role:"Субподрядчик",name:String(sub.name||""),logo:await logoOf({logo:sub.logo||""})})}
-   return{name:name,logo:logo,parties:parties}
+   return{name:name,logo:await logoOf({logo:row&&row.data&&row.data.file_path||""})}
   }catch(_e){return null}
  }
  // «Под флагом генподрядчика» — настройка объекта с выбором разделов (src/contractor-flag.js, инженер 11.12.2026 «тогда и
