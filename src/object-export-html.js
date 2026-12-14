@@ -854,9 +854,11 @@
    {tone:"customer",role:"Заказчик",name:parties.customerName,logo:parties.customerLogo},
    // нет генподрядчика (поле пустое) — его карточки нет (просьба инженера 12.11.2026)
    ...(String(parties.contractorName||"").trim()?[{tone:"contractor",role:"Генподрядчик",name:parties.contractorName,logo:parties.contractorLogo}]:[]),
+   // субподрядчик — обычное поле карточки объекта (инженер 14.12.2026 «чтобы указывалось все, заказчик, генподрядчик, субподрядчик»)
+   ...(String(parties.subName||"").trim()||parties.subLogo?[{tone:"own",role:"Субподрядчик",name:String(parties.subName||"").trim()?SUB_NAME:"",logo:parties.subLogo}]:[]),
    ...(parties.underContractor?[]:[{tone:"own",role:"Исполнитель",name:parties.ownName,logo:parties.ownLogo}])
   ];
-  return'<section class="ir-export-companies'+(cards.length===2?' ir-export-companies-two':cards.length===1?' ir-export-companies-one':'')+'" aria-label="Участники строительства"><div class="ir-export-companies-grid">'+cards.map(p=>{
+  return'<section class="ir-export-companies'+(cards.length===4?' ir-export-companies-four':cards.length===2?' ir-export-companies-two':cards.length===1?' ir-export-companies-one':'')+'" aria-label="Участники строительства"><div class="ir-export-companies-grid">'+cards.map(p=>{
    const img=p.logo?'<img src="'+esc(p.logo)+'" alt="Логотип: '+esc(p.role)+'">':'<span class="ir-export-company-no-logo">Логотип не указан</span>';
    return'<article class="ir-export-company-card ir-export-company-'+p.tone+'"><div class="ir-export-company-logo">'+img+'</div><div class="ir-export-company-meta"><div class="ir-export-company-role">'+esc(p.role)+'</div><div class="ir-export-company-name">'+esc(p.name||"Не указано")+'</div></div></article>'
   }).join("")+'</div></section>'
@@ -885,6 +887,7 @@
   let chain=null,sub={name:"",logo:""},own={name:"",logo:""};
   try{const pp=await window.irContractorFlag?.partiesFor?.(object.id,"report");if(Array.isArray(pp)&&pp.length)chain=await Promise.all(pp.map(async p=>({key:p.key,role:p.role,name:String(p.name||""),logo:await readLogo(String(p.logoPath||""))})))}catch(error){console.warn("Object HTML: parties unavailable",error)}
   for(const p of chain||[]){if(p.key==="sub")sub=p;if(p.key==="own")own=p}
+  if(!chain)try{const st=await window.irContractorFlag?.read?.(object.id);if(st&&st.sub&&(st.sub.name||st.sub.logo))sub={name:String(st.sub.name||"").trim(),logo:await readLogo(String(st.sub.logo||""))}}catch(error){console.warn("Object HTML: subcontractor unavailable",error)}
   const brand=underContractor&&typeof underContractor==="object"?underContractor:null;
   const brandLogoOf=brand?await readLogo(String(brand.logoPath||"")):"";
   const identity={
@@ -1402,6 +1405,7 @@
     ".ir-export-companies-heading:before{content:''!important;display:block!important;width:3px!important;height:16px!important;border-radius:4px!important;background:#2a7db6!important}",
     ".ir-export-companies-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:0!important;align-items:stretch!important;width:100%!important;min-width:0!important}",
     ".ir-export-companies-two .ir-export-companies-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}",
+    ".ir-export-companies-four .ir-export-companies-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important}@media(max-width:900px){.ir-export-companies-four .ir-export-companies-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}",
     ".ir-export-company-card{display:flex!important;flex-direction:column!important;align-items:center!important;gap:10px!important;min-width:0!important;margin:0!important;padding:19px 16px 20px!important;border:0!important;border-right:1px solid #e4edf3!important;border-radius:0!important;background:#fff!important;text-align:center!important;box-shadow:none!important}",
     ".ir-export-company-card:last-child{border-right:0!important}",
     ".ir-export-company-role{display:block!important;min-height:16px!important;color:#69889d!important;font:800 10px/1.45 'Segoe UI',Arial,sans-serif!important;letter-spacing:.65px!important;text-transform:uppercase!important}",
@@ -1918,6 +1922,7 @@
     "body.ir-object-overview #app .ir-export-companies{box-sizing:border-box!important;display:block!important;width:100%!important;max-width:100%!important;margin:0!important;padding:14px 20px!important;border:0!important;border-bottom:1px solid #dbe6ef!important;border-radius:0!important;background:linear-gradient(180deg,#fbfdff,#edf4f9)!important;box-shadow:none!important;overflow:hidden!important}",
     "body.ir-object-overview #app .ir-export-companies-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:0!important;align-items:center!important;width:100%!important}",
     "body.ir-object-overview #app .ir-export-companies-two .ir-export-companies-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}",
+    "body.ir-object-overview #app .ir-export-companies-four .ir-export-companies-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important}@media(max-width:900px){body.ir-object-overview #app .ir-export-companies-four .ir-export-companies-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}",
     "body.ir-object-overview #app .ir-export-company-card{position:relative!important;display:grid!important;grid-template-columns:minmax(0,44%) minmax(0,1fr)!important;align-items:center!important;gap:12px!important;min-width:0!important;min-height:84px!important;margin:0!important;padding:0 12px!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;text-align:left!important}",
     "body.ir-object-overview #app .ir-export-company-card:not(:last-child):after{content:''!important;display:block!important;position:absolute!important;right:0!important;top:10px!important;bottom:10px!important;width:1px!important;height:auto!important;border:0!important;border-radius:0!important;background:#d7e3ec!important;box-shadow:none!important}",
     "body.ir-object-overview #app .ir-export-company-logo,body.ir-object-overview #app .ir-export-company-contractor .ir-export-company-logo,body.ir-object-overview #app .ir-export-company-own .ir-export-company-logo{display:flex!important;align-items:center!important;justify-content:center!important;flex:none!important;width:100%!important;max-width:100%!important;height:78px!important;min-height:78px!important;max-height:78px!important;margin:0!important;padding:8px!important;border:0!important;border-radius:12px!important;background:white!important;box-shadow:none!important;overflow:hidden!important}",

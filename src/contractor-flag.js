@@ -109,14 +109,20 @@
    '<div class="ir-gc-flag-who">'+WHO.map(w=>'<label><input type="checkbox" data-gc-who="'+w.key+'"><span>'+esc(w.name)+'</span></label>').join("")+'</div>'+
    '<p class="ir-gc-flag-note" data-gc-note hidden>Укажите генподрядчика выше — без него разделы «от генподрядчика» остаются от нашей компании.</p>'+
    '<div class="ir-gc-flag-sub-grid">'+
-   '<span class="ir-gc-flag-sub-lbl" data-gc-subf>Субподрядчик</span><input type="text" data-gc-sub-name data-gc-subf placeholder="Название, ТОО «…»" autocomplete="off">'+
-   '<span class="ir-gc-flag-sub-lbl" data-gc-subf>Его логотип</span><div class="ir-gc-flag-sub-row" data-gc-subf><div class="ir-gc-flag-sub-logo" data-gc-sub-preview><span>нет</span></div>'+
-   '<button type="button" class="ir-gc-flag-btn" data-gc-sub-pick>Выбрать…</button><button type="button" class="ir-gc-flag-btn" data-gc-sub-clear hidden>Убрать</button></div>'+
    '<span class="ir-gc-flag-sub-lbl" data-gc-ownf>Наша роль</span><input type="text" data-gc-own-role data-gc-ownf placeholder="'+OWN_ROLE+'" autocomplete="off">'+
    '</div>'+
    '<div class="ir-gc-flag-h">Разделы — от кого выгружаются</div>'+
    '<div class="ir-gc-flag-parts">'+PARTS.map(p=>'<label><span>'+esc(p.name)+'</span><select data-gc-from="'+p.key+'">'+opt+'</select></label>').join("")+'</div>'+
    '</div></div>'
+ }
+ // The subcontractor — an ordinary party of the object's card next to the customer and the general contractor, with or
+ // without the flag (the engineer, 14.12.2026 «сделай вообще чтобы указывалось все, заказчик, генподрядчик, субподрядчик …
+ // под флагом генподрядчика просто условие»). Kept in the same record (data.sub).
+ function subFieldHtml(){
+  return'<div class="object-party-field" data-gc-sub-field><label>Субподрядчик<input type="text" data-gc-sub-name placeholder="Наименование субподрядчика" autocomplete="off"></label>'+
+   '<div class="company-logo-editor object-party-logo-preview" data-gc-sub-preview><span>Логотип не выбран</span></div>'+
+   '<div class="object-party-logo-actions"><button type="button" data-gc-sub-pick>Выбрать логотип</button><button type="button" data-gc-sub-clear hidden>Убрать</button></div>'+
+   '<small class="file-hint">Рекомендуемый размер: 360×120 px</small></div>'
  }
  function style(){
   if(document.getElementById("ir-gc-flag-style"))return;
@@ -128,7 +134,7 @@
    ".ir-gc-flag-who{display:flex;flex-wrap:wrap;gap:8px 22px;margin-bottom:10px}.ir-gc-flag-who label{align-items:center;font-size:12.5px;font-weight:600;color:#2b4c63}"+
    ".ir-gc-flag-parts{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:6px 18px}.ir-gc-flag .ir-gc-flag-parts label{display:grid;grid-template-columns:minmax(0,1fr) 170px;align-items:center;gap:10px;font-size:12.5px;font-weight:600;color:#2b4c63;cursor:default}"+
    ".ir-gc-flag .ir-gc-flag-parts select{width:100%;height:32px;box-sizing:border-box;margin:0;padding:0 8px;font:inherit;font-size:12.5px;border:1px solid #c9dfef;border-radius:6px;background:#fff;color:#214a68}"+
-   ".ir-gc-flag [hidden]{display:none!important}"+
+   ".ir-gc-flag [hidden]{display:none!important}.object-parties.ir-parties-three{grid-template-columns:repeat(3,minmax(0,1fr))}@media(max-width:900px){.object-parties.ir-parties-three{grid-template-columns:minmax(0,1fr)}}[data-gc-sub-field] [hidden]{display:none!important}"+
    ".ir-gc-flag-note{margin:0 0 8px;color:#a2670c;font-size:11.5px}"+
    ".ir-gc-flag-sub{margin:12px 0 0 27px;padding-top:10px;border-top:1px dashed #c9dfef}.ir-gc-flag-sub-title{display:flex;align-items:baseline;gap:8px;color:#214a68;font-size:13px;font-weight:700;margin-bottom:8px}.ir-gc-flag-sub-title small{color:#69879b;font-weight:500;font-size:11.5px}"+
    ".ir-gc-flag-sub-grid{display:grid;grid-template-columns:96px minmax(0,1fr);gap:8px 10px;align-items:center}.ir-gc-flag-sub-lbl{font-size:12px;font-weight:600;color:#4b6a80}"+
@@ -146,8 +152,10 @@
   style();
   let box=form.querySelector("#irGcFlag");
   if(!box){const anchor=form.querySelector(".object-parties");if(!anchor)return;anchor.insertAdjacentHTML("afterend",formHtml());box=form.querySelector("#irGcFlag")}
+  const parties=form.querySelector(".object-parties");
+  if(parties&&!form.querySelector("[data-gc-sub-field]")){parties.insertAdjacentHTML("beforeend",subFieldHtml());parties.classList.add("ir-parties-three")}
   const st=id?await read(id):Object.assign({on:false},norm(null));
-  const q=x=>box.querySelector(x),qa=x=>[...box.querySelectorAll(x)];
+  const q=x=>box.querySelector(x)||form.querySelector(x),qa=x=>[...box.querySelectorAll(x)];
   const on=q("[data-gc-on]"),body=q("[data-gc-body]"),note=q("[data-gc-note]");
   on.checked=!!st.on;
   qa("[data-gc-who]").forEach(x=>{x.checked=!!st.show[x.dataset.gcWho]});
@@ -157,7 +165,7 @@
   ownRole.value=st.ownRole===OWN_ROLE?"":st.ownRole;
   // a logo chosen in this form and not saved yet is removed when another is chosen (the form's cancel leaves it)
   box._subLogo=st.sub&&st.sub.logo||"";box._subSaved=box._subLogo;subName.value=st.sub&&st.sub.name||"";
-  const show=async()=>{clear.hidden=!box._subLogo;let url="";if(box._subLogo)try{url=await window.irProject.images.read(box._subLogo)}catch(_e){}prev.innerHTML=url?'<img src="'+esc(url)+'" alt="Логотип субподрядчика">':'<span>нет</span>'};
+  const show=async()=>{clear.hidden=!box._subLogo;let url="";if(box._subLogo)try{url=await window.irProject.images.read(box._subLogo)}catch(_e){}prev.innerHTML=url?'<img src="'+esc(url)+'" alt="Логотип субподрядчика">':'<span>Логотип не выбран</span>'};
   q("[data-gc-sub-pick]").onclick=async()=>{
    let x="";try{x=await window.irProject.company.selectLogo()}catch(e){alert("Логотип не загружен: "+(e&&e.message||e));return}
    if(!x)return;if(box._subLogo&&box._subLogo!==box._subSaved)try{await window.irProject.images.remove(box._subLogo)}catch(_e){}
@@ -168,8 +176,8 @@
   const who=k=>{const x=q('[data-gc-who="'+k+'"]');return!!(x&&x.checked)};
   const sync=()=>{
    body.hidden=!on.checked;
-   const subOn=who("sub"),gcName=String(gcInput&&gcInput.value||"").trim();
-   qa("[data-gc-subf]").forEach(x=>{x.hidden=!subOn});qa("[data-gc-ownf]").forEach(x=>{x.hidden=!who("own")});
+   const gcName=String(gcInput&&gcInput.value||"").trim();
+   qa("[data-gc-ownf]").forEach(x=>{x.hidden=!who("own")});
    // «от кого» — only from the parties in the chain (and our company always)
    qa("[data-gc-from]").forEach(sel=>{[...sel.options].forEach(o=>{o.disabled=o.value!=="own"&&!who(o.value)});if(sel.selectedOptions[0]&&sel.selectedOptions[0].disabled)sel.value="own"});
    note.hidden=!(on.checked&&!gcName&&qa("[data-gc-from]").some(x=>x.value==="gc"))
@@ -182,7 +190,7 @@
   const from={},parts={},show={};
   box.querySelectorAll("[data-gc-from]").forEach(x=>{from[x.dataset.gcFrom]=fromOf(x.value);parts[x.dataset.gcFrom]=x.value!=="own"});
   box.querySelectorAll("[data-gc-who]").forEach(x=>{show[x.dataset.gcWho]=x.checked});
-  const n=box.querySelector("[data-gc-sub-name]"),r=box.querySelector("[data-gc-own-role]");
+  const n=form.querySelector("[data-gc-sub-name]"),r=box.querySelector("[data-gc-own-role]");
   return{on:box.querySelector("[data-gc-on]").checked,parts,from,show,ownRole:String(r&&r.value||"").trim(),sub:{name:String(n&&n.value||"").trim(),logo:String(box._subLogo||"")}}
  }
  // The object open in the window now (#/objects/object/<id>/…), for the pages that do not keep it.
