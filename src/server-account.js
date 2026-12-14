@@ -98,7 +98,7 @@ const MOBILE_ACTIONS=[
  {key:"tsx",group:"out",name:"Табель за месяц файлом (Excel, JPG, PDF)"},
  {key:"share",group:"out",name:"Отправка в WhatsApp"},
 ];
-const MOBILE_GUEST=["chat","push","ready","vreports","vdeliv","vmarks","vwh","vsched","vcerts","vts","objreport","scheme","docs","share"];
+const MOBILE_GUEST=["chat","push","ready","vreports","vdeliv","vmarks","vwh","vsched","vcerts","objreport","scheme","docs","share"];
 const mobileAll=v=>Object.fromEntries(MOBILE_ACTIONS.map(a=>[a.key,typeof v==="function"?v(a.key):v]));
 const ROLE_LEVELS=["edit","view","none"];
 const ROLES_KEY="roles_config",ROLES_RID=2,ROLES_MAX=20;
