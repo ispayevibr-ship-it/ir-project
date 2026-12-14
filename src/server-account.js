@@ -75,6 +75,7 @@ const MOBILE_ACTIONS=[
  {key:"chat",group:"base",name:"Вход в мобильный чат"},
  {key:"ask",group:"base",name:"Вопросы Claude администратора"},
  {key:"push",group:"base",name:"Уведомления на телефон"},
+ {key:"clear",group:"base",name:"Очищать свой чат объекта"},
  {key:"ready",group:"view",name:"Готовность, смонтировано за день и за период"},
  {key:"vreports",group:"view",name:"Отчёты за день, люди и техника"},
  {key:"vdeliv",group:"view",name:"Поставки (накладные)"},
@@ -98,7 +99,7 @@ const MOBILE_ACTIONS=[
  {key:"tsx",group:"out",name:"Табель за месяц файлом (Excel, JPG, PDF)"},
  {key:"share",group:"out",name:"Отправка в WhatsApp"},
 ];
-const MOBILE_GUEST=["chat","push","ready","vreports","vdeliv","vmarks","vwh","vsched","vcerts","objreport","scheme","docs","share"];
+const MOBILE_GUEST=["chat","push","clear","ready","vreports","vdeliv","vmarks","vwh","vsched","vcerts","objreport","scheme","docs","share"];
 const mobileAll=v=>Object.fromEntries(MOBILE_ACTIONS.map(a=>[a.key,typeof v==="function"?v(a.key):v]));
 const ROLE_LEVELS=["edit","view","none"];
 const ROLES_KEY="roles_config",ROLES_RID=2,ROLES_MAX=20;
