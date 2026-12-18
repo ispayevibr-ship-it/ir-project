@@ -56,7 +56,7 @@
   "*{box-sizing:border-box}html,body{margin:0}html.js,html.js body{height:100%}body{background:var(--bg);color:var(--ink);font:14px/1.4 'Segoe UI',system-ui,-apple-system,sans-serif}",
   ".hx{display:flex;flex-direction:column;align-items:center;text-align:center;gap:3px;padding:12px 20px;background:var(--card);border-bottom:1px solid var(--line)}",
   ".hx-co img{display:block;max-height:54px;max-width:150px;object-fit:contain}",
-  ".hx-pts{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 22px}.hx-pt{display:flex;align-items:center;gap:8px;text-align:left}.hx-pt img{display:block;max-height:40px;max-width:96px;object-fit:contain}.hx-pt i{display:none}.hx-pt span{font-size:12.5px;font-weight:600;line-height:1.25;max-width:240px}.hx-pt small{display:block;font-size:10.5px;font-weight:500;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}",
+  ".hx-pt{display:flex;align-items:center;justify-content:center;gap:10px;text-align:left}.hx-pt img{display:block;max-height:54px;max-width:150px;object-fit:contain}.hx-pt span{font-size:15px;font-weight:700;line-height:1.25;max-width:360px}",
   ".hx h1{margin:4px 0 0;font-size:15px;line-height:1.25;max-width:900px}.hx .pin{flex:none;color:#1f5fbf}.hx .addr{color:var(--muted);font-size:13px}.hx .pin{vertical-align:-2px;margin-right:4px}",
   ".hx-date{font-weight:700;font-size:14px;color:var(--ink)}",
   ".fx{position:absolute;right:12px;bottom:10px;z-index:11;padding:4px 10px;border-radius:8px;background:var(--card);border:1px solid var(--line);font-size:13px;font-weight:700;color:var(--accent);text-decoration:none;opacity:.92}",
@@ -516,10 +516,11 @@
   // the date without the time in bold — the company's name, the work and «Сделано в IR Project» gone from the header; after
   // the scheme, at the very bottom, «IR Project» and the link to its page)
   var day=String(d.date||"").split(",")[0].trim();
-  // (under the general contractor's flag — the parties in a row as in the report: Заказчик, Генподрядчик, Субподрядчик; the
-  // engineer, 14.12.2026 «в отчете норм, а в схеме логотип генподрядчика, хотя мы под субподрядчиком»)
-  var pts=Array.isArray(d.company.parties)?d.company.parties.filter(function(p){return p&&(p.name||p.logo)}):[];
-  var coHtml=pts.length>1?'<div class="hx-pts">'+pts.map(function(p){return'<div class="hx-pt">'+(p.logo?'<img src="'+esc(p.logo)+'" alt="">':'<i></i>')+'<span><small>'+esc(p.role)+'</small>'+esc(p.name||"")+'</span></div>'}).join("")+'</div>'
+  // (under the general contractor's flag — only the one chosen for «Монтажная схема» in the object: its logo and the company's
+  // name, no row of parties and no role words; the engineer, 14.12.2026 «в монтажной схеме оставь только того кого тут
+  // указали, без остальных, убери сверху заказчик, генподрядчик, субподрядчик. только название компании»)
+  var coHtml=d.company.flag&&(d.company.logo||d.company.name)
+   ?'<div class="hx-pt">'+(d.company.logo?'<img src="'+esc(d.company.logo)+'" alt="Логотип">':'')+(d.company.name?'<span>'+esc(d.company.name)+'</span>':'')+'</div>'
    :(d.company.logo?'<div class="hx-co"><img src="'+esc(d.company.logo)+'" alt="Логотип"></div>':"");
   var head='<header class="hx">'+coHtml+
    '<h1>'+esc(d.object.name||"Объект")+'</h1>'+(d.object.address?'<div class="addr">'+PIN+esc(d.object.address)+'</div>':"")+
@@ -637,21 +638,18 @@
   if(memo)memo.set(url,p);return p
  }
  // On whose behalf the scheme goes under the flag (src/contractor-flag.js forPart — the general contractor or the
- // subcontractor) and the parties of its header (partiesFor — those chosen in the object, in their order; the engineer,
- // 14.12.2026 «выбираем кто и кто. Далее выбираем разделы и от кого показываем»).
+ // subcontractor): only that one in the header, logo and name (the engineer, 14.12.2026 «только название компании»).
  async function contractorOf(id){
   try{
    var F=window.irContractorFlag;
    if(F&&F.forPart){
     var b=await F.forPart(id,"scheme");if(!b||!b.name)return null;
-    var pp=F.partiesFor?await F.partiesFor(id,"scheme").catch(function(){return null}):null,parties=[];
-    for(var p of Array.isArray(pp)?pp:[])parties.push({role:p.role,name:String(p.name||""),logo:await logoOf({logo:p.logoPath||""})});
-    return{name:b.name,logo:await logoOf({logo:b.logoPath||""}),parties:parties}
+    return{name:b.name,logo:await logoOf({logo:b.logoPath||""}),flag:true}
    }
    var o=await window.irProject.data.objects.get(id),name=String(o&&o.general_contractor||"").trim();if(!name)return null;
    var rows=await window.irProject.data.forObject(id).section("object-meta").list().catch(function(){return[]});
    var row=(Array.isArray(rows)?rows:[]).filter(function(r){return r&&r.record_type==="general_contractor_logo"})[0];
-   return{name:name,logo:await logoOf({logo:row&&row.data&&row.data.file_path||""})}
+   return{name:name,logo:await logoOf({logo:row&&row.data&&row.data.file_path||""}),flag:true}
   }catch(_e){return null}
  }
  // «Под флагом генподрядчика» — настройка объекта с выбором разделов (src/contractor-flag.js, инженер 11.12.2026 «тогда и

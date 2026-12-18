@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=200;
+ var MODEL_BUILD=201;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -16316,7 +16316,7 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
      // before it; the sheet's flange «11» −220×25 720 and its shim «12» −220×6 stand 21,5 + 6 mm past the axis on it.
      // No seat, no support node: the flange, the table and the gussets of the end were not drawn, 129 kg of each of the
      // eight short by the register — `postGap`)
-     if(face>-60&&face<1500&&(!best||face>best.face)){best={k:k,face:face,tc:number(sec.t)+(Math.abs(un)>Math.abs(ua)===turn?pad:0)};if(face<=0)best.gap=true;if(m[8]==="end"){best.capPost=true;best.lo=lo;var zc=chordAt(tr.members,"bottom",number(m[0]));best.cz=zc===null?null:base+number(zc)}}
+     if(face>-60&&face<1500&&(!best||face>best.face)){var padOn=Math.abs(un)>Math.abs(ua)===turn;best={k:k,face:face,tc:number(sec.t)+(padOn?pad:0)};if(padOn&&pad>0){best.pad=pad;best.padTop=lo+(Array.isArray(tr.post_pad_mm)&&number(tr.post_pad_mm[1])||1e9)}if(face<=0)best.gap=true;if(m[8]==="end"){best.capPost=true;best.lo=lo;var zc=chordAt(tr.members,"bottom",number(m[0]));best.cz=zc===null?null:base+number(zc)}}
     })
    });
    // A truss of the КМД whose end is over the top of a column of the КМД, up to 260 mm above it, no column going on past
@@ -16379,7 +16379,7 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
    var csec=sectionOf(col.profile_name||col.profileName,col.profile_standard),tc=seat.tc||(csec&&csec.t?csec.t:20),d=boltMm(f.bolt,c);
    if(d)f.rows.forEach(function(r){[-1,1].forEach(function(j){addBolt(bc,place(face+s*(f.t-tc)/2,eTop-r,j*f.bg/2),outS,d/1000,(f.t+tc)/1000,"node")})})
   }
-  var tableUsed=new Map(),sheetTableN=0,onCapN=0;
+  var tableUsed=new Map(),sheetTableN=0,onCapN=0,topReachN=0;
   function trussSupport(c,id,seat,xe,s,members,at,ex,nrm,sp,topGus){
    var col=seat.k,cid=String(col.id),stand=standOn.get(cid);
    // (a sub-truss standing on the column's top has no table at its side; the tables of the others there go under its
@@ -16433,6 +16433,11 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
    if(seat.capPost)rows=rows.filter(function(r){return fTop-r>seat.lo-b0s+d/2+20&&!(seat.cz!=null&&Math.abs(fTop-r+b0s-seat.cz)<100+d)});
    if(d)rows.forEach(function(r){[-1,1].forEach(function(j){addBolt(bc,place(face+s*(tF-tc)/2,fTop-r,j*gap/2),ex.clone().multiplyScalar(s),d/1000,(tF+tc)/1000,"node")})});
    // The top chord: the vertical gusset of the truss to the face, over the rib of the column, two bolts across.
+   // (the end a few mm past the chord's start — `postGap`, the half trusses П91-1, П92-1 053 КМД л.49.1 on the posts
+   // I35К1 of П110…П113, their line at the axis Б, 27,5 mm past the chord —: the chord's height at its own end, not none;
+   // with none the top of the end had no gusset, no rib on the post, no bolts — 74 mm off the post in the air, the
+   // engineer 14.12.2026 «что с этим подстропильными фермами? почему висят в воздухе?» — `topReach`)
+   if(zt===null&&seat.gap)for(var dz=1;dz<=80&&zt===null;dz++){zt=chordAt(members,"top",xe+s*dz);if(zt!==null){topReachN++;try{root.setAttribute("data-top-reach",String(topReachN))}catch(e){}}}
    if(zt===null)return;
    var tfl=topFlangeOf(sp);if(tfl){topFlange(c,id,col,cid,seat,xe,s,members,at,ex,nrm,sp,tfl,topGus,face,zt,place,bc);return}
    var tp=sp.top&&typeof sp.top==="object"?sp.top:{},gt=trussGussetT(c)*1000,tR=mm(tp.rib_mm,0,10),out=mm(tp.rib_mm,1,250),hR=mm(tp.rib_mm,2,300),dt=boltMm(tp.bolt||sp.bolt,c);
@@ -16454,9 +16459,12 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
     var geo6=new T.ExtrudeGeometry(sh6,{depth:gt/1000,bevelEnabled:false,curveSegments:1});geo6.translate(0,0,-gt/2000);
     geo6.applyMatrix4(new T.Matrix4().makeBasis(at(1000,0).sub(o6),at(0,1000).sub(o6),nrm).setPosition(o6));
     var gm6=partTag(new T.Mesh(geo6,baseMaterial(c)),"фасонка верхнего пояса");gm6.userData.gusset=true;keepPart(gm6,id)}
-   keepPart(partTag(plateBox(col,place(face+s*out/2,(zt-hR+rTop)/2,(gt+tR)/2),ex,up,nrm,out/1000,(rTop-zt+hR)/1000,tR/1000),"ребро под фасонку фермы"),cid);
+   // (on a post of a sub-truss the plate t30 on its flange goes 1100 mm up from its foot only — Фп1 КМ1 л.17 узел 4, П110…П113
+   // 053 КМД —: over it the rib from the flange itself, not from the plate's face — 30 mm off the post in the air — `topReach`)
+   var rF=seat.pad>0&&b0+zt-hR>=seat.padTop-1?seat.pad:0,fR=face-s*rF;
+   keepPart(partTag(plateBox(col,place(fR+s*(out+rF)/2,(zt-hR+rTop)/2,(gt+tR)/2),ex,up,nrm,(out+rF)/1000,(rTop-zt+hR)/1000,tR/1000),"ребро под фасонку фермы"),cid);
    // (the rib welded to the flange of the column on both its faces along its height — conventionally 6 mm, as the table)
-   [-1,1].forEach(function(j){keepPart(weldBead(place(face,zt-hR,(gt+tR)/2+j*tR/2),place(face,rTop,(gt+tR)/2+j*tR/2),{wa:outS,wb:nrm.clone().multiplyScalar(j),s:6}),cid)});
+   [-1,1].forEach(function(j){keepPart(weldBead(place(fR,zt-hR,(gt+tR)/2+j*tR/2),place(fR,rTop,(gt+tR)/2+j*tR/2),{wa:outS,wb:nrm.clone().multiplyScalar(j),s:6}),cid)});
    // Its two bolts from the top of the rib and from the face as the node gives them (top.bolts_mm, top.bolt_out_mm).
    var tb=Array.isArray(tp.bolts_mm)&&tp.bolts_mm.length?tp.bolts_mm.map(number):[hR*.28,hR*.72],bo=number(tp.bolt_out_mm)||out*.6;
    // (on the rib as it is: cut at the column's top, its bolts in it by the same shares of its height)
@@ -16747,6 +16755,9 @@ function byCreation(list){if(!Array.isArray(list))return list;var key=function(c
    // 10 mm into the flange t25: Фс3 —, not where the gusset of the top chord to the column is: the two were drawn over
    // each other, 6 mm: Фс1, Фс2)
    ends.forEach(function(e,i){if(!e)return;var xe=i?xb:xa,s=i?-1:1,sp=spec(i),tF=number(Array.isArray(sp.flange_mm)&&sp.flange_mm[0])||20,face=xe-s*tF,zt=chordAt(members,"top",xe);
+    // (the end past the chord's start on a post — `postGap` — the chord's height at its own end, as in trussSupport: the
+    // node's gusset there one outline with the top gusset, the diagonal clear of the rib — `topReach`)
+    if(zt===null&&e.gap)for(var dz=1;dz<=80&&zt===null;dz++)zt=chordAt(members,"top",xe+s*dz);
     var tp=sp.top&&typeof sp.top==="object"?sp.top:{},rb=Array.isArray(tp.rib_mm)?tp.rib_mm.map(number):[],out=rb[1]>0?rb[1]:250,hR=rb[2]>0?rb[2]:300;
     // (a top end plate of the truss instead of a rib of the column — topFlange: the chord on to its gap off the plate, the
     // gusset as wide as the node gives it)
