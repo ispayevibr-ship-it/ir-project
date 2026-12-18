@@ -560,6 +560,23 @@ function createServerAccount({getUserDataPath,safeStorage,fetch,mail,objects,app
   else await api("/api/collections/meta/records",{method:"POST",body:{rid:NOTIFY_RID,key:NOTIFY_KEY,row,device:0}});
   return notifyGet()
  }
+ // ---- мобильный чат a-ts.kz/m: Claude в чате (инженер 18.12.2026 «пока подключение к клоду можешь убрать … в панели
+ // администратора чат и настройки чата, там возможность выключить доступ к клоду в чате»); без записи — выключен,
+ // сервер (ir_mchat.pb.js) задания чата тогда не принимает ----
+ const MCHAT_KEY="mchat_config",MCHAT_RID=6;
+ async function mchatRecord(){const r=await api(`/api/collections/meta/records?perPage=1&filter=${encodeURIComponent(`key="${MCHAT_KEY}"`)}`);return r?.items?.[0]||null}
+ async function mchatGet(){
+  requireAdmin();const it=await mchatRecord(),row=it&&!it.deleted&&it.row&&typeof it.row==="object"?it.row:{};
+  let waiting=0;try{waiting=(await api(`/api/collections/ai_jobs/records?perPage=1&filter=${encodeURIComponent("status='waiting' && version~'m-'")}`))?.totalItems||0}catch(_){}
+  return{claude:row.claude===true,at:row.at||"",waiting}
+ }
+ async function mchatSet({claude}={}){
+  requireAdmin();const row={claude:claude===true,at:new Date().toISOString()};
+  const it=await mchatRecord();
+  if(it)await api(`/api/collections/meta/records/${it.id}`,{method:"PATCH",body:{row,deleted:false}});
+  else await api("/api/collections/meta/records",{method:"POST",body:{rid:MCHAT_RID,key:MCHAT_KEY,row,device:0}});
+  return mchatGet()
+ }
  // «Проверить» — уведомление себе с примером вместо настоящих данных (телефон — если чат подписан на этом аккаунте)
  async function notifyTest({kind,title,text,phone,app}={}){requireAdmin();return api("/api/ir/notify-test",{method:"POST",body:{kind,title,text,phone:Boolean(phone),app:Boolean(app)}})}
  // свои непрочитанные уведомления «в программу»; прочитанными помечаются сразу
@@ -636,7 +653,7 @@ function createServerAccount({getUserDataPath,safeStorage,fetch,mail,objects,app
   requireAdmin();if(!id)throw Error("Не выбран человек");if(id===load().user?.id)throw Error("Себя удалить нельзя");
   await api(`/api/collections/users/records/${id}`,{method:"DELETE"});return{ok:true}
  }
- return{phoneOf,info,login,refresh,logout,changePassword,setName,people,rolesGet,rolesSet,pullRoles,invite,update,resetPassword,remove,heartbeat,isAdmin,api,upload,form,download,list,letterTemplate,setLetterTemplate,previewLetter,testLetter,notifyGet,notifySet,notifyTest,notices}
+ return{phoneOf,info,login,refresh,logout,changePassword,setName,people,rolesGet,rolesSet,pullRoles,invite,update,resetPassword,remove,heartbeat,isAdmin,api,upload,form,download,list,letterTemplate,setLetterTemplate,previewLetter,testLetter,notifyGet,notifySet,notifyTest,notices,mchatGet,mchatSet}
 }
 
 module.exports={createServerAccount,phoneOf,generatePassword,explain,fill,textHtml,LETTERS,SECTIONS,ROLES,SERVER,ROLE_ACTIONS,MOBILE_ACTIONS,defaultRoles,normalizeRoles,levelOf};
