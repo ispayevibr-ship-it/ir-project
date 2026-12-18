@@ -53,8 +53,9 @@ html body.ir-object-overview:has(#section-scheme:target) #app>#rp{display:none!i
 #rp .rp-pills{display:flex;align-items:center;gap:8px}
 #rp .rp-pills>span{font-size:12px;padding:7px 13px;border:1px solid var(--rp-bd2);border-radius:999px;background:var(--rp-card);font-variant-numeric:tabular-nums;white-space:nowrap}
 #rp .rp-pills>span.d{background:var(--rp-amb);border-color:var(--rp-amb);color:#14110A;font-weight:600}
-#rp .rp-pills .ir-export-theme{display:grid!important;place-items:center!important;width:32px!important;height:32px!important;min-width:0!important;margin:0!important;padding:0!important;border:1px solid var(--rp-bd2)!important;border-radius:99px!important;background:var(--rp-card)!important;color:var(--rp-ink)!important;font:700 10px/1 "Onest",sans-serif!important;cursor:pointer!important;box-shadow:none!important;position:static!important}
-#rp .rp-pills .ir-export-theme:hover{border-color:var(--rp-ink)!important}
+#app #rp .rp-pills .ir-export-theme,#app #rp .rp-pills .ir-export-lang+.ir-export-theme{display:grid!important;place-items:center!important;width:32px!important;height:32px!important;min-width:0!important;margin:0!important;padding:0!important;border:1px solid var(--rp-bd2)!important;border-radius:99px!important;background:var(--rp-card)!important;color:var(--rp-ink)!important;font:700 10px/1 "Onest",sans-serif!important;cursor:pointer!important;box-shadow:none!important;position:static!important;inset:auto!important;transform:none!important;border-left:1px solid var(--rp-bd2)!important}
+#app #rp .rp-pills .ir-export-theme.ir-export-lang{width:auto!important;min-width:40px!important;padding:0 10px!important;font-size:11px!important}
+#app #rp .rp-pills .ir-export-theme:hover{border-color:var(--rp-ink)!important}
 #rp .rp-pills .ir-export-theme svg{width:16px;height:16px}
 #rp .rp-hbody{display:flex;flex-wrap:wrap;gap:16px 32px;margin-top:12px;align-items:center}
 #rp .rp-hl{flex:1 1 420px;min-width:0}
@@ -90,7 +91,9 @@ html body.ir-object-overview:has(#section-scheme:target) #app>#rp{display:none!i
 #rp .rp-nav a{font-size:12px;font-weight:700;padding:7px 12px;border-radius:99px;background:var(--rp-card);border:1px solid var(--rp-bd);white-space:nowrap}
 #rp .rp-nav a:hover{border-color:var(--rp-ink);color:var(--rp-ink)}
 #rp .rp-sec{display:flex;flex-direction:column;gap:12px;min-width:0;scroll-margin-top:16px}
-#rp .rp-sh{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+html body #app #rp section.rp-sec{display:flex!important;flex-direction:column!important}
+#rp .rp-sh{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin:0 0 6px}
+#app #rp .rp-sh h2{margin:0}
 #app #rp .rp-sh h2{font-size:20px;font-weight:700;letter-spacing:-.025em;line-height:1.2}
 #rp .rp-sh span{font-size:12px;color:var(--rp-mut)}
 #rp .rp-ch{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
@@ -151,7 +154,7 @@ html body.ir-object-overview:has(#section-scheme:target) #app>#rp{display:none!i
 #rp .rp-wxd b{font-size:14px;font-weight:700;color:var(--rp-ink)}
 #rp svg.wi{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 #rp svg.wi .sun{stroke:#FFB020}
-#rp svg.wi .dt{stroke-width:2.6}
+#rp svg.wi .pr{stroke:var(--rp-blue);stroke-width:1.6}
 /* daily reports */
 #rp .rp-reps{display:flex;flex-direction:column;gap:8px}
 #rp details.rep{background:var(--rp-card);border:1px solid var(--rp-bd);border-radius:14px;overflow:hidden}
@@ -189,7 +192,12 @@ html body.ir-object-overview:has(#section-scheme:target) #app>#rp{display:none!i
 #rp .ts{font-size:12px}#rp .ts th{white-space:normal;font-size:10px;line-height:1.3;vertical-align:bottom}#rp .ts td{padding:9px 8px}#rp .ts .code{white-space:nowrap}#rp .ts td:last-child{min-width:110px}
 #rp .tw{border:1px solid var(--rp-bd);border-radius:12px;overflow:auto;background:var(--rp-card)}
 #rp .tw.in{border-radius:10px}
-#rp details.more>summary{list-style:none;cursor:pointer;margin-top:8px;padding:9px;border:1px dashed var(--rp-bd2);border-radius:10px;text-align:center;font-size:12px;font-weight:700;color:var(--rp-mut)}
+#rp details.more>summary{list-style:none;cursor:pointer;display:flex;justify-content:center;margin:12px auto 0;width:max-content;max-width:100%}
+#rp details.more>summary>span{display:inline-flex;align-items:center;gap:8px;padding:9px 20px;border:1px solid var(--rp-bd);border-radius:999px;background:var(--rp-card);font-size:13px;font-weight:600;color:var(--rp-ink,inherit);box-shadow:0 1px 2px rgba(0,0,0,.06);transition:background .15s,border-color .15s}
+#rp details.more>summary>span::after{content:"";width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg);opacity:.6}
+#rp details.more[open]>summary>span::after{transform:translateY(2px) rotate(-135deg)}
+#rp details.more>summary:hover>span{background:var(--rp-soft);border-color:var(--rp-bd2)}
+#rp details.more[open]>summary{margin:12px auto}
 #rp details.more>summary::-webkit-details-marker{display:none}
 #rp details.more[open]>summary .s,#rp details.more:not([open])>summary .h{display:none}
 #rp .rep .ir-export-daily-additional h3{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--rp-mut);margin:0 0 8px}
@@ -329,15 +337,15 @@ html body.ir-object-overview:has(#section-scheme:target) #app>#rp{display:none!i
 #rp .rp-foot{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px 20px;padding-top:14px;border-top:1px solid var(--rp-bd2);font-size:11px;color:var(--rp-mut);font-variant-numeric:tabular-nums}
 #rp .rp-foot a{color:var(--rp-mut)}
 @media(max-width:1020px){#rp .s5,#rp .s7{grid-column:span 12}#rp .s4{grid-column:span 6}#rp .rp-ph{grid-template-columns:repeat(4,minmax(0,1fr))}#rp details.rep>summary{grid-template-columns:120px 150px 70px 70px minmax(0,1fr) 20px}#rp .rp-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}#rp .rp-chr{grid-template-columns:repeat(4,minmax(0,1fr));row-gap:18px}}
-@media(max-width:700px){#rp .ts{min-width:760px}#rp .rp-hs{padding:12px 12px 0}#rp .rp-hero{padding:16px 14px 14px}#rp .rp-main{padding:18px 12px 28px;gap:26px}#app #rp .rp-hl h1{font-size:25px}#rp .rp-hn b{font-size:17px}#rp .rp-fig{flex-basis:100%}#rp .s4{grid-column:span 12}#rp .rp-don{flex-direction:column;align-items:flex-start}#rp .rp-pr{grid-template-columns:minmax(0,1fr) 64px}#rp .rp-pr .m{grid-column:1/-1;order:3}#rp details.rep>summary{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 20px;row-gap:6px}#rp details.rep>summary .rs.n{display:none}#rp details.rep>summary .rs.v{grid-column:1/3}#rp .rep-b{grid-template-columns:minmax(0,1fr)}#rp .rp-gt{grid-template-columns:96px minmax(0,1fr)}#rp .rp-gtr .pb em{display:none}#rp .rp-ph{grid-template-columns:repeat(3,minmax(0,1fr))}#rp .rp-tiles,#rp .rp-tiles.t3{grid-template-columns:minmax(0,1fr)}#rp .rp-chr{grid-template-columns:repeat(2,minmax(0,1fr))}#rp .rp-tlr span:nth-child(2){display:none}#app>.rp-top .rp-top-in{padding:8px 12px}}
+@media(max-width:700px){#rp .ts{min-width:760px}#rp .rp-hs{padding:12px 12px 0}#rp .rp-hero{padding:16px 14px 14px}#rp .rp-main{padding:18px 12px 28px;gap:26px}#app #rp .rp-hl h1{font-size:25px}#rp .rp-hn b{font-size:17px}#rp .rp-fig{flex-basis:100%}#rp .s4{grid-column:span 12}#rp .rp-don{flex-direction:column;align-items:stretch;gap:14px}#rp .rp-don svg{align-self:center;width:150px;height:150px}#rp .rp-pr{grid-template-columns:minmax(0,1fr) 64px}#rp .rp-pr .m{grid-column:1/-1;order:3}#rp details.rep>summary{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 20px;row-gap:6px}#rp details.rep>summary .rs.n{display:none}#rp details.rep>summary .rs.v{grid-column:1/3}#rp .rep-b{grid-template-columns:minmax(0,1fr)}#rp .rp-gt{grid-template-columns:minmax(0,1fr);row-gap:6px}#rp .rp-gt .hd{display:none}#rp .rp-gsc{height:40px;margin-bottom:4px}#rp .rp-gsc span{top:20px}#rp .rp-gn{margin-top:10px}#rp .rp-gn b,#rp .rp-gn small{display:inline;margin-right:6px}#rp .rp-gtr .ml,#rp .rp-gtr .td{top:-6px;bottom:-6px}#rp .rp-gl{line-height:1.6}#rp .rp-ph{grid-template-columns:repeat(3,minmax(0,1fr))}#rp .rp-tiles,#rp .rp-tiles.t3{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#rp .rp-chr{grid-template-columns:minmax(0,1fr);border-top:0;border-left:2px solid var(--rp-bd2);margin-left:6px;row-gap:16px}#rp .rp-chr a{padding:0 0 0 16px}#rp .rp-chr a::before{left:-8px;top:2px}#rp .rp-chr a.f::before,#rp .rp-chr a.s::before{left:-9px;top:1px}#rp .rp-chr b{-webkit-line-clamp:2}#rp .rp-nav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;margin:0 -12px;padding:10px 12px}#rp .rp-nav::-webkit-scrollbar{display:none}#rp .rp-tlr span:nth-child(2){display:none}#app>.rp-top .rp-top-in{padding:8px 12px}}
 @media print{#rp .card,#rp details.rep,#rp tr,#rp details.pc{break-inside:avoid}html body.ir-object-route.ir-object-overview{background:#fff!important}#rp .rp-hero{background-image:none}}
 `;
 
  // weather pictures (the sample's icons), stroke by currentColor
  const WX={
   cloud:'<path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 9.2 4.5 4.5 0 0 0 7 18z"/>',
-  snow:'<path d="M7 14h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 5.2 4.5 4.5 0 0 0 7 14z"/><path class="dt" d="M8 18.5v.01M12 20.5v.01M16 18.5v.01M10 22v.01M14 22v.01"/>',
-  rain:'<path d="M7 14h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 5.2 4.5 4.5 0 0 0 7 14z"/><path d="M9 17l-1 3M13 17l-1 3M17 17l-1 3"/>',
+  snow:'<path d="M7.5 12.5h9a3.3 3.3 0 0 0 .5-6.56A4.9 4.9 0 0 0 7.1 4.6 3.8 3.8 0 0 0 7.5 12.5z"/><path class="pr" d="M8.3 15.6v6 M5.69 17.1l5.22 3 M5.69 20.1l5.22 -3 M15.7 15.6v6 M13.09 17.1l5.22 3 M13.09 20.1l5.22 -3"/>',
+  rain:'<path d="M7.5 12.5h9a3.3 3.3 0 0 0 .5-6.56A4.9 4.9 0 0 0 7.1 4.6 3.8 3.8 0 0 0 7.5 12.5z"/><path class="pr" d="M8.6 15.5l-1.6 4.5M12.6 15.5l-1.6 4.5M16.6 15.5l-1.6 4.5"/>',
   sun:'<g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g>',
   fog:'<path d="M7 13h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 4.2 4.5 4.5 0 0 0 7 13z"/><path d="M4 17h16M6 20.5h12"/>',
   wind:'<path d="M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h8"/>',
@@ -567,7 +575,7 @@ html body.ir-object-overview:has(#section-scheme:target) #app>#rp{display:none!i
     const months=[];{let y=+a.slice(0,4),m=+a.slice(5,7)+1;if(m>12){m=1;y++}for(let k=0;k<40;k++){const d=y+"-"+String(m).padStart(2,"0")+"-01";if(d>b)break;months.push(d);m++;if(m>12){m=1;y++}}}
     const tx=today>=a&&today<=b?x(today):null;
     const ml=months.map(d=>'<span class="ml" style="left:'+x(d).toFixed(2)+'%"></span>').join("");
-    const scale='<div class="rp-gsc">'+'<span style="left:0">'+MONTHS[+a.slice(5,7)-1]+" "+a.slice(2,4)+'</span>'+months.map(d=>'<span style="left:'+x(d).toFixed(2)+'%">'+MONTHS[+d.slice(5,7)-1]+(d.slice(5,7)==="01"?" "+d.slice(2,4):"")+'</span>').join("")+(tx!=null?'<em class="tp" style="left:'+tx.toFixed(2)+'%">'+dm(today)+'</em>':"")+'</div>';
+    const scale='<div class="rp-gsc">'+(months.length&&x(months[0])<14?"":'<span style="left:0">'+MONTHS[+a.slice(5,7)-1]+" "+a.slice(2,4)+'</span>')+months.map(d=>'<span style="left:'+x(d).toFixed(2)+'%">'+MONTHS[+d.slice(5,7)-1]+(d.slice(5,7)==="01"?" "+d.slice(2,4):"")+'</span>').join("")+(tx!=null?'<em class="tp" style="left:'+tx.toFixed(2)+'%">'+dm(today)+'</em>':"")+'</div>';
     const gantt='<div class="rp-gt"><div class="hd">Шифр</div>'+scale+sch.map(s=>{const l=x(s.start),w=Math.max(1,x(s.end)+100/span-l),f=pct(s.done,s.plan||s.total);const st=s.start>today?"ещё не начато по плану":devOf(s)>=-0.05?"по графику":"отставание";
      return'<div class="rp-gn '+s.cls+'"><b>'+esc(s.big)+'</b><small>'+esc(s.sub+" · "+st)+'</small></div><div class="rp-gtr '+s.cls+'">'+ml+'<div class="pb" style="left:'+l.toFixed(2)+'%;width:'+w.toFixed(2)+'%">'+(f>0?'<i style="width:'+Math.max(1,f).toFixed(2)+'%"></i>':"")+'<em>'+esc(dmy(s.start))+' — '+esc(dmy(s.end))+'</em></div>'+(tx!=null?'<span class="td" style="left:'+tx.toFixed(2)+'%"></span>':"")+'</div>'}).join("")+'</div>'+
      '<div class="rp-gl">Полоса — плановый период · <i style="background:var(--rp-org)"></i>выполнено от плана · <i style="background:var(--rp-amb);width:3px"></i>сегодня · Шкала: '+esc(dmy(a))+' — '+esc(dmy(b))+'</div>';
@@ -665,8 +673,8 @@ html body.ir-object-overview:has(#section-scheme:target) #app>#rp{display:none!i
     const norm=v=>String(v||"").toLowerCase().replace(/ё/g,"е").replace(/\s+/g," ").trim();
     const tools=whItems.filter(it=>it.kind==="tool").length;
     const trs=whItems.map((it,i)=>{const ins=whMoves.filter(m=>norm(m.name)===it.key&&m.op==="in").sort((p,q)=>String(p.date||"").localeCompare(String(q.date||"")));const fi=ins[0];
-     return'<tr><td class="r mut">'+(i+1)+'</td><td><b>'+esc(it.name)+'</b></td><td><span class="'+(it.kind==="tool"?"blue":"org")+'"><b>'+esc(K[it.kind]||"Расходник")+'</b></span></td><td class="r">'+esc(fmt(Math.max(0,it.stock))+" "+(it.unit||"шт"))+'</td><td class="r">'+(fi?esc(dmy(fi.date)):"—")+'</td><td>'+esc(fi?.from||fi?.supplier||fi?.who||"—")+'</td></tr>'});
-    out.push(section(key,"Склад ТМЦ",esc(cnt(whItems.length,"позиция","позиции","позиций")+" · "+cnt(tools,"инструмент","инструмента","инструментов")+", "+cnt(whItems.length-tools,"расходник","расходника","расходников")),tableMore([["№",1,"6%"],["Наименование",0,"36%"],["Категория",0,"14%"],["Остаток",1,"12%"],["Приход",1,"12%"],["Поставщик",0,"20%"]],trs,10,n=>cnt(n,"позицию","позиции","позиций"))));
+     return'<tr><td class="r mut">'+(i+1)+'</td><td><b>'+esc(it.name)+'</b></td><td><span class="'+(it.kind==="tool"?"blue":"org")+'"><b>'+esc(K[it.kind]||"Расходник")+'</b></span></td><td class="r">'+esc(fmt(Math.max(0,it.stock))+" "+(it.unit||"шт"))+'</td><td class="r">'+(fi?esc(dmy(fi.date)):"—")+'</td><td class="r">'+(it.issued>0?esc(fmt(it.issued)+" "+(it.unit||"шт")):"—")+(it.kind==="tool"&&it.onHands>0?'<small>на руках '+esc(fmt(it.onHands))+'</small>':"")+'</td></tr>'});
+    out.push(section(key,"Склад ТМЦ",esc(cnt(whItems.length,"позиция","позиции","позиций")+" · "+cnt(tools,"инструмент","инструмента","инструментов")+", "+cnt(whItems.length-tools,"расходник","расходника","расходников")),tableMore([["№",1,"6%"],["Наименование",0,"36%"],["Категория",0,"14%"],["Остаток",1,"14%"],["Приход",1,"14%"],["Выдано",1,"16%"]],trs,10,n=>cnt(n,"позицию","позиции","позиций"))));
     continue
    }
    if(key==="acted-days"){

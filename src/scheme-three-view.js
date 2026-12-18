@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=210;
+ var MODEL_BUILD=212;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -5074,7 +5074,13 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
    // engineer, 03.11.2026: «опять металл сквозь металл»; the chord ends past the cap there)
    var ce=capEnd(A,pu.clone().multiplyScalar(ss),pv.clone().multiplyScalar(bf+LF+row).sub(pn.clone().multiplyScalar(1.5*gt)),pn);// (the plate lapped under the flange — the engineer 18.12.2026 «или поверх или снизу» — cannot lie on the cap −16×690×1020
    // too: it went 2.5 mm into it at all 8 ridge ends; the lap starts past the cap's end, its bolts with it)
-   if(ce!==null&&!pa.up&&pa.ch){if(ce+.005>s0){s0=ce+.005;purlinPastCapN++}}else if(ce!==null&&ce-LL<s0&&ce-LL>=gap/2)s0=ce-LL;
+   // (КМ1 л.16 разрез 6-6, drawn for the engineer 18.12.2026 and approved «да»: over the cap the cap itself is the plate under
+   // the flange — no lap plate of its own, the gusset on the cap beside the flange 50 mm off it, the lap 110…510 off the
+   // truss's axis to the cap's end, the bolts 170, 240, 380, 450 through the gusset and the cap; №573 moved the lap past
+   // the cap and the angles of Сгф2 ended on the gusset's edge, the engineer «вот так должен быть или нет?» — `capPlate`)
+   var capPlate=false,realCap=ce!==null&&!!capUnder(fromWorld(A.clone().add(pv.clone().multiplyScalar(bf+LF+row)).sub(pn.clone().multiplyScalar(1.5*gt)).add(pu.clone().multiplyScalar(ss*.2))));
+   // (a column top without a cap — К6 at the ends of the ridge — as before: the lap past it, `colTopUnder`)
+   if(realCap&&!pa.up&&pa.ch&&ce-LL>=gap/2){s0=ce-LL;capPlate=true;purlinPastCapN++}else if(ce!==null&&!pa.up&&pa.ch){if(ce+.005>s0)s0=ce+.005}else if(ce!==null&&ce-LL<s0&&ce-LL>=gap/2)s0=ce-LL;
    // (the end of the angles past the plate's edge: the one under the gusset would go into the plate; at a truss clear of
    // its chord as well)
    var cut=(bf+PO+.01+h*Math.abs(ang.Y.dot(pv))-rA.dot(pv))/a,du=Math.abs(d.dot(pu));
@@ -5082,7 +5088,7 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
    var E=E0.clone().add(d.clone().multiplyScalar(Math.max(cut,0)));
    // (the plate on that side of the purlin, once for the braces there — the purlin's part, welded to it; at a truss one
    // for each half, the lap's length)
-   var reg=host.purlins||(host.purlins=[]),done=reg.some(function(r){return r.o.distanceTo(A)<.05&&r.pv.dot(pv)>.9&&!r.lo===!pa.lo&&(!pa.ch||r.ss===ss)});
+   var reg=host.purlins||(host.purlins=[]),done=capPlate||reg.some(function(r){return r.o.distanceTo(A)<.05&&r.pv.dot(pv)>.9&&!r.lo===!pa.lo&&(!pa.ch||r.ss===ss)});
    if(!done){reg.push({o:A.clone(),pv:pv.clone(),ss:ss,lo:!!pa.lo,pn:pn.clone(),pu:pu.clone()});
     var pl=new T.Mesh(shared("gusset",function(){return new T.BoxGeometry(1,1,1)}),baseMaterial(pa.b));
     pl.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(pu,pv,pw));var lu=!pa.up;if(pa.ch&&lu){purlinLapN++;try{root.setAttribute("data-purlin-lap",String(purlinLapN))}catch(e){}}pl.scale.set(pa.ch?LL:PL,lu?bf+PO:PO,gt);
@@ -13176,12 +13182,21 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
    (meshesById.get(id)||[]).slice().forEach(function(m){steel.remove(m);var i=allMeshes.indexOf(m);if(i>=0)allMeshes.splice(i,1)});meshesById.set(id,[]);
    var T0=10,W=280,F=230,E0=25,AL=350,AB=125,AT=10,bc={id:c.id,joint:{cls:"5.8",bolt:"М24"}};
    [[0,za,1],[L,zb,-1]].forEach(function(e){var s0=e[0],z=e[1],sg=e[2];
-    keepPart(partTag(plateBox(c,P(s0+sg*(E0+F)/2,0,z+T0/2),ex,up,ez,(F-E0)/1000,T0/1000,W/1000),"лист шарнира","−"+T0+"×"+W),id);
     keepPart(partTag(plateBox(c,P(s0+sg*AB/2,0,z-AT/2),ex,up,ez,AB/1000,AT/1000,AL/1000),"уголок шарнира","L"+AB+"×"+AT),id);
     keepPart(partTag(plateBox(c,P(s0+sg*AT/2,0,z-AT-(AB-AT)/2),ex,up,ez,AT/1000,(AB-AT)/1000,AL/1000),"уголок шарнира","L"+AB+"×"+AT),id);
     [-90,-30,30,90].forEach(function(w){addBolt(bc,P(s0+sg*75,w,z),up,.024,(T0+AT)/1000,"node")})});
-   var a=P(F,0,za+T0/2),b=P(L-F,0,zb+T0/2),d=b.clone().sub(a),n=d.clone().normalize(),nn=ew.clone().cross(n).normalize();if(nn.y<0)nn.negate();
-   keepPart(partTag(plateBox(c,a.clone().add(b).multiplyScalar(.5),n,nn,n.clone().cross(nn),d.length()-.012,T0/1000,W/1000),"лист шарнира, гиб","−"+T0+"×"+W),id);
+   // (one bent sheet, not three plates: the profile flat–sloped–flat along the hinge, 10 thick, mitred at the bends —
+   // three boxes left a gap at each bend, «где стык?»)
+   var bot=[[E0,0],[F,0],[L-F,zb-za],[L-E0,zb-za]],top=bot.map(function(q,i){
+    var nA=null,nB=null;if(i>0){var dx=q[0]-bot[i-1][0],dz=q[1]-bot[i-1][1],l=Math.hypot(dx,dz);nA=[-dz/l,dx/l]}
+    if(i<bot.length-1){var dx2=bot[i+1][0]-q[0],dz2=bot[i+1][1]-q[1],l2=Math.hypot(dx2,dz2);nB=[-dz2/l2,dx2/l2]}
+    var na=nA||nB,nb=nB||nA,mx=na[0]+nb[0],mz=na[1]+nb[1],ml=Math.hypot(mx,mz);mx/=ml;mz/=ml;var k=T0/(mx*na[0]+mz*na[1]);
+    return[q[0]+mx*k,q[1]+mz*k]});
+   var sh=new T.Shape();bot.concat(top.slice().reverse()).forEach(function(q,i){var u=q[0]/1000,v=q[1]/1000;if(i)sh.lineTo(u,v);else sh.moveTo(u,v)});
+   var sg=new T.ExtrudeGeometry(sh,{depth:W/1000,steps:1,bevelEnabled:false,curveSegments:1});sg.computeVertexNormals();
+   var sm=new T.Mesh(sg,baseMaterial(c));sm.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(ex,up,ez));
+   sm.position.copy(P(0,0,za)).add(ez.clone().multiplyScalar(-W/2000));
+   keepPart(partTag(sm,"лист шарнира, гнутый","−"+T0+"×"+W),id);
    hingeN++;
   }
   function standParts(c){
