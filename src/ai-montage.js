@@ -1367,6 +1367,14 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
  function checkedResult(data){
   let r=data.ai?.result||null;
   if(data.ai?.source==="knowledge"&&base?.match)try{const docs=(data.source?.documents||[]).map(x=>({sha256:x.sha256,name:x.name})).filter(x=>x.sha256),known=docs.length?base.match(docs):[];if(known.length){const fresh=base.merged(known);if(fresh)r=fresh}}catch(_e){}
+  // (an analysis continued without Claude — «Продолжено без Claude», 17.12.2026 on ИР-71535 — has no answer: the scheme the
+  // engineer checked for these very files is taken all the same; without it the КМ was not «checked» and every copy of the
+  // КМД on the members of the КМ went, 2002 → 598, the engineer 17.12.2026 «кмд 700 только показывает, было почти 1200»)
+  // (and the answer the knowledge base holds for the files it knows — the КМД МС of 053/054/055 placed on 14.12 «база
+  // знаний»: new files added to the set kept the whole set from being taken, step 3 waited for Claude, the analysis was
+  // continued without him, and В1…В195 054, the trusses П62–П67, П87–П92, П109 were gone — `noClaudeBase`)
+  if(!r&&base?.match)try{const docs=(data.source?.documents||[]).map(x=>({sha256:x.sha256,name:x.name})).filter(x=>x.sha256),known=docs.length?base.match(docs):[];if(known.length){const old=base.merged(known);if(old)r={...old,noClaudeBase:known.map(e=>e.id)}}}catch(_e){}
+  if(!r&&base?.withChecked)try{const w=base.withChecked({},data.source?.documents||[]);if(w?.verified)return{summary:"",schemes:[],marks:[],verified:w.verified,noClaude:true}}catch(_e){}
   try{return base?.withChecked?base.withChecked(r,data.source?.documents||[]):r}catch{return r}
  }
  // Everything the screen and the journal need, in one serialisable object.
