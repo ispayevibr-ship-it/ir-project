@@ -543,6 +543,33 @@ function createServerAccount({getUserDataPath,safeStorage,fetch,mail,objects,app
   for(const k of Object.keys(LETTERS))out[k]={subject:own[k]?.subject||LETTERS[k].subject,text:own[k]?.text||LETTERS[k].text,own:Boolean(own[k])};
   return out};
  function letterTemplate(){requireAdmin();return{templates:template(),defaults:LETTERS,fields:LETTER_FIELDS}}
+ // ---- уведомления и напоминания по ролям (инженер 18.12.2026; src/notify-kinds.js, сервер — ir_notify_lib.js) ----
+ const NOTIFY_KEY="notify_config",NOTIFY_RID=5;
+ async function notifyRecord(){const r=await api(`/api/collections/meta/records?perPage=1&filter=${encodeURIComponent(`key="${NOTIFY_KEY}"`)}`);return r?.items?.[0]||null}
+ async function notifyGet(){
+  requireAdmin();const NK=require("./notify-kinds");await pullRoles().catch(()=>{});
+  const it=await notifyRecord(),cfg=it&&!it.deleted&&it.row&&typeof it.row==="object"?it.row:{kinds:{}};
+  return{kinds:NK.KINDS.map(k=>({key:k.key,name:k.name,hint:k.hint,fields:k.fields,scheduled:Boolean(k.scheduled),n:k.n||"",def:k.def,conf:NK.kindConf(cfg,k.key)})),
+   roles:roleConfig().roles.map(r=>({id:r.id,name:r.name})),fields:NK.FIELDS,days:NK.DAYS}
+ }
+ async function notifySet({kinds}={}){
+  requireAdmin();const NK=require("./notify-kinds");
+  const row={...NK.cleanConfig({kinds},roleConfig().roles.map(r=>r.id)),at:new Date().toISOString()};
+  const it=await notifyRecord();
+  if(it)await api(`/api/collections/meta/records/${it.id}`,{method:"PATCH",body:{row,deleted:false}});
+  else await api("/api/collections/meta/records",{method:"POST",body:{rid:NOTIFY_RID,key:NOTIFY_KEY,row,device:0}});
+  return notifyGet()
+ }
+ // «Проверить» — уведомление себе с примером вместо настоящих данных (телефон — если чат подписан на этом аккаунте)
+ async function notifyTest({kind,title,text,phone,app}={}){requireAdmin();return api("/api/ir/notify-test",{method:"POST",body:{kind,title,text,phone:Boolean(phone),app:Boolean(app)}})}
+ // свои непрочитанные уведомления «в программу»; прочитанными помечаются сразу
+ async function notices(){
+  const u=load().user;if(!u?.id)return[];
+  const r=await api(`/api/collections/notices/records?perPage=20&sort=created&filter=${encodeURIComponent(`user="${u.id}" && app=true && seen=false`)}`);
+  const out=(r?.items||[]).map(n=>({id:n.id,kind:n.kind,title:n.title,body:n.body,object_rid:n.object_rid||0}));
+  for(const n of out)await api(`/api/collections/notices/records/${n.id}`,{method:"PATCH",body:{seen:true}}).catch(()=>{});
+  return out
+ }
  function setLetterTemplate({kind,subject,text,reset}={}){
   requireAdmin();if(!LETTERS[kind])throw Error("Неизвестное письмо");
   const d=load(),own={...(d.letters||{})};
@@ -609,7 +636,7 @@ function createServerAccount({getUserDataPath,safeStorage,fetch,mail,objects,app
   requireAdmin();if(!id)throw Error("Не выбран человек");if(id===load().user?.id)throw Error("Себя удалить нельзя");
   await api(`/api/collections/users/records/${id}`,{method:"DELETE"});return{ok:true}
  }
- return{phoneOf,info,login,refresh,logout,changePassword,setName,people,rolesGet,rolesSet,pullRoles,invite,update,resetPassword,remove,heartbeat,isAdmin,api,upload,form,download,list,letterTemplate,setLetterTemplate,previewLetter,testLetter}
+ return{phoneOf,info,login,refresh,logout,changePassword,setName,people,rolesGet,rolesSet,pullRoles,invite,update,resetPassword,remove,heartbeat,isAdmin,api,upload,form,download,list,letterTemplate,setLetterTemplate,previewLetter,testLetter,notifyGet,notifySet,notifyTest,notices}
 }
 
 module.exports={createServerAccount,phoneOf,generatePassword,explain,fill,textHtml,LETTERS,SECTIONS,ROLES,SERVER,ROLE_ACTIONS,MOBILE_ACTIONS,defaultRoles,normalizeRoles,levelOf};

@@ -207,6 +207,13 @@
 .ir-seg button:disabled{cursor:default;opacity:.7}
 .ir-roles-acts{display:flex;flex-direction:column;gap:6px;margin:14px 0 4px}
 .ir-roles-sub{font-size:11.5px;font-weight:600;color:#3c5568;margin:14px 0 6px}
+.ir-ntf textarea,.ir-ntf input[data-f]{box-sizing:border-box;width:100%;padding:8px 10px;border:1px solid #c9d8e4;border-radius:8px;background:#fff;color:#1d3247;font:13px/1.45 "Segoe UI",system-ui,Arial,sans-serif}
+.ir-ntf textarea{min-height:64px;resize:vertical}.ir-ntf .ir-roles-tbl td.c{text-align:center;width:110px}.ir-ntf .ir-roles-tbl th.c{text-align:center}
+.ir-ntf-time{display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;margin:12px 0 4px}.ir-ntf-time label{display:grid;gap:4px;font-size:11.5px;font-weight:600;color:#3c5568}
+.ir-ntf-time input{height:34px;border:1px solid #cfdbe5;border-radius:8px;padding:0 8px;font:inherit;width:96px}.ir-ntf-days{display:inline-flex;gap:4px}
+.ir-ntf-days button{width:34px;height:34px;border:1px solid #cfdbe5;border-radius:8px;background:#fff;font:inherit;font-size:12px;color:#33495c;cursor:pointer}.ir-ntf-days button.on{background:#1769e0;border-color:#1769e0;color:#fff;font-weight:650}
+.ir-ntf-prev{margin-top:8px;padding:9px 12px;border-radius:9px;background:#fff;border:1px dashed #c9d8e4;font-size:12.5px;color:#1d3247}.ir-ntf-prev b{display:block;margin-bottom:2px}
+.ir-roles-list button.r small.off{opacity:.55}
 @media (max-width:720px){.ir-roles{grid-template-columns:1fr}.ir-roles-list{border-right:0;padding-right:0;flex-direction:row;flex-wrap:wrap}}`;
  const style=doc=>{if(!doc.getElementById(STYLE_ID)){const s=doc.createElement("style");s.id=STYLE_ID;s.textContent=CSS+ROLE_CSS;doc.head.appendChild(s)}};
  const dialog=(doc,cls,html)=>{style(doc);const d=doc.createElement("dialog");d.className="ir-acc "+(cls||"");d.innerHTML=html;doc.body.appendChild(d);d.showModal();
@@ -367,9 +374,10 @@
    let result=null;
    const d=dialog(parent.ownerDocument,"wide ir-acc-scroll",head("Роли и права","Названия ролей и что каждая может. Объекты человеку по-прежнему отмечаются в «Доступ»; роль решает, что он делает в разделах.")+
     `<form data-rolesform><div class="ir-acc-body"><div class="ir-roles"><div class="ir-roles-list" data-list></div><div class="ir-roles-edit" data-edit></div></div><div class="ir-acc-st" data-st></div></div>
-    <div class="ir-acc-foot"><button type="button" class="ir-acc-btn" data-letter title="Текст письма, которое человек получает с доступом или новым паролем"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span>Шаблон письма</span></button><span class="grow"></span><button type="button" class="ir-acc-btn" data-close>Отмена</button><button type="button" class="ir-acc-btn main" data-go>Сохранить</button></div></form>`);
+    <div class="ir-acc-foot"><button type="button" class="ir-acc-btn" data-letter title="Текст письма, которое человек получает с доступом или новым паролем"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span>Шаблон письма</span></button><button type="button" class="ir-acc-btn" data-notify title="Какие уведомления и напоминания, кому (по ролям) и куда — телефон или программа, время и текст"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span>Уведомления</span></button><span class="grow"></span><button type="button" class="ir-acc-btn" data-close>Отмена</button><button type="button" class="ir-acc-btn main" data-go>Сохранить</button></div></form>`);
    // «Шаблон письма» — здесь, в «Роли и права» (просьба инженера 12.11.2026 «Шаблон письма перенеси в роли и права»)
    d.querySelector("[data-letter]").onclick=()=>letterEditor(d);
+   d.querySelector("[data-notify]").onclick=()=>notifyEditor(d);
    d.addEventListener("close",()=>resolve(result),{once:true});d.querySelector("[data-rolesform]").onsubmit=e=>e.preventDefault();
    const listEl=d.querySelector("[data-list]"),edit=d.querySelector("[data-edit]"),st=d.querySelector("[data-st]");
    const role=()=>roles.find(r=>r.id===cur);
@@ -406,6 +414,52 @@
   })
  }
 
+ // Уведомления и напоминания по ролям (инженер 18.12.2026 «напоминалки (уведомления), только чтобы в программе можно было
+ // по ролям выставлять и какие уведомления и где», «время уведомления, текст уведомления»): вид слева; справа — роли ×
+ // «Телефон» (чат a-ts.kz/m) / «Программа» (окно Windows), время и дни для напоминаний, заголовок и текст с полями.
+ async function notifyEditor(parent){
+  let data;try{data=await call("ai-settings:server-notify-get")}catch(e){alert(errText(e));return}
+  const kinds=data.kinds.map(k=>({...k,conf:JSON.parse(JSON.stringify(k.conf))}));let cur=kinds[0].key;
+  const d=dialog(parent.ownerDocument,"wide ir-acc-scroll",head("Уведомления","Какие уведомления и напоминания получает каждая роль и куда: на телефон (мобильный чат a-ts.kz/m) или в программу. Время — по Казахстану. Слова в фигурных скобках сервер заменит сам.")+
+   `<form><div class="ir-acc-body ir-ntf"><div class="ir-roles"><div class="ir-roles-list" data-list></div><div class="ir-roles-edit" data-edit></div></div><div class="ir-acc-st" data-st></div></div>
+   <div class="ir-acc-foot"><button type="button" class="ir-acc-btn link" data-def>Этот вид — по умолчанию</button><span class="grow"></span><button type="button" class="ir-acc-btn" data-test title="Отправить себе этот вид с примером вместо настоящих данных">Проверить себе</button><button type="button" class="ir-acc-btn" data-close>Закрыть</button><button type="submit" class="ir-acc-btn main" data-go>Сохранить</button></div></form>`);
+  const f=d.querySelector("form"),listEl=d.querySelector("[data-list]"),edit=d.querySelector("[data-edit]"),st=d.querySelector("[data-st]");
+  const kind=()=>kinds.find(k=>k.key===cur);
+  const on=k=>Object.values(k.conf.roles||{}).some(c=>c.phone||c.app);
+  const sample={"объект":"ИР-71535 Бозшаколь","дата":"18.12.2026","номер":"1247","кто":"Сериков А. Б.","дней":"3","итог":"Claude ответил","текст":"смонтировали К1-3, 2 шт","сводка":"ИР-71535: отчётов 1, поставок 2","удостоверение":"Стропальщик"};
+  const fill=t=>String(t||"").replace(/\{([а-яё]+)\}/gi,(m,k)=>sample[k]??m);
+  const prev=()=>{const k=kind(),p=edit.querySelector("[data-prev]");if(p)p.innerHTML=`<b>${esc(fill(k.conf.title))}</b>${esc(fill(k.conf.text))}`};
+  const paintList=()=>{listEl.innerHTML=kinds.map(k=>`<button type="button" class="r ${k.key===cur?"on":""}" data-id="${esc(k.key)}"><span>${esc(k.name)}</span><small class="${on(k)?"":"off"}">${on(k)?(k.scheduled?esc(k.conf.time||""):"вкл"):"выкл"}</small></button>`).join("");
+   listEl.querySelectorAll("button.r").forEach(b=>b.onclick=()=>{cur=b.dataset.id;paint()})};
+  const paintEdit=()=>{const k=kind(),c=k.conf;c.roles=c.roles||{};
+   edit.innerHTML=`<div class="ir-acc-help">${esc(k.hint)}</div>
+    <table class="ir-roles-tbl" style="margin-top:10px"><thead><tr><th>Роль</th><th class="c">Телефон</th><th class="c">Программа</th></tr></thead><tbody>${data.roles.map(r=>`<tr><td>${esc(r.name)}</td>${["phone","app"].map(w=>`<td class="c"><input type="checkbox" data-r="${esc(r.id)}" data-w="${w}" ${c.roles[r.id]?.[w]?"checked":""}></td>`).join("")}</tr>`).join("")}</tbody></table>
+    ${k.scheduled?`<div class="ir-ntf-time"><label>Время<input data-time maxlength="5" placeholder="18:00" inputmode="numeric" value="${esc(c.time||"")}"></label><label>Дни недели<span class="ir-ntf-days">${data.days.map(([n,t])=>`<button type="button" data-day="${n}" class="${(c.days||[]).includes(n)?"on":""}">${t}</button>`).join("")}</span></label>${k.n?`<label>${esc(k.n)}<input type="number" min="1" max="365" data-n value="${esc(c.n??"")}"></label>`:""}</div>`:""}
+    <div class="ir-roles-sub">Заголовок</div><input data-f="title" maxlength="300" value="${esc(c.title)}">
+    <div class="ir-roles-sub">Текст</div><textarea data-f="text" maxlength="300">${esc(c.text)}</textarea>
+    <div class="ir-acc-fields" style="margin-top:6px">Вставить: ${k.fields.map(x=>`<button type="button" class="ir-acc-chip" data-field="${esc(x)}" title="${esc(data.fields[x]||"")}">{${esc(x)}}</button>`).join(" ")}</div>
+    <div class="ir-ntf-prev" data-prev></div>`;
+   edit.querySelectorAll("[data-r]").forEach(x=>x.onchange=()=>{const r=x.dataset.r;c.roles[r]={phone:false,app:false,...(c.roles[r]||{}),[x.dataset.w]:x.checked};paintList()});
+   edit.querySelector("[data-time]")?.addEventListener("input",e=>{c.time=e.target.value;paintList()});
+   edit.querySelectorAll("[data-day]").forEach(b=>b.onclick=()=>{const n=Number(b.dataset.day),s=new Set(c.days||[]);s.has(n)?s.delete(n):s.add(n);c.days=[...s].sort();b.classList.toggle("on",s.has(n))});
+   edit.querySelector("[data-n]")?.addEventListener("input",e=>{c.n=e.target.value===""?undefined:Number(e.target.value)});
+   let last=edit.querySelector("[data-f=text]");
+   edit.querySelectorAll("[data-f]").forEach(x=>{x.oninput=()=>{c[x.dataset.f]=x.value;prev()};x.onfocus=()=>{last=x}});
+   edit.querySelectorAll("[data-field]").forEach(b=>b.onclick=()=>{const ta=last,v="{"+b.dataset.field+"}",a=ta.selectionStart??ta.value.length,z=ta.selectionEnd??a;
+    ta.value=ta.value.slice(0,a)+v+ta.value.slice(z);ta.focus();ta.selectionStart=ta.selectionEnd=a+v.length;c[ta.dataset.f]=ta.value;prev()});
+   prev()};
+  const paint=()=>{paintList();paintEdit()};
+  const ok=t=>{st.className="ir-acc-st ok";st.textContent=t},bad=e=>{st.className="ir-acc-st err";st.textContent=errText(e)};
+  d.querySelector("[data-def]").onclick=()=>{const k=kind();k.conf=JSON.parse(JSON.stringify(k.def));paint();ok("«"+k.name+"» — как по умолчанию. Нажмите «Сохранить».")};
+  d.querySelector("[data-test]").onclick=async()=>{const k=kind();st.className="ir-acc-st";st.textContent="Отправляем…";
+   try{const r=await call("ai-settings:server-notify-test",{kind:k.key,title:k.conf.title,text:k.conf.text,phone:true,app:true});
+    ok(r?.sent?"Отправлено себе: «"+r.title+" — "+r.text+"». В программе появится в течение минуты, на телефоне — если на нём включены уведомления чата.":"Не отправлено.")}catch(e){bad(e)}};
+  f.onsubmit=async ev=>{ev.preventDefault();const go=d.querySelector("[data-go]");go.disabled=true;st.className="ir-acc-st";st.textContent="Сохраняем…";
+   try{const out={};for(const k of kinds)out[k.key]=k.conf;data=await call("ai-settings:server-notify-set",{kinds:out});
+    for(const k of kinds)k.conf=JSON.parse(JSON.stringify(data.kinds.find(x=>x.key===k.key).conf));paint();ok("Сохранено. Сервер рассылает по новой настройке сразу.")}
+   catch(e){bad(e)}finally{go.disabled=false}};
+  paint()
+ }
  // The letter's template (the engineer, 10.11.2026 «письмо инженеру шаблон где поменять? сделай возможность
  // редактирования»): two letters — access given and a new password; fields in braces, preview, test to oneself, default.
  async function letterEditor(parent){

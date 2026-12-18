@@ -441,7 +441,7 @@ account=require("./server-account").createServerAccount({getUserDataPath,safeSto
  accountCall("info",()=>account.info());accountCall("login",v=>account.login(v));accountCall("refresh",()=>account.refresh());
  accountCall("logout",()=>account.logout());accountCall("password",v=>account.changePassword(v));accountCall("name",v=>account.setName(v));
  accountCall("people",()=>account.people());accountCall("invite",v=>account.invite(v));accountCall("update",v=>account.update(v));
- accountCall("reset",v=>account.resetPassword(v));accountCall("letter-get",()=>account.letterTemplate());accountCall("letter-set",v=>account.setLetterTemplate(v));accountCall("letter-preview",v=>account.previewLetter(v));accountCall("letter-test",v=>account.testLetter(v));accountCall("remove",v=>account.remove(v));accountCall("roles-get",()=>account.rolesGet());accountCall("roles-set",v=>account.rolesSet(v));
+ accountCall("reset",v=>account.resetPassword(v));accountCall("letter-get",()=>account.letterTemplate());accountCall("letter-set",v=>account.setLetterTemplate(v));accountCall("letter-preview",v=>account.previewLetter(v));accountCall("letter-test",v=>account.testLetter(v));accountCall("remove",v=>account.remove(v));accountCall("roles-get",()=>account.rolesGet());accountCall("roles-set",v=>account.rolesSet(v));accountCall("notify-get",()=>account.notifyGet());accountCall("notify-set",v=>account.notifySet(v));accountCall("notify-test",v=>account.notifyTest(v));
  accountCall("objects",()=>database.listObjects().map(o=>({id:o.id,name:o.name,status:o.status})));
 accountCall("share-get",()=>github.shareInfo());accountCall("share-set",({on}={})=>github.setShare(on));
 accountCall("share-send",()=>github.push({reason:"вручную"}).then(()=>github.shareInfo()));
@@ -483,6 +483,18 @@ accountCall("open-site",({path}={})=>{const p=path==="/_/"?"/_/":"/";return shel
   n.on("close",done);n.show()
  };
  setTimeout(()=>{void chatTick();setInterval(()=>void chatTick(),20e3).unref?.()},15e3).unref?.();
+ // Уведомления и напоминания «в программу» (инженер 18.12.2026, «Роли и права» → «Уведомления»): раз в минуту свои
+ // непрочитанные с сервера — окном Windows; щелчок открывает программу. Больше трёх сразу — одним окном.
+ const noticeShown=new Set();
+ const noticeTick=async()=>{
+  if(!account?.info?.()?.signedIn||typeof account.notices!=="function")return;
+  let list;try{list=await account.notices()}catch{return}if(!list?.length)return;
+  const {Notification}=require("electron");if(!Notification.isSupported())return;
+  const show=(title,body)=>{const n=new Notification({title:String(title||"IR Project").slice(0,120),body:String(body||"").slice(0,300)});noticeShown.add(n);const done=()=>noticeShown.delete(n);
+   n.on("click",()=>{done();const w=getWindow();if(!w||w.isDestroyed())return;if(w.isMinimized())w.restore();refocus(w,null,true)});n.on("close",done);n.show()};
+  if(list.length>3)show("Уведомлений: "+list.length,list.map(n=>n.title+": "+n.body).join("\n"));else for(const n of list)show(n.title,n.body)
+ };
+ setTimeout(()=>{void noticeTick();setInterval(()=>void noticeTick(),60e3).unref?.()},25e3).unref?.();
  // Синхронизация базы программы через сервер (src/server-sync.js): изменения уходят и приходят сами, раз в несколько секунд.
  let sync=null;
  // (the company card taken from the server — the windows paint the new name and logo at once: src/company-profile.js listens to it)
