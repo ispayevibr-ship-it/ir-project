@@ -568,10 +568,11 @@ function createServerAccount({getUserDataPath,safeStorage,fetch,mail,objects,app
  async function mchatGet(){
   requireAdmin();const it=await mchatRecord(),row=it&&!it.deleted&&it.row&&typeof it.row==="object"?it.row:{};
   let waiting=0;try{waiting=(await api(`/api/collections/ai_jobs/records?perPage=1&filter=${encodeURIComponent("status='waiting' && version~'m-'")}`))?.totalItems||0}catch(_){}
-  return{claude:row.claude===true,at:row.at||"",waiting}
+  // photos — фото документов отдельно (инженер 18.12.2026 «Да, отдельный переключатель»); без photos в записи — по claude
+  return{claude:row.claude===true,photos:row.photos===undefined?row.claude===true:row.photos===true,at:row.at||"",waiting}
  }
- async function mchatSet({claude}={}){
-  requireAdmin();const row={claude:claude===true,at:new Date().toISOString()};
+ async function mchatSet({claude,photos}={}){
+  requireAdmin();const row={claude:claude===true,photos:photos===true,at:new Date().toISOString()};
   const it=await mchatRecord();
   if(it)await api(`/api/collections/meta/records/${it.id}`,{method:"PATCH",body:{row,deleted:false}});
   else await api("/api/collections/meta/records",{method:"POST",body:{rid:MCHAT_RID,key:MCHAT_KEY,row,device:0}});

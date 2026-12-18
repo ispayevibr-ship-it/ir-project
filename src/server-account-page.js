@@ -424,14 +424,15 @@
   let data;try{data=await call("ai-settings:server-mchat-get")}catch(e){alert(errText(e));return}
   const d=dialog(parent.ownerDocument,"",head("Мобильный чат","Настройки чата объектов a-ts.kz/m для всех сотрудников."));
   d.insertAdjacentHTML("beforeend",`<form><div class="ir-acc-body">
-   <label class="ir-ais-check" style="display:flex;gap:10px;align-items:flex-start;font-size:14px"><input type="checkbox" data-claude ${data.claude?"checked":""} style="width:auto;margin-top:3px"><span><b>Claude в мобильном чате</b><br><small>Включён — вопросы, которых чат не понял, и фото рукописных отчётов и удостоверений уходят Claude администратора (тратится лимит подписки). Выключен — чат отвечает только сам: меню, готовность, поставки, отчёты, накладные и чеки читает телефон; заданий Claude от чата нет, ждущие отменяются.</small></span></label>
+   <label class="ir-ais-check" style="display:flex;gap:10px;align-items:flex-start;font-size:14px"><input type="checkbox" data-photos ${data.photos?"checked":""} style="width:auto;margin-top:3px"><span><b>Claude: фото документов</b><br><small>Фото рукописных отчётов, удостоверений, удостоверений личности и накладных, которые телефон сам не прочитал, разбирает Claude администратора (тратится лимит подписки). Выключен — такие фото не принимаются, плохо прочитанная накладная — пустые поля.</small></span></label>
+   <label class="ir-ais-check" style="display:flex;gap:10px;align-items:flex-start;font-size:14px;margin-top:12px"><input type="checkbox" data-claude ${data.claude?"checked":""} style="width:auto;margin-top:3px"><span><b>Claude: вопросы</b><br><small>Вопросы, которых чат сам не понял, уходят Claude. Выключен — чат отвечает только сам: меню, готовность, поставки, отчёты.</small></span></label>
    <div class="ir-acc-st" data-st></div></div>
    <div class="ir-acc-foot"><span class="grow"></span><button type="button" class="ir-acc-btn" data-close>Закрыть</button><button type="submit" class="ir-acc-btn main" data-go>Сохранить</button></div></form>`);
   d.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>d.close());
-  const st=d.querySelector("[data-st]"),cb=d.querySelector("[data-claude]");
-  const show=x=>{st.className="ir-acc-st";st.textContent=(x.claude?"Сейчас: Claude в чате включён":"Сейчас: Claude в чате выключен")+(x.waiting?" · ждут ответа Claude: "+x.waiting:"")};show(data);
+  const st=d.querySelector("[data-st]"),cb=d.querySelector("[data-claude]"),cp=d.querySelector("[data-photos]");
+  const show=x=>{st.className="ir-acc-st";st.textContent="Сейчас: фото — "+(x.photos?"Claude":"без Claude")+", вопросы — "+(x.claude?"Claude":"без Claude")+(x.waiting?" · ждут ответа Claude: "+x.waiting:"")};show(data);
   d.querySelector("form").onsubmit=async ev=>{ev.preventDefault();const go=d.querySelector("[data-go]");go.disabled=true;st.className="ir-acc-st";st.textContent="Сохраняем…";
-   try{data=await call("ai-settings:server-mchat-set",{claude:cb.checked});show(data);st.className="ir-acc-st ok";st.textContent+=" — сохранено, чат возьмёт при следующем открытии"}
+   try{data=await call("ai-settings:server-mchat-set",{claude:cb.checked,photos:cp.checked});show(data);st.className="ir-acc-st ok";st.textContent+=" — сохранено, чат возьмёт при следующем открытии"}
    catch(e){st.className="ir-acc-st err";st.textContent=errText(e)}finally{go.disabled=false}};
  }
  async function notifyEditor(parent){
