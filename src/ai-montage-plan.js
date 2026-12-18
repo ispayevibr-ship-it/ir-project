@@ -15,9 +15,12 @@ const FITTING_TYPE={deck:"platform",weld:"weld",bolt:"bolt",manhole:"manhole",ha
 // tank part); the words of its name from the set's own schedule and sheets; only then what was learned of marks
 // elsewhere and the letters of the mark (ГОСТ 26047) — a mark means different things in different sets. A type whose
 // geometry contradicts the drawing (a "beam" mark drawn as a post) gives way to the drawing.
+// A brace whose name says which («Горизонтальная связь по верхним поясам Сгф2») is that one, whatever kind Claude chose:
+// Сгф2 КМ1 л.11 had «Связь вертикальная» in its card, the engineer 18.12.2026 снимок Сгф2 у 07/Б — `braceName`.
+function braceName(own,t){return Boolean(own&&t&&own.key!==t&&/^brace_(horizontal|vertical)$/u.test(own.key)&&/^brace_(horizontal|vertical)$/u.test(String(t)))}
 function typeFor(pl,geometry,learned){
  const taught=learned?.(pl.mark);if(taught&&!pl.fitting_type&&geometry!=="shell")return taught;
- const given=pl.type_key&&ST.byKey.get(pl.type_key);if(given)return given;
+ const given=pl.type_key&&ST.byKey.get(pl.type_key),named=given&&ST.typeByName(pl.name);if(given)return braceName(named,given.key)?named:given;
  if(pl.fitting_type)return ST.byKey.get(FITTING_TYPE[pl.fitting_type]||"nozzle");
  if(geometry==="shell")return ST.byKey.get(pl.scheme_group==="guards"?"railing":"tank_wall");
  // The index the notes give every mark («ФП», «Т») is the project's own: no kind by its letters.
@@ -890,7 +893,7 @@ function claudeLocal(ai,pages=[]){
   const ax=[at(e.axis_x),at(e.axis_y),column?0:at(e.axis_x2??e.axis_x),column?0:at(e.axis_y2??e.axis_y)];if(ax.includes(null))continue;
   const z0=Number(e.z0_mm),z1=Number(e.z1_mm);if(!Number.isFinite(z0)||!Number.isFinite(z1))continue;
   const x=Math.round(Number(e.dx_mm)||0),y=Math.round(Number(e.dy_mm)||0),x2=column?x:Math.round(Number(e.dx2_mm)||0),y2=column?y:Math.round(Number(e.dy2_mm)||0);
-  const own=ST.typeByName(e.name),type=own?.user?own:ST.byKey.get(e.type);
+  const own=ST.typeByName(e.name),type=own?.user||braceName(own,e.type)?own:ST.byKey.get(e.type);
   const stair=type?.key==="stair_flight"?{fitting_type:"flight",diameter_mm:e.width_mm>=400?Math.round(e.width_mm):800}:type?.key==="ladder"?{fitting_type:"ladder",diameter_mm:e.width_mm>=400?Math.round(e.width_mm):600}:{};
   const k=String(e.sheet||"");(bySheet.get(k)||bySheet.set(k,[]).get(k)).push({...stair,mark:String(e.mark).trim(),name:e.name||type?.name||"",type_key:type?.key||"",
    ...(type&&!["shell","plate","fitting"].includes(type.geometry)?{scheme_group:type.group}:{}),geometry_type:e.geometry_type,x_mm:x,y_mm:y,...(column?{}:{x2_mm:x2,y2_mm:y2}),
@@ -960,7 +963,7 @@ function claudeScheme(ai,candidates,{wallPanels=true}={}){
   const z0=Number(e.z0_mm),z1=Number(e.z1_mm);if(!Number.isFinite(z0)||!Number.isFinite(z1))continue;
   docs[e.doc]=(docs[e.doc]||0)+1;
   // A kind the engineer added (its words in the name) wins over the nearest one Claude had to choose.
-  const own=ST.typeByName(e.name),type=own?.user?own:ST.byKey.get(e.type);
+  const own=ST.typeByName(e.name),type=own?.user||braceName(own,e.type)?own:ST.byKey.get(e.type);
   // A flight or a ladder is drawn as one (stringers, treads, handrails; strings, rungs, hoops) at its width.
   const stair=type?.key==="stair_flight"?{fitting_type:"flight",diameter_mm:e.width_mm>=400?Math.round(e.width_mm):800}:type?.key==="ladder"?{fitting_type:"ladder",diameter_mm:e.width_mm>=400?Math.round(e.width_mm):600}:{};
   // A field of sandwich panels of АР: a wall one along its lower edge (z0 its bottom, z1 its top — the height of the

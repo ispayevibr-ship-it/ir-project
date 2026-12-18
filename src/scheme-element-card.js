@@ -270,6 +270,9 @@
  // data-ec-steel), the fasteners, where it is; what a ring or a manhole is made of, by its sheet.
  function traits(e,g){
   var rows=[],t=String(e.type_name||"").trim(),sec=section(e),f=fasteners(e),st=String(e.steel||"").trim();
+  // (a brace the name calls horizontal or vertical is that one, whatever kind the placement gave it — Сгф2 «Связь
+  // горизонтальная» showed «Связь вертикальная», the engineer 18.12.2026 снимок Сгф2 у 07/Б — `braceName`)
+  var nm=String(e.mark_name||e.title||"").trim(),hv=function(x){return /горизонт/i.test(x)?"h":/вертикал/i.test(x)?"v":""};if(/^Связь (горизонтальная|вертикальная)$/i.test(t)&&/связ/i.test(nm)&&hv(nm)&&hv(nm)!==hv(t))t=hv(nm)==="h"?"Связь горизонтальная":"Связь вертикальная";
   if(t)rows.push(["Вид",t]);if(sec)rows.push(["Сечение",e.section_cross?sec+" — крестовое, из двух":sec]);rows.push(["Сталь",st,"steel"]);if(f.length)rows.push(["Метизы",f]);var jt=e.joint&&typeof e.joint==="object"&&e.joint.text?String(e.joint.text):"";if(jt)rows.push(["Узел",jt]);
   position(e,g).forEach(function(r){rows.push(r)});made(e).forEach(function(x){rows.push(["Устройство",x])});
   return'<div class="ec-block ec-traits"><b>Характеристика</b><dl>'+rows.map(function(r){

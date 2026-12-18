@@ -1364,7 +1364,9 @@
   const H={esc,array,exportNumber,exportFormat,exportDate,labels,countText,workLabel,markDetailData,reportWorks,reportPeople,reportResponsible,reportPhotos,photoPath,reportWeather,reportTemp,reportCountPeople,reportCountEquipment,reportService,reportVolume,reportTotals,reportMarkLabel,reportSummaryLines,reportAdditionalWorks,noWork:()=>EXP_NOWORK,code2:id=>EXP_CODE2.get(String(id))||""};
   let supplyChartHtml="";if(o.supplyChart)try{supplyChartHtml=window.irSupplyChart.render(o.supplyModel,{})}catch(e){console.warn("Object HTML: deliveries chart",e)}
   const exportedDate=new Date().toLocaleDateString("ru-RU",{day:"2-digit",month:"2-digit",year:"numeric"})+"г";
-  return D.build({H,keys:o.keys,rows:o.rows,workTypes:works,reports,marks,photos:o.photos,markNames:o.markNames,fastenersAcc:o.fastenersAcc,supplyModel:o.supplyModel,supplyChartHtml,
+  const nd=new Date(),today=nd.getFullYear()+"-"+String(nd.getMonth()+1).padStart(2,"0")+"-"+String(nd.getDate()).padStart(2,"0");
+  let version="";try{version=String(await irProject.updater.version()||"")}catch{}
+  return D.build({today,version,H,keys:o.keys,rows:o.rows,workTypes:works,reports,marks,photos:o.photos,markNames:o.markNames,fastenersAcc:o.fastenersAcc,supplyModel:o.supplyModel,supplyChartHtml,
    schemeData:o.schemeData,scheme3d:o.scheme3d,scheduleRows:o.scheduleRows,trendHtml:o.trendHtml,object:o.object,exportedDate,
    brand:{logo:o.companyHeader.brandLogo,name:o.companyHeader.brandName},parties:o.companyHeader.parties||[],heroImg,address,weather,resources,overview:o.overview,
    langButton:o.langButton,themeButton:o.themeButton,legacy})
