@@ -29,13 +29,22 @@
    if(!list.length&&d.totals_by_unit&&typeof d.totals_by_unit==="object")
     for(const [unit,value] of Object.entries(d.totals_by_unit))total.set(unit,num(value));
    const totalText=[...total].filter(([,v])=>v>0).map(([u,v])=>fmt(v)+" "+u).join(" · ")||"—";
-   const short=[...works].slice(0,3).map(([k,n])=>{const [name,code]=k.split("|");return'<span><b>'+esc(name)+'</b> · '+esc(code||"Без шифра")+' · '+n+' поз.</span>'}).join("");
-   const rowsHtml=list.map(p=>'<div class="ir-export-delivery-detail"><strong>'+esc(p.mark||p.name||workLabel(p.work_type,"delivery")||"Позиция")+'</strong><span>'+esc(codeOf(p)||"—")+'</span><b>'+esc(fmt(p.qty??p.count??p.quantity))+' шт.</b></div>').join("");
+   const short=[...works].slice(0,3).map(([k,n])=>{const [name,code]=k.split("|");return'<span><b>'+esc(name)+'</b>'+(code?' · '+esc(code):/метиз/i.test(name)?"":' · Без шифра')+' · '+n+' поз.</span>'}).join("");
+   // метизы без марки: в кг (штуки — по массе штуки из ГОСТ), под ними штуки по ГОСТ (инженер 19.12.2026 «в накладной по кг,
+   // переводи согласно гостов в штуки», «метизы в кг пиши и объедени»)
+   const F=window.irFasteners,faOf=p=>{if(p.mark_id||p.mark)return null;const f=F?.parse?.(String(p.name||p.text||""));if(!f?.item)return null;const kg1=F.massOf?.(f)?.kg||0,u=String(p.unit||"").trim().toLowerCase(),q=num(p.qty??p.count??p.quantity);
+    const kg=/^(кг|kg)$/.test(u)?q:/^(т|тн|t)$/.test(u)?q*1000:kg1*q,pcs=/^(кг|kg|т|тн|t)$/.test(u)?(kg1?Math.round(kg/kg1):null):q;return{kg,pcs}};
+   let faKg=0,faPcs=0,faN=0;
+   const rowsHtml=list.map(p=>{const fa=faOf(p);let qty;if(fa){faN++;faKg+=fa.kg;faPcs+=fa.pcs||0;qty=esc(fmt(Math.round(fa.kg*10)/10))+' кг'+(fa.pcs?'<small style="display:block;font-weight:400;opacity:.65">≈ '+esc(fmt(fa.pcs))+' шт по ГОСТ</small>':"")}else qty=esc(fmt(p.qty??p.count??p.quantity))+' шт.';
+    return'<div class="ir-export-delivery-detail"><strong>'+esc(p.mark||p.name||workLabel(p.work_type,"delivery")||"Позиция")+'</strong><span>'+esc(codeOf(p)||"—")+'</span><b>'+qty+'</b></div>'}).join("");
+   if(faN){for(const p of list){if(!faOf(p)||p.accounting_type==="service"||p.is_service===true)continue;const u=String(p.unit||"ед."),v=p.volume!=null?num(p.volume):p.total_volume!=null?num(p.total_volume):num(p.qty??p.count??p.quantity)*num(p.unit_volume);total.set(u,Math.max(0,(total.get(u)||0)-v))}total.set("кг",(total.get("кг")||0)+Math.round(faKg*10)/10)}
+   const totalText2=[...total].filter(([,v])=>v>0).map(([u,v])=>fmt(v)+" "+u).join(" · ")||"—";
+   const pcsText=faPcs?" · ≈ "+fmt(faPcs)+" шт метизов по ГОСТ":"";
    return'<article class="ood-delivery-row ir-export-invoice"><details><summary class="ir-export-invoice-summary">'+
     '<div><small>Накладная</small><b>№'+esc(d.number||d.delivery_number||row.id)+'</b><span>'+esc(date(d.date||d.delivery_date))+'</span></div>'+
     '<div><small>Транспорт</small><b>'+esc(d.vehicle_number||"—")+'</b><span>'+esc(d.driver_name||"Водитель не указан")+'</span></div>'+
     '<div class="ood-delivery-works"><small>Работы</small>'+(short||'<span>Позиции не указаны</span>')+'</div>'+
-    '<div class="ood-delivery-total"><small>Общий объём</small><b>'+esc(totalText)+'</b></div>'+
+    '<div class="ood-delivery-total"><small>Общий объём</small><b>'+esc(totalText2)+'</b>'+(pcsText?'<small>'+esc(pcsText.slice(3))+'</small>':"")+'</div>'+
     '<span class="ir-export-invoice-arrow" aria-hidden="true">⌄</span></summary>'+
     (rowsHtml?'<div class="ir-export-invoice-details"><h3>Позиции накладной · '+list.length+'</h3>'+rowsHtml+'</div>':"")+
     '</details></article>'
