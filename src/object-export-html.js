@@ -1334,12 +1334,13 @@
   const V=window.irThreeSchemeView;if(!V?.render||!V.heroShot||!Array.isArray(D?.elements)||D.elements.length<20)return"";
   const host=document.createElement("div");host.style.cssText="position:fixed;left:-20000px;top:0;width:1600px;height:1000px;pointer-events:none";document.body.appendChild(host);
   try{
-   // (without the building beside — the sample has the object alone)
+   // as the sample: the building with its panels (АР) on the steel of КМ, whatever is hidden in the scheme window; the КМД
+   // layer stands on the same places as КМ — off for the picture (secForce)
    const els=D.elements.filter(c=>c);
    await new Promise(res=>{const t=setTimeout(res,180000);
     V.render(host,{objectId:D.objectId,axesX:D.axesX,axesY:D.axesY,spanX:D.spanX,spanY:D.spanY,gridDirX:D.gridDirX,gridDirY:D.gridDirY,gridX:D.gridX,gridY:D.gridY,
      elements:els,selected:"",maxZ:els.reduce((m,c)=>Math.max(m,Number(c.z0)||0,Number(c.z2)||0,Number(c.mz)||0),0),colorMode:"status",showLabels:false,showDimensions:false,background:"light",
-     canEdit:false,marks:[],report:true,company:null,specs:D.specs||[],trimFixes:Array.isArray(D.trimFixes)?D.trimFixes:[],removedTrims:D.removedTrims||[],works:D.works||[],work:D.work||"",secOff:Array.isArray(D.secOff)?D.secOff:[],
+     canEdit:false,marks:[],report:true,company:null,specs:D.specs||[],trimFixes:Array.isArray(D.trimFixes)?D.trimFixes:[],removedTrims:D.removedTrims||[],works:D.works||[],work:D.work||"",secForce:["КМД"],
      onFirstPaint:()=>{clearTimeout(t);res()},onProgress:()=>{}})});
    await new Promise(r=>setTimeout(r,400));
    return String(V.heroShot(1600,1000)||"")
