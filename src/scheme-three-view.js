@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=208;
+ var MODEL_BUILD=209;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -1588,9 +1588,10 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
   // (the graphics context lost and given back — a driver reset: the batches let their numbers go after the upload, gpuOnly —
   // made again from the pieces before the next picture)
   renderer.domElement.addEventListener("webglcontextrestored",function gpuLost(){try{rebatch();invalidate()}catch(e){}});
-  scene.add(new T.HemisphereLight(0xffffff,0x7a94b3,.95*LIGHT_K));
+  var hemi=new T.HemisphereLight(0xffffff,0x7a94b3,.95*LIGHT_K);scene.add(hemi);
   var sun=new T.DirectionalLight(0xffffff,1.05*LIGHT_K);sun.position.set(-35,72,48);scene.add(sun);
   var fill=new T.DirectionalLight(0xc8dfff,.35*LIGHT_K);fill.position.set(45,26,-38);scene.add(fill);
+  var lights=[{o:hemi,f:.24},{o:sun,f:.95},{o:fill,f:.25}],heroSun=null;
   // The members are kept apart from the scene (`steel`) for picking and highlighting; the screen draws them merged into one
   // mesh per material (`batches`) — thousands of separate draws stalled the window. The selected and hovered member are
   // drawn once more over the batch (`overlay`), the base and cap details near the camera in their own group.
@@ -14606,7 +14607,7 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
           if(!test(obbAt(P,q.d,Wd,Ld),allBody).into){put(r,P,q.d,Wd,Ld,"прокладка",false);fillSp++;ok=true}}acc+=q.L}}}})
      })
     })();
-    root.setAttribute("data-kmd-sheet-fill",fillSp+"/"+fillGs+"/"+fillByModel);root.setAttribute("data-face-gus",String(faceGusN));root.setAttribute("data-stand-end",String(standEndN));standEndN=0;root.setAttribute("data-truss-plate",String(trussPlateN));trussPlateN=0;root.setAttribute("data-kmd-truss-gus",trussGusN+"/"+Math.round(trussGusKg)+"/"+seatKeepN);trussGusN=0;trussGusKg=0;seatKeepN=0;root.setAttribute("data-truss-cover",trussCoverN+"/"+Math.round(trussCoverKg));trussCoverN=0;trussCoverKg=0;root.setAttribute("data-sheet-spacers",String(sheetSpN));sheetSpN=0;root.setAttribute("data-post-gap",String(postGapN));postGapN=0;root.setAttribute("data-bot-reach",String(botReachN));botReachN=0;
+    root.setAttribute("data-kmd-sheet-fill",fillSp+"/"+fillGs+"/"+fillByModel);root.setAttribute("data-face-gus",String(faceGusN));root.setAttribute("data-stand-end",String(standEndN));standEndN=0;root.setAttribute("data-stand-top",String(standTopN));standTopN=0;root.setAttribute("data-truss-plate",String(trussPlateN));trussPlateN=0;root.setAttribute("data-kmd-truss-gus",trussGusN+"/"+Math.round(trussGusKg)+"/"+seatKeepN);trussGusN=0;trussGusKg=0;seatKeepN=0;root.setAttribute("data-truss-cover",trussCoverN+"/"+Math.round(trussCoverKg));trussCoverN=0;trussCoverKg=0;root.setAttribute("data-sheet-spacers",String(sheetSpN));sheetSpN=0;root.setAttribute("data-post-gap",String(postGapN));postGapN=0;root.setAttribute("data-bot-reach",String(botReachN));botReachN=0;
     var moved=0,dropped=0,list=[],layK=function(o){if(o.lk!==undefined)return o.lk;var c=dataById.get(String(o.m.userData.memberId)),k=c?secOf(c):"";return o.lk=k==="КМД"?"D":k==="АР"?"A":k?"K":""};
     sup.forEach(function(p){var u=p.m.userData;if(!u.part||u.body)return;var c=dataById.get(String(u.memberId));if(!u.kmd&&!(c&&isKmdRec(c)))return;
      // (held only by steel of its own layer: the КМ and the КМД are shown apart — the plates −120×10 of П21-2 053 КМД
@@ -16974,7 +16975,7 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
   // about its middle by one factor until the drawn area is that, inside the chords as the node had it, short of the
   // neighbouring node's gusset (half way to it) and of the ends. Never smaller than drawn. `sheetGussets`,
   // data-kmd-truss-gus «trusses/kg added».
-  var trussBlank=new Map(),standEndN=0,trussPlateN=0,botReachN=0,postGapN=0,trussGusN=0,trussGusKg=0,trussCoverN=0,trussCoverKg=0,sheetSpN=0,seatKeepN=0;
+  var trussBlank=new Map(),standEndN=0,standTopN=0,trussPlateN=0,botReachN=0,postGapN=0,trussGusN=0,trussGusKg=0,trussCoverN=0,trussCoverKg=0,sheetSpN=0,seatKeepN=0;
   function sheetGussets(c,nodes,members,xa,xb,gt,pn){
    if(pn||!isKmdRec(c)||!c.parts||!Array.isArray(c.parts.rows)||!Array.isArray(nodes.gussets)||nodes.gussets.length<2)return;
    var tm=Math.round(gt*1000),want=0;
@@ -17094,6 +17095,12 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
     // (the end past the chord's start on a post — `postGap` — the chord's height at its own end, as in trussSupport: the
     // node's gusset there one outline with the top gusset, the diagonal clear of the rib — `topReach`)
     if(zt===null&&e.gap)for(var dz=1;dz<=80&&zt===null;dz++)zt=chordAt(members,"top",xe+s*dz);
+    // (a standing end — `standEnd`: no rib of the column there (trussSupport draws none), so the chord and the diagonal are
+    // not cut back for one and the node's gusset at the top chord runs to the post's flange, КМ1 л.16 узлы 1, 2 — the top
+    // chord of Фп1 stopped 240 mm short of the post, the gusset that took its place was never drawn; the engineer
+    // 18.12.2026 «эта ферма так и будет в воздухе висеть?» — `standTop`)
+    if(standEnd[i]){if(zt===null)return;var hit=false;nodes.gussets.forEach(function(g,j){if(g.some(function(p){return Math.abs(p[0]-xe)<700&&Math.abs(p[1]-zt)<250})){hit=true;var h=hull(g.concat([[xe,zt+40],[xe,zt-300]]));var cl=clipAxis(h,0,xe,s);nodes.gussets[j]=cl.length>=3?cl:h}});
+     if(!hit)nodes.gussets.push([[xe,zt+40],[xe+s*400,zt+40],[xe+s*250,zt-300],[xe,zt-300]]);standTopN++;return}
     var tp=sp.top&&typeof sp.top==="object"?sp.top:{},rb=Array.isArray(tp.rib_mm)?tp.rib_mm.map(number):[],out=rb[1]>0?rb[1]:250,hR=rb[2]>0?rb[2]:300;
     // (a top end plate of the truss instead of a rib of the column — topFlange: the chord on to its gap off the plate, the
     // gusset as wide as the node gives it)
@@ -26528,14 +26535,51 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
   // The picture of the building for the head of the exported report (the engineer 18.12.2026 «здесь вообще не то, что я
   // тебе показал» — the sample showed the 3D of the building itself, not lines): the whole model from the general view,
   // without the axes, the labels and the ground, on a transparent field cut to the model. WebP with its transparency.
+  // The side the picture of the object looks from (the engineer 18.12.2026 «точно по фото» — the mockup of the report):
+  // the existing building next to it, if any, aside to the left and running back; the face turned to the picture — of the
+  // two faces along that building the one with more gates (then doors), else of all four; turned 35° off it.
+  function heroSides(c,box,bc){
+   var cnt={},bx=new T.Box3(),q=new T.Vector3(),hx=Math.max(1e-3,(box.max.x-box.min.x)/2),hz=Math.max(1e-3,(box.max.z-box.min.z)/2),
+    keys=["x+","x-","z+","z-"];
+   if(bc){var o=bc.clone().sub(c);keys=Math.abs(o.x)/hx>Math.abs(o.z)/hz?["z+","z-"]:["x+","x-"]}
+   keys.forEach(function(k){cnt[k]=0});
+   ["gate","door"].some(function(ft){elems.forEach(function(e){if(!e||e.ft!==ft)return;(meshesById.get(String(e.id))||[]).forEach(function(m){if(!m.parent)return;bx.setFromObject(m);if(bx.isEmpty())return;bx.getCenter(q).sub(c);
+     var k=Math.abs(q.x)/hx>Math.abs(q.z)/hz?(q.x>0?"x+":"x-"):(q.z>0?"z+":"z-");if(k in cnt)cnt[k]++})});return keys.some(function(k){return cnt[k]>0})});
+   var k=keys.slice().sort(function(a,b){return cnt[b]-cnt[a]})[0];
+   var ax=k[0]==="x"?new T.Vector3(k[1]==="+"?1:-1,0,0):new T.Vector3(0,0,k[1]==="+"?1:-1),t=new T.Vector3(ax.z,0,-ax.x);
+   return[1,-1].map(function(sg){return ax.clone().multiplyScalar(Math.cos(.61)).add(t.clone().multiplyScalar(Math.sin(.61)*sg)).add(new T.Vector3(0,.42,0)).normalize()})
+  }
   function heroShot(W,H){
    W=W||1600;H=H||1000;setExplode(null,0);
    var ratio=renderer.getPixelRatio(),keep={pos:camera.position.clone(),target:controls.target.clone(),up:camera.up.clone(),bg:scene.background},hid=[overlay,helpers,dims,bTexts,ground,signGroup],vis=hid.map(function(g){return g.visible}),url="";
    try{
     renderer.setPixelRatio(1);renderer.setSize(W,H,false);camera.aspect=W/H;camera.updateProjectionMatrix();hid.forEach(function(g){g.visible=false});
-    setView("iso");var sphere=new T.Box3().setFromObject(steel).getBoundingSphere(new T.Sphere());
-    if(sphere.radius>0){var dir=camera.position.clone().sub(controls.target).normalize(),fov=camera.fov*Math.PI/360,fit=sphere.radius/Math.sin(Math.min(fov,Math.atan(Math.tan(fov)*camera.aspect)));
-     controls.target.copy(sphere.center);camera.position.copy(sphere.center).add(dir.multiplyScalar(fit*.85));camera.lookAt(sphere.center)}
+    setView("iso");
+    // the frame by the object itself; the existing building next to it may run out of the picture
+    var other=new Set(),own=new T.Box3(),bb=new T.Box3(),q=new T.Vector3();
+    elems.forEach(function(e){if(e&&e.ft==="building")(meshesById.get(String(e.id))||[]).forEach(function(m){other.add(m)})});
+    steel.children.forEach(function(m){if(!m.visible||other.has(m))return;bb.setFromObject(m);if(!bb.isEmpty())own.union(bb)});
+    if(own.isEmpty())own.setFromObject(steel);
+    var sphere=own.getBoundingSphere(new T.Sphere());
+    if(sphere.radius>0){var fov=camera.fov*Math.PI/360,fit=sphere.radius/Math.sin(Math.min(fov,Math.atan(Math.tan(fov)*camera.aspect))),
+      place=function(d){controls.target.copy(sphere.center);camera.position.copy(sphere.center).add(d.clone().multiplyScalar(fit*.85));camera.lookAt(sphere.center);camera.updateMatrixWorld()},
+      bc=new T.Vector3(),nb=0;
+     other.forEach(function(m){if(m.parent){bb.setFromObject(m);if(!bb.isEmpty()){bc.add(bb.getCenter(q));nb++}}});
+     if(nb)bc.multiplyScalar(1/nb);
+     var sides=heroSides(sphere.center,own,nb?bc:null),dir=sides[0]||camera.position.clone().sub(controls.target).normalize();
+     if(sides.length&&nb){var best=-Infinity;sides.forEach(function(d){place(d);var x=bc.clone().project(camera).x,f=bc.distanceTo(camera.position)-sphere.center.distanceTo(camera.position),sc=(x<0?2:0)+(f>0?1:0)-x*.01;if(sc>best){best=sc;dir=d}})}
+     place(dir);
+     // the sun from the side of the picture, a little from the left and high: the facades light, the roofs deep
+     var hd=new T.Vector3(dir.x,0,dir.z).normalize();heroSun=sun.position.clone();sun.position.set(hd.x*100-hd.z*45,32,hd.z*100+hd.x*45)}
+    // as the picture of the report's mockup (the engineer 18.12.2026 «точно по фото»): the colours of the panels
+    // deep, as RAL, not washed out by the light of the scheme; the existing building next to it grey
+    lights.forEach(function(l){l.k=l.o.intensity;l.o.intensity*=l.f});
+    // …cut a little past the object: the long building runs out of the frame
+    var ex=Math.max(own.max.x-own.min.x,own.max.z-own.min.z)*.18,cut=[new T.Plane(new T.Vector3(1,0,0),-(own.min.x-ex)),new T.Plane(new T.Vector3(-1,0,0),own.max.x+ex),new T.Plane(new T.Vector3(0,0,1),-(own.min.z-ex)),new T.Plane(new T.Vector3(0,0,-1),own.max.z+ex)],clipKeep=renderer.localClippingEnabled;
+    renderer.localClippingEnabled=true;
+    Object.keys(buildingMats).forEach(function(k){var m=buildingMats[k];m.userData.heroCol=m.color.getHex();m.color.setHex(/^roof/.test(k)?0x5d646c:0x9aa1a8)});
+    var clipMats=new Set();scene.traverse(function(o){var ms=o.material?(Array.isArray(o.material)?o.material:[o.material]):[];ms.forEach(function(m){if(m&&!m.clippingPlanes)clipMats.add(m)})});
+    clipMats.forEach(function(m){m.clippingPlanes=cut;m.needsUpdate=true});
     paintNodesFrame();scene.background=null;renderer.setClearColor(0xffffff,0);renderer.render(scene,camera);
     var c=document.createElement("canvas");c.width=W;c.height=H;var g=c.getContext("2d");g.drawImage(renderer.domElement,0,0,W,H);
     // cut to what is drawn
@@ -26546,6 +26590,10 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
      url=o.toDataURL("image/webp",.86);if(url.indexOf("data:image/webp")!==0)url=o.toDataURL("image/png")}
    }catch(e){url=""}
    finally{
+    lights.forEach(function(l){if(l.k!==undefined){l.o.intensity=l.k;delete l.k}});if(heroSun){sun.position.copy(heroSun);heroSun=null}
+    Object.keys(buildingMats).forEach(function(k){var m=buildingMats[k];if(m.userData.heroCol!==undefined){m.color.setHex(m.userData.heroCol);delete m.userData.heroCol}});
+    if(typeof clipMats==="object"&&clipMats)clipMats.forEach(function(m){m.clippingPlanes=null;m.needsUpdate=true});
+    if(typeof clipKeep==="boolean")renderer.localClippingEnabled=clipKeep;
     scene.background=keep.bg;hid.forEach(function(g,i){g.visible=vis[i]});
     camera.position.copy(keep.pos);controls.target.copy(keep.target);camera.up.copy(keep.up);camera.lookAt(controls.target);controls.update();
     renderer.setPixelRatio(ratio);resize()

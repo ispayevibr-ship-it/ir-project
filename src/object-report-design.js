@@ -370,7 +370,7 @@ html body.ir-object-overview:has(#section-scheme:target) #app>#rp{display:none!i
   const cnt=(n,a,b,c)=>fmt(n)+" "+plural(n,a,b,c);
   const card=(body,cls="")=>'<div class="card'+(cls?" "+cls:"")+'">'+body+'</div>';
   const lbl=t=>'<div class="lbl">'+t+'</div>';
-  const head=(title,sub="")=>'<header class="rp-sh"><h2>'+esc(title)+'</h2>'+(sub?'<span>'+sub+'</span>':"")+'</header>';
+  const head=(title,sub="")=>!title&&!sub?"":'<header class="rp-sh"><h2>'+esc(title)+'</h2>'+(sub?'<span>'+sub+'</span>':"")+'</header>';
   const section=(key,title,sub,body,id)=>'<section class="rp-sec" id="'+esc(id||"section-"+key)+'">'+head(title,sub)+body+'</section>';
   const tile=(l,v,unit="",sub="",cls="")=>card(lbl(l)+'<b>'+v+(unit?'<small>'+esc(unit)+'</small>':"")+'</b>'+(sub?'<em>'+sub+'</em>':""),"rp-tile"+(cls?" "+cls:""));
   const table=(cols,trs,foot="")=>'<div class="tw"><table class="t"><colgroup>'+cols.map(c=>'<col'+(c[2]?' style="width:'+c[2]+'"':"")+'>').join("")+'</colgroup><thead><tr>'+cols.map(c=>'<th'+(c[1]?' class="r"':"")+'>'+esc(c[0])+'</th>').join("")+'</tr></thead><tbody>'+trs.join("")+'</tbody>'+foot+'</table></div>';
@@ -617,7 +617,7 @@ html body.ir-object-overview:has(#section-scheme:target) #app>#rp{display:none!i
     const npos=dlvRows.reduce((s,d)=>s+itemsOf(d).length,0);
     const right=dlvRows.length?card('<div class="rp-ch">'+lbl("Накладные · "+fmt(dlvRows.length))+'</div>'+inv.slice(0,8).map(invRow).join("")+(inv.length>8?'<details class="more"><summary><span class="s">Показать ещё '+esc(cnt(inv.length-8,"накладная","накладные","накладных"))+'</span><span class="h">Свернуть</span></summary>'+inv.slice(8).map(invRow).join("")+'</details>':"")+'<div class="rp-invf"><span>Итого · '+fmt(npos)+' поз.</span><strong>'+t3(dlvAll)+' т</strong></div>'):"";
     const reg=ctx.legacy(key,"register");
-    out.push(section(key,"Поставки","",'<div class="rp-dl">'+left+right+'</div>'+(reg?'<details class="more"><summary><span class="s">Накладные с позициями</span><span class="h">Свернуть</span></summary>'+card(reg,"rp-legacy")+'</details>':"")));
+    out.push(section(key,"","",'<div class="rp-dl">'+left+right+'</div>'+(reg?'<details class="more"><summary><span class="s">Накладные с позициями</span><span class="h">Свернуть</span></summary>'+card(reg,"rp-legacy")+'</details>':"")));
     continue
    }
    if(key==="chronicle"){
@@ -636,7 +636,7 @@ html body.ir-object-overview:has(#section-scheme:target) #app>#rp{display:none!i
     if(!md.length){out.push(section(key,"Ведомость марок","",legacyCard(key)||card('<div class="empty">Марок нет</div>')));continue}
     const sq=md.reduce((a,m)=>a+m.qty,0),sd=md.reduce((a,m)=>a+m.done,0);
     const tiles='<div class="rp-tiles">'+tile("Всего",fmt(sq),plural(sq,"марка","марки","марок"),esc(fmt(md.length)+" поз."+(T.total?" · "+t3(T.total)+" т":"")+" · смонтировано "+cnt(sd,"марка","марки","марок")))+list.map(s=>card('<div class="lbl"><span class="code '+s.cls+'">'+esc(s.big)+'</span> · '+esc(s.sub)+'</div><b>'+fmt(s.pcs)+'<small>'+plural(s.pcs,"марка","марки","марок")+'</small></b><em>'+esc(fmt(s.pos)+" поз."+(s.mass?" · "+t3(s.total)+" т":"")+" · смонтировано "+fmt(s.pcsDone))+'</em>',"rp-tile")).join("")+'</div>';
-    const trs=md.map(m=>{const s=byWork.get(m.workId),t=tOf(m.total,m.unit);return'<tr><td class="r mut">'+m.index+'</td><td><b>'+esc(m.mark)+'</b></td><td>'+esc(m.name||"—")+'</td><td>'+(s?'<span class="code '+s.cls+'">'+esc(s.big)+'</span>':esc(codeText(m.code)||"—"))+'</td><td class="r">'+fmt(m.qty)+'</td><td class="r">'+(t!=null&&m.qty?t3(t/m.qty):"—")+'</td><td class="r">'+(t!=null?t3(t):m.total?fmt(m.total)+" "+esc(m.unit):"—")+'</td><td class="r">'+(m.done>0?'<b class="org">'+fmt(m.done)+(m.done>=m.qty?" ✓":"")+'</b>':'<span class="mut">0</span>')+'</td></tr>'});
+    const trs=md.map((m,i)=>{const s=byWork.get(m.workId),t=tOf(m.total,m.unit);return'<tr><td class="r mut">'+(i+1)+'</td><td><b>'+esc(m.mark)+'</b></td><td>'+esc(m.name||"—")+'</td><td>'+(s?'<span class="code '+s.cls+'">'+esc(s.big)+'</span>':esc(codeText(m.code)||"—"))+'</td><td class="r">'+fmt(m.qty)+'</td><td class="r">'+(t!=null&&m.qty?t3(t/m.qty):"—")+'</td><td class="r">'+(t!=null?t3(t):m.total?fmt(m.total)+" "+esc(m.unit):"—")+'</td><td class="r">'+(m.done>0?'<b class="org">'+fmt(m.done)+(m.done>=m.qty?" ✓":"")+'</b>':'<span class="mut">0</span>')+'</td></tr>'});
     out.push(section(key,"Ведомость марок",esc(cnt(sq,"марка","марки","марок")+" · "+cnt(md.length,"позиция","позиции","позиций")+" · масса в тоннах"),tiles+tableMore([["№",1,"6%"],["Марка",0,"10%"],["Наименование",0,"32%"],["КМД",0,"14%"],["Кол-во",1,"9%"],["1 шт, т",1,"10%"],["Всего, т",1,"10%"],["Смонт.",1,"9%"]],trs,10,n=>cnt(n,"позицию","позиции","позиций"))));
     continue
    }
@@ -735,8 +735,10 @@ html body.ir-object-overview:has(#section-scheme:target) #app>#rp{display:none!i
    if(xa<x0-pad||xa>x1+pad||ya<y0-pad||ya>y1+pad)continue;if(Math.abs(xb-xa)+Math.abs(yb-ya)<1)put(dots,c,"M"+X(xa)+" "+Y(ya)+"h.01");else put(paths,c,"M"+X(xa)+" "+Y(ya)+"L"+X(xb)+" "+Y(yb));
    if(c==="mn"){const m=String(e.mark||"").trim(),mx=(xa+xb)/2,my=(ya+yb)/2,gap=Math.max(w,h)*.045;if(m&&!labels.has(m)&&labels.size<24&&[...labels.values()].every(([px,py])=>Math.abs(px-mx)>gap*1.6||Math.abs(py-my)>gap*.7))labels.set(m,[mx,my])}}
   const r=Math.max(9,Math.min(16,Number(vbW)/70)),fs=(r*1.05).toFixed(1);
-  const axes=gx.map(([k,v])=>'<line class="ax" x1="'+X(v)+'" y1="'+(r*2.4).toFixed(1)+'" x2="'+X(v)+'" y2="'+vbH+'"/><circle class="axc" cx="'+X(v)+'" cy="'+(r*1.2).toFixed(1)+'" r="'+r.toFixed(1)+'"/><text class="axt" x="'+X(v)+'" y="'+(r*1.2).toFixed(1)+'" font-size="'+fs+'" text-anchor="middle" dominant-baseline="central">'+esc(k)+'</text>').join("")+
-   gy.map(([k,v])=>'<line class="ax" x1="'+(r*2.4).toFixed(1)+'" y1="'+Y(v)+'" x2="'+vbW+'" y2="'+Y(v)+'"/><circle class="axc" cx="'+(r*1.2).toFixed(1)+'" cy="'+Y(v)+'" r="'+r.toFixed(1)+'"/><text class="axt" x="'+(r*1.2).toFixed(1)+'" y="'+Y(v)+'" font-size="'+fs+'" text-anchor="middle" dominant-baseline="central">'+esc(k)+'</text>').join("");
+  const lane=(a,F)=>{const o=[...a].sort((p,q)=>p[1]-q[1]);let last=-1e9;return new Map(o.map(([k,v])=>{const c=Number(F(v)),up=c-last<r*2.2;if(!up)last=c;return[k,up]}))};
+  const lx=lane(gx,X),ly=lane(gy,Y),c1=r*1.2,c2=r*3.4;
+  const axes=gx.map(([k,v])=>{const cy=(lx.get(k)?c1:c2).toFixed(1);return'<line class="ax" x1="'+X(v)+'" y1="'+(Number(cy)+r*1.2).toFixed(1)+'" x2="'+X(v)+'" y2="'+vbH+'"/><circle class="axc" cx="'+X(v)+'" cy="'+cy+'" r="'+r.toFixed(1)+'"/><text class="axt" x="'+X(v)+'" y="'+cy+'" font-size="'+fs+'" text-anchor="middle" dominant-baseline="central">'+esc(k)+'</text>'}).join("")+
+   gy.map(([k,v])=>{const cx=(ly.get(k)?c1:c2).toFixed(1);return'<line class="ax" x1="'+(Number(cx)+r*1.2).toFixed(1)+'" y1="'+Y(v)+'" x2="'+vbW+'" y2="'+Y(v)+'"/><circle class="axc" cx="'+cx+'" cy="'+Y(v)+'" r="'+r.toFixed(1)+'"/><text class="axt" x="'+cx+'" y="'+Y(v)+'" font-size="'+fs+'" text-anchor="middle" dominant-baseline="central">'+esc(k)+'</text>'}).join("");
   const keys=[...new Set([...paths.keys(),...dots.keys()])].filter(c=>c!=="mn").concat("mn");
   const lab=[...labels.entries()].map(([m,[x,y]])=>'<text class="mt" x="'+(Number(X(x))+r*.6).toFixed(1)+'" y="'+(Number(Y(y))-r*.6).toFixed(1)+'" font-size="'+(r*1.1).toFixed(1)+'">'+esc(m)+'</text>').join("");
   return'<svg class="rp-psvg" viewBox="0 0 '+vbW+' '+vbH+'" role="img" aria-label="План монтажной схемы">'+axes+keys.map(c=>{const cc=c==="mn"?"mn":c;return(paths.has(c)?'<path class="el '+cc+'" d="'+paths.get(c).join("")+'"/>':"")+(dots.has(c)?'<path class="el dot '+cc+'" d="'+dots.get(c).join("")+'"/>':"")}).join("")+lab+'</svg>'
