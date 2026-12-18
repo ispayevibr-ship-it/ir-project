@@ -549,6 +549,20 @@
   return'<div class="ir-export-wt"><input type="radio" class="ir-export-wt-radio" id="ir-export-wt-main" name="ir-export-wt-group" checked><input type="radio" class="ir-export-wt-radio" id="ir-export-wt-other" name="ir-export-wt-group"><div class="ir-export-wt-tabs"><label for="ir-export-wt-main">Монтаж / изготовление <span>'+main.length+'</span></label><label for="ir-export-wt-other">Другие виды работ <span>'+other.length+'</span></label></div><div class="ir-export-wt-list ir-export-wt-main">'+table(main)+'</div><div class="ir-export-wt-list ir-export-wt-other">'+table(other)+'</div></div>'
  }
 
+ function fastDelivered(R,dl,F){
+  const out={pcs:0,kg:0,lines:0,miss:[]};for(const r of R)r.dlv=0;
+  const its=d=>{for(const k of ["items","marks","positions","rows"])if(Array.isArray(d?.[k]))return d[k];return[]};
+  for(const rec of array(dl))for(const x of its(rec.data||rec)){
+   if(x?.mark_id||x?.accounting_type==="service")continue;const name=String(x?.name||x?.text||"").trim(),p=name&&F.parse(name);if(!p||!p.item)continue;
+   const q=Number(String(x.qty??x.count??x.quantity??"").replace(",","."))||0;if(!(q>0))continue;
+   const u=String(x.unit||"шт").trim().toLowerCase();out.lines++;
+   let c=R.filter(r=>r.item===p.item&&Number(r.d)===Number(p.d));if(p.len)c=c.filter(r=>Number(r.len)===Number(p.len));if(p.cls)c=c.filter(r=>String(r.cls||"").startsWith(String(p.cls)));
+   const kgOne=c.find(r=>r.unit_kg>0)?.unit_kg||F.massOf?.(p)?.kg||0;
+   const pcs=/^(кг|kg)$/.test(u)?(kgOne?q/kgOne:0):/^(т|тн|t)$/.test(u)?(kgOne?q*1000/kgOne:0):q;
+   if(!c.length||!(pcs>0)){out.miss.push(name+" — "+q+" "+u);continue}
+   let left=Math.round(pcs);for(const r of c){const room=Math.max(0,(r.total||0)-r.dlv),t=r===c[c.length-1]?left:Math.min(left,room);r.dlv+=t;left-=t;if(left<=0)break}
+   out.pcs+=Math.round(pcs);out.kg+=pcs*kgOne}
+  return out}
  // ---- Letters, executive documents and fasteners as their pages show them, not as raw records (the engineer,
  // 06.11.2026: «название на анг, блоки внутри, сами письма и тд оформи как положенно»).
  const own=(rows,type)=>rows.filter(r=>r.record_type===type);
@@ -1466,6 +1480,9 @@
    const markNames=reportMarkNames(supporting[2]);
    // «Ведомость метизов» as its page counts it (the register by hand, else the tables of the КМД sheets), 03.12.2026
    let fastenersAcc=null;if(keys.includes("fasteners")&&window.irFasteners)try{const fd=await window.irFasteners.load(id);fastenersAcc={...window.irFasteners.account(fd),mode:fd.mode}}catch(e){console.warn("Object HTML: fasteners",e)}
+   // завезено по накладным (инженер 19.12.2026 «выведи сколько завезено по накладным»): позиции накладных без марки — болты,
+   // гайки, шайбы — к строке ведомости того же вида, диаметра, длины и класса; кг — в штуки по массе штуки
+   if(fastenersAcc)try{const dl=rows.deliveries||array(await api.section("deliveries").list());fastenersAcc.dlv=fastDelivered(fastenersAcc.rows,dl,window.irFasteners)}catch(e){console.warn("Object HTML: fasteners delivered",e)}
    const schemeMarks=keys.includes("scheme")?(rows.marks||await api.section("marks").list().catch(()=>[])):[];
    const schemeDetails=keys.includes("scheme")?markDetailData(schemeMarks,supporting[0],supporting[1]):[];
    const photoInputs=keys.includes("photos")?{...rows,reports:supporting[1]}:rows;
