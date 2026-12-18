@@ -5903,6 +5903,13 @@ const m=location.hash.match(/^#\/objects\/object\/(\d+)\/?$/);if(m)setTimeout(()
  const visibleItems=(r,ids)=>itemsOf(r).filter(x=>!isServiceItem(x,ids));
  // метизы и материалы без марки из накладной чата телефона (kind "other", инженер 18.12.2026 «метизы накладную не грузит и не показывает в поставках»)
  const isOther=x=>x?.kind==="other"&&!x?.mark_id;
+ // метизы без марки: в кг, как в накладной, штуки — по массе ГОСТ «≈» (инженер 19.12.2026 «в программе тоже поправь накладные с метизами»)
+ const faOf=x=>{if(!isOther(x))return null;const F=window.irFasteners,f=F?.parse?.(x.name||x.title||"");if(!f&&!/метиз/i.test(String(x.work_type||"")))return null;
+  const one=f?num(F.massOf(f)?.kg):0,u=normUnit(x.unit),q=num(x.qty??x.count),v=num(x.volume??x.total_volume)||q;
+  let kg=null,pcs=null;if(u==="кг"||u==="kg"){kg=v}else if(u==="тн"){kg=v*1000}else if(u==="шт"||u==="шт."){pcs=q||v;if(one>0)kg=pcs*one}
+  if(pcs==null&&kg!=null&&one>0)pcs=Math.round(kg/one);return{kg,pcs}};
+ const faPcs=(r,ids)=>visibleItems(r,ids).reduce((s,x)=>{const a=faOf(x);return s+(a?.pcs&&a.kg!=null?a.pcs:0)},0);
+ const fmtKg=v=>{const t=String(Math.round(num(v)*10)/10).replace(".",","),[i,d]=t.split(",");return i.replace(/\B(?=(\d{3})+(?!\d))/g,"\u00a0")+(d?","+d:"")};
  const baseHash=oid=>`/objects/object/${oid}/deliveries`;
  const detailHash=(oid,id)=>`${baseHash(oid)}?id=${encodeURIComponent(id)}`;
  const newHash=oid=>`${baseHash(oid)}?mode=new`;
@@ -5915,18 +5922,18 @@ const m=location.hash.match(/^#\/objects\/object\/(\d+)\/?$/);if(m)setTimeout(()
  // второй шифр вида работ рядом с первым (инженер 02.12.2026 «вторые шифры пиши если есть везде»)
  let CODE2=new Map();const setCode2=rows=>{CODE2=new Map((Array.isArray(rows)?rows:[]).map(r=>[String(r.id),String(r.data?.project_code_2||"").trim()]))};
  const withCode2=x=>[x.project_code,x.project_code_2||CODE2.get(String(x.work_type_id||""))].map(v=>String(v||"").trim()).filter(Boolean).join(" / ");
- function workGroups(r,serviceIds){const map=new Map();for(const x of visibleItems(r,serviceIds)){const key=`${x.work_type_id||x.work_type||""}|${x.project_code||""}`;if(!map.has(key))map.set(key,{name:x.work_type||"Работа",code:isOther(x)?"без марки":withCode2(x),count:0});map.get(key).count++}return[...map.values()]}
- function volumeTotals(r,serviceIds){const totals={};for(const x of visibleItems(r,serviceIds)){const u=normUnit(x.unit),v=num(x.volume??x.total_volume??(num(x.qty??x.count)*num(x.unit_volume??x.volume_one)));totals[u]=(totals[u]||0)+v}if(!Object.keys(totals).length&&!itemsOf(r).length&&r?.totals_by_unit&&typeof r.totals_by_unit==="object")for(const [u,v] of Object.entries(r.totals_by_unit))totals[normUnit(u)]=(totals[normUnit(u)]||0)+num(v);return totals}
+ function workGroups(r,serviceIds){const map=new Map();for(const x of visibleItems(r,serviceIds)){const key=`${x.work_type_id||x.work_type||""}|${x.project_code||""}`;if(!map.has(key))map.set(key,{name:x.work_type||"Работа",code:faOf(x)?"":isOther(x)?"без марки":withCode2(x),fa:!!faOf(x),count:0});map.get(key).count++}return[...map.values()]}
+ function volumeTotals(r,serviceIds){const totals={};for(const x of visibleItems(r,serviceIds)){const fa=faOf(x);if(fa&&fa.kg!=null){totals["кг"]=(totals["кг"]||0)+fa.kg;continue}const u=normUnit(x.unit),v=num(x.volume??x.total_volume??(num(x.qty??x.count)*num(x.unit_volume??x.volume_one)));totals[u]=(totals[u]||0)+v}if(!Object.keys(totals).length&&!itemsOf(r).length&&r?.totals_by_unit&&typeof r.totals_by_unit==="object")for(const [u,v] of Object.entries(r.totals_by_unit))totals[normUnit(u)]=(totals[normUnit(u)]||0)+num(v);return totals}
  // итоги с разделением разрядов: 12 345,678 тн (инженер 02.12.2026)
  const fmtG=v=>{const t=fmt(v),[i,d]=t.split(",");return i.replace(/\B(?=(\d{3})+(?!\d))/g,"\u00a0")+(d?","+d:"")};
- function totalsText(totals){const parts=Object.entries(totals).filter(([,v])=>Math.abs(num(v))>1e-9).map(([u,v])=>`${fmtG(v)} ${u}`);return parts.length?parts.join(" · "):"0"}
+ function totalsText(totals){const parts=Object.entries(totals).filter(([,v])=>Math.abs(num(v))>1e-9).map(([u,v])=>`${u==="кг"?fmtKg(v):fmtG(v)} ${u}`);return parts.length?parts.join(" · "):"0"}
  function patchList(oid,records,serviceIds){
   const byId=new Map(records.map(r=>[String(r.id),r]));
   const head=document.querySelector(".delivery-table-head span:nth-child(3)");if(head)head.textContent="Наименование работы · Шифр · Позиций";
   const volumeHead=document.querySelector(".delivery-table-head span:nth-child(6)");if(volumeHead)volumeHead.textContent="Объём";
   document.querySelectorAll(".delivery-row[data-delivery-id]").forEach(row=>{
    const r=byId.get(String(row.dataset.deliveryId));if(!r)return;
-   const cell=row.querySelector(".delivery-row-composition");if(cell){const groups=workGroups(r,serviceIds);cell.innerHTML=`<span>Наименование работы · Шифр · Позиций</span>${groups.length?`<div class="delivery-composition">${groups.map(g=>`<div><b>${esc(workLabel(g.name,"delivery"))}</b><span>${esc(g.code||"Шифр не указан")} · ${g.count} поз.</span></div>`).join("")}</div>`:'<span class="delivery-composition-empty">Позиции не указаны</span>'}`}
+   const cell=row.querySelector(".delivery-row-composition");if(cell){const groups=workGroups(r,serviceIds);cell.innerHTML=`<span>Наименование работы · Шифр · Позиций</span>${groups.length?`<div class="delivery-composition">${groups.map(g=>`<div><b>${esc(workLabel(g.name,"delivery"))}</b><span>${g.fa?"":esc(g.code||"Шифр не указан")+" · "}${g.count} поз.</span></div>`).join("")}</div>`:'<span class="delivery-composition-empty">Позиции не указаны</span>'}`}
    const total=row.querySelector(".delivery-tonnage b");if(total)total.textContent=totalsText(volumeTotals(r,serviceIds));
   });
   replaceButton(document.getElementById("deliveryAdd"),()=>location.hash=newHash(oid));
@@ -5935,7 +5942,11 @@ const m=location.hash.match(/^#\/objects\/object\/(\d+)\/?$/);if(m)setTimeout(()
  function wireDetail(oid,id,r,serviceIds){
   const back=document.getElementById("deliveryDetailBack");if(back)back.onclick=()=>location.hash=baseHash(oid);
   replaceButton(document.getElementById("deliveryDetailEdit"),()=>location.hash=editHash(oid,id));
-  const grid=document.querySelector(".delivery-detail-grid");if(grid){const accent=grid.querySelector(".accent");if(accent){const s=accent.querySelector("span"),b=accent.querySelector("b");if(s)s.textContent="Общий объём";if(b)b.textContent=totalsText(volumeTotals(r,serviceIds))}}
+  const grid=document.querySelector(".delivery-detail-grid");if(grid){const accent=grid.querySelector(".accent");if(accent){const s=accent.querySelector("span"),b=accent.querySelector("b");if(s)s.textContent="Общий объём";if(b)b.textContent=totalsText(volumeTotals(r,serviceIds));const n=faPcs(r,serviceIds);accent.querySelector(".delivery-fa-pcs")?.remove();if(n>0)accent.insertAdjacentHTML("beforeend",`<small class="delivery-fa-pcs" style="display:block;font-size:11px;font-weight:500;color:#64748b;margin-top:3px">≈ ${fmtG(n)} шт метизов по ГОСТ</small>`)}}
+  // строки метизов: без «—» в шифре, кол-во ≈ шт по ГОСТ, объём в кг
+  const items=visibleItems(r,serviceIds),trs=[...document.querySelectorAll(".delivery-items-table tbody tr")];
+  if(trs.length===items.length)items.forEach((x,i)=>{const fa=faOf(x);if(!fa)return;const td=trs[i].children;if(td.length<5)return;td[1].textContent="";
+   td[3].innerHTML=fa.pcs!=null?`${fa.kg!=null&&normUnit(x.unit)!=="шт"?"≈ ":""}${fmtG(fa.pcs)} шт`:"—";td[4].innerHTML=fa.kg!=null?`<b>${fmtKg(fa.kg)} кг</b>`:`<b>${fmtG(num(x.volume??x.total_volume??x.qty))} ${esc(x.unit||"")}</b>`});
  }
  function paginate(oid,page){
   const list=document.querySelector(".delivery-list");if(!list)return;
