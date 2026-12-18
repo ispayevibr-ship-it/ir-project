@@ -2975,6 +2975,16 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   const livePl=payloads.filter(p=>(p.data.source_section||"КМ")==="КМ"&&!p.data.kmd_copy).map(p=>({t:p.data.type_key,g:segOf(p.data)}));
   const twinNow=d=>{if((d.source_section||"КМ")!=="КМ"||d.kmd_copy)return false;const a=segOf(d);if(!a.slice(0,3).every(Number.isFinite))return false;
    return livePl.some(o=>o.t===d.type_key&&o.g.every((v,i)=>Number.isFinite(v)?Math.abs(v-a[i])<=60:!Number.isFinite(a[i])))};
+  // (a piece of a member lying wholly inside a longer member this reading placed — the same kind and mark, on its line
+  // within 30 mm, ends within its ends — is a leftover of an older cut: Б1 I35Ш1 3905/6480 cut at Св-1 by «Св1 главнее»,
+  // 16.11, kept as 48330…48800 inside the whole beam after «Балка целая» 18.12.2026, its end plate hung in the air)
+  const containedNow=d=>{if((d.source_section||"КМ")!=="КМ"||d.kmd_copy)return false;const a=segOf(d);if(!a.every(Number.isFinite))return false;
+   const P=[a[0],a[1],a[2]],Q=[a[3],a[4],a[5]];
+   return payloads.some(p=>{const e=p.data;if((e.source_section||"КМ")!=="КМ"||e.kmd_copy||e.type_key!==d.type_key||normMark(e.mark||"")!==normMark(d.mark||""))return false;
+    const b=segOf(e);if(!b.every(Number.isFinite))return false;const A=[b[0],b[1],b[2]],v=[b[3]-b[0],b[4]-b[1],b[5]-b[2]],L=Math.hypot(...v);if(L<1)return false;
+    if(Math.hypot(Q[0]-P[0],Q[1]-P[1],Q[2]-P[2])>=L-5)return false;
+    const at=X=>{const w=[X[0]-A[0],X[1]-A[1],X[2]-A[2]],t=(w[0]*v[0]+w[1]*v[1]+w[2]*v[2])/L;const off=Math.hypot(w[0]-v[0]*t/L,w[1]-v[1]*t/L,w[2]-v[2]*t/L);return t>=-5&&t<=L+5&&off<=30};
+    return at(P)&&at(Q)})};
   const twinGone=new Map();
   const needOther=new Set((plan.skipped||[]).filter(x=>/^Нужен раздел/u.test(String(x.reason||""))).map(x=>normMark(x.mark)));
   // Not in the new reading: kept and marked (mounted or not), to be removed by hand if it is really gone.
@@ -2985,6 +2995,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    const before=r.data||{},change=edited.get(String(r.id));
    // Changed or confirmed by the engineer: his element, left as it is.
    if(change){carried.push({id:String(r.id),origin:change.before});return}
+   if(!mounted(r)&&containedNow(before)){if(database.deleteEntity(oid,"scheme",r.id))removed.push({id:r.id,record_type:r.record_type,title:r.title,data:before});return}
    if(before.engineer_confirmed)return;
    if(guessGone(r)){if(database.deleteEntity(oid,"scheme",r.id))removed.push({id:r.id,record_type:r.record_type,title:r.title,data:before});return}
    // A second record of an element this reading placed (the same kind, ends and levels within 60 mm), not mounted, not his:
