@@ -1330,18 +1330,34 @@
  // ── the page of 18.12.2026 (src/object-report-design.js): what it needs, gathered from the object ──
  // The 3D of the scheme built in a box out of sight, one picture from the general view, then let go (heroShot in
  // scheme-three-view.js). The model kept on the disk by the scheme window comes from there at once; else built — up to 3 min.
- async function heroPicture(D){
+ // The picture is kept on this computer by the object (IndexedDB «ir-report-hero»): the next export of the same scheme —
+ // the same members, fixes and the same 3D code — takes it at once, without the 3D building of up to minutes (the
+ // engineer 19.12.2026 «долго отчет выгружается», at «Картинка объекта для шапки отчёта»).
+ const HERO_DB="ir-report-hero",HERO_ST="h";
+ function heroHash(s){let a=2166136261,b=5381;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b,33)^c}return(a>>>0).toString(36)+"."+(b>>>0).toString(36)+"."+s.length}
+ function heroDb(mode,fn){return new Promise(ok=>{try{const r=indexedDB.open(HERO_DB,1);r.onupgradeneeded=()=>r.result.createObjectStore(HERO_ST);r.onerror=r.onblocked=()=>ok(null);
+  r.onsuccess=()=>{const db=r.result;try{const t=db.transaction(HERO_ST,mode),q=fn(t.objectStore(HERO_ST));let v=null;if(q)q.onsuccess=()=>{v=q.result};t.oncomplete=()=>{db.close();ok(v)};t.onerror=t.onabort=()=>{db.close();ok(null)}}catch(_e){db.close();ok(null)}}}catch(_e){ok(null)}})}
+ async function heroPicture(D,onStep){
   const V=window.irThreeSchemeView;if(!V?.render||!V.heroShot||!Array.isArray(D?.elements)||D.elements.length<20)return"";
+  let sig="";try{sig=heroHash(JSON.stringify([D.elements,D.trimFixes||[],D.removedTrims||[],D.works||[],D.work||"",D.axesX,D.axesY,D.gridX,D.gridY])+"|"+String(V.render)+String(V.heroShot))}catch(_e){}
+  const okey=String(D.objectId||"");
+  if(sig){const kept=await Promise.race([heroDb("readonly",st=>st.get(okey)),new Promise(r=>setTimeout(()=>r(null),3000))]);if(kept&&kept.sig===sig&&/^data:image\//.test(String(kept.url||"")))return kept.url}
+  const url=await heroBuild(V,D,onStep);
+  if(sig&&url)heroDb("readwrite",st=>{st.put({sig,url,at:Date.now()},okey);return null});
+  return url
+ }
+ async function heroBuild(V,D,onStep){
   const host=document.createElement("div");host.style.cssText="position:fixed;left:-20000px;top:0;width:1600px;height:1000px;pointer-events:none";document.body.appendChild(host);
   try{
    // as the sample: the building with its panels (АР) on the steel of КМ, whatever is hidden in the scheme window; the КМД
    // layer stands on the same places as КМ — off for the picture (secForce)
-   const els=D.elements.filter(c=>c);
+   // (a copy: the building writes into the members it builds — the next export must see them as read, for the same key)
+   const cl=x=>{try{return structuredClone(x)}catch(_e){return JSON.parse(JSON.stringify(x))}},els=cl(D.elements.filter(c=>c));
    await new Promise(res=>{const t=setTimeout(res,180000);
     V.render(host,{objectId:D.objectId,axesX:D.axesX,axesY:D.axesY,spanX:D.spanX,spanY:D.spanY,gridDirX:D.gridDirX,gridDirY:D.gridDirY,gridX:D.gridX,gridY:D.gridY,
      elements:els,selected:"",maxZ:els.reduce((m,c)=>Math.max(m,Number(c.z0)||0,Number(c.z2)||0,Number(c.mz)||0),0),colorMode:"status",showLabels:false,showDimensions:false,background:"light",
-     canEdit:false,marks:[],report:true,company:null,specs:D.specs||[],trimFixes:Array.isArray(D.trimFixes)?D.trimFixes:[],removedTrims:D.removedTrims||[],works:D.works||[],work:D.work||"",secForce:["КМД"],
-     onFirstPaint:()=>{clearTimeout(t);res()},onProgress:()=>{}})});
+     canEdit:false,marks:[],report:true,company:null,specs:D.specs||[],trimFixes:cl(Array.isArray(D.trimFixes)?D.trimFixes:[]),removedTrims:cl(D.removedTrims||[]),works:D.works||[],work:D.work||"",secForce:["КМД"],
+     onFirstPaint:()=>{clearTimeout(t);res()},onProgress:v=>{try{onStep&&onStep(Number(v)||0)}catch(_e){}}})});
    await new Promise(r=>setTimeout(r,400));
    return String(V.heroShot(1600,1000)||"")
   }finally{try{V.dispose()}catch(_e){}host.remove()}
@@ -2174,7 +2190,7 @@
    }
    // the picture of the building in the head of the report — the 3D of the scheme itself from the general view (the
    // engineer 18.12.2026 «здесь вообще не то, что я тебе показал»: the sample has the building, not lines)
-   let hero3d="";if(schemeData){await bar.step(.8,"Картинка объекта для шапки отчёта");hero3d=await heroPicture(schemeData).catch(e=>{console.warn("Object HTML: hero picture",e);return""})}
+   let hero3d="";if(schemeData){await bar.step(.8,"Картинка объекта для шапки отчёта");let hp=-1;hero3d=await heroPicture(schemeData,v=>{const n=Math.round(Math.max(0,Math.min(1,v))*100);if(n!==hp&&n%5===0){hp=n;bar.step(.8+.07*n/100,"Картинка объекта для шапки отчёта — "+n+" %")}}).catch(e=>{console.warn("Object HTML: hero picture",e);return""})}
    await bar.step(.88,"Сборка страниц отчёта");
    let viewerScripts="",viewerCsp="";
    const nonce=btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
