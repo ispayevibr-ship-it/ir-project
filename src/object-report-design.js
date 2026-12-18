@@ -28,7 +28,7 @@ html.ir-dark,html.ir-dark body.ir-object-route.ir-object-overview{background:var
 #rp .mono{font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 #rp .lbl{font-size:11px;font-weight:600;line-height:1.3;letter-spacing:.06em;text-transform:uppercase;color:var(--rp-mut)}
 #rp .mut{color:var(--rp-mut)}
-#rp .org{color:var(--rp-org)}#rp .blue{color:var(--rp-blue)}
+#rp .org{color:var(--rp-org)}#rp .blue{color:var(--rp-blue)}#rp .fak{color:#e07b1f}
 #rp .card{background:var(--rp-card);border:1px solid var(--rp-bd);border-radius:14px;padding:16px 18px;min-width:0}
 #rp .rp-c0{--c:var(--rp-c0)}#rp .rp-c1{--c:var(--rp-c1)}#rp .rp-c2{--c:var(--rp-c2)}#rp .rp-c3{--c:var(--rp-c3)}#rp .rp-c4{--c:var(--rp-c4)}#rp .rp-c5{--c:var(--rp-c5)}
 #rp .code{color:var(--c,var(--rp-ink));font-weight:700;white-space:nowrap}#rp .rp-wch b,#rp .rp-gn b,#rp .rp-gn small,#rp .rp-pr .n b,#rp .rp-lg span{white-space:nowrap}
@@ -62,6 +62,8 @@ html body.ir-object-overview:has(#section-scheme:target) #app>#rp{display:none!i
 #app #rp .rp-hl h1{font-size:34px;line-height:1.1;font-weight:800;letter-spacing:-.02em}
 #rp .rp-lead{font-size:14px;line-height:1.55;color:var(--rp-lead);margin-top:12px!important}
 #rp .rp-hn{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:16px;max-width:420px}
+#rp .rp-hn.n4{grid-template-columns:repeat(4,minmax(0,1fr));max-width:560px}
+@media(max-width:700px){#rp .rp-hn.n4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #rp .rp-hn b{display:block;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.01em;white-space:nowrap}
 #rp .rp-hn span{display:block;font-size:11px;color:var(--rp-mut)}
 #rp .rp-fig{flex:0 1 460px;min-width:0;display:flex;justify-content:center}
@@ -471,13 +473,14 @@ html body #app #rp section.rp-sec{display:flex!important;flex-direction:column!i
   const hn=[];
   if(T.total>0)hn.push('<div><b class="org">'+t3(T.done)+' т</b><span>смонтировано</span></div>');
   if(dlvAll>0)hn.push('<div><b class="blue">'+t3(dlvAll)+' т</b><span>завезено</span></div>');
+  if(faAll>0)hn.push('<div><b class="fak">'+fmt(Math.round(faAll))+' кг</b><span>метизов завезено</span></div>');
   if(period){const left=days(today,period.b);hn.push('<div><b>'+fmt(Math.max(0,left))+' дн.</b><span>'+(left>=0?"до "+esc(dmy(period.b)):"срок прошёл "+esc(dmy(period.b)))+'</span></div>')}
   let tl="";
   if(period){const all=Math.max(1,days(period.a,period.b)),gone=days(period.a,today),pc=Math.max(0,Math.min(100,gone/all*100)),left=days(today,period.b);
    tl='<div class="rp-tl"><div class="rp-tlb"><div class="tr"></div><div class="dn" style="width:'+pc.toFixed(2)+'%"></div>'+(gone>=0&&left>=0?'<div class="mk" style="left:'+pc.toFixed(2)+'%"><em>СЕГОДНЯ</em><i></i></div>':"")+'</div><div class="rp-tlr"><span>'+esc(dmy(period.a))+' старт</span><span>'+(gone<0?"до старта "+cnt(-gone,"день","дня","дней"):left<0?"срок прошёл "+cnt(-left,"день","дня","дней")+" назад":'<b>срок: день '+fmt(gone+1)+' из '+fmt(all+1)+' · осталось '+fmt(left)+'</b>')+'</span><span>'+esc(dmy(period.b))+' финиш</span></div></div>'}
   const pic=(ctx.hero3d?'<img class="rp-h3d" src="'+esc(ctx.hero3d)+'" alt="Объект — 3D монтажной схемы">':"")||heroSvg(ctx.schemeData,list)||(ctx.heroImg?'<img src="'+esc(ctx.heroImg)+'" alt="Объект">':"");
   const hero='<section class="rp-hs"><header class="rp-hero" id="overview"><div class="rp-htop"><div class="rp-kick">Ежедневный отчёт о ходе работ'+(ctx.address?' · <span>'+esc(shortAddr(ctx.address))+'</span>':"")+'</div><div class="rp-pills">'+(lastNo?'<span>ОТЧЁТ № '+lastNo+'</span>':"")+'<span class="d">'+esc(dmy(today))+'</span>'+(ctx.langButton||"")+(ctx.themeButton||"")+'</div></div>'+
-   '<div class="rp-hbody"><div class="rp-hl"><h1>'+esc(objName)+'</h1>'+(lead?'<p class="rp-lead">'+esc(lead)+'</p>':"")+(hn.length?'<div class="rp-hn">'+hn.join("")+'</div>':"")+'</div>'+(pic?'<div class="rp-fig">'+pic+'</div>':"")+'</div>'+tl+'</header></section>';
+   '<div class="rp-hbody"><div class="rp-hl"><h1>'+esc(objName)+'</h1>'+(lead?'<p class="rp-lead">'+esc(lead)+'</p>':"")+(hn.length?'<div class="rp-hn'+(hn.length>3?" n4":"")+'">'+hn.join("")+'</div>':"")+'</div>'+(pic?'<div class="rp-fig">'+pic+'</div>':"")+'</div>'+tl+'</header></section>';
   const top='<div class="rp-top"><div class="rp-top-in"><a href="#overview">← К отчёту</a><b>'+esc(objName)+'</b></div></div>';
 
   // ── parties ──

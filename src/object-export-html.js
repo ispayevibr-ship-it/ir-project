@@ -2368,6 +2368,9 @@
    if(rest.length){const d2=doc.createElement("section");d2.className="rp-dash";rest.forEach(c=>d2.appendChild(c));dash.after(d2);last=d2}
    after.after(dash);if(last!==dash)dash.after(last);last.classList.add("pdf-p1end");after=last;
    // в PDF только эта первая страница, остальные разделы не нужны (инженер 19.12.2026 «В ПДФ Выгружать только 1 страницу»)
+   // внизу первой страницы — график поставок (инженер 19.12.2026 «внизу выведи график поставок»)
+   const dlc=doc.querySelector("#section-deliveries .rp-dl>.card");
+   if(dlc){const w=doc.createElement("section");w.className="rp-dl pdf-dl";dlc.style.flex="1 1 100%";w.appendChild(dlc);last.after(w);last.classList.remove("pdf-p1end");last=w}
    let n=last.nextSibling;while(n){const x=n.nextSibling;n.remove();n=x}
    const keep=[...doc.querySelectorAll("#rp > *")];
    doc.querySelectorAll('.ir-export-group,[id^="section-"],.pdf-back').forEach(e=>{if(e.isConnected&&!keep.some(k=>k===e||k.contains(e)))e.remove()});
@@ -2382,11 +2385,11 @@
    ".pdf-toc{margin:14px 16px;padding:16px 20px;border:1px solid #dfe7ee;border-radius:12px;background:#fff;break-inside:avoid}.ir-export-more>summary,.ir-export-daily-chevron,.ir-export-row-meta>svg{display:none!important}.pdf-toc h2{margin:0 0 10px;font-size:18px;color:#17364d}.pdf-toc ol{margin:0;padding-left:20px}.pdf-toc li{margin:6px 0;font-size:14px}"+
    ".pdf-toc a{display:flex;gap:8px;color:#1f6fd1;text-decoration:none;font-weight:600}.pdf-toc a i{flex:1;border-bottom:1px dotted #b8c6d2;transform:translateY(-4px)}.pdf-note{margin:14px 0 0;font-size:12px;color:#7e909c}"+
    "#rp .rp-more>summary{display:none!important}#rp{padding-top:0!important}#rp .rp-card,#rp .rp-rep{break-inside:avoid}#rp .rp-sec{break-inside:auto}.pdf-toc{margin:0!important}"+
-   ".pdf-p1end{break-after:page}#section-work-types .rp-sh{margin-top:0}"+
+   ".pdf-dl{margin-top:0!important}.pdf-dl .rp-sub,.pdf-dl .rp-seg,.pdf-dl .rp-g3,.pdf-dl .rp-chips{display:none!important}#rp .pdf-dl>.card{display:flex!important;gap:18px;align-items:center}#rp .pdf-dl .rp-dlh{flex:0 0 270px;flex-direction:column;align-items:flex-start}#rp .pdf-dl .rp-dlh .tot{text-align:left}#rp .pdf-dl .rp-chart{flex:1 1 auto;min-width:0;height:170px!important;width:auto!important}#rp .pdf-dl>.card{padding-top:10px!important;padding-bottom:10px!important}.pdf-p1end{break-after:page}#section-work-types .rp-sh{margin-top:0}"+
    ".pdf-back{margin-left:auto;font-size:11px;color:#1f6fd1;text-decoration:none;font-weight:600;white-space:nowrap}"+
    // на весь лист и без пустот (инженер 03.12.2026 «убери отступы по краям, на весь лист и вот эти перепады»): страница
    // вёрстки как на широком экране, уменьшенная до листа; разделы идут подряд, карточки не рвутся между листами
-   "html{zoom:.7}body.ir-object-overview #app,#app{max-width:none!important;width:auto!important;margin:0!important;padding:0!important;box-shadow:none!important;border:0!important;border-radius:0!important}"+
+   "html{zoom:.67}body.ir-object-overview #app,#app{max-width:none!important;width:auto!important;margin:0!important;padding:0!important;box-shadow:none!important;border:0!important;border-radius:0!important}"+
    ".ir-export-group,.ir-export-section,.ir-export-daily-list,.ir-export-records,.ir-export-more,.ir-export-more-items,.ir-export-preview{break-before:auto!important;break-after:auto!important;break-inside:auto!important}.ir-export-group{margin-top:14px!important}.ir-export-daily-metric,.ir-export-indicator-card,.ir-export-company-card,tr,.pdf-toc,.ir-export-section-head{break-inside:avoid}.ir-export-section-head{break-after:avoid}"+
    "body.ir-object-overview #app .ir-export-section-head{display:flex!important;align-items:center!important;gap:10px!important}";
   doc.head.appendChild(st);
