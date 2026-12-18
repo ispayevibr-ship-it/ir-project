@@ -808,7 +808,7 @@
    else if(r.cssRules&&r.type!==4){out=out.concat(rulesOf(r.cssRules))}});return out}
   function dark(){
    if(!sheet){
-    var out=[];[].slice.call(document.styleSheets).forEach(function(s){try{out=out.concat(rulesOf(s.cssRules))}catch(_e){}});
+    var out=[];[].slice.call(document.styleSheets).forEach(function(s){if(s.ownerNode&&s.ownerNode.id==="rp-css")return;try{out=out.concat(rulesOf(s.cssRules))}catch(_e){}});
     out.push("html.ir-dark,html.ir-dark body{background:#0f1317!important;color:#e3e9ef}html.ir-dark{color-scheme:dark}html.ir-dark #app img{opacity:.92}");
     sheet=document.createElement("style");sheet.id="ir-export-dark";sheet.textContent=out.join("\n");document.head.appendChild(sheet)
    }
@@ -845,7 +845,7 @@
    '<section class="ir-export-section"><header class="ir-export-section-head"><div><h2>'+esc(labels[key]||key)+'</h2></div>'+(key==="photos"||key==="scheme"?"":'<span class="ir-export-count">'+esc(sectionCount(key,rows,support))+'</span>')+'</header>'+body+'</section></div>'
  }
 
- function companyHeaderHtml(parties){
+ function companyCards(parties){
   // under the flag with its chain set in the object (src/contractor-flag.js partiesFor; the engineer, 14.12.2026 «выбираем
   // кто и кто. Далее выбираем разделы и от кого показываем»): the chosen parties in order; the names of the subcontractor
   // and of our company — markers, put back after the output under the flag has its own name taken out
@@ -858,6 +858,10 @@
    ...(String(parties.subName||"").trim()||parties.subLogo?[{tone:"own",role:"Субподрядчик",name:String(parties.subName||"").trim()?SUB_NAME:"",logo:parties.subLogo}]:[]),
    ...(parties.underContractor?[]:[{tone:"own",role:"Исполнитель",name:parties.ownName,logo:parties.ownLogo}])
   ];
+  return cards
+ }
+ function companyHeaderHtml(parties){
+  const cards=companyCards(parties);
   return'<section class="ir-export-companies'+(cards.length===4?' ir-export-companies-four':cards.length===2?' ir-export-companies-two':cards.length===1?' ir-export-companies-one':'')+'" aria-label="Участники строительства"><div class="ir-export-companies-grid">'+cards.map(p=>{
    const img=p.logo?'<img src="'+esc(p.logo)+'" alt="Логотип: '+esc(p.role)+'">':'<span class="ir-export-company-no-logo">Логотип не указан</span>';
    return'<article class="ir-export-company-card ir-export-company-'+p.tone+'"><div class="ir-export-company-logo">'+img+'</div><div class="ir-export-company-meta"><div class="ir-export-company-role">'+esc(p.role)+'</div><div class="ir-export-company-name">'+esc(p.name||"Не указано")+'</div></div></article>'
@@ -899,7 +903,7 @@
   // engineer, 06.11.2026 «логотип фирмы выведи, а если от генподрядчика (флаг генподрядчика) то его логотип»)
   // (under the flag — of the party the report goes from: the general contractor or the subcontractor)
   const brandLogo=brand?brandLogoOf:underContractor?contractorLogo:ownLogo,brandName=brand?String(brand.name||""):underContractor?identity.contractorName:identity.ownName;
-  return{markup:companyHeaderHtml(identity),ownName:identity.ownName,ownShown:own.name,subName:identity.subName,brandLogo,brandName}
+  return{markup:companyHeaderHtml(identity),parties:companyCards(identity).map(p=>({role:p.role,name:p.name,logo:p.logo})),ownName:identity.ownName,ownShown:own.name,subName:identity.subName,brandLogo,brandName}
  }
  const SUB_NAME="\u2060IR_SUBCONTRACTOR_NAME\u2060",OWN_NAME="\u2060IR_OWN_NAME\u2060";
  function redactCompanyIdentity(html,name){
@@ -1323,6 +1327,48 @@
   dlg.showModal();copy()
  }
  window.irReportLinkDialog=showReportLink;
+ // ── the page of 18.12.2026 (src/object-report-design.js): what it needs, gathered from the object ──
+ async function reportDesign(o){
+  const D=window.irReportDesign;if(!D)throw Error("Модуль оформления отчёта не загружен. Перезапустите IR Project.");
+  const [works,reports,marks]=o.supporting;
+  EXP_CODE2=new Map(array(works).map(r=>[String(r.id),String(r.data?.project_code_2||"").trim()]));EXP_NOWORK=window.irWorkNames?.noWorkText?.(works||[])||"Работы не проводились";
+  const support={workTypes:works,reports,marks,markNames:o.markNames,schemeDetails:o.schemeDetails,supplyModel:o.supplyChart?o.supplyModel:null,trendHtml:o.trendHtml,schemePage:false,fastenersAcc:o.fastenersAcc};
+  const legacy=(key,part)=>{
+   try{
+    if(key==="deliveries"&&part==="register")return window.irObjectExportExtras.deliveries(o.rows.deliveries||[],works||[]);
+    return renderSection(key,o.rows[key]||[],o.photos,o.preview?.[key]||"",support)
+   }catch(e){console.warn("Object HTML: section",key,e);return""}
+  };
+  // the cover of the object (its photo in the card), smaller for the file
+  let heroImg="";
+  try{
+   const ph=array(await irProject.data.forObject(o.id,"export").section("photos").list());
+   const rec=ph.find(r=>r.record_type==="cover"||r.data?.photo_type==="cover")||ph.find(r=>r.record_type==="banner"||r.data?.photo_type==="banner");
+   const path=String(rec?.data?.file_path||"");
+   if(path){let src=dataUrl(path)?path:await irProject.images.read(path);if(dataUrl(src)&&window.irSchemeHtmlExport?.shrinkImage)src=await window.irSchemeHtmlExport.shrinkImage(src).catch(()=>src);if(dataUrl(src))heroImg=src}
+  }catch(e){console.warn("Object HTML: cover",e)}
+  const live=document.querySelector(".object-overview-hero");
+  const address=String(live?.querySelector(".object-hero-info-item.location b")?.textContent||o.object.address||o.object.location||"").trim();
+  // the weather as the overview page shows it today
+  let weather=null;
+  const w=document.querySelector(".object-overview-top-stats .oos-weather");
+  if(w&&!w.querySelector(".oos-weather-loading")){
+   const t=x=>String(w.querySelector(x)?.textContent||"").trim(),chip=name=>{const c=[...w.querySelectorAll(".oos-weather-chip")].find(x=>String(x.querySelector("small")?.textContent||"").trim()===name);return String(c?.querySelector("b")?.textContent||"").trim()};
+   weather={place:t(".oos-weather-title small"),temp:t(".oos-weather-temp b"),text:t(".oos-weather-temp span"),icon:t(".oos-weather-icon i"),wind:chip("Ветер"),rain:chip("Осадки")};
+   if(!weather.temp)weather=null
+  }
+  // the people and machines of the last report
+  const lastRep=[...array(reports)].sort((a,b)=>String(b.data?.date||b.data?.report_date||"").localeCompare(String(a.data?.date||a.data?.report_date||""))||exportNumber(b.id)-exportNumber(a.id))[0];
+  const ld=lastRep?.data||{};
+  const resources=lastRep?{date:String(ld.date||ld.report_date||"").slice(0,10),workers:reportPeople(ld),responsible:reportResponsible(ld).map(x=>({role:x.role||x.position||"Ответственный",name:x.name||x.fio||""})),equipment:array(ld.equipment)}:{};
+  const H={esc,array,exportNumber,exportFormat,exportDate,labels,countText,workLabel,markDetailData,reportWorks,reportPeople,reportResponsible,reportPhotos,photoPath,reportWeather,reportTemp,reportCountPeople,reportCountEquipment,reportService,reportVolume,reportTotals,reportMarkLabel,reportSummaryLines,reportAdditionalWorks,noWork:()=>EXP_NOWORK,code2:id=>EXP_CODE2.get(String(id))||""};
+  let supplyChartHtml="";if(o.supplyChart)try{supplyChartHtml=window.irSupplyChart.render(o.supplyModel,{})}catch(e){console.warn("Object HTML: deliveries chart",e)}
+  const exportedDate=new Date().toLocaleDateString("ru-RU",{day:"2-digit",month:"2-digit",year:"numeric"})+"г";
+  return D.build({H,keys:o.keys,rows:o.rows,workTypes:works,reports,marks,photos:o.photos,markNames:o.markNames,fastenersAcc:o.fastenersAcc,supplyModel:o.supplyModel,supplyChartHtml,
+   schemeData:o.schemeData,scheme3d:o.scheme3d,scheduleRows:o.scheduleRows,trendHtml:o.trendHtml,object:o.object,exportedDate,
+   brand:{logo:o.companyHeader.brandLogo,name:o.companyHeader.brandName},parties:o.companyHeader.parties||[],heroImg,address,weather,resources,overview:o.overview,
+   langButton:o.langButton,themeButton:o.themeButton,legacy})
+ }
  async function exportObject(objectId){
   const id=String(objectId);
   if(!/^\d+$/.test(id))throw Error("Неверный ID объекта.");
@@ -1373,9 +1419,9 @@
    if(keys.includes("workers"))rows.workers=await objectWorkers(id);
    // финансы в базе зашифрованы (src/finance-page.js, irFinanceCrypto): в отчёт — расшифрованные, без ключа — ничего
    if(rows.finance)rows.finance=window.irFinanceCrypto?await window.irFinanceCrypto.open(rows.finance).catch(()=>[]):[];
-   const needsWork=["reports","marks","scheme","work-types","schedule","executive-docs","deliveries"].some(k=>keys.includes(k));
-   const needsReports=["reports","photos","marks","work-types","schedule","scheme","executive-docs"].some(k=>keys.includes(k));
-   const needsMarks=["reports","marks","work-types","scheme"].some(k=>keys.includes(k));
+   const needsWork=selection.overview||["reports","marks","scheme","work-types","schedule","executive-docs","deliveries"].some(k=>keys.includes(k));
+   const needsReports=selection.overview||["reports","photos","marks","work-types","schedule","scheme","executive-docs"].some(k=>keys.includes(k));
+   const needsMarks=selection.overview||["reports","marks","work-types","scheme","schedule"].some(k=>keys.includes(k));
    const supporting=await Promise.all([
     needsWork?(rows["work-types"]?Promise.resolve(rows["work-types"]):api.section("work-types").list().catch(()=>[])):Promise.resolve([]),
     needsReports?(rows.reports?Promise.resolve(rows.reports):api.section("reports").list().catch(()=>[])):Promise.resolve([]),
@@ -1954,12 +2000,15 @@
    if(String(activeHero?.dataset.objectId||"")!==id)throw Error("Во время выгрузки изменился открытый объект. Повторите действие.");
    const indicatorTypes=["work-types","marks","reports","deliveries","scheme"];
    // Reuse exactly the in-app chart engine, with all rows from this object's storage.
-   const supplyModel=keys.includes("deliveries")?window.irSupplyChart.prepare(
+   // (the page of 18.12.2026 counts the delivered tonnes in its head and work cards — the model always, the chart only
+   // with «Поставки»)
+   let supplyModel=null;try{if(window.irSupplyChart)supplyModel=window.irSupplyChart.prepare(
     await api.section("work-types").list().catch(()=>[]),
     rows.deliveries||await api.section("deliveries").list().catch(()=>[]),
     rows.reports||await api.section("reports").list().catch(()=>[]),
     rows.marks||await api.section("marks").list().catch(()=>[])
-   ):null;
+   )}catch(e){console.warn("Object HTML: deliveries model",e)}
+   const supplyChart=keys.includes("deliveries")&&supplyModel;
    const indicatorRows=selection.overview?Object.fromEntries(await Promise.all(indicatorTypes.map(async key=>{
     if(rows[key])return[key,rows[key]];
     try{return[key,array(await api.section(key).list())]}
@@ -2045,15 +2094,14 @@
     "html body.ir-object-overview #app .ir-export-brand{align-items:center!important;flex:none!important;padding:0 14px 0 6px!important;border:0!important;background:none!important}.ir-export-brand img{display:block;max-height:34px;max-width:130px;object-fit:contain}",
     "html body.ir-object-overview:has(#section-scheme:target) .ir-export-brand img{max-height:24px}",
     "html body.ir-object-overview #app #section-scheme.ir-export-scheme3d-group:target .ir-export-scheme3d{position:fixed;left:0;right:0;bottom:0;top:var(--ir-scheme-top,62px);width:auto;height:auto!important;min-height:0;margin:0;border:0;border-radius:0;z-index:5}",
-    "html body.ir-object-overview:has(#section-scheme:target) #app>:not(.ir-export-topnav):not(#section-scheme){display:none!important}",
+    "html body.ir-object-overview:has(#section-scheme:target) #app>:not(.ir-export-topnav):not(.rp-top):not(#section-scheme){display:none!important}",
+    "html body.ir-object-overview #app>#section-scheme.ir-export-scheme3d-group:not(:target){display:none!important}",
     "html body.ir-object-overview:has(#section-scheme:target) .ir-export-topnav .ir-export-toplink[href=\"#section-scheme\"]{background:#246da7!important;color:#fff!important;border-color:#246da7!important}",
     "html body.ir-object-overview #app .ir-export-theme{position:static;flex:none;align-self:center;display:grid!important;visibility:visible!important;place-items:center;width:38px;height:38px;margin:0 6px 0 8px;padding:0;border:1px solid #d3dfe8;border-radius:10px;background:#fff;color:#24435c;cursor:pointer;box-shadow:none}",
     ".ir-export-theme svg{width:20px;height:20px}.ir-export-theme:focus-visible{outline:2px solid #2b7cc0;outline-offset:2px}",
     "html.ir-dark,html.ir-dark body{background:#111417!important}",
     ".ir-export-letter-meta>div{}",
     "html.ir-dark body.ir-object-overview #app .ir-export-letter-meta>div{background:#1a2027!important;border-color:#2a343e!important}html.ir-dark body.ir-object-overview #app .ir-export-letter-meta b,html.ir-dark body.ir-object-overview #app .ir-export-letter-theme,html.ir-dark body.ir-object-overview #app .ir-export-letter-sign{color:#e3e9ef!important}html.ir-dark body.ir-object-overview #app .ir-export-letter-paper{background:#161b21!important;border-color:#2a343e!important}html.ir-dark body.ir-object-overview #app .ir-export-letter-paper .ir-export-letter-text{color:#d6dee6!important}html.ir-dark body.ir-object-overview #app .ir-export-letter-paper .ir-export-letter-text table{border-color:#2a343e!important}html.ir-dark body.ir-object-overview #app .ir-export-letter-paper .ir-export-letter-text td{border-bottom-color:#232c35!important}html.ir-dark body.ir-object-overview #app .ir-export-letter-paper .ir-export-letter-text tr:first-child>*{background:#1d2a38!important;color:#a9bccc!important}html.ir-dark body.ir-object-overview #app .ir-export-letter-theme{border-bottom-color:#2a343e!important}",
-    // шапка выгрузки «Две половины» (инженер 03.12.2026: слева синий блок с названием, справа адрес и период; в тёмном режиме — тёмный вариант)
-    "html body.ir-object-overview #app #overview{display:grid!important;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)!important;padding:0!important;background:#fff!important;background-image:none!important;border:1px solid #dbe5ee!important;overflow:hidden!important;min-height:0!important}html body.ir-object-overview #app #overview::before,html body.ir-object-overview #app #overview::after{display:none!important}html body.ir-object-overview #app #overview .ir-export-banner-copy{display:contents!important}html body.ir-object-overview #app #overview h1{margin:0!important;padding:34px 30px!important;background:#123a63!important;color:#fff!important;display:flex!important;align-items:center!important;font-size:27px!important;line-height:1.25!important}html body.ir-object-overview #app #overview .ir-export-hero-facts{flex-direction:column!important;justify-content:center!important;gap:14px!important;padding:22px 26px!important;margin:0!important;background:#f4f8fc!important}html body.ir-object-overview #app #overview .ir-export-hero-fact,html body.ir-object-overview #app #overview .ir-export-hero-fact:first-child{border:0!important;padding:0!important;max-width:none!important}html body.ir-object-overview #app #overview .ir-export-hero-fact-icon{color:#1f6fd1!important}html body.ir-object-overview #app #overview .ir-export-hero-fact-copy span{color:#7e909c!important}html body.ir-object-overview #app #overview .ir-export-hero-fact-copy b{color:#17364d!important}html body.ir-object-overview #app #overview *{text-shadow:none!important}html body.ir-object-overview #app #overview{height:auto!important;min-height:150px!important;max-height:none!important}html.ir-dark body.ir-object-overview #app #overview{background:#161b21!important;border-color:#26313b!important}html.ir-dark body.ir-object-overview #app #overview h1{background:#0d2a47!important;color:#f1f5f9!important}html.ir-dark body.ir-object-overview #app #overview .ir-export-hero-facts{background:#161b21!important}html.ir-dark body.ir-object-overview #app #overview .ir-export-hero-fact-icon{color:#6fb1ff!important}html.ir-dark body.ir-object-overview #app #overview .ir-export-hero-fact-copy span{color:#8fa3b5!important}html.ir-dark body.ir-object-overview #app #overview .ir-export-hero-fact-copy b{color:#e3e9ef!important}@media(max-width:650px){html body.ir-object-overview #app #overview{grid-template-columns:minmax(0,1fr)!important}html body.ir-object-overview #app #overview h1{padding:20px 16px!important;font-size:21px!important}html body.ir-object-overview #app #overview .ir-export-hero-facts{padding:16px!important}}@media print{html body.ir-object-overview #app #overview h1{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}}",
     "html.ir-dark{color-scheme:dark}html.ir-dark #app img{opacity:.92}",
     "html.ir-dark body.ir-object-overview #app .ir-export-theme{background:#22282f;border-color:#3a434d;color:#e7edf3}",
     "@media(max-width:650px){html body.ir-object-overview #app .ir-export-theme{width:34px;height:34px}}",
@@ -2097,15 +2145,14 @@
    // The scheme of the report is the exported scheme (the engineer, 06.11.2026: «монтажную схему выведи ту которую мы при
    // выгрузке используем … 100%. В будущем если какие-то изменения в выгруженной схеме делаем, но и в отчетной»): its
    // data gathered as by the «HTML» button (src/scheme-page.js, exportData) and its page built by the same code.
-   let schemePage="";if(keys.includes("scheme"))await bar.step(.62,"Монтажная схема — элементы, узлы, болты");
+   let schemePage="",schemeData=null;if(keys.includes("scheme"))await bar.step(.62,"Монтажная схема — элементы, узлы, болты");
    if(keys.includes("scheme")&&typeof window.irSchemePage==="function"&&window.irSchemeHtmlExport?.build){
     // (the company of the scheme — the report's own brand: the general contractor's under his flag, else ours; the sign
     // in 3D with it — the engineer, 19.11.2026; never the box of the scheme's own «HTML» button)
-    try{const data=await window.irSchemePage(id,{exportData:true});if(data){data.shots=[];data.company={name:String(companyHeader.brandName||""),logo:String(companyHeader.brandLogo||"")};schemePage=await window.irSchemeHtmlExport.build(data)}}
+    try{const data=await window.irSchemePage(id,{exportData:true});if(data){schemeData=data;data.shots=[];data.company={name:String(companyHeader.brandName||""),logo:String(companyHeader.brandLogo||"")};schemePage=await window.irSchemeHtmlExport.build(data)}}
     catch(error){console.warn("Object HTML: the exported scheme was not built",error);schemePage=""}
    }
    await bar.step(.88,"Сборка страниц отчёта");
-   const sectionsHtml=keys.map(key=>renderSection(key,rows[key]||[],photos,overviewSnapshot.preview[key]||"",{workTypes:supporting[0],reports:supporting[1],marks:supporting[2],markNames,schemeDetails,supplyModel,trendHtml,schemePage:Boolean(schemePage),fastenersAcc})).join("");
    let viewerScripts="",viewerCsp="";
    const nonce=btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
    const safeJson=value=>JSON.stringify(value).replace(/</g,"\\u003c").replace(/\u2028/g,"\\u2028").replace(/\u2029/g,"\\u2029");
@@ -2122,7 +2169,7 @@
     // (the frame takes the rule of the report: its scripts with the report's nonce, the scripts it unpacks — with theirs)
     const inner=schemePage.replace(/<script(?=[\s>])/g,'<script nonce="'+nonce+'"');
     viewerScripts+='<script type="application/json" id="ir-export-scheme-page" nonce="'+nonce+'">'+safeJson(inner)+'</script><script nonce="'+nonce+'">(function(){var box=document.getElementById("ir-export-scheme3d"),src=document.getElementById("ir-export-scheme-page"),f=null;'+
-     'function fit(){var n=document.querySelector(".ir-export-topnav");if(box)box.style.setProperty("--ir-scheme-top",(n&&n.offsetParent!==null?n.offsetHeight:0)+"px")}'+
+     'function fit(){var n=document.querySelector("#app>.rp-top");if(box)box.style.setProperty("--ir-scheme-top",(n&&n.offsetParent!==null?n.offsetHeight:0)+"px")}'+
      // (a reload on the scheme: the browser put back the scroll of before after the first measure, and the scheme stood
      // half down the window without the menu — the engineer, 06.11.2026 «после перезагрузки страницы»)
      'try{history.scrollRestoration="manual"}catch(e){}addEventListener("load",function(){if(location.hash==="#section-scheme"){scrollTo(0,0);fit()}});setTimeout(fit,300);setTimeout(fit,1500);'+
@@ -2134,7 +2181,7 @@
      // («На весь экран» of the scheme — the report puts its frame on the screen: asked from inside the frame it was refused,
      // «Disallowed by permissions policy» — the engineer, 06.11.2026; where the screen is not given, the frame covers the window)
      'd.addEventListener("click",function(e){if(!e.target||!e.target.closest||!e.target.closest("#full"))return;e.stopImmediatePropagation();e.preventDefault();if(document.fullscreenElement){document.exitFullscreen().catch(function(){});return}if(document.body.classList.contains("ir-scheme-max")){document.body.classList.remove("ir-scheme-max");return}var go=box.requestFullscreen?box.requestFullscreen():Promise.reject();go.catch(function(){document.body.classList.add("ir-scheme-max")})},true);'+
-     'd.addEventListener("pointerdown",function(){[].forEach.call(document.querySelectorAll(".ir-export-topnav details[open]"),function(x){x.removeAttribute("open")})},true);var st=d.createElement("style");st.id="ir-embed";st.textContent='+JSON.stringify(EMBED_CSS)+';d.head.appendChild(st);'+
+     'd.addEventListener("pointerdown",function(){[].forEach.call(document.querySelectorAll(".rp-top details[open]"),function(x){x.removeAttribute("open")})},true);var st=d.createElement("style");st.id="ir-embed";st.textContent='+JSON.stringify(EMBED_CSS)+';d.head.appendChild(st);'+
      'window.__irLangSync&&window.__irLangSync();window.__irSchemeTheme=('+exportTheme.toString()+')(d,{scope:""});window.__irSchemeSync&&window.__irSchemeSync();f.style.visibility=""});'+
      // (the page of the scheme packed — unpacked here; written plain in a report of before)
      '(src.type==="application/gzip"?new Response(new Blob([Uint8Array.from(atob(src.textContent),function(c){return c.charCodeAt(0)})]).stream().pipeThrough(new DecompressionStream("gzip"))).text():Promise.resolve(JSON.parse(src.textContent))).then(function(page){'+
@@ -2153,24 +2200,25 @@
    // elsewhere, Esc or a choice: the engineer, 06.11.2026 «открытые окна закрываются при нажатие в другую область экрана,
    // меню также. при переключение в меню не показывается активная вкладка, всегда обзор объекта»)
    viewerScripts+='<script nonce="'+nonce+'">(function(){'+
-    'function mark(){var h=location.hash&&location.hash!=="#"?location.hash:"#overview";'+
-    '[].forEach.call(document.querySelectorAll(".ir-export-topnav a.ir-export-toplink,.ir-export-topnav a.ir-export-subnav-link"),function(a){a.classList.toggle("active",a.getAttribute("href")===h)});'+
-    '[].forEach.call(document.querySelectorAll(".ir-export-menu"),function(m){m.classList.toggle("active",!!m.querySelector("a.active"))});'+
-    'var act=document.querySelector(".ir-export-topnav a.ir-export-toplink.active")||document.querySelector(".ir-export-menu.active"),row=act&&act.parentNode;if(row&&row.scrollWidth>row.clientWidth)row.scrollLeft=Math.max(0,act.offsetLeft-(row.clientWidth-act.offsetWidth)/2)}'+
-    'function shut(except){[].forEach.call(document.querySelectorAll("details[open]"),function(x){if(x!==except&&!x.contains(except))x.removeAttribute("open")})}'+
-    'window.__irShutMenus=function(){shut(null)};'+
-    'document.addEventListener("click",function(e){var t=e.target,d=t&&t.closest?t.closest("details"):null;if(t&&t.closest&&t.closest(".ir-export-menu-items a")){shut(null);return}if(!d||!d.closest(".ir-export-topnav,.ir-export-menu")){[].forEach.call(document.querySelectorAll(".ir-export-topnav details[open]"),function(x){x.removeAttribute("open")})}else shut(d)});'+
-    'document.addEventListener("keydown",function(e){if(e.key==="Escape")[].forEach.call(document.querySelectorAll(".ir-export-topnav details[open]"),function(x){x.removeAttribute("open")})});'+
+    'function mark(){var h=location.hash&&location.hash!=="#"?location.hash:"#overview",act=null;'+
+    // (the chip of the section read: by the address, else the last section passed while scrolling)
+    '[].forEach.call(document.querySelectorAll("#app>.rp-top .rp-chip"),function(a){var on=a.getAttribute("href")===h;a.classList.toggle("active",on);if(on)act=a});'+
+    'var row=act&&act.parentNode;if(row&&row.scrollWidth>row.clientWidth)row.scrollLeft=Math.max(0,act.offsetLeft-(row.clientWidth-act.offsetWidth)/2)}'+
+    'var lastSpy=0;function spy(){var now=Date.now();if(now-lastSpy<120)return;lastSpy=now;if(location.hash==="#section-scheme")return;var top=(document.querySelector("#app>.rp-top")||{offsetHeight:0}).offsetHeight+24,cur="#overview";'+
+    '[].forEach.call(document.querySelectorAll("#rp>[id^=section-],#rp>#overview"),function(s){if(s.getBoundingClientRect().top<=top)cur="#"+s.id});if(cur==="#section-scheme-plan")cur="#section-scheme";'+
+    '[].forEach.call(document.querySelectorAll("#app>.rp-top .rp-chip"),function(a){a.classList.toggle("active",a.getAttribute("href")===cur)})}'+
+    'addEventListener("scroll",spy,{passive:true});'+
+    'document.addEventListener("keydown",function(e){if(e.key==="Escape")[].forEach.call(document.querySelectorAll("details.rp-lb-open"),function(x){x.removeAttribute("open")})});'+
     'addEventListener("hashchange",mark);mark()})();</script>';
    if(trendHtml&&keys.includes("schedule"))viewerScripts+='<script nonce="'+nonce+'">(function(){document.querySelectorAll("[data-export-trend-select]").forEach(function(select){var root=select.closest(".ir-export-trend");function update(){root.querySelectorAll("[data-export-trend-panel]").forEach(function(panel){panel.hidden=panel.getAttribute("data-export-trend-panel")!==select.value;});}select.addEventListener("change",update);update();});})();</script>';
-   if(supplyModel){
+   if(supplyChart){
     const engine="("+window.irSupplyChartFactory.toString()+")().initOffline();";
     viewerScripts+='<script type="application/json" id="ir-supply-chart-data" nonce="'+nonce+'">'+safeJson(supplyModel)+'</script><script nonce="'+nonce+'">'+engine+'</script>';
    }
    const moon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/></svg>',
     sun='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>';
    const themeButton='<button type="button" class="ir-export-theme" id="ir-export-theme" title="Тёмная тема" aria-label="Тёмная тема" aria-pressed="false">'+moon+'</button>';
-   viewerScripts+='<script nonce="'+nonce+'">(function(){var b=document.getElementById("ir-export-theme"),k="ir-project.object-export-theme",moon='+JSON.stringify(moon)+',sun='+JSON.stringify(sun)+',T=('+exportTheme.toString()+')();'+
+   viewerScripts+='<script nonce="'+nonce+'">(function(){var b=document.getElementById("ir-export-theme"),k="ir-project.object-export-theme",moon='+JSON.stringify(moon)+',sun='+JSON.stringify(sun)+',T=('+exportTheme.toString()+')(null,{scope:"#app .rp-legacy"});'+
     'function paint(d){T.light();if(d)T.dark();document.documentElement.classList.toggle("ir-dark",d);window.__irSchemeSync&&window.__irSchemeSync();document.documentElement.classList.remove("ir-dark-wait");b.innerHTML=d?sun:moon;b.title=d?"Светлая тема":"Тёмная тема";b.setAttribute("aria-label",b.title);b.setAttribute("aria-pressed",String(d))}'+
     'var d=false;try{d=localStorage.getItem(k)==="dark"}catch(e){}paint(d);'+
     'b.addEventListener("click",function(){d=!document.documentElement.classList.contains("ir-dark");paint(d);try{localStorage.setItem(k,d?"dark":"light")}catch(e){}});'+
@@ -2191,13 +2239,16 @@
    
    // (a dark report opens dark: the page waits hidden on the dark background until the dark colours are made — the engineer,
    // 06.11.2026 «весь отчет то белый, то темный при перезагрузке. если стоял темный режим»)
-   let html='<!doctype html><html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; style-src &#39;unsafe-inline&#39;; img-src data:; font-src data:'+viewerCsp+'"><title>'+esc(object.name||"IR Project")+' — отчёт объекта</title><style>html.ir-dark-wait,html.ir-dark-wait body{background:#111417!important}html.ir-dark-wait body>*{visibility:hidden!important}</style>'+(viewerScripts?'<script nonce="'+nonce+'">try{if(localStorage.getItem("ir-project.object-export-theme")==="dark"){document.documentElement.classList.add("ir-dark-wait");setTimeout(function(){document.documentElement.classList.remove("ir-dark-wait")},15000)}}catch(e){}</script>':'')+'<style>'+css+'</style><style>'+extraStyles+'\n'+(extras?.css||'')+'\n'+(supplyModel?window.irSupplyChart.css:'')+'\n'+activeNavStyles+'\n'+pageStyles+'</style></head><body class="ir-object-route ir-object-overview"><main id="app">'+htmlSnapshot+sectionsHtml+'<footer class="ir-export-section ir-export-foot"><a href="https://a-ts.kz/ir-project/" target="_blank" rel="noopener" title="Страница IR Project">IR Project</a></footer></main>'+viewerScripts+'</body></html>';
+   // the page of the report (src/object-report-design.js, the engineer 18.12.2026 «варианты оформления отчета выгруженного
+   // объекта, в html. светлый и темный … только наши встроенные функции не теряй»): its head, the strip of sections, the
+   // summary and the sections; the 3D scheme stays the frame of before (#section-scheme), the other blocks of before go
+   // inside its cards as they were
+   const design=await reportDesign({id,object,keys,rows,photos,supporting,markNames,fastenersAcc,supplyModel,supplyChart,schemeData,scheme3d:Boolean(schemePage),scheduleRows,trendHtml,companyHeader,overview:selection.overview,langButton,themeButton,schemeDetails,preview:overviewSnapshot.preview});
+   const scheme3dGroup=schemePage?renderSection("scheme",[],photos,"",{schemePage:true}):"";
+   let html='<!doctype html><html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; style-src &#39;unsafe-inline&#39;; img-src data:; font-src data:'+viewerCsp+'"><title>'+esc(object.name||"IR Project")+' — отчёт объекта</title><style>html.ir-dark-wait,html.ir-dark-wait body{background:#111417!important}html.ir-dark-wait body>*{visibility:hidden!important}</style>'+(viewerScripts?'<script nonce="'+nonce+'">try{if(localStorage.getItem("ir-project.object-export-theme")==="dark"){document.documentElement.classList.add("ir-dark-wait");setTimeout(function(){document.documentElement.classList.remove("ir-dark-wait")},15000)}}catch(e){}</script>':'')+'<style>'+css+'</style><style>'+extraStyles+'\n'+(extras?.css||'')+'\n'+(supplyChart?window.irSupplyChart.css:'')+'\n'+activeNavStyles+'\n'+pageStyles+'</style><style id="rp-css">'+window.irReportDesign.css+'</style></head><body class="ir-object-route ir-object-overview"><main id="app">'+design.top+scheme3dGroup+design.body+'</main>'+viewerScripts+'</body></html>';
    // (the theme switch an icon of the menu itself — the engineer, 06.11.2026 «переключение режима в выгруженном отчете
    // встрой в меню как иконку»)
-   html=html.replace('</details></div></nav>',()=>'</details>'+langButton+themeButton+'</div></nav>');
-   if(companyHeader.brandLogo)html=html.replace('<div class="ir-export-topnav-inner">',()=>'<div class="ir-export-topnav-inner"><a class="ir-export-brand" href="#overview" title="'+esc(companyHeader.brandName||"")+'"><img src="'+esc(companyHeader.brandLogo)+'" alt="Логотип"></a>');
    const exportedDate=new Date().toLocaleDateString("ru-RU",{day:"2-digit",month:"2-digit",year:"numeric"})+"г";
-   html=html.replace('<div class="ir-export-topnav-inner">',()=>'<div class="ir-export-scheme-title">'+(companyHeader.brandLogo?'<img src="'+esc(companyHeader.brandLogo)+'" alt="Логотип">':'')+'<b>'+esc(object.name||object.short_name||"Объект")+'</b><span>Отчёт от '+esc(exportedDate)+'</span></div><div class="ir-export-topnav-inner">');
    // (lighter: only the styles the report uses, a twice-written rule once; the scheme packed)
    await bar.step(.93,"Сжатие отчёта");
    try{html=slimReportStyles(html,[css,extraStyles,pageStyles]);html=await packSchemePage(html)}catch(e){console.warn("Сжатие отчёта:",e)}
@@ -2243,18 +2294,19 @@
   // лист узкий — правила для узкого экрана (телефон) выключены, вёрстка как на компьютере, уменьшенная до листа
   doc.querySelectorAll("style").forEach(st=>{st.textContent=st.textContent.replace(/@media\s*\(\s*max-width\s*:\s*[\d.]+px\s*\)/g,"@media (max-width:1px)")});
   doc.querySelectorAll("details").forEach(d=>{if(!d.classList.contains("ir-export-menu"))d.setAttribute("open","")});
-  doc.querySelectorAll(".ir-export-topnav,.ir-export-menu,.ir-export-theme,.ir-export-indicator-link,.ir-export-scheme3d-group").forEach(e=>e.remove());
-  const groups=[...doc.querySelectorAll('.ir-export-group[id^="section-"]')];
+  doc.querySelectorAll(".ir-export-topnav,.ir-export-menu,.ir-export-theme,.ir-export-indicator-link,.ir-export-scheme3d-group,.rp-top,.rp-lb,.rp-plan-side .rp-btn").forEach(e=>e.remove());
+  const groups=[...doc.querySelectorAll('.ir-export-group[id^="section-"],#rp>.rp-sec[id^="section-"]')];
   const items=groups.map(g=>{const h=g.querySelector("h2");return h?{id:g.id,t:h.textContent.trim()}:null}).filter(Boolean);
-  groups.forEach(g=>{const h=g.querySelector(".ir-export-section-head");if(h){const a=doc.createElement("a");a.href="#pdf-contents";a.className="pdf-back";a.textContent="↑ К содержанию";h.appendChild(a)}});
+  groups.forEach(g=>{const h=g.querySelector(".rp-sh,.ir-export-section-head");if(h){const a=doc.createElement("a");a.href="#pdf-contents";a.className="pdf-back";a.textContent="↑ К содержанию";h.appendChild(a)}});
   const toc=doc.createElement("section");toc.id="pdf-contents";toc.className="pdf-toc";
   toc.innerHTML="<h2>Содержание</h2><ol>"+items.map(i=>'<li><a href="#'+esc(i.id)+'"><span>'+esc(i.t)+"</span><i></i></a></li>").join("")+'</ol><p class="pdf-note">Нажмите на раздел — PDF перейдёт к нему.'+(html.includes("ir-export-scheme3d-group")?" Монтажная схема в 3D — в HTML-выгрузке или по кнопке «🔗 Ссылка» в окне схемы.":"")+"</p>";
-  const after=doc.querySelector(".ir-export-companies")||doc.querySelector("#overview");if(after)after.after(toc);else{const first=groups[0];if(first)first.parentNode.insertBefore(toc,first);else doc.body.appendChild(toc)}
+  const after=doc.querySelector(".rp-parties")||doc.querySelector(".ir-export-companies")||doc.querySelector("#overview");if(after)after.after(toc);else{const first=groups[0];if(first)first.parentNode.insertBefore(toc,first);else doc.body.appendChild(toc)}
   const st=doc.createElement("style");
   st.textContent="@page{size:A4;margin:0 0 6.5mm;@bottom-center{content:counter(page) ' / ' counter(pages);font:9px Arial,sans-serif;color:#8a9aa8}}"+
    "*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}html,body{background:#fff!important}"+
    ".pdf-toc{margin:14px 16px;padding:16px 20px;border:1px solid #dfe7ee;border-radius:12px;background:#fff;break-inside:avoid}.ir-export-more>summary,.ir-export-daily-chevron,.ir-export-row-meta>svg{display:none!important}.pdf-toc h2{margin:0 0 10px;font-size:18px;color:#17364d}.pdf-toc ol{margin:0;padding-left:20px}.pdf-toc li{margin:6px 0;font-size:14px}"+
    ".pdf-toc a{display:flex;gap:8px;color:#1f6fd1;text-decoration:none;font-weight:600}.pdf-toc a i{flex:1;border-bottom:1px dotted #b8c6d2;transform:translateY(-4px)}.pdf-note{margin:14px 0 0;font-size:12px;color:#7e909c}"+
+   "#rp .rp-more>summary{display:none!important}#rp{padding-top:0!important}#rp .rp-card,#rp .rp-rep{break-inside:avoid}#rp .rp-sec{break-inside:auto}.pdf-toc{margin:0!important}"+
    ".pdf-back{margin-left:auto;font-size:11px;color:#1f6fd1;text-decoration:none;font-weight:600;white-space:nowrap}"+
    // на весь лист и без пустот (инженер 03.12.2026 «убери отступы по краям, на весь лист и вот эти перепады»): страница
    // вёрстки как на широком экране, уменьшенная до листа; разделы идут подряд, карточки не рвутся между листами
