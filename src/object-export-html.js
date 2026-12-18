@@ -2366,11 +2366,18 @@
    const wt=doc.querySelector("#section-work-types");if(wt){after.after(wt);after=wt}
    const rest=[...dash.children].slice(2);let last=dash;
    if(rest.length){const d2=doc.createElement("section");d2.className="rp-dash";rest.forEach(c=>d2.appendChild(c));dash.after(d2);last=d2}
-   after.after(dash);if(last!==dash)dash.after(last);last.classList.add("pdf-p1end");after=last
+   after.after(dash);if(last!==dash)dash.after(last);last.classList.add("pdf-p1end");after=last;
+   // в PDF только эта первая страница, остальные разделы не нужны (инженер 19.12.2026 «В ПДФ Выгружать только 1 страницу»)
+   let n=last.nextSibling;while(n){const x=n.nextSibling;n.remove();n=x}
+   const keep=[...doc.querySelectorAll("#rp > *")];
+   doc.querySelectorAll('.ir-export-group,[id^="section-"],.pdf-back').forEach(e=>{if(e.isConnected&&!keep.some(k=>k===e||k.contains(e)))e.remove()});
+   doc.querySelectorAll(".pdf-back").forEach(e=>e.remove());
+   for(let r=doc.getElementById("rp");r&&r.parentNode&&r.parentNode!==doc.body;r=r.parentNode){let m=r.nextSibling;while(m){const x=m.nextSibling;if(m.nodeType===1&&!/^(SCRIPT|STYLE)$/.test(m.tagName))m.remove();m=x}}
+   last.classList.remove("pdf-p1end");after=null
   }
-  if(after)after.after(toc);else{const first=groups[0];if(first)first.parentNode.insertBefore(toc,first);else doc.body.appendChild(toc)}
+  if(after===null){}else if(after)after.after(toc);else{const first=groups[0];if(first)first.parentNode.insertBefore(toc,first);else doc.body.appendChild(toc)}
   const st=doc.createElement("style");
-  st.textContent="@page{size:A4;margin:0 0 6.5mm;@bottom-center{content:counter(page) ' / ' counter(pages);font:9px Arial,sans-serif;color:#8a9aa8}}"+
+  st.textContent="@page{size:A4;margin:0 0 6.5mm"+(doc.getElementById("pdf-contents")?";@bottom-center{content:counter(page) ' / ' counter(pages);font:9px Arial,sans-serif;color:#8a9aa8}":"")+"}"+
    "*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}html,body{background:#fff!important}"+
    ".pdf-toc{margin:14px 16px;padding:16px 20px;border:1px solid #dfe7ee;border-radius:12px;background:#fff;break-inside:avoid}.ir-export-more>summary,.ir-export-daily-chevron,.ir-export-row-meta>svg{display:none!important}.pdf-toc h2{margin:0 0 10px;font-size:18px;color:#17364d}.pdf-toc ol{margin:0;padding-left:20px}.pdf-toc li{margin:6px 0;font-size:14px}"+
    ".pdf-toc a{display:flex;gap:8px;color:#1f6fd1;text-decoration:none;font-weight:600}.pdf-toc a i{flex:1;border-bottom:1px dotted #b8c6d2;transform:translateY(-4px)}.pdf-note{margin:14px 0 0;font-size:12px;color:#7e909c}"+
