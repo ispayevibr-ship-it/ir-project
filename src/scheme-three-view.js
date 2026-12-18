@@ -1526,7 +1526,7 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
    '<button type="button" class="ir-three-more" id="irThreeDocsBtn" aria-haspopup="true" aria-expanded="false" aria-controls="irThreeDocs" title="Ведомость металла"><span>Документация</span><b aria-hidden="true">▾</b></button>')+
    // («Узлы и стыки» one button «Узлы» on the bar, in the program, the exported scheme and the report — the engineer
    // 18.12.2026 «узлы выведи, просто кнопкой одной узлы»)
-   '<button type="button" class="ir-three-more ir-three-joints" id="irThreeJoints" aria-pressed="false" title="Все узлы и стыки по разделам КМ, КМД, АР, ТХ — как выглядит каждый"><span>Узлы</span></button>'+
+   '<button type="button" class="ir-three-more ir-three-joints" id="irThreeJoints" aria-pressed="false" title="Красные точки узлов на схеме, щелчок по точке — карточка узла"><span>Узлы</span></button>'+
    '<span class="ir-three-secs" id="irThreeSecs" role="group" aria-label="Разделы чертежей" title="Показать или скрыть раздел чертежей: АР, КМ, КМД…"></span>'+
    '<span class="ir-three-count" id="irThreeCount"></span><span class="ir-three-count ir-three-notes" id="irThreeSum" hidden></span><span class="ir-three-count" id="irThreeLight" hidden title="Окно рисует 3D без видеокарты (процессором): сечения и болты показаны только вблизи, края без сглаживания. Включите видеокарту для программы в настройках Windows («Графика» → высокая производительность) или обновите её драйвер.">· упрощённый показ: видеокарта не используется</span>'+
    (P.canEdit?'<button class="ir-three-add" id="irThreeAdd" title="Добавить элемент">＋ Элемент</button>':"")+'</div>'+
@@ -13488,7 +13488,7 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
    // A joint of one member's own end alone is not a node.
    return list.filter(function(n){return n.kind==="base"||n.kind==="top"||n.kind==="step"||n.members.length>1}).map(function(n,i){n.id="У-"+String(i+1).padStart(4,"0");n.status=statusOf(n.members);return n})
   }
-  function clearNodes(){
+  function clearNodes(){dotsClear();
    clearExplode();
    nodeMeshes.forEach(function(m){helpers.remove(m)});nodeMeshes=[];
    details.forEach(function(d){if(d.group.parent===detailGroup)detailGroup.remove(d.group);if(!d.node)d.group.children.forEach(function(m){m.geometry.dispose()})});details=[]
@@ -14828,7 +14828,41 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
    nodeMeshes.forEach(function(m){var n=m.userData.node;m.visible=!explode&&(nodeVisible(n,cam)||n===selectedNode);
     if(m.visible){var k=Math.max(.35,Math.min(6,m.position.distanceTo(cam)*.045))*(n===selectedNode?1.6:1)*Math.min(1.5,.85+n.members.length*.08);m.scale.set(k,k,k)}});
    // (the anchors of the bases as near as the bolt sets: a mesh each, they were 900 drawings of the picture at 45 m)
-   details.forEach(function(d){d.group.visible=showDetails})
+   details.forEach(function(d){d.group.visible=showDetails});dotsPaint()
+  }
+  // «Узлы» on the bar of the 3D (the engineer 18.12.2026: «не так узлы показывать, а на схеме которые», «вот так узлы»):
+  // a red dot on every node right in the scheme, the same size on the screen near and far, seen through the steel;
+  // a click on a dot — the card of that node. Instead of the window of node pictures. In the exported scheme the same.
+  var nodeDots=false,dotsObj=null,dotsSig="",dotsList=[],dotTex=null;
+  function dotsTexture(){
+   if(dotTex)return dotTex;var cv=document.createElement("canvas");cv.width=cv.height=32;var x=cv.getContext("2d");
+   x.beginPath();x.arc(16,16,14,0,Math.PI*2);x.fillStyle="#e00000";x.fill();x.lineWidth=2;x.strokeStyle="#ffffff";x.stroke();
+   dotTex=new T.CanvasTexture(cv);return dotTex
+  }
+  function dotsClear(){if(dotsObj){helpers.remove(dotsObj);dotsObj.geometry.dispose();dotsObj.material.dispose();dotsObj=null}dotsList=[];dotsSig=""}
+  function dotsPaint(){
+   if(!nodeDots||explode){if(dotsObj)dotsObj.visible=false;return}
+   var sig=nodes.length+":"+secHid.size+":"+(nodes[0]&&nodes[0].id);
+   if(sig!==dotsSig||!dotsObj){dotsClear();dotsSig=sig;
+    dotsList=nodes.filter(function(n){return!(secHid.size&&n.members.every(function(m){return secHidden(m.c.id)}))});
+    var a=new Float32Array(dotsList.length*3);dotsList.forEach(function(n,i){var w=toWorld(n.x,n.y,n.z);a[i*3]=w.x;a[i*3+1]=w.y;a[i*3+2]=w.z});
+    var g=new T.BufferGeometry();g.setAttribute("position",new T.BufferAttribute(a,3));
+    dotsObj=new T.Points(g,new T.PointsMaterial({size:12,sizeAttenuation:false,map:dotsTexture(),transparent:true,alphaTest:.5,depthTest:false,depthWrite:false}));
+    dotsObj.renderOrder=7;dotsObj.frustumCulled=false;dotsObj.userData.dots=true;helpers.add(dotsObj);
+    try{root.setAttribute("data-node-dots",String(dotsList.length))}catch(e){}}
+   dotsObj.visible=true
+  }
+  // The dot under the pointer: the nearest on the screen within 9 px, of those the nearest to the camera.
+  function hitDot(e){
+   if(!nodeDots||!dotsList.length||!renderer)return null;var r=renderer.domElement.getBoundingClientRect(),best=null,bd=1e9,v=new T.Vector3();
+   dotsList.forEach(function(n){v.copy(toWorld(n.x,n.y,n.z));var dc=v.distanceTo(camera.position);v.project(camera);if(v.z>1||v.z<-1)return;
+    var px=(v.x+1)/2*r.width+r.left,py=(1-v.y)/2*r.height+r.top,d=Math.hypot(px-e.clientX,py-e.clientY);if(d>9)return;
+    var k=d+dc*.01;if(k<bd){bd=k;best=n}});
+   return best
+  }
+  function dotsToggle(on){
+   nodeDots=on==null?!nodeDots:!!on;var btn=root.querySelector("#irThreeJoints");if(btn){btn.classList.toggle("active",nodeDots);btn.setAttribute("aria-pressed",String(nodeDots))}
+   if(!nodeDots&&selectedNode){selectedNode=null;paintNode()}dotsPaint();invalidate()
   }
   function hitNode(){
    var hits=raycaster.intersectObjects(nodeMeshes.filter(function(m){return m.visible}),false);
@@ -19901,7 +19935,7 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
    if(placing){placementClick(e);return}
    if(copySource){copyToGround(e);return}
    screenRay(e);
-   var node=hitNode();if(node){clearBoltPick();chooseNode(node);return}
+   var node=hitDot(e)||hitNode();if(node){clearBoltPick();chooseNode(node);return}
    // A crane in front of the member: its card, not the member behind it; a bolt on it: the bolt's.
    var hit=hitMember(),cr=hitCrane(),bt=hitBolt();clearBoltPick();
    if(bt&&(!hit||bt.d<=hit.d+.01)&&(!cr||bt.d<cr.d)){showBolt(bt);return}
@@ -26134,7 +26168,7 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    jointsEl.hidden=!on;if(!on){jointsQueue=[];invalidate();return}
    var bar=root.querySelector(".ir-three-toolbar");jointsEl.style.top=(bar?bar.offsetTop+bar.offsetHeight:0)+"px";jointsPaint()
   }
-  (function(){var b=root.querySelector("#irThreeJoints");if(b)b.onclick=function(e){e.stopPropagation();jointsOpen(!jointsEl||jointsEl.hidden)};
+  (function(){var b=root.querySelector("#irThreeJoints");if(b)b.onclick=function(e){e.stopPropagation();dotsToggle()};
    if(document.getElementById("irJointsCss"))return;var s=document.createElement("style");s.id="irJointsCss";
    s.textContent=".ir-joints{position:absolute;left:0;right:0;bottom:0;z-index:30;display:flex;flex-direction:column;background:#f4f7fa;color:#1d2b36;font-size:12.5px}.ir-joints[hidden]{display:none}"+
     ".ir-joints-head{display:flex;align-items:center;gap:12px;padding:8px 12px;border-bottom:1px solid #d6e0e8;background:#fff;flex:none}.ir-joints-head>b{font-size:14px}"+
@@ -26491,6 +26525,33 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    }
    return out
   }
+  // The picture of the building for the head of the exported report (the engineer 18.12.2026 «здесь вообще не то, что я
+  // тебе показал» — the sample showed the 3D of the building itself, not lines): the whole model from the general view,
+  // without the axes, the labels and the ground, on a transparent field cut to the model. WebP with its transparency.
+  function heroShot(W,H){
+   W=W||1600;H=H||1000;setExplode(null,0);
+   var ratio=renderer.getPixelRatio(),keep={pos:camera.position.clone(),target:controls.target.clone(),up:camera.up.clone(),bg:scene.background},hid=[overlay,helpers,dims,bTexts,ground,signGroup],vis=hid.map(function(g){return g.visible}),url="";
+   try{
+    renderer.setPixelRatio(1);renderer.setSize(W,H,false);camera.aspect=W/H;camera.updateProjectionMatrix();hid.forEach(function(g){g.visible=false});
+    setView("iso");var sphere=new T.Box3().setFromObject(steel).getBoundingSphere(new T.Sphere());
+    if(sphere.radius>0){var dir=camera.position.clone().sub(controls.target).normalize(),fov=camera.fov*Math.PI/360,fit=sphere.radius/Math.sin(Math.min(fov,Math.atan(Math.tan(fov)*camera.aspect)));
+     controls.target.copy(sphere.center);camera.position.copy(sphere.center).add(dir.multiplyScalar(fit*.85));camera.lookAt(sphere.center)}
+    paintNodesFrame();scene.background=null;renderer.setClearColor(0xffffff,0);renderer.render(scene,camera);
+    var c=document.createElement("canvas");c.width=W;c.height=H;var g=c.getContext("2d");g.drawImage(renderer.domElement,0,0,W,H);
+    // cut to what is drawn
+    var px=g.getImageData(0,0,W,H).data,x0=W,y0=H,x1=-1,y1=-1;
+    for(var y=0;y<H;y+=2)for(var x=0;x<W;x+=2)if(px[(y*W+x)*4+3]>8){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+    if(x1>x0&&y1>y0){var m=8;x0=Math.max(0,x0-m);y0=Math.max(0,y0-m);x1=Math.min(W,x1+m);y1=Math.min(H,y1+m);
+     var o=document.createElement("canvas");o.width=x1-x0;o.height=y1-y0;o.getContext("2d").drawImage(c,x0,y0,x1-x0,y1-y0,0,0,x1-x0,y1-y0);
+     url=o.toDataURL("image/webp",.86);if(url.indexOf("data:image/webp")!==0)url=o.toDataURL("image/png")}
+   }catch(e){url=""}
+   finally{
+    scene.background=keep.bg;hid.forEach(function(g,i){g.visible=vis[i]});
+    camera.position.copy(keep.pos);controls.target.copy(keep.target);camera.up.copy(keep.up);camera.lookAt(controls.target);controls.update();
+    renderer.setPixelRatio(ratio);resize()
+   }
+   return url
+  }
   // The bolts as the check of the model takes them (scripts/check-3d-clashes.js, «метиз только в отверстии пакета»): the
   // middle of the pack, the axis toward the head, the shank's diameter, the pack, how far the head (with its washer) and the
   // nuts (with theirs) reach past it, across how wide.
@@ -26506,7 +26567,7 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    try{out.parts=e.enc(derivedParts)}catch(x){out.parts="!"}
    return JSON.stringify(out).replace(/,"id":\d+/g,"").replace(/\{"R":\d+\}/g,'"R"').replace(/\{"MT":\d+\}/g,'"MT"').replace(/\{"G":\d+\}/g,'"G"').replace(/\{"T":"[A-Za-z0-9]+","b":\d+\}/g,'"B"')
   }
-  return{host:host,key:key,root:root,bolts:boltsForCheck,update:update,metalDetail:function(){var d=[];metalOf(d);return d},setSpecs:function(r){specList=Array.isArray(r)?r:[];specAsked=true;metalRows=null;if(metalEl&&!metalEl.hidden)metalPaint()},modelText:modelText,camAt:function(){return camera.position.toArray().concat(controls.target.toArray())},formPreview:formPreview,pickInfo:pickInfo,trimFix:trimFix,setDragWhole:setDragWhole,dragWhole:function(){return dragWhole},setPanelMode:setPanelMode,panelMode:function(){return panelMode},setPairMode:setPairMode,editStart:editStart,editSave:editSave,editCancel:editCancel,editUndo:editUndo,editRedo:editRedo,moveBy:moveBy,selection:function(){return multiIds()},multiClear:function(){multiClear()},selectionAdd:function(id){multiToggle(id);return multiIds()},selectionClear:function(){multiClear();return 0},editInfo:function(){return editSess?{n:editSess.pending.length,undo:editSess.steps.length,redo:editSess.redo.length,at:editSess.steps.length?editSess.steps[editSess.steps.length-1].at:0}:{n:0,undo:0,redo:0,at:0}},editMode:function(){return editSess?editSess.kind:""},liftOver:liftOver,trimChecks:function(l){return trimChecks(l)},trimRigid:function(close){return trimRigid(close)},trimOverlap:function(){return trimOverlap()},wallTopsNext:function(){var n=wallTopsToNext(true);return{closed:wallTopsNextN,left:n,list:wallTopsNextList.slice()}},panelPlane:function(){return panelPlane2()},trimEnds:function(){return{n:(trimEndsN||[0,0,0]).slice(),list:(trimEndsList||[]).slice()}},abutOff:function(){return abutOffList.slice()},trimSeat:function(again){if(again)trimSeat(null,true);var t=trimSeatList||{};return{float:(t.float||[]).slice(),buried:(t.buried||[]).slice(),hidden:(t.hidden||[]).slice(),moved:(t.moved||[]).slice()}},trimJoins:function(){trimJoins();return trimJoinN},trimLayers:function(){return trimLayers()},rebuild:rebuildAsked,focus:focus,look:look,startCopy:startCopy,startPlacement:startPlacement,nodes:nodeList,openNode:openNode,snapshots:snapshots,card:card,lightPart:lightPart,
+  return{host:host,key:key,root:root,bolts:boltsForCheck,update:update,metalDetail:function(){var d=[];metalOf(d);return d},setSpecs:function(r){specList=Array.isArray(r)?r:[];specAsked=true;metalRows=null;if(metalEl&&!metalEl.hidden)metalPaint()},modelText:modelText,camAt:function(){return camera.position.toArray().concat(controls.target.toArray())},formPreview:formPreview,pickInfo:pickInfo,trimFix:trimFix,setDragWhole:setDragWhole,dragWhole:function(){return dragWhole},setPanelMode:setPanelMode,panelMode:function(){return panelMode},setPairMode:setPairMode,editStart:editStart,editSave:editSave,editCancel:editCancel,editUndo:editUndo,editRedo:editRedo,moveBy:moveBy,selection:function(){return multiIds()},multiClear:function(){multiClear()},selectionAdd:function(id){multiToggle(id);return multiIds()},selectionClear:function(){multiClear();return 0},editInfo:function(){return editSess?{n:editSess.pending.length,undo:editSess.steps.length,redo:editSess.redo.length,at:editSess.steps.length?editSess.steps[editSess.steps.length-1].at:0}:{n:0,undo:0,redo:0,at:0}},editMode:function(){return editSess?editSess.kind:""},liftOver:liftOver,trimChecks:function(l){return trimChecks(l)},trimRigid:function(close){return trimRigid(close)},trimOverlap:function(){return trimOverlap()},wallTopsNext:function(){var n=wallTopsToNext(true);return{closed:wallTopsNextN,left:n,list:wallTopsNextList.slice()}},panelPlane:function(){return panelPlane2()},trimEnds:function(){return{n:(trimEndsN||[0,0,0]).slice(),list:(trimEndsList||[]).slice()}},abutOff:function(){return abutOffList.slice()},trimSeat:function(again){if(again)trimSeat(null,true);var t=trimSeatList||{};return{float:(t.float||[]).slice(),buried:(t.buried||[]).slice(),hidden:(t.hidden||[]).slice(),moved:(t.moved||[]).slice()}},trimJoins:function(){trimJoins();return trimJoinN},trimLayers:function(){return trimLayers()},rebuild:rebuildAsked,focus:focus,look:look,startCopy:startCopy,startPlacement:startPlacement,nodes:nodeList,openNode:openNode,snapshots:snapshots,heroShot:heroShot,card:card,lightPart:lightPart,
    dispose:function(){
     cameraMemory[memoryKey]={position:camera.position.clone(),target:controls.target.clone(),up:camera.up.clone()};
     alive=false;clearExplode();cancelCopy();cancelPlacement();if(raf)cancelAnimationFrame(raf);if(awayTimer)clearTimeout(awayTimer);
@@ -26545,6 +26606,7 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
   card:function(id){return call("card",id)||null},
   lightPart:function(pos){return call("lightPart",pos)},
   snapshots:function(){return call("snapshots")||[]},
+  heroShot:function(w,h){return call("heroShot",w,h)||""},
   modelText:function(){return call("modelText")||""},
   camAt:function(){return call("camAt")||null},
   formPreview:function(p){return call("formPreview",p)},

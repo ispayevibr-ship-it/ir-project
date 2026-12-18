@@ -11,7 +11,10 @@
  const photoPath=p=>typeof p==="string"?p:String(p?.file_path||p?.file||p?.path||"");
  function deliveries(rows,workTypes){
   // второй шифр вида работ рядом с первым (инженер 03.12.2026 «где второй шифр?»)
-  const c2=new Map(arr(workTypes).map(r=>[String(r.id),String(r.data?.project_code_2||"").trim()])),codeOf=p=>[p.project_code||p.code,p.project_code_2||c2.get(String(p.work_type_id||""))].map(v=>String(v||"").trim()).filter(Boolean).join(" / ");
+  const c2=new Map(arr(workTypes).map(r=>[String(r.id),String(r.data?.project_code_2||"").trim()])),codeOf=p=>{const cs=[p.project_code||p.code,p.project_code_2||c2.get(String(p.work_type_id||""))].map(v=>String(v||"").trim()).filter(Boolean);
+   // (as the report writes the codes — «053-2026 КМД», else «КМ-1»: the engineer 18.12.2026 «сократи … 056-2026 КМД, … КМ-1»)
+   const kmd=cs.map(c=>{const m=c.match(/(\d{2,4})\s*-\s*(\d{4})\s*-?\s*([А-ЯЁA-Z]{2,4})$/);return m?m[1]+"-"+m[2]+" "+m[3]:""}).find(Boolean);if(kmd)return kmd;
+   const vol=cs.map(c=>{const m=c.match(/([А-ЯЁA-Z]{2,4})\s*-?\s*(\d{1,2})$/);return m?m[1]+"-"+m[2]:""}).find(Boolean);return vol||cs.join(" / ")};
   const ordered=[...arr(rows)].sort((a,b)=>String(b.data?.date||b.data?.delivery_date||"").localeCompare(String(a.data?.date||a.data?.delivery_date||""))||num(b.id)-num(a.id));
   if(!ordered.length)return'<div class="ir-export-empty-card">Накладных пока нет</div>';
   const cards=ordered.map(row=>{

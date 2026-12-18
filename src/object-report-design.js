@@ -31,7 +31,7 @@ html.ir-dark,html.ir-dark body.ir-object-route.ir-object-overview{background:var
 #rp .org{color:var(--rp-org)}#rp .blue{color:var(--rp-blue)}
 #rp .card{background:var(--rp-card);border:1px solid var(--rp-bd);border-radius:14px;padding:16px 18px;min-width:0}
 #rp .rp-c0{--c:var(--rp-c0)}#rp .rp-c1{--c:var(--rp-c1)}#rp .rp-c2{--c:var(--rp-c2)}#rp .rp-c3{--c:var(--rp-c3)}#rp .rp-c4{--c:var(--rp-c4)}#rp .rp-c5{--c:var(--rp-c5)}
-#rp .code{color:var(--c,var(--rp-ink));font-weight:700}
+#rp .code{color:var(--c,var(--rp-ink));font-weight:700;white-space:nowrap}#rp .rp-wch b,#rp .rp-gn b,#rp .rp-gn small,#rp .rp-pr .n b,#rp .rp-lg span{white-space:nowrap}
 #rp .pill{display:inline-flex;align-items:center;justify-content:center;padding:3px 8px;border-radius:7px;font-size:12px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums;background:var(--rp-row);color:var(--rp-ink2)}
 #rp .pill.amb{background:var(--rp-amb);color:var(--rp-amb-ink)}
 #rp .pill.ok{background:var(--rp-ok-bg);color:var(--rp-ok)}
@@ -64,7 +64,7 @@ html body.ir-object-overview:has(#section-scheme:target) #app>#rp{display:none!i
 #rp .rp-hn b{display:block;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.01em;white-space:nowrap}
 #rp .rp-hn span{display:block;font-size:11px;color:var(--rp-mut)}
 #rp .rp-fig{flex:0 1 460px;min-width:0;display:flex;justify-content:center}
-#rp .rp-fig svg,#rp .rp-fig img{display:block;width:100%;height:auto;max-height:260px;border-radius:12px;object-fit:cover}
+#rp .rp-fig svg,#rp .rp-fig img{display:block;width:100%;height:auto;max-height:260px;border-radius:12px;object-fit:cover}#rp .rp-fig img.rp-h3d{width:auto;max-width:100%;max-height:300px;border-radius:0;object-fit:contain}
 #rp .rp-iso .sh{fill:var(--rp-row)}
 #rp .rp-iso .gr{stroke:var(--rp-bd2);stroke-width:.6;fill:none}
 #rp .rp-iso .m{fill:none;stroke:var(--c,var(--rp-mut));stroke-width:1;stroke-linecap:round;opacity:.85}
@@ -376,6 +376,10 @@ html body.ir-object-overview:has(#section-scheme:target) #app>#rp{display:none!i
   const table=(cols,trs,foot="")=>'<div class="tw"><table class="t"><colgroup>'+cols.map(c=>'<col'+(c[2]?' style="width:'+c[2]+'"':"")+'>').join("")+'</colgroup><thead><tr>'+cols.map(c=>'<th'+(c[1]?' class="r"':"")+'>'+esc(c[0])+'</th>').join("")+'</tr></thead><tbody>'+trs.join("")+'</tbody>'+foot+'</table></div>';
   const tableMore=(cols,trs,first,word)=>trs.length<=first?table(cols,trs):table(cols,trs.slice(0,first))+'<details class="more"><summary><span class="s">Показать ещё '+esc(word(trs.length-first))+'</span><span class="h">Свернуть</span></summary>'+table(cols,trs.slice(first))+'</details>';
   const tailOf=c=>{c=String(c||"").trim();const m=c.match(/[-.]([^-.]+)$/);return m?m[1]:c};
+  // Codes as the engineer writes them (18.12.2026): big «053-2026 КМД» from whichever field holds it, small «КМ-1» from the tail of the long cipher.
+  const kmdOf=c=>{const m=String(c||"").trim().match(/(\d{2,4})\s*-\s*(\d{4})\s*-?\s*([А-ЯЁA-Z]{2,4})$/);return m?m[1]+"-"+m[2]+" "+m[3]:""};
+  const volOf=c=>{c=String(c||"").trim();if(!c||kmdOf(c))return"";const m=c.match(/([А-ЯЁA-Z]{2,4})\s*-?\s*(\d{1,2})$/);if(m)return m[1]+"-"+m[2];const q=c.match(/([А-ЯЁA-Z]{2,4}\s*ч\.\s*\d+)$/);return q?q[1]:tailOf(c)};
+  const codeText=c=>kmdOf(c)||volOf(c)||String(c||"").trim();
   const axName=k=>String(k||"").replace(/^О(?=\d)/,"0").replace(/\/О(?=\d)/,"/0");
 
   // ── work types: mass by the marks register, mounted by the reports, delivered by the waybills, dates by the schedule ──
@@ -390,10 +394,10 @@ html body.ir-object-overview:has(#section-scheme:target) #app>#rp{display:none!i
   }
   for(const r of array(ctx.scheduleRows)){const d=r.data||r||{},s=stats.get(String(d.work_type_id||""));if(!s)continue;const a=iso(d.start_date),b=iso(d.end_date);if(a&&(!s.start||a<s.start))s.start=a;if(b&&(!s.end||b>s.end))s.end=b;const pv=tOf(d.plan_volume??d.planned_volume,d.unit||s.unit||"т");if(pv)s.planVol+=pv}
   const list=[...stats.values()].filter(s=>s.hasMarks).sort((a,b)=>(a.code||a.name).localeCompare(b.code||b.name,"ru",{numeric:true}));
-  list.forEach((s,i)=>{if(!s.mass){s.total=s.pcs;s.done=s.pcsDone}s.u=s.mass?"т":"шт.";s.cls="rp-c"+(i%6);s.big=s.code2?s.code2.replace(/-(?=[А-ЯЁA-Z]+$)/," "):(tailOf(s.code)||s.name);s.sub=s.code2?tailOf(s.code):s.name;if(s.mass&&s.planVol>s.total*1.001)s.plan=s.planVol;else s.plan=s.total});
+  list.forEach((s,i)=>{if(!s.mass){s.total=s.pcs;s.done=s.pcsDone}s.u=s.mass?"т":"шт.";s.cls="rp-c"+(i%6);{const k=kmdOf(s.code2)||kmdOf(s.code),v=volOf(s.code)||volOf(s.code2);s.big=k||v||s.name;s.sub=k?(v||s.name):s.name}if(s.mass&&s.planVol>s.total*1.001)s.plan=s.planVol;else s.plan=s.total});
   const byWork=new Map(list.map(s=>[s.id,s])),byCode=new Map();for(const s of list){if(s.code)byCode.set(s.code.toLowerCase(),s);if(s.code2)byCode.set(s.code2.toLowerCase(),s)}
   const sOfItem=x=>byWork.get(String(x?.work_type_id??x?.workTypeId??""))||byCode.get(String(x?.project_code||x?.code||"").trim().toLowerCase())||byCode.get(String(x?.project_code_2||"").trim().toLowerCase())||null;
-  const codeHtml=(s,x)=>s?'<span class="code '+s.cls+'">'+esc(s.big)+'</span>':esc(String(x?.project_code_2||x?.project_code||x?.code||"—").replace(/-(?=[А-ЯЁA-Z]+$)/," "));
+  const codeHtml=(s,x)=>s?'<span class="code '+s.cls+'">'+esc(s.big)+'</span>':esc(kmdOf(x?.project_code_2)||kmdOf(x?.project_code||x?.code)||codeText(x?.project_code_2||x?.project_code||x?.code)||"—");
 
   // the marks index of the program: a mark's name by its id or work|code|mark
   const markRef=x=>{const ix=ctx.markNames,id=String(x.mark_id??x.markId??x.mark_record_id??""),norm=v=>String(v??"").trim().toLowerCase().replace(/\s+/g," ");return(id&&ix?.byId?.get(id))||ix?.byKey?.get(String(x.work_type_id||"")+"|"+norm(x.project_code||x.code)+"|"+norm(x.mark))||null};
@@ -457,7 +461,7 @@ html body.ir-object-overview:has(#section-scheme:target) #app>#rp{display:none!i
   let tl="";
   if(period){const all=Math.max(1,days(period.a,period.b)),gone=days(period.a,today),pc=Math.max(0,Math.min(100,gone/all*100)),left=days(today,period.b);
    tl='<div class="rp-tl"><div class="rp-tlb"><div class="tr"></div><div class="dn" style="width:'+pc.toFixed(2)+'%"></div>'+(gone>=0&&left>=0?'<div class="mk" style="left:'+pc.toFixed(2)+'%"><em>СЕГОДНЯ</em><i></i></div>':"")+'</div><div class="rp-tlr"><span>'+esc(dmy(period.a))+' старт</span><span>'+(gone<0?"до старта "+cnt(-gone,"день","дня","дней"):left<0?"срок прошёл "+cnt(-left,"день","дня","дней")+" назад":'<b>срок: день '+fmt(gone+1)+' из '+fmt(all+1)+' · осталось '+fmt(left)+'</b>')+'</span><span>'+esc(dmy(period.b))+' финиш</span></div></div>'}
-  const pic=heroSvg(ctx.schemeData,list)||(ctx.heroImg?'<img src="'+esc(ctx.heroImg)+'" alt="Объект">':"");
+  const pic=(ctx.hero3d?'<img class="rp-h3d" src="'+esc(ctx.hero3d)+'" alt="Объект — 3D монтажной схемы">':"")||heroSvg(ctx.schemeData,list)||(ctx.heroImg?'<img src="'+esc(ctx.heroImg)+'" alt="Объект">':"");
   const hero='<section class="rp-hs"><header class="rp-hero" id="overview"><div class="rp-htop"><div class="rp-kick">Ежедневный отчёт о ходе работ'+(ctx.address?' · <span>'+esc(ctx.address)+'</span>':"")+'</div><div class="rp-pills">'+(lastNo?'<span>ОТЧЁТ № '+lastNo+'</span>':"")+'<span class="d">'+esc(dmy(today))+'</span>'+(ctx.langButton||"")+(ctx.themeButton||"")+'</div></div>'+
    '<div class="rp-hbody"><div class="rp-hl"><h1>'+esc(objName)+'</h1>'+(lead?'<p class="rp-lead">'+esc(lead)+'</p>':"")+(hn.length?'<div class="rp-hn">'+hn.join("")+'</div>':"")+'</div>'+(pic?'<div class="rp-fig">'+pic+'</div>':"")+'</div>'+tl+'</header></section>';
   const top='<div class="rp-top"><div class="rp-top-in"><a href="#overview">← К отчёту</a><b>'+esc(objName)+'</b></div></div>';
@@ -632,7 +636,7 @@ html body.ir-object-overview:has(#section-scheme:target) #app>#rp{display:none!i
     if(!md.length){out.push(section(key,"Ведомость марок","",legacyCard(key)||card('<div class="empty">Марок нет</div>')));continue}
     const sq=md.reduce((a,m)=>a+m.qty,0),sd=md.reduce((a,m)=>a+m.done,0);
     const tiles='<div class="rp-tiles">'+tile("Всего",fmt(sq),plural(sq,"марка","марки","марок"),esc(fmt(md.length)+" поз."+(T.total?" · "+t3(T.total)+" т":"")+" · смонтировано "+cnt(sd,"марка","марки","марок")))+list.map(s=>card('<div class="lbl"><span class="code '+s.cls+'">'+esc(s.big)+'</span> · '+esc(s.sub)+'</div><b>'+fmt(s.pcs)+'<small>'+plural(s.pcs,"марка","марки","марок")+'</small></b><em>'+esc(fmt(s.pos)+" поз."+(s.mass?" · "+t3(s.total)+" т":"")+" · смонтировано "+fmt(s.pcsDone))+'</em>',"rp-tile")).join("")+'</div>';
-    const trs=md.map(m=>{const s=byWork.get(m.workId),t=tOf(m.total,m.unit);return'<tr><td class="r mut">'+m.index+'</td><td><b>'+esc(m.mark)+'</b></td><td>'+esc(m.name||"—")+'</td><td>'+(s?'<span class="code '+s.cls+'">'+esc(s.big)+'</span>':esc(m.code||"—"))+'</td><td class="r">'+fmt(m.qty)+'</td><td class="r">'+(t!=null&&m.qty?t3(t/m.qty):"—")+'</td><td class="r">'+(t!=null?t3(t):m.total?fmt(m.total)+" "+esc(m.unit):"—")+'</td><td class="r">'+(m.done>0?'<b class="org">'+fmt(m.done)+(m.done>=m.qty?" ✓":"")+'</b>':'<span class="mut">0</span>')+'</td></tr>'});
+    const trs=md.map(m=>{const s=byWork.get(m.workId),t=tOf(m.total,m.unit);return'<tr><td class="r mut">'+m.index+'</td><td><b>'+esc(m.mark)+'</b></td><td>'+esc(m.name||"—")+'</td><td>'+(s?'<span class="code '+s.cls+'">'+esc(s.big)+'</span>':esc(codeText(m.code)||"—"))+'</td><td class="r">'+fmt(m.qty)+'</td><td class="r">'+(t!=null&&m.qty?t3(t/m.qty):"—")+'</td><td class="r">'+(t!=null?t3(t):m.total?fmt(m.total)+" "+esc(m.unit):"—")+'</td><td class="r">'+(m.done>0?'<b class="org">'+fmt(m.done)+(m.done>=m.qty?" ✓":"")+'</b>':'<span class="mut">0</span>')+'</td></tr>'});
     out.push(section(key,"Ведомость марок",esc(cnt(sq,"марка","марки","марок")+" · "+cnt(md.length,"позиция","позиции","позиций")+" · масса в тоннах"),tiles+tableMore([["№",1,"6%"],["Марка",0,"10%"],["Наименование",0,"32%"],["КМД",0,"14%"],["Кол-во",1,"9%"],["1 шт, т",1,"10%"],["Всего, т",1,"10%"],["Смонт.",1,"9%"]],trs,10,n=>cnt(n,"позицию","позиции","позиций"))));
     continue
    }

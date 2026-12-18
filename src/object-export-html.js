@@ -1328,6 +1328,23 @@
  }
  window.irReportLinkDialog=showReportLink;
  // ── the page of 18.12.2026 (src/object-report-design.js): what it needs, gathered from the object ──
+ // The 3D of the scheme built in a box out of sight, one picture from the general view, then let go (heroShot in
+ // scheme-three-view.js). The model kept on the disk by the scheme window comes from there at once; else built — up to 3 min.
+ async function heroPicture(D){
+  const V=window.irThreeSchemeView;if(!V?.render||!V.heroShot||!Array.isArray(D?.elements)||D.elements.length<20)return"";
+  const host=document.createElement("div");host.style.cssText="position:fixed;left:-20000px;top:0;width:1600px;height:1000px;pointer-events:none";document.body.appendChild(host);
+  try{
+   // (without the building beside — the sample has the object alone)
+   const els=D.elements.filter(c=>c&&c.ft!=="building");
+   await new Promise(res=>{const t=setTimeout(res,180000);
+    V.render(host,{objectId:D.objectId,axesX:D.axesX,axesY:D.axesY,spanX:D.spanX,spanY:D.spanY,gridDirX:D.gridDirX,gridDirY:D.gridDirY,gridX:D.gridX,gridY:D.gridY,
+     elements:els,selected:"",maxZ:els.reduce((m,c)=>Math.max(m,Number(c.z0)||0,Number(c.z2)||0,Number(c.mz)||0),0),colorMode:"status",showLabels:false,showDimensions:false,background:"light",
+     canEdit:false,marks:[],report:true,company:null,specs:D.specs||[],trimFixes:Array.isArray(D.trimFixes)?D.trimFixes:[],removedTrims:D.removedTrims||[],works:D.works||[],work:D.work||"",secOff:Array.isArray(D.secOff)?D.secOff:[],
+     onFirstPaint:()=>{clearTimeout(t);res()},onProgress:()=>{}})});
+   await new Promise(r=>setTimeout(r,400));
+   return String(V.heroShot(1600,1000)||"")
+  }finally{try{V.dispose()}catch(_e){}host.remove()}
+ }
  async function reportDesign(o){
   const D=window.irReportDesign;if(!D)throw Error("Модуль оформления отчёта не загружен. Перезапустите IR Project.");
   const [works,reports,marks]=o.supporting;
@@ -1367,7 +1384,7 @@
   const nd=new Date(),today=nd.getFullYear()+"-"+String(nd.getMonth()+1).padStart(2,"0")+"-"+String(nd.getDate()).padStart(2,"0");
   let version="";try{version=String(await irProject.updater.version()||"")}catch{}
   return D.build({today,version,H,keys:o.keys,rows:o.rows,workTypes:works,reports,marks,photos:o.photos,markNames:o.markNames,fastenersAcc:o.fastenersAcc,supplyModel:o.supplyModel,supplyChartHtml,
-   schemeData:o.schemeData,scheme3d:o.scheme3d,scheduleRows:o.scheduleRows,trendHtml:o.trendHtml,object:o.object,exportedDate,
+   schemeData:o.schemeData,hero3d:o.hero3d||"",scheme3d:o.scheme3d,scheduleRows:o.scheduleRows,trendHtml:o.trendHtml,object:o.object,exportedDate,
    brand:{logo:o.companyHeader.brandLogo,name:o.companyHeader.brandName},parties:o.companyHeader.parties||[],heroImg,address,weather,resources,overview:o.overview,
    langButton:o.langButton,themeButton:o.themeButton,legacy})
  }
@@ -2154,6 +2171,9 @@
     try{const data=await window.irSchemePage(id,{exportData:true});if(data){schemeData=data;data.shots=[];data.company={name:String(companyHeader.brandName||""),logo:String(companyHeader.brandLogo||"")};schemePage=await window.irSchemeHtmlExport.build(data)}}
     catch(error){console.warn("Object HTML: the exported scheme was not built",error);schemePage=""}
    }
+   // the picture of the building in the head of the report — the 3D of the scheme itself from the general view (the
+   // engineer 18.12.2026 «здесь вообще не то, что я тебе показал»: the sample has the building, not lines)
+   let hero3d="";if(schemeData){await bar.step(.8,"Картинка объекта для шапки отчёта");hero3d=await heroPicture(schemeData).catch(e=>{console.warn("Object HTML: hero picture",e);return""})}
    await bar.step(.88,"Сборка страниц отчёта");
    let viewerScripts="",viewerCsp="";
    const nonce=btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
@@ -2245,7 +2265,7 @@
    // объекта, в html. светлый и темный … только наши встроенные функции не теряй»): its head, the strip of sections, the
    // summary and the sections; the 3D scheme stays the frame of before (#section-scheme), the other blocks of before go
    // inside its cards as they were
-   const design=await reportDesign({id,object,keys,rows,photos,supporting,markNames,fastenersAcc,supplyModel,supplyChart,schemeData,scheme3d:Boolean(schemePage),scheduleRows,trendHtml,companyHeader,overview:selection.overview,langButton,themeButton,schemeDetails,preview:overviewSnapshot.preview});
+   const design=await reportDesign({id,object,keys,rows,photos,supporting,markNames,fastenersAcc,supplyModel,supplyChart,schemeData,hero3d,scheme3d:Boolean(schemePage),scheduleRows,trendHtml,companyHeader,overview:selection.overview,langButton,themeButton,schemeDetails,preview:overviewSnapshot.preview});
    const scheme3dGroup=schemePage?renderSection("scheme",[],photos,"",{schemePage:true}):"";
    let html='<!doctype html><html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; style-src &#39;unsafe-inline&#39;; img-src data:; font-src data:'+viewerCsp+'"><title>'+esc(object.name||"IR Project")+' — отчёт объекта</title><style>html.ir-dark-wait,html.ir-dark-wait body{background:#111417!important}html.ir-dark-wait body>*{visibility:hidden!important}</style>'+(viewerScripts?'<script nonce="'+nonce+'">try{if(localStorage.getItem("ir-project.object-export-theme")==="dark"){document.documentElement.classList.add("ir-dark-wait");setTimeout(function(){document.documentElement.classList.remove("ir-dark-wait")},15000)}}catch(e){}</script>':'')+'<style>'+css+'</style><style>'+extraStyles+'\n'+(extras?.css||'')+'\n'+(supplyChart?window.irSupplyChart.css:'')+'\n'+activeNavStyles+'\n'+pageStyles+'</style><style id="rp-css">'+window.irReportDesign.css+'</style></head><body class="ir-object-route ir-object-overview"><main id="app">'+design.top+scheme3dGroup+design.body+'</main>'+viewerScripts+'</body></html>';
    // (the theme switch an icon of the menu itself — the engineer, 06.11.2026 «переключение режима в выгруженном отчете
