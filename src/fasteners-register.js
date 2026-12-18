@@ -204,9 +204,12 @@
    const k=String(d.file||"");const old=latest.get(k);if(!old||String(d.at||"")>String(old.at||""))latest.set(k,d)}
   // (a КМ whose marks have their КМД: its fasteners are the КМД's)
   const kmdMarks=new Set();for(const d of latest.values())if(isKmd(d.kind)||checked.has(fileKey(d.file)))for(const m of arr(d.marks))kmdMarks.add(markKey(m));
+  const hasKmd=[...latest.values()].some(d=>isKmd(d.kind)||checked.has(fileKey(d.file)));
   const usedFiles=new Set();
   for(const d of latest.values()){
    const file=String(d.file||"чертёж"),marks=arr(d.marks).map(String);
+   // есть КМД — метизы только по КМД, КМ не берётся (инженер 19.12.2026 «если есть кмд, то по кмд»)
+   if(hasKmd&&!isKmd(d.kind)&&!checked.has(fileKey(d.file)))continue;
    if(isKm(d.kind)&&marks.some(m=>kmdMarks.has(markKey(m))))continue;
    const v=checked.get(fileKey(file));
    if(v){usedFiles.add(fileKey(file));
@@ -222,7 +225,7 @@
   // The fasteners of each mark's assembly sheet, once per mark (not for a file whose tables are checked: the same bolts).
   const seen=new Set();
   for(const s of arr(scheme)){const d=s.data||{};if(s.record_type&&s.record_type!=="scheme_column")continue;const mark=String(d.mark||s.title||"").trim(),list=arr(d.joint?.fasteners);if(!mark||!list.length||seen.has(markKey(mark)))continue;seen.add(markKey(mark));
-   const sheetFile=String(d.joint?.fasteners_sheet||"").replace(/,\s*лист.*$/u,"");if(sheetFile&&usedFiles.has(fileKey(sheetFile)))continue;
+   const sheetFile=String(d.joint?.fasteners_sheet||"").replace(/,\s*лист.*$/u,"");if(sheetFile&&usedFiles.has(fileKey(sheetFile)))continue;if(hasKmd&&!/кмд/i.test(sheetFile||String(d.kmd_file||"")))continue;
    for(const line of list){const {text,count}=splitCount(line),f=parse(text);if(!sane(f))continue;const k=keyOf(f);let r=rows.get(k);if(!r){r=rowFrom(f);rows.set(k,r)}
     if(!r.marks.some(x=>markKey(x.mark)===markKey(mark)))r.marks.push({mark,per:count||1});const src=d.joint?.fasteners_sheet?"сборочный лист "+d.joint.fasteners_sheet:"монтажная схема";if(!r.sources.includes(src))r.sources.push(src)}}
   // A row read without its class goes to the one row of the same fastener with a class (two classes — it stays apart).
