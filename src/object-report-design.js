@@ -175,7 +175,7 @@ html body #app #rp section.rp-sec{display:flex!important;flex-direction:column!i
 #rp details.rep[open] .chev{transform:rotate(180deg)}
 #rp .rep-b{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px;padding:14px 16px 18px;border-top:1px solid var(--rp-bd)}
 #rp .rep-b .lbl{margin:0 0 8px}
-#rp .rep-b .lbl+*{margin-bottom:14px}
+#rp .rep-b .lbl+*{margin-bottom:14px}html body #app #rp .rep-b p,html body #rp .rep-b p{margin:0 0 16px!important}html body #app #rp .rep-b>div>.lbl,html body #rp .rep-b>div>.lbl{margin:0 0 8px!important}html body #app #rp .rep-b .lbl+*,html body #rp .rep-b .lbl+*{margin-bottom:16px!important}
 #rp .rep-b p{font-size:13px;line-height:1.5;color:var(--rp-lead)}
 #rp .rep-kv div{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:5px 0;border-bottom:1px solid var(--rp-ln)}
 #rp .rep-kv div:last-child{border-bottom:0}

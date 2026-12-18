@@ -2334,18 +2334,31 @@
   doc.querySelectorAll("style").forEach(st=>{st.textContent=st.textContent.replace(/@media\s*\(\s*max-width\s*:\s*[\d.]+px\s*\)/g,"@media (max-width:1px)")});
   doc.querySelectorAll("details").forEach(d=>{if(!d.classList.contains("ir-export-menu"))d.setAttribute("open","")});
   doc.querySelectorAll(".ir-export-topnav,.ir-export-menu,.ir-export-theme,.ir-export-indicator-link,.ir-export-scheme3d-group,.rp-top,.rp-lb,.rp-plan-side .rp-btn").forEach(e=>e.remove());
-  const groups=[...doc.querySelectorAll('.ir-export-group[id^="section-"],#rp>.rp-sec[id^="section-"]')];
+  const groups=[...doc.querySelectorAll('.ir-export-group[id^="section-"],#rp .rp-sec[id^="section-"]')];
   const items=groups.map(g=>{const h=g.querySelector("h2");return h?{id:g.id,t:h.textContent.trim()}:null}).filter(Boolean);
   groups.forEach(g=>{const h=g.querySelector(".rp-sh,.ir-export-section-head");if(h){const a=doc.createElement("a");a.href="#pdf-contents";a.className="pdf-back";a.textContent="↑ К содержанию";h.appendChild(a)}});
   const toc=doc.createElement("section");toc.id="pdf-contents";toc.className="pdf-toc";
   toc.innerHTML="<h2>Содержание</h2><ol>"+items.map(i=>'<li><a href="#'+esc(i.id)+'"><span>'+esc(i.t)+"</span><i></i></a></li>").join("")+'</ol><p class="pdf-note">Нажмите на раздел — PDF перейдёт к нему.'+(html.includes("ir-export-scheme3d-group")?" Монтажная схема в 3D — в HTML-выгрузке или по кнопке «🔗 Ссылка» в окне схемы.":"")+"</p>";
-  const after=doc.querySelector(".rp-parties")||doc.querySelector(".ir-export-companies")||doc.querySelector("#overview");if(after)after.after(toc);else{const first=groups[0];if(first)first.parentNode.insertBefore(toc,first);else doc.body.appendChild(toc)}
+  // the first sheet — only the general information of the object, as the report (the engineer 19.12.2026 «выведем общую
+  // инфу на 1 страницу», variant 1): the head with the 3D, the parties, the montage by codes, delivered / mounted, the pace,
+  // the people, the machines, the weather; the contents and the sections from the second sheet
+  let after=doc.querySelector(".rp-parties")||doc.querySelector(".ir-export-companies")||doc.querySelector("#overview");
+  const dash=doc.querySelector("#rp .rp-dash");
+  if(dash&&after?.classList.contains("rp-parties")){
+   doc.querySelectorAll("#rp .rp-nav").forEach(e=>e.remove());
+   const wt=doc.querySelector("#section-work-types");if(wt){after.after(wt);after=wt}
+   const rest=[...dash.children].slice(2);let last=dash;
+   if(rest.length){const d2=doc.createElement("section");d2.className="rp-dash";rest.forEach(c=>d2.appendChild(c));dash.after(d2);last=d2}
+   after.after(dash);if(last!==dash)dash.after(last);last.classList.add("pdf-p1end");after=last
+  }
+  if(after)after.after(toc);else{const first=groups[0];if(first)first.parentNode.insertBefore(toc,first);else doc.body.appendChild(toc)}
   const st=doc.createElement("style");
   st.textContent="@page{size:A4;margin:0 0 6.5mm;@bottom-center{content:counter(page) ' / ' counter(pages);font:9px Arial,sans-serif;color:#8a9aa8}}"+
    "*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}html,body{background:#fff!important}"+
    ".pdf-toc{margin:14px 16px;padding:16px 20px;border:1px solid #dfe7ee;border-radius:12px;background:#fff;break-inside:avoid}.ir-export-more>summary,.ir-export-daily-chevron,.ir-export-row-meta>svg{display:none!important}.pdf-toc h2{margin:0 0 10px;font-size:18px;color:#17364d}.pdf-toc ol{margin:0;padding-left:20px}.pdf-toc li{margin:6px 0;font-size:14px}"+
    ".pdf-toc a{display:flex;gap:8px;color:#1f6fd1;text-decoration:none;font-weight:600}.pdf-toc a i{flex:1;border-bottom:1px dotted #b8c6d2;transform:translateY(-4px)}.pdf-note{margin:14px 0 0;font-size:12px;color:#7e909c}"+
    "#rp .rp-more>summary{display:none!important}#rp{padding-top:0!important}#rp .rp-card,#rp .rp-rep{break-inside:avoid}#rp .rp-sec{break-inside:auto}.pdf-toc{margin:0!important}"+
+   ".pdf-p1end{break-after:page}#section-work-types .rp-sh{margin-top:0}"+
    ".pdf-back{margin-left:auto;font-size:11px;color:#1f6fd1;text-decoration:none;font-weight:600;white-space:nowrap}"+
    // на весь лист и без пустот (инженер 03.12.2026 «убери отступы по краям, на весь лист и вот эти перепады»): страница
    // вёрстки как на широком экране, уменьшенная до листа; разделы идут подряд, карточки не рвутся между листами
