@@ -3002,6 +3002,9 @@ function buildPlan(draft,ai=null,heights={},opts={}){
      axis_x:v?.name||"",axis_y:h?.name||"",confidence:"medium",layout:{column:{w_mm:400,d_mm:400}},key:"exsym:"+c.info.page+":"+Math.round(x)+":"+Math.round(y),
      notes:["План КМД: колонна соседнего здания без марки"+(v?" по оси «"+v.name+"»":"")+(h?" в ряду «"+h.name+"»":"")+" — условно, бетон, до кровли своего здания, не металл, вне веса и проверок"]})}}
   if(add.length)unique.push(...add)}
+ // The engineer, 19.12.2026 «убери колонны сущ цеха в кмд»: the columns of the building beside are not placed at all — none
+ // of the plan of the КМД, none of its views (`exGone`).
+ for(let i=unique.length-1;i>=0;i--)if(unique[i]&&unique[i].type_key==="existing_column")unique.splice(i,1);
  // (the КМ only as the checked scheme, the КМД read with it: the КМД goes onto the members of the КМ by place after the
  // placement as when it is read alone — the two-branch columns with their lattice, the columns «ждёт сборочный лист»)
  const byPlace=kmChecked?undefined:kmdByPlace(unique,draft,merged);

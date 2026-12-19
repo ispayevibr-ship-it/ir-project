@@ -2037,6 +2037,22 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    return best[1]+(Number(v)-best[0])
   }
  };
+ // Axes of the drawings the grid of the scheme lacks: each between the two nearest axes both grids have, whose span is
+ // the same (±5 mm), at its offset from the lower one, not within 50 mm of another axis — the new names and spans, or null.
+ const axesAdd=(own,other)=>{
+  const shared=[...own].filter(([n])=>other.has(n)).map(([n,v])=>[n,Number(v)]).sort((a,b)=>a[1]-b[1]);
+  if(shared.length<2)return null;
+  const pos=new Map([...other].map(([n,v])=>[n,Number(v)])),added=[];
+  for(const [n,v0] of own){if(other.has(n)||!/^\p{L}?\d+(?:\/\d+)?$|^\p{L}(?:\/\d+)?$/u.test(String(n)))continue;const v=Number(v0);if(!Number.isFinite(v))continue;
+   let lo=null,hi=null;for(const q of shared){if(q[1]<v)lo=q;else if(q[1]>v&&!hi)hi=q}
+   if(!lo||!hi)continue;
+   const a=Number(other.get(lo[0])),b=Number(other.get(hi[0]));if(Math.abs((hi[1]-lo[1])-(b-a))>5)continue;
+   const at=a+(v-lo[1]);if([...pos.values()].some(p=>Math.abs(p-at)<50))continue;
+   pos.set(n,at);added.push(n)}
+  if(!added.length)return null;
+  const list=[...pos].sort((a,b)=>a[1]-b[1]);
+  return{axes:list.map(x=>x[0]),spans:list.slice(1).map((x,i)=>Math.round(x[1]-list[i][1])),added}
+ };
  // Where the PDF grid and the scheme's grid part: spans between shared axes that differ, axes the scheme lacks.
  // (measured: the spans and axes drawn on a plan of the sheets — not Claude's guess, not an elevation)
  const gridDiff=(own,other,measured=null)=>{
@@ -2101,6 +2117,12 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    mapX=mx;mapY=my;gridDiffs=[...gridDiff(plan.posX,existing.posX,plan.measured),...gridDiff(plan.posY,existing.posY,plan.measured)];
    frame=existing
   }
+  // An axis of the drawings the kept grid of the scheme lacks, between two axes both have at the same span — put into the
+  // grid at its place (the engineer, 19.12.2026 «почему оси разные что у нас в программе, что в кмд», «и оси нормально
+  // переименуй как в кмд и км»: ИР-71535 КМ, КМД — 01, 02, 01/1 (470 до 03), 03…; в схеме 01/1 не было — `gridAdd`).
+  let gridAdd=null;
+  if(gridMode==="kept"&&gridRow){const ex=existingFrame(gridRow.data),ax=axesAdd(plan.posX,ex.posX),ay=axesAdd(plan.posY,ex.posY);
+   if(ax||ay)gridAdd={...gridRow.data,...(ax?{axes_x:ax.axes,x_spans_mm:ax.spans}:{}),...(ay?{axes_y:ay.axes,y_spans_mm:ay.spans}:{}),grid_added:[...(ax?ax.added:[]),...(ay?ay.added:[])]}}
   const conflicts=conflictsOf(data.pages);
   // Changes of the engineer after an earlier placement (src/ai-training.js): by element.
   const edited=new Map();
@@ -2695,6 +2717,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   const scopeSecs=new Set(payloads.map(p=>p.data.source_section||"КМ")),scopeWorks=new Set(payloads.map(p=>String(p.data.work_type_id||"")));
   const inScope=r=>{const d=r.data||{},w=String(d.work_type_id||"");return scopeSecs.has(d.source_section||"КМ")&&(!w||scopeWorks.has(w))};
   if(gridMode==="created")database.createEntity(oid,"scheme",{record_type:"scheme_grid",title:"Сетка осей",data:{entity_type:"grid",...plan.grid,import_batch:batch}});
+  if(gridAdd){previousGrid=gridRow.data;database.updateEntity(oid,"scheme",gridRow.id,{record_type:"scheme_grid",title:gridRow.title||"Сетка осей",data:gridAdd})}
   if(gridMode==="replaced"){
    previousGrid=gridRow.data;
    database.updateEntity(oid,"scheme",gridRow.id,{record_type:"scheme_grid",title:gridRow.title||"Сетка осей",data:{...gridRow.data,...plan.grid,import_batch:batch}})
@@ -3139,7 +3162,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    return{mark:m.mark||m.title||"",work:wt+(codeOf(w)?" · "+codeOf(w):""),qty,on,why,hid:[true,"true"].includes(works.get(w)?.data?.hidden)}}).filter(x=>x.mark).slice(0,3000);
   const offPart=kmdOff.filter(m=>wholeOf(normMark(m))),offFar=kmdOff.filter(m=>!wholeOf(normMark(m)));
   const result={batch,created,same,kmdRef:kmdRefN,total:payloads.length,updated:updated.length-keptEdited.length-missingNow.length,removed:removed.length,keptMounted:kept.length,keptEdited:keptEdited.length,missing:missingNow.length+stillMissing.length,outOfScope,kmdMerged,kmdPlaced,kmdCleared,kmdByKm,kmdByKmMarks:[...kmdByKmMarks],kmdGuessDropped,overQty,kmdNoSection:kmdNoSection.length,kmdOff:offFar.length,kmdOffMarks:[...new Set(offFar)].slice(0,60),kmdPartOfWhole:[...new Set(offPart)].slice(0,60),kmdNoSectionMarks:[...new Set(kmdNoSection)].slice(0,60),kmdPrelimOff:kmdPrelimOff.length,kmdPrelimOffMarks:[...new Set(kmdPrelimOff)].slice(0,60),
-   preliminary,statuses,gridDiffs:gridDiffs.slice(0,40),linked,qtyDiffs:qtyDiffs.slice(0,200),marksCreated:createdMarks.length,marksCreatedList:createdNames.slice(0,60),marksMoved:movedMarks.length,notInRegister:notInRegister.length,notInRegisterMarks:[...new Set(notInRegister)].slice(0,100),notInRegisterList:[...new Map(skipped.filter(x=>x.register).map(x=>[normMark(x.mark),x])).values()].slice(0,300).map(x=>({mark:x.mark,...(refsOf(x.mark,x.page).length?{refs:refsOf(x.mark,x.page)}:{})})),removedByYou:removedByHim.length,removedByYouMarks:[...new Set(removedByHim)].slice(0,100),registerMissing:registerMissing.slice(0,200),registerAll,workCreated:Boolean(createdWork),byWork,skippedCount:skipped.length,skipped:skipped.slice(0,300).map(x=>{const r=x.page>0?refOf(x.page):null;return r?{...x,ref:r}:x}),gridMode,at:new Date().toISOString()};
+   preliminary,statuses,gridDiffs:gridDiffs.slice(0,40),linked,qtyDiffs:qtyDiffs.slice(0,200),marksCreated:createdMarks.length,marksCreatedList:createdNames.slice(0,60),marksMoved:movedMarks.length,notInRegister:notInRegister.length,notInRegisterMarks:[...new Set(notInRegister)].slice(0,100),notInRegisterList:[...new Map(skipped.filter(x=>x.register).map(x=>[normMark(x.mark),x])).values()].slice(0,300).map(x=>({mark:x.mark,...(refsOf(x.mark,x.page).length?{refs:refsOf(x.mark,x.page)}:{})})),removedByYou:removedByHim.length,removedByYouMarks:[...new Set(removedByHim)].slice(0,100),registerMissing:registerMissing.slice(0,200),registerAll,workCreated:Boolean(createdWork),byWork,skippedCount:skipped.length,skipped:skipped.slice(0,300).map(x=>{const r=x.page>0?refOf(x.page):null;return r?{...x,ref:r}:x}),gridMode,...(gridAdd?{gridAdded:gridAdd.grid_added}:{}),at:new Date().toISOString()};
   // (the rules of recognition this placement ran by — the pack of the closed repository, src/ai-scheme-pack.js RULES)
   try{const ri=rulesInfo?.();if(ri?.version)result.rules={version:ri.version,at:ri.at||""}}catch(_e){}
   // What was placed, element by element: the engineer's later changes become corrections (src/ai-training.js).
@@ -3201,7 +3224,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   for(const r of database.listEntity(oid,"scheme")){
    if(r.data?.import_batch!==placed.batch)continue;
    if(isGrid(r)){
-    if(placed.gridMode==="replaced"&&placed.previousGrid)database.updateEntity(oid,"scheme",r.id,{record_type:"scheme_grid",title:r.title,data:placed.previousGrid});
+    if((placed.gridMode==="replaced"||placed.gridAdded)&&placed.previousGrid)database.updateEntity(oid,"scheme",r.id,{record_type:"scheme_grid",title:r.title,data:placed.previousGrid});
     else if(placed.gridMode==="created")database.deleteEntity(oid,"scheme",r.id);
     continue
    }
