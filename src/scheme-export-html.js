@@ -472,7 +472,10 @@
    var p=rt?Math.round(rd/rt*100):0;x("sumPct",p+"%");x("sumPcs",f(rd)+" из "+f(rt)+" шт.");var bar=$("sumBar");if(bar)bar.style.width=p+"%"}
   function kmdNote(){var e=$("kmdNote"),f=window.irSchemeSecOf;if(!e)return;e.hidden=!(f&&!layOff.has("КМД")&&D.elements.some(function(c){return f(c)==="КМД"}))}
   window.addEventListener("ir-sec-off",function(ev){var d=ev.detail||{};if(String(d.objectId)!=="export:"+D.objectId)return;
-   layOff=new Set((d.off||[]).map(String));kmdNote();
+   // (the layers switched on the 3D bar are the layers of every later picture — a closed card, a filter: they drew again
+   // with the layers of the export and the whole model was built anew — the engineer 20.12.2026 «отключаю км, включаю
+   // кмд … закрываю карточку, схема заново грузится вся»)
+   layOff=new Set((d.off||[]).map(String));D.secOff=(d.off||[]).map(String);kmdNote();
    groups();sections();list();paintSum();var c=$("cnt");if(c)c.textContent=shown().filter(inLay).length+" из "+layEls().length});
   groups();sections();list();paintSum();details();draw3d()
  }
