@@ -176,6 +176,11 @@ html body #app #rp section.rp-sec{display:flex!important;flex-direction:column!i
 #rp .chev{font-size:12px;color:var(--rp-mut);transition:transform .15s;text-align:center}
 #rp details.rep[open] .chev{transform:rotate(180deg)}
 #rp .rep-b{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px;padding:14px 16px 18px;border-top:1px solid var(--rp-bd)}
+#rp .rs .rp-act{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:999px;background:#FEF3C7;color:#92400E;font-style:normal;font-size:11px;font-weight:700;white-space:nowrap}
+#rp .rp-actb{margin:0 0 12px;padding:10px 12px;border-left:4px solid #D97706;border-radius:8px;background:#FFFBEB;color:#78350F;display:flex;flex-direction:column;gap:2px;font-size:13px}
+#rp .rp-actb b{font-weight:800}
+html.ir-dark #rp .rs .rp-act{background:#4A3410;color:#FCD34D}
+html.ir-dark #rp .rp-actb{background:#2A2112;color:#FDE68A;border-left-color:#F59E0B}
 #rp .rep-b .lbl{margin:0 0 8px;font-weight:800;color:var(--rp-ink)}
 #rp .rep-b .lbl+*{margin-bottom:14px}html body #app #rp .rep-b p,html body #rp .rep-b p{margin:0 0 16px!important}html body #app #rp .rep-b>div>.lbl,html body #rp .rep-b>div>.lbl{margin:0 0 8px!important}html body #app #rp .rep-b .lbl+*,html body #rp .rep-b .lbl+*{margin-bottom:16px!important}
 #rp .rep-b p{font-size:13px;line-height:1.5;color:var(--rp-lead)}
@@ -506,6 +511,12 @@ html body #app #rp section.rp-sec{display:flex!important;flex-direction:column!i
   const fa=ctx.fastenersAcc&&array(ctx.fastenersAcc.rows).length?ctx.fastenersAcc:null;
   const whMoves=array(rows.warehouse).filter(r=>r&&r.record_type!=="settings").map(r=>({id:r.id,...(r.data||{}),qty:num(r.data?.qty)})).filter(m=>m.name&&m.qty>0);
   const whItems=whMoves.length&&window.irWarehouse?.balance?window.irWarehouse.balance(whMoves):[];
+  const ACT_RS={wind:"Ветер",power:"Отключение электроэнергии",readiness:"Отсутствие стройготовности",low_temp:"Низкая температура",high_temp:"Повышенная температура",precipitation:"Сильные осадки"};
+  const actDur=(a,b)=>{const m=x=>{const p=String(x||"").match(/^(\d{1,2}):(\d{2})/);return p?+p[1]*60+ +p[2]:null};const x=m(a),y=m(b);return x==null||y==null?0:((y-x+1440)%1440)/60};
+  const actWhy=r=>r.reason==="other"?(String(r.reason_other||"").trim()||"Другая причина"):(ACT_RS[r.reason]||r.reason||"");
+  const actRows=array(rows["acted-days"]).filter(r=>r&&r.record_type!=="settings").map(r=>r.data||{});
+  const actedOn=d=>d?actRows.filter(r=>iso(r.date)===d):[];
+  const actText=r=>{const h=actDur(r.time_from,r.time_to);return[actWhy(r),h?n1(h)+" ч"+(r.time_from&&r.time_to?" ("+r.time_from+"–"+r.time_to+")":""):"",(r.act_number||r.act)?"акт № "+(r.act_number||r.act):""].filter(Boolean).join(" · ")};
   const ORDER=["reports","work-types","schedule","scheme","deliveries","chronicle","photos","marks","fasteners","workers","warehouse","acted-days","penalties"];
   const showChron=keys.includes("reports")&&ordered.length>1;
   const secKeys=[...ORDER.filter(k=>k==="chronicle"?showChron:keys.includes(k)),...keys.filter(k=>k!=="overview"&&!ORDER.includes(k))];
@@ -559,7 +570,8 @@ html body #app #rp section.rp-sec{display:flex!important;flex-direction:column!i
     const items=ordered.map((rec,i)=>{
      const r=rec.data||{},no=numbers.get(String(rec.id))||i+1,w=H.reportWorks(r),dw=dayWorks(r),temp=tempOf(r).replace(/^-/,"−"),wind=windOf(r),wt=wxText(r);
      const line=dayLine(r)||(H.reportSummaryLines(r)[0]||"");
-     const sum='<summary><div class="rs"><b>'+esc(dmy(repDate(rec)))+'</b><small>Отчёт №'+no+'</small></div><div class="rs wx">'+wxSvg(wxKind(wt))+'<div><span>'+esc([wt,temp].filter(Boolean).join(", ")||"Погода не указана")+'</span>'+(wind?'<small>ветер '+esc(wind)+'</small>':"")+'</div></div><div class="rs n"><svg class="wi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5c0-3.3 2.5-5.6 5.5-5.6s5.5 2.3 5.5 5.6"/><circle cx="16.8" cy="9" r="2.5"/><path d="M15.6 14c2.8-.4 5 1.6 5 4.6"/></svg><div><b>'+fmt(H.reportCountPeople(r))+'</b><small>чел.</small></div></div><div class="rs n"><svg class="wi" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 17.5V12h8.5v5.5"/><path d="M11 13.5h4.5l2.5 3v1"/><path d="M5 12V9.5L19 4"/><path d="M19 4v5"/><circle cx="5.5" cy="18.5" r="1.6"/><circle cx="15.5" cy="18.5" r="1.6"/><path d="M7.1 18.5h6.8"/></svg><div><b>'+fmt(H.reportCountEquipment(r))+'</b><small>техника</small></div></div><div class="rs v">'+(dw.vol>0?'<b>'+t3(dw.vol)+' т</b>':dw.any?'<b>'+cnt(dw.pcs,"элемент","элемента","элементов")+'</b>':'<b class="mut">монтаж не вёлся</b>')+(line?'<small>'+esc(line)+'</small>':"")+'</div><span class="chev">▾</span></summary>';
+     const acts=actedOn(repDate(rec));
+     const sum='<summary><div class="rs"><b>'+esc(dmy(repDate(rec)))+'</b><small>Отчёт №'+no+'</small>'+(acts.length?'<em class="rp-act">Актированный день</em>':'')+'</div><div class="rs wx">'+wxSvg(wxKind(wt))+'<div><span>'+esc([wt,temp].filter(Boolean).join(", ")||"Погода не указана")+'</span>'+(wind?'<small>ветер '+esc(wind)+'</small>':"")+'</div></div><div class="rs n"><svg class="wi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5c0-3.3 2.5-5.6 5.5-5.6s5.5 2.3 5.5 5.6"/><circle cx="16.8" cy="9" r="2.5"/><path d="M15.6 14c2.8-.4 5 1.6 5 4.6"/></svg><div><b>'+fmt(H.reportCountPeople(r))+'</b><small>чел.</small></div></div><div class="rs n"><svg class="wi" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 17.5V12h8.5v5.5"/><path d="M11 13.5h4.5l2.5 3v1"/><path d="M5 12V9.5L19 4"/><path d="M19 4v5"/><circle cx="5.5" cy="18.5" r="1.6"/><circle cx="15.5" cy="18.5" r="1.6"/><path d="M7.1 18.5h6.8"/></svg><div><b>'+fmt(H.reportCountEquipment(r))+'</b><small>техника</small></div></div><div class="rs v">'+(dw.vol>0?'<b>'+t3(dw.vol)+' т</b>':dw.any?'<b>'+cnt(dw.pcs,"элемент","элемента","элементов")+'</b>':'<b class="mut">монтаж не вёлся</b>')+(line?'<small>'+esc(line)+'</small>':"")+'</div><span class="chev">▾</span></summary>';
      let tbl;
      if(w.length){let tq=0,tv=0,vt=true;
       const trs=w.map(x=>{const s=sOfItem(x),svc=H.reportService(x),v=H.reportVolume(x),t=tOf(v,x.unit||s?.unit||""),q=num(x.qty??x.count??x.quantity);tq+=q;if(t!=null)tv+=t;else if(!svc)vt=false;
@@ -572,7 +584,7 @@ html body #app #rp section.rp-sec{display:flex!important;flex-direction:column!i
      const picLb=picSrc.map((src,j)=>'<div class="rp-lb" id="rp-rph-'+j+'"><a class="x" href="'+back+'" aria-label="Закрыть"></a><figure><img src="'+esc(src)+'" alt="Фото отчёта '+(j+1)+'"><figcaption><span>'+esc(rd)+' · фото '+(j+1)+' из '+picSrc.length+'</span><a href="'+back+'">✕ Закрыть</a></figcaption></figure></div>').join("");
      const kv=(items,val,empty)=>items.length?'<div class="rep-kv">'+items.map(x=>'<div><span>'+esc(x.role||x.position||x.name||x.type||"—")+'</span><b>'+esc(val(x))+'</b></div>').join("")+'</div>':'<p class="mut">'+empty+'</p>';
      const people=H.reportPeople(r),resp=H.reportResponsible(r),eq=array(r.equipment);
-     const main=(lines.length?lbl("Сводка за день")+'<p>'+lines.map(esc).join("<br>")+'</p>':"")+lbl("Выполненные работы")+tbl+(add?'<div style="margin-top:14px">'+add+'</div>':"")+(note.length?lbl("Примечание")+'<p>'+note.map(esc).join("<br>")+'</p>':"")+(pics.length?lbl("Фото · "+pics.length)+'<div class="rep-thumbs">'+pics.join("")+'</div>'+picLb:"");
+     const main=(acts.length?'<div class="rp-actb"><b>Актированный день</b>'+acts.map(a=>'<span>'+esc(actText(a))+'</span>').join("")+'</div>':"")+(lines.length?lbl("Сводка за день")+'<p>'+lines.map(esc).join("<br>")+'</p>':"")+lbl("Выполненные работы")+tbl+(add?'<div style="margin-top:14px">'+add+'</div>':"")+(note.length?lbl("Примечание")+'<p>'+note.map(esc).join("<br>")+'</p>':"")+(pics.length?lbl("Фото · "+pics.length)+'<div class="rep-thumbs">'+pics.join("")+'</div>'+picLb:"");
      const side=lbl("Работники · "+fmt(people.reduce((a,x)=>a+num(x.count??x.qty),0)))+kv(people,x=>fmt(num(x.count??x.qty))+" чел.","не указаны")+lbl("Ответственные")+kv(resp,x=>x.name||x.fio||"—","не указаны")+lbl("Техника")+kv(eq,x=>fmt(num(x.count??x.qty))+" ед.","не указана");
      return'<details class="rep" id="rp-rep-'+esc(rec.id)+'"'+(i===0?" open":"")+'>'+sum+'<div class="rep-b"><div>'+main+'</div><div>'+side+'</div></div></details>'
     });
@@ -720,7 +732,7 @@ html body #app #rp section.rp-sec{display:flex!important;flex-direction:column!i
     const dur=(a,b)=>{const m=x=>{const p=String(x||"").match(/^(\d{1,2}):(\d{2})/);return p?+p[1]*60+ +p[2]:null};const x=m(a),y=m(b);return x==null||y==null?0:((y-x+1440)%1440)/60};
     const why=r=>r.reason==="other"?(String(r.reason_other||"").trim()||"Другая причина"):(RS.find(x=>x[0]===r.reason)?.[1]||r.reason||"—");
     const hours=rs.reduce((a,r)=>a+dur(r.time_from,r.time_to),0);
-    out.push(section(key,"Актированные дни","дни остановки работ по погоде и другим причинам",'<div class="rp-tiles t3">'+tile("Записей",fmt(rs.length))+tile("Время простоя",n1(hours)+" ч")+tile("Последняя запись",rs[0]?esc(dmy(rs[0].date)):"—")+'</div>'+(rs.length?tableMore([["Дата",0,"16%"],["Причина остановки работ",0,"50%"],["Время, ч",1,"14%"],["Акт",0,"20%"]],rs.map(r=>'<tr><td>'+esc(dmy(r.date))+'</td><td>'+esc(why(r))+(r.indicator?'<small>'+esc(r.indicator)+'</small>':"")+'</td><td class="r">'+n1(dur(r.time_from,r.time_to))+'<small>'+esc((r.time_from||"—")+"–"+(r.time_to||"—"))+'</small></td><td>'+esc(r.act_number||r.act||"—")+'</td></tr>'),12,n=>cnt(n,"запись","записи","записей")):card('<div class="empty">Актированных дней пока нет</div>'))));
+    out.push(section(key,"Актированные дни","дни остановки работ по погоде и другим причинам",'<div class="rp-tiles t3">'+tile("Записей",fmt(rs.length))+tile("Время простоя",n1(hours)+" ч")+tile("Последняя запись",rs[0]?esc(dmy(rs[0].date)):"—")+'</div>'+(rs.length?tableMore([["Дата",0,"16%"],["Причина остановки работ",0,"50%"],["Время",1,"14%"],["Акт",0,"20%"]],rs.map(r=>'<tr><td>'+esc(dmy(r.date))+'</td><td>'+esc(why(r))+(r.indicator?'<small>'+esc(r.indicator)+'</small>':"")+'</td><td class="r">'+n1(dur(r.time_from,r.time_to))+" ч"+'<small>'+esc((r.time_from||"—")+"–"+(r.time_to||"—"))+'</small></td><td>'+esc(r.act_number||r.act||"—")+'</td></tr>'),12,n=>cnt(n,"запись","записи","записей")):card('<div class="empty">Актированных дней пока нет</div>'))));
     continue
    }
    if(key==="penalties"){
