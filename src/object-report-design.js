@@ -133,6 +133,17 @@ html body #app #rp section.rp-sec{display:flex!important;flex-direction:column!i
 #rp .rp-dots{display:flex;flex-wrap:wrap;gap:5px;margin-top:12px}
 #rp .rp-dots i{width:18px;height:18px;border-radius:50%;border:1.5px dashed var(--rp-bd2)}
 #rp .rp-dots i.on{background:var(--rp-blue);border:0}
+#rp .rp-pspk{display:flex;align-items:flex-end;gap:6px;height:50px;margin-top:14px}
+#rp .rp-pspk div{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;color:var(--rp-mut);font-variant-numeric:tabular-nums}
+#rp .rp-pspk i{display:block;width:100%;max-width:22px;border-radius:4px 4px 0 0;background:var(--rp-bd2)}
+#rp .rp-pspk div.on i{background:var(--rp-blue)}
+#rp .rp-pchip{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+#rp .rp-pchip span{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;background:var(--rp-row);font-size:12.5px;color:var(--rp-ink)}
+#rp .rp-pchip b{font-variant-numeric:tabular-nums}
+#rp .rp-pres{margin-top:14px;padding-top:10px;border-top:1px solid var(--rp-bd2);display:flex;flex-direction:column;gap:6px;font-size:13px}
+#rp .rp-pres small{display:block;color:var(--rp-mut);font-size:11.5px}
+#rp .rp-pres .t{font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--rp-mut)}
+@media(max-width:420px){#rp .rp-ftl{padding-left:12px;padding-right:12px}#rp .rp-ftl .fr{font-size:12px;gap:6px}}
 #rp .rp-crn{display:flex;justify-content:space-between;font-size:11px;color:var(--rp-mut);margin-top:12px}
 #rp .rp-crn b{color:var(--rp-ink)}
 #rp .rp-bars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:6px}
@@ -244,7 +255,7 @@ html.ir-dark #rp .rp-actb{background:#2A2112;color:#FDE68A;border-left-color:#F5
 #rp .rp-gtr .pb em{position:absolute;left:5px;top:4px;bottom:4px;z-index:3;display:flex;align-items:center;padding:0 7px;border-radius:5px;background:var(--rp-card,#fff);box-shadow:0 1px 2px rgba(0,0,0,.12);font-style:normal;font-size:11px;font-weight:600;color:var(--rp-ink);white-space:nowrap;font-variant-numeric:tabular-nums}
 #rp .rp-gtr .td{position:absolute;top:-14px;bottom:-14px;width:2px;margin-left:-1px;background:var(--rp-amb);z-index:2}
 #rp .rp-gsc .tp{position:absolute;top:0;transform:translateX(-50%);font-size:10px;font-weight:700;padding:1px 7px;border-radius:6px;background:var(--rp-amb);color:#14110A;z-index:3;font-variant-numeric:tabular-nums}
-#rp .rp-ftl .fk{font-size:24px;font-weight:800;letter-spacing:-.01em;font-variant-numeric:tabular-nums;margin-top:4px}#rp .rp-ftl .fk small{font-size:12px;font-weight:600;color:var(--rp-mut)}#rp .rp-ftl .fkg{font-size:12px;color:var(--rp-mut);margin:0 0 8px}#rp .rp-ftl .fr{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid var(--rp-bd2);font-size:12.5px}#rp .rp-ftl .fr span{color:var(--rp-mut)}#rp .rp-ftl .fr b{font-variant-numeric:tabular-nums;white-space:nowrap}#rp .rp-ftl .fr b.blue{color:var(--rp-blue)}#rp .rp-ftl .fr b.grn{color:var(--rp-org)}#rp .rp-gl{margin-top:14px;font-size:11px;color:var(--rp-mut)}
+#rp .rp-ftl .fk{font-size:24px;font-weight:800;letter-spacing:-.01em;font-variant-numeric:tabular-nums;margin-top:4px}#rp .rp-ftl .fk small{white-space:nowrap;font-size:12px;font-weight:600;color:var(--rp-mut)}#rp .rp-ftl .fkg{font-size:12px;color:var(--rp-mut);margin:0 0 8px}#rp .rp-ftl .fr{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:5px 0;border-top:1px solid var(--rp-bd2);font-size:12.5px}#rp .rp-ftl .fr span{color:var(--rp-mut)}#rp .rp-ftl .fr b{font-variant-numeric:tabular-nums;white-space:nowrap}#rp .rp-ftl .fr b.blue{color:var(--rp-blue)}#rp .rp-ftl .fr b.grn{color:var(--rp-org)}#rp .rp-gl{margin-top:14px;font-size:11px;color:var(--rp-mut)}
 #rp .rp-gl i{display:inline-block;width:9px;height:9px;border-radius:2px;margin:0 4px -1px 0}
 #rp .rp-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
 #rp .rp-tiles.t3{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -540,12 +551,16 @@ html.ir-dark #rp .rp-actb{background:#2A2112;color:#FDE68A;border-left-color:#F5
     cells.push(card('<div class="rp-ch">'+lbl("Темп по графику")+(keys.includes("schedule")?'<a href="#section-schedule">График работ →</a>':"")+'</div><div class="rp-pace">'+prs+'</div>',T.total>0?"s7":"s12"))}
    if(last){
     const r=last.data||{},now=H.reportCountPeople(r),prev=ordered[1]?.data||null,pn=prev?H.reportCountPeople(prev):0;
-    const roles=[...new Set(H.reportPeople(r).map(x=>String(x.role||x.position||x.name||"").trim().toLowerCase()).filter(Boolean))];
-    const dots=Array.from({length:Math.min(24,Math.max(now,pn))},(_,i)=>'<i'+(i<now?' class="on"':"")+'></i>').join("");
+    // (people card = variant В of /mnt/project-files/report-design-676/: number, workers/ИТР, bars of the last 7 reports, role chips,
+    // responsible list — the engineer 20.12.2026 «не нравится блок», «этот давай»)
+    const ppl=H.reportPeople(r),pw=ppl.reduce((a,x)=>a+num(x.count??x.qty),0),pi=Math.max(0,now-pw);
+    const rmap=new Map();for(const x of ppl){const k=String(x.role||x.position||x.name||"").trim();if(!k)continue;const lk=k.toLowerCase();const o=rmap.get(lk)||{n:k.charAt(0).toUpperCase()+k.slice(1),c:0};o.c+=num(x.count??x.qty);rmap.set(lk,o)}
+    const chips=[...rmap.values()].sort((a,b)=>b.c-a.c).map(o=>'<span>'+esc(o.n)+(o.c>0?' <b>'+fmt(o.c)+'</b>':"")+'</span>').join("");
+    const hist=ordered.slice(0,7).reverse().map(x=>({n:H.reportCountPeople(x.data||{}),d:dm(repDate(x))})),hmax=Math.max(1,...hist.map(x=>x.n));
+    const spark=hist.length>1?'<div class="rp-pspk">'+hist.map((x,i)=>'<div'+(i===hist.length-1?' class="on"':"")+' title="'+esc(x.d+" — "+cnt(x.n,"человек","человека","человек"))+'"><i style="height:'+Math.max(3,x.n/hmax*34).toFixed(1)+'px"></i>'+esc(x.d)+'</div>').join("")+'</div>':"";
     const resp=H.reportResponsible(r);
-    const pw=prev?H.reportPeople(prev).reduce((a,x)=>a+num(x.count??x.qty),0):0,pr=prev?pn-pw:0;
-    const note=(prev?"Пунктиром — сколько было накануне: "+dm(repDate(ordered[1]))+" на объекте "+cnt(pn,"человек","человека","человек")+(pr>0?" ("+fmt(pw)+" "+plural(pw,"рабочий","рабочих","рабочих")+" и "+fmt(pr)+" ИТР)":"")+". ":"")+"В отчёте №"+lastNo+" ответственные "+(resp.length?": "+resp.map(x=>[x.role||x.position,x.name||x.fio].filter(Boolean).join(" ")).join(", "):"не указаны")+".";
-    cells.push(card(lbl("На объекте "+dm(repDate(last)))+'<div class="rp-big"><b>'+fmt(now)+'</b><span>'+plural(now,"человек","человека","человек")+(roles.length?" · "+esc(roles.slice(0,3).join(", ")):"")+'</span></div>'+(dots?'<div class="rp-dots">'+dots+'</div>':"")+'<div class="rp-note">'+esc(note.replace("ответственные : ","ответственные: "))+'</div>',"s4"));
+    const resB='<div class="rp-pres"><span class="t">Ответственные · отчёт №'+esc(lastNo)+'</span>'+(resp.length?resp.map(x=>'<div><b>'+esc(x.name||x.fio||"—")+'</b>'+((x.role||x.position)?'<small>'+esc(x.role||x.position)+'</small>':"")+'</div>').join(""):'<div><small>не указаны</small></div>')+'</div>';
+    cells.push(card(lbl("На объекте "+dm(repDate(last)))+'<div class="rp-big"><b>'+fmt(now)+'</b><span>'+plural(now,"человек","человека","человек")+(pi>0&&pw>0?" · "+fmt(pw)+" "+plural(pw,"рабочий","рабочих","рабочих")+", "+fmt(pi)+" ИТР":"")+'</span></div>'+spark+(chips?'<div class="rp-pchip">'+chips+'</div>':"")+resB,"s4"));
     const lastRows=ordered.slice(0,7).reverse();
     const crane=(()=>{for(const rec of ordered)for(const e of array(rec.data?.equipment)){const n=String(e.name||e.type||"");if(craneRe.test(n))return n}return""})();
     const capM=crane.match(/(\d+(?:[.,]\d+)?)\s*(?:т|тн|тонн[а-я]*)(?![а-я])/i);
@@ -696,7 +711,7 @@ html.ir-dark #rp .rp-actb{background:#2A2112;color:#FDE68A;border-left-color:#F5
     // кмд, сколько завезено, сколько смонтировано, сколько осталось»)
     const fRow=(l,v,c)=>'<div class="fr"><span>'+l+'</span><b'+(c?' class="'+c+'"':"")+'>'+v+'</b></div>';
     const ft=(name,tot,kg,dl,used)=>'<div class="card rp-ftl"><div class="lbl">'+esc(name)+'</div><div class="fk">'+fmt(tot)+' <small>шт по КМД</small></div><div class="fkg">'+esc(n1(kg))+' кг</div>'+
-     (dv?fRow("Завезено",fmt(dl)+" шт","blue"):"")+fRow("Смонтировано",fmt(used)+" шт","grn")+fRow("Осталось смонтировать",fmt(Math.max(0,tot-used))+" шт","")+'</div>';
+     (dv?fRow("Завезено",fmt(dl)+" шт","blue"):"")+fRow("Смонтировано",fmt(used)+" шт","grn")+fRow("Осталось",fmt(Math.max(0,tot-used))+" шт","")+'</div>';
     const tl=(name,rs)=>ft(name,sum(rs,"total"),sum(rs,"total_kg"),sum(rs,"dlv"),sum(rs,"used"));
     const tiles='<div class="rp-tiles rp-ftls">'+tl("Болты",grp("bolt").concat(grp("anchor")))+tl("Гайки",grp("nut"))+tl("Шайбы",grp("washer"))+ft("Всего",num(t.total),num(t.total_kg),sum(R,"dlv"),num(t.used))+'</div>';
     const dcell=r=>!dv?"":'<td class="r">'+(r.dlv>0?'<b class="blue">'+fmt(r.dlv)+(r.dlv>=(r.total||0)&&r.total?" ✓":"")+'</b>':'<span class="mut">0</span>')+'</td>';

@@ -77,6 +77,9 @@
   "#panel{font-weight:600}",
   ".stage{position:relative;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;min-height:0}",
   ".stage-bar{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;padding:8px 10px;border-bottom:1px solid var(--line);background:#f8fafc}",
+  ".stage-bar .kmdnote{margin-right:auto;align-self:center;display:inline-flex;align-items:center;padding:5px 11px;border-radius:8px;border:1px solid #f3c77a;background:#fff7e6;color:#8a5300;font-size:12.5px;font-weight:700;line-height:1.25}.stage-bar .kmdnote[hidden]{display:none}",
+  "html.dark .stage-bar .kmdnote{background:#3a2a10;border-color:#7a5418;color:#fcd38a}",
+  "@media(max-width:700px){.stage-bar .kmdnote{flex:none;font-size:11px;padding:4px 8px;white-space:nowrap}}",
   ".stage-bar .bgbtn{display:inline-grid;place-items:center;min-width:40px;padding:0 9px}",
   ".stage-bar button,.stage-bar select,.stage-bar label{font:inherit;font-size:12.5px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:5px 9px;color:var(--ink);display:inline-flex;align-items:center;gap:5px;cursor:pointer}",
   "#stage3d{position:relative;flex:1 1 auto;min-height:0}#stage3d .ir-three-root{position:absolute;inset:0;height:100%}",
@@ -467,8 +470,9 @@
    if(!D.reg)return;var by={},rt=0,rd=0;D.elements.forEach(function(c){var w=by[c.work]||(by[c.work]={n:0,i:0});w.n++;if(inLay(c))w.i++});
    D.reg.forEach(function(r){var w=by[r.id];if(w&&w.i*2>=w.n){rt+=r.total;rd+=r.mounted}});
    var p=rt?Math.round(rd/rt*100):0;x("sumPct",p+"%");x("sumPcs",f(rd)+" из "+f(rt)+" шт.");var bar=$("sumBar");if(bar)bar.style.width=p+"%"}
+  function kmdNote(){var e=$("kmdNote"),f=window.irSchemeSecOf;if(!e)return;e.hidden=!(f&&!layOff.has("КМД")&&D.elements.some(function(c){return f(c)==="КМД"}))}
   window.addEventListener("ir-sec-off",function(ev){var d=ev.detail||{};if(String(d.objectId)!=="export:"+D.objectId)return;
-   layOff=new Set((d.off||[]).map(String));
+   layOff=new Set((d.off||[]).map(String));kmdNote();
    groups();sections();list();paintSum();var c=$("cnt");if(c)c.textContent=shown().filter(inLay).length+" из "+layEls().length});
   groups();sections();list();paintSum();details();draw3d()
  }
@@ -535,6 +539,9 @@
   var sum='<section class="sum"><div><span>Марок на схеме</span><b id="sumMk">'+mk0+'</b> <small id="sumMkPc">'+s.placed+' шт.</small></div><div><span>Смонтировано</span><b class="ok" id="sumMo">'+s.placedMounted+'</b></div><div><span>Частично</span><b class="partial" id="sumPa">'+s.placedPartial+'</b></div>'+
    '<div><span>Не смонтировано</span><b class="wait" id="sumWa">'+(s.placed-s.placedMounted-s.placedPartial)+'</b></div>'+(s.total||d.reg?'<div class="wide"><span>По ведомости марок</span><b id="sumPct">'+pct+'%</b> <small id="sumPcs">'+s.mounted+' из '+s.total+' шт.</small><div class="bar"><i id="sumBar" style="width:'+pct+'%"></i></div></div>':"")+'</section>';
   var body='<main class="wrap" id="wrap">'+head+'<div class="area"><section class="stage" id="stage"><div class="stage-bar">'+
+   // (a note while the КМД layer is shown — the engineer 20.12.2026 «в монтажной схеме в кмд в 3д допиши Монтажная схема по
+   // КМД на стадии разработки», «где марки и тд»; kmdNote)
+   '<span class="kmdnote" id="kmdNote" hidden>Монтажная схема по КМД на стадии разработки</span>'+
    '<label><input type="checkbox" id="labels"> Марки</label><label><input type="checkbox" id="dims"> Размеры</label>'+
    // (the background light or dark by one icon — the engineer, 06.11.2026; viewer, paintBg)
    '<button type="button" id="bgBtn" class="bgbtn" aria-pressed="false" title="Тёмный фон" aria-label="Тёмный фон"></button>'+
