@@ -27,6 +27,16 @@
   if(/\.(pdf|docx?|xlsx?)$/i.test(value))return;
   if(value.length<1200)refs.add(value)
  }
+ // Фото отчёта — не больше PHOTO_MAX точек по длинной стороне, webp: снимок телефона 4000×3000 в отчёте открывался
+ // долго, пока браузер его разжимал (инженер 20.12.2026 «фотки долго подгружаются»). Фото, которое браузер не может
+ // открыть (не картинка под именем .jpg), в отчёт не идёт — вместо него пустая рамка с подписью.
+ const PHOTO_MAX=1600;
+ function photoFit(url){
+  if(typeof document==="undefined"||!/^data:image\/(?:jpe?g|png|webp);base64,/i.test(url))return Promise.resolve(url);
+  return new Promise(ok=>{const im=new Image();im.onload=()=>{try{const w=im.naturalWidth,h=im.naturalHeight;if(!w||!h)return ok("");const k=Math.min(1,PHOTO_MAX/Math.max(w,h));
+    if(k===1&&url.length<400000)return ok(url);const c=document.createElement("canvas");c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);
+    const out=c.toDataURL("image/webp",.82);ok(/^data:image\/webp;base64,/.test(out)&&out.length<url.length?out:url)}catch{ok(url)}};im.onerror=()=>ok("");im.src=url})
+ }
  async function inlinePhotos(sectionRows,onPhoto,allow=null){
   const refs=new Set();
   for(const [section,rows] of Object.entries(sectionRows))for(const row of rows){
@@ -44,7 +54,7 @@
    while(cursor<keys.length){
     const key=keys[cursor++];
     // (lighter for the file: src/scheme-export-html.js shrinkImage — the engineer, 12.12.2026 «только до 10 мб»)
-    try{let result=await irProject.images.read(key);if(dataUrl(result)&&window.irSchemeHtmlExport?.shrinkImage)result=await window.irSchemeHtmlExport.shrinkImage(result).catch(()=>result);if(dataUrl(result))output.set(key,result)}
+    try{let result=await irProject.images.read(key);if(dataUrl(result))result=await photoFit(result);if(dataUrl(result))output.set(key,result)}
     catch(error){console.warn("Object HTML: photo unavailable",error)}
     if(onPhoto)onPhoto(output.size,keys.length)
    }
