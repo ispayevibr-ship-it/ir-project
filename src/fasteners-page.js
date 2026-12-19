@@ -9,7 +9,7 @@
  const esc=v=>String(v??"").replace(/[&<>\"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
  const num=v=>{if(v==null||String(v).trim()==="")return null;const n=Number(String(v).replace(/\s/g,"").replace(",","."));return Number.isFinite(n)?n:null};
  const fmt=(v,dp=0)=>v==null||!Number.isFinite(v)?"—":Number(v).toLocaleString("ru-RU",{minimumFractionDigits:dp,maximumFractionDigits:dp});
- const kg=v=>v==null?"—":fmt(v,v<10?3:v<1000?1:0);
+ const kg=v=>v==null?"—":fmt(v,1); // метизы до 0,1 кг, как в ведомостях КМД (инженер 19.12.2026 «7,864 кг округляй до 7,9»)
  const g=v=>v==null?"—":v<1?fmt(v*1000,1)+" г":fmt(v,3)+" кг";
  const canEdit=()=>window.irAccess?window.irAccess.canEdit("fasteners"):false;
  const sizeText=r=>(r.d?(r.item==="washer"?"":"М")+String(r.d).replace(".",",")+(r.item==="washer"?" мм":""):"")+(r.pitch?"×"+String(r.pitch).replace(".",","):"")+(r.len?"×"+r.len:"");
@@ -129,9 +129,10 @@
   if(!works.some(w=>String(w?.mark_id||"").trim()&&w?.accounting_type!=="service"))return;
   const acc=F.account(data,report),rows=acc.rows.filter(r=>r.day>0);
   const noTable=acc.dayMarks.length?`<div class="rv-empty">${acc.dayMarks.length===1?"Марка":"Марки"} ${esc(acc.dayMarks.join(", "))} — на листах КМД нет ведомости метизов для ${acc.dayMarks.length===1?"неё":"них"}, метизы за день по ${acc.dayMarks.length===1?"ней":"ним"} не считаются.</div>`:"";
-  const line=r=>`<tr><td><b>${esc(r.text)}</b>${r.montage?'<em class="fst-mont">монтажный</em>':""}</td><td class="n">${fmt(r.total)}<small>${kg(r.total_kg)} кг</small></td><td class="n">${fmt(r.before)}<small>${kg(r.before_kg)} кг</small></td><td class="n done">${fmt(r.day)}<small>${kg(r.day_kg)} кг</small></td><td class="n">${fmt(r.used)}<small>${kg(r.used_kg)} кг</small></td><td class="n left">${fmt(r.left)}<small>${kg(r.left_kg)} кг</small></td></tr>`;
+  // в дневном отчёте — только «За день» (инженер 19.12.2026 «оставь только за день»)
+  const line=r=>`<tr><td><b>${esc(r.text)}</b>${r.montage?'<em class="fst-mont">монтажный</em>':""}</td><td class="n done">${fmt(r.day)} шт.<small>${kg(r.day_kg)} кг</small></td></tr>`;
   const t=acc.totals,sec=document.createElement("section");sec.className="rv-section rv-fasteners-section";
-  sec.innerHTML=`<div class="rv-section-title"><h2>Метизы</h2><span>${data.mode==="manual"?"по ручной ведомости":"по ведомостям метизов КМД"}</span></div><div class="rv-totals"><div class="rv-total-card"><small>Было смонтировано до дня</small><b>${fmt(t.before)} шт. · ${kg(t.before_kg)} кг</b></div><div class="rv-total-card rv-accent-green"><small>За день</small><b>${fmt(t.day)} шт. · ${kg(t.day_kg)} кг</b></div><div class="rv-total-card"><small>Всего смонтировано</small><b>${fmt(t.used)} шт. · ${kg(t.used_kg)} кг</b></div><div class="rv-total-card rv-accent-amber"><small>Осталось</small><b>${fmt(t.left)} шт. · ${kg(t.left_kg)} кг</b></div></div>${rows.length?`<div class="rv-table-wrap"><table class="rv-work-table rv-fasteners-table"><thead><tr><th>Метиз</th><th>По ведомости</th><th>Было</th><th>За день</th><th>Всего</th><th>Осталось</th></tr></thead><tbody>${rows.map(line).join("")}</tbody></table></div>`:acc.dayMarks.length?"":'<div class="rv-empty">Смонтированные за день марки метизов по ведомости не требуют</div>'}${noTable}`;
+  sec.innerHTML=`<div class="rv-section-title"><h2>Метизы</h2><span>${data.mode==="manual"?"по ручной ведомости":"по ведомостям метизов КМД"}</span></div><div class="rv-totals"><div class="rv-total-card rv-accent-green"><small>За день</small><b>${fmt(t.day)} шт. · ${kg(t.day_kg)} кг</b></div></div>${rows.length?`<div class="rv-table-wrap"><table class="rv-work-table rv-fasteners-table"><thead><tr><th>Метиз</th><th>За день</th></tr></thead><tbody>${rows.map(line).join("")}</tbody></table></div>`:acc.dayMarks.length?"":'<div class="rv-empty">Смонтированные за день марки метизов по ведомости не требуют</div>'}${noTable}`;
   const works_=card.querySelector(".rv-works-section");if(works_)works_.after(sec);else card.append(sec)
  }
  const base=window.irReportsPage;

@@ -498,7 +498,7 @@ html body #app #rp section.rp-sec{display:flex!important;flex-direction:column!i
   const ORDER=["reports","work-types","schedule","scheme","deliveries","chronicle","photos","marks","fasteners","workers","warehouse","acted-days","penalties"];
   const showChron=keys.includes("reports")&&ordered.length>1;
   const secKeys=[...ORDER.filter(k=>k==="chronicle"?showChron:keys.includes(k)),...keys.filter(k=>k!=="overview"&&!ORDER.includes(k))];
-  const chip=k=>{const c={reports:"Ежедневные отчёты · "+fmt(ordered.length),"work-types":"Монтаж МК",schedule:"График работ",scheme:"Монтажная схема",deliveries:"Поставки",chronicle:"Хроника",photos:"Фото"+(phSel.length?" · "+fmt(phSel.length):""),marks:"Ведомость марок"+(md.length?" · "+fmt(md.reduce((a,m)=>a+m.qty,0)):""),fasteners:"Метизы"+(fa?.totals?.total_kg?" · "+fmt(Math.round(fa.totals.total_kg))+" кг":""),workers:"Персонал · "+fmt(array(rows.workers).length),warehouse:"Склад ТМЦ"+(whItems.length?" · "+fmt(whItems.length):""),"acted-days":"Актированные дни · "+fmt(array(rows["acted-days"]).length),penalties:"Штрафы · "+fmt(array(rows.penalties).length)}[k];return c||H.labels[k]||k};
+  const chip=k=>{const c={reports:"Ежедневные отчёты · "+fmt(ordered.length),"work-types":"Монтаж МК",schedule:"График работ",scheme:"Монтажная схема",deliveries:"Поставки",chronicle:"Хроника",photos:"Фото"+(phSel.length?" · "+fmt(phSel.length):""),marks:"Ведомость марок"+(md.length?" · "+fmt(md.reduce((a,m)=>a+m.qty,0)):""),fasteners:"Метизы"+(fa?.totals?.total_kg?" · "+n1(fa.totals.total_kg)+" кг":""),workers:"Персонал · "+fmt(array(rows.workers).length),warehouse:"Склад ТМЦ"+(whItems.length?" · "+fmt(whItems.length):""),"acted-days":"Актированные дни · "+fmt(array(rows["acted-days"]).length),penalties:"Штрафы · "+fmt(array(rows.penalties).length)}[k];return c||H.labels[k]||k};
   const nav='<nav class="rp-nav" aria-label="Разделы отчёта">'+secKeys.map(k=>'<a href="#'+(k==="scheme"&&ctx.scheme3d?"section-scheme-plan":"section-"+esc(k))+'">'+esc(chip(k))+'</a>').join("")+'</nav>';
 
   // ── summary ──
@@ -662,13 +662,13 @@ html body #app #rp section.rp-sec{display:flex!important;flex-direction:column!i
     if(!fa){out.push(section(key,"Ведомость метизов","",legacyCard(key)||card('<div class="empty">Метизов нет</div>')));continue}
     const R=array(fa.rows),t=fa.totals||{},grp=it=>R.filter(r=>r.item===it),sum=(rs,k)=>rs.reduce((s,r)=>s+num(r[k]),0);
     const dv=fa.dlv||null,dvs=rs=>dv?" · завезено "+fmt(sum(rs,"dlv")):"";
-    const tl=(name,rs)=>tile(name,fmt(sum(rs,"total")),"шт",esc(fmt(Math.round(sum(rs,"total_kg")))+" кг"+dvs(rs)+" · смонтировано "+fmt(sum(rs,"used"))));
-    const tiles='<div class="rp-tiles">'+tl("Болты",grp("bolt").concat(grp("anchor")))+tl("Гайки",grp("nut"))+tl("Шайбы",grp("washer"))+tile("Всего",fmt(t.total||0),"шт",esc(fmt(Math.round(t.total_kg||0))+" кг"+dvs(R)+" · смонтировано "+fmt(t.used||0)))+'</div>';
+    const tl=(name,rs)=>tile(name,fmt(sum(rs,"total")),"шт",esc(n1(sum(rs,"total_kg"))+" кг"+dvs(rs)+" · смонтировано "+fmt(sum(rs,"used"))));
+    const tiles='<div class="rp-tiles">'+tl("Болты",grp("bolt").concat(grp("anchor")))+tl("Гайки",grp("nut"))+tl("Шайбы",grp("washer"))+tile("Всего",fmt(t.total||0),"шт",esc(n1(t.total_kg||0)+" кг"+dvs(R)+" · смонтировано "+fmt(t.used||0)))+'</div>';
     const dcell=r=>!dv?"":'<td class="r">'+(r.dlv>0?'<b class="blue">'+fmt(r.dlv)+(r.dlv>=(r.total||0)&&r.total?" ✓":"")+'</b>':'<span class="mut">0</span>')+'</td>';
     const trs=R.map((r,i)=>'<tr><td class="r mut">'+(i+1)+'</td><td><b>'+esc(r.text||r.item||"—")+'</b></td><td class="mut">'+(r.montage?"монтажный":"проектный")+'</td><td class="r">'+fmt(r.total||0)+'</td><td class="r">'+(r.total_kg!=null?n1(r.total_kg):"—")+'</td>'+dcell(r)+'<td class="r">'+(r.used>0?'<b class="org">'+fmt(r.used)+'</b>':'<span class="mut">0</span>')+'</td></tr>');
     const cols=dv?[["№",1,"6%"],["Метиз",0,"38%"],["Тип",0,"12%"],["Всего, шт",1,"11%"],["Масса, кг",1,"11%"],["Завезено, шт",1,"12%"],["Смонт.",1,"10%"]]:[["№",1,"6%"],["Метиз",0,"44%"],["Тип",0,"14%"],["Всего, шт",1,"12%"],["Масса, кг",1,"12%"],["Смонт.",1,"12%"]];
     const miss=dv&&dv.miss.length?'<p class="rp-note">Не найдено в ведомости, завезено по накладным: '+esc(dv.miss.slice(0,8).join("; ")+(dv.miss.length>8?"; ещё "+(dv.miss.length-8):""))+'</p>':"";
-    out.push(section(key,"Ведомость метизов",esc(fmt(Math.round(t.total_kg||0))+" кг · "+fmt(t.total||0)+" шт · "+cnt(R.length,"позиция","позиции","позиций")+" по ведомостям КМД"+(dv?" · завезено по накладным "+fmt(dv.pcs)+" шт":"")),tiles+tableMore(cols,trs,10,n=>cnt(n,"позицию","позиции","позиций"))+miss));
+    out.push(section(key,"Ведомость метизов",esc(n1(t.total_kg||0)+" кг · "+fmt(t.total||0)+" шт · "+cnt(R.length,"позиция","позиции","позиций")+" по ведомостям КМД"+(dv?" · завезено по накладным "+fmt(dv.pcs)+" шт":"")),tiles+tableMore(cols,trs,10,n=>cnt(n,"позицию","позиции","позиций"))+miss));
     continue
    }
    if(key==="workers"){
