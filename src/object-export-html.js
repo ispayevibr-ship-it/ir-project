@@ -27,10 +27,12 @@
   if(/\.(pdf|docx?|xlsx?)$/i.test(value))return;
   if(value.length<1200)refs.add(value)
  }
- async function inlinePhotos(sectionRows,onPhoto){
+ async function inlinePhotos(sectionRows,onPhoto,allow=null){
   const refs=new Set();
   for(const [section,rows] of Object.entries(sectionRows))for(const row of rows){
    const d=row.data||row;
+   // (отчёты и фото объекта — только выбранные: 12 в «Фото» и 6 последнего отчёта, инженер 20.12.2026)
+   if(allow&&(section==="reports"||section==="photos")){const own=new Set();photoRefs(d,own);for(const k of own)if(allow.has(k))refs.add(k);continue}
    photoRefs(d,refs);
    if(section==="reports")for(const photo of array(d.photos).length?d.photos:array(d.reportPhotos)){
     const file=typeof photo==="string"?photo:String(photo?.file_path||photo?.file||photo?.path||"");
@@ -99,6 +101,19 @@
  const reportPhotos=r=>array(r.photos).length?array(r.photos):array(r.reportPhotos);
  const reportWorks=r=>array(r.items).length?array(r.items):array(r.works);
  const photoPath=p=>typeof p==="string"?p:String(p?.file_path||p?.file||p?.path||"");
+ // Фото, которые идут в отчёт (инженер 20.12.2026 «чтобы отчет не был большой, только в последнем ежедневном отчете
+ // показываем фото, в предыдущих нет. в последнем 6 фото, а в самом отчете во всем 12 фото»): 12 самых новых — для блока
+ // «Фото» (как его собирает object-report-design.js), и первые 6 последнего ежедневного отчёта.
+ const LAST_REPORT_PHOTOS=6,GALLERY_PHOTOS=12;
+ const repDay=r=>String(r?.data?.date||r?.data?.report_date||"");
+ function photoPick(reports,uploads){
+  const allow=new Set(),ok=k=>k&&!/^data:image\//.test(k)&&!/\.(pdf|docx?|xlsx?)$/i.test(k);
+  const reps=array(reports).filter(Boolean).sort((a,b)=>repDay(b).localeCompare(repDay(a))||(Number(b.id)||0)-(Number(a.id)||0));
+  if(reps[0])for(const p of reportPhotos(reps[0].data||{}).slice(0,LAST_REPORT_PHOTOS)){const k=photoPath(p);if(ok(k))allow.add(k)}
+  const ups=new Map();for(const r of array(uploads))if(r&&r.record_type==="upload"&&r.data?.file_path){const day=String(r.data.taken||r.created_at||"").slice(0,10);if(!ups.has(day))ups.set(day,{id:0,data:{date:day,photos:[]}});ups.get(day).data.photos.push(r.data.file_path)}
+  const src=[...reps,...ups.values()].sort((a,b)=>repDay(b).localeCompare(repDay(a))||(Number(b.id)||0)-(Number(a.id)||0));let n=0;
+  for(const r of src){for(const p of reportPhotos(r.data||{})){const k=photoPath(p);if(ok(k)&&n<GALLERY_PHOTOS){allow.add(k);n++}}if(n>=GALLERY_PHOTOS)break}
+  return allow}
  const reportWeather=r=>typeof r.weather==="string"?r.weather:r.weather?.text||r.weather?.condition||r.weather_text||"Не указана";
  const reportTemp=r=>{const v=r.temperature??r.temp??r.weather?.temperature??r.weather?.temp;if(v==null||v==="")return"";const n=exportNumber(v);return(n>0?"+":"")+exportFormat(n)+"°C"};
  const reportCountPeople=r=>reportPeople(r).reduce((t,x)=>t+exportNumber(x.count??x.qty),0)+reportResponsible(r).reduce((t,x)=>{const n=exportNumber(x.count??x.qty);return t+(n>0?n:(x.role||x.name?1:0))},0);
@@ -1505,7 +1520,7 @@
    const schemeDetails=keys.includes("scheme")?markDetailData(schemeMarks,supporting[0],supporting[1]):[];
    const photoInputs=keys.includes("photos")?{...rows,reports:supporting[1]}:rows;
    await bar.step(.25,"Фотографии");
-   const photos=await inlinePhotos(photoInputs,(n,all)=>bar.quiet(.25+.25*n/Math.max(1,all),"Фотографии: "+n+" из "+all));
+   const photos=await inlinePhotos(photoInputs,(n,all)=>bar.quiet(.25+.25*n/Math.max(1,all),"Фотографии: "+n+" из "+all),photoPick(supporting[1].length?supporting[1]:rows.reports,rows.photos));
    await bar.step(.5,"Оформление отчёта");
    const cssResponse=await fetch("./ir-styles.css?v=17149",{cache:"no-store"});
    if(!cssResponse.ok)throw Error("Не удалось загрузить оформление отчёта.");

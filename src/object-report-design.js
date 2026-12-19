@@ -28,7 +28,7 @@ html.ir-dark,html.ir-dark body.ir-object-route.ir-object-overview{background:var
 #rp .mono{font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 #rp .lbl{font-size:11px;font-weight:600;line-height:1.3;letter-spacing:.06em;text-transform:uppercase;color:var(--rp-mut)}
 #rp .mut{color:var(--rp-mut)}
-#rp .org{color:var(--rp-org)}#rp .blue{color:var(--rp-blue)}#rp .fak{color:#e07b1f}
+#rp .org{color:var(--rp-org)}#rp .blue{color:var(--rp-blue)}#rp .fak{color:#B88A00}html.ir-dark #rp .fak{color:#FFD666}
 #rp .card{background:var(--rp-card);border:1px solid var(--rp-bd);border-radius:14px;padding:16px 18px;min-width:0}
 #rp .rp-c0{--c:var(--rp-c0)}#rp .rp-c1{--c:var(--rp-c1)}#rp .rp-c2{--c:var(--rp-c2)}#rp .rp-c3{--c:var(--rp-c3)}#rp .rp-c4{--c:var(--rp-c4)}#rp .rp-c5{--c:var(--rp-c5)}
 #rp .code{color:var(--c,var(--rp-ink));font-weight:700;white-space:nowrap}#rp .rp-wch b,#rp .rp-gn b,#rp .rp-gn small,#rp .rp-pr .n b,#rp .rp-lg span{white-space:nowrap}
@@ -277,12 +277,12 @@ html body #app #rp section.rp-sec{display:flex!important;flex-direction:column!i
 #rp .rp-dlh{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
 #rp .rp-dlh h3{font-size:16px!important;font-weight:700!important}
 #rp .rp-dlh small{display:block;font-size:12px;color:var(--rp-mut);margin-top:2px}
-#rp .rp-dlh .tot{text-align:right}
+#rp .rp-dlh .tot{text-align:center;margin:0 auto}#rp .rp-dlh .tot small{text-align:center!important}
 #rp .rp-dlh .tot b{display:block;font-size:22px;font-weight:700;color:var(--rp-blue);font-variant-numeric:tabular-nums}
 #rp .rp-chart{display:block;width:100%;height:auto;margin-top:10px}
 #rp .rp-chart .bl{stroke:var(--rp-bd2);stroke-width:1}
 #rp .rp-chart .gl{stroke:var(--rp-ln);stroke-width:1;stroke-dasharray:4 4}
-#rp .rp-chart .bar{fill:var(--rp-dlvbar)}#rp .rp-chart .fab{fill:#f2994a}#rp .rp-chart text.fv{fill:#e07b1f;font-weight:700;font-size:11px}#rp .fa-l{color:#f2994a;font-style:normal}
+#rp .rp-chart .bar{fill:var(--rp-dlvbar)}#rp .rp-chart .fab{fill:#F5C000}#rp .rp-chart .bar.pl,#rp .rp-chart .fab.pl{fill:#c9cfd8;stroke:#8a94a3;stroke-width:1.2;stroke-dasharray:4 3}#rp .rp-chart text.pt,#rp .rp-chart text.v.pt,#rp .rp-chart text.fv.pt{fill:#8a94a3}#rp .pl-l{color:#c9cfd8;font-style:normal}#rp .pl-t{color:#8a94a3}#rp .pl-tag{font-style:normal;font-size:11px;font-weight:600;color:#6b7482;background:#e8ebf0;border-radius:6px;padding:1px 6px;margin-left:4px}#rp .rp-inv.pl b,#rp .rp-inv.pl strong{color:#8a94a3}html.ir-dark #rp .rp-chart .fab{fill:#FFCC33}html.ir-dark #rp .rp-chart text.fv{fill:#FFD666}html.ir-dark #rp .fa-l{color:#FFCC33}html.ir-dark #rp .pl-tag{background:#262C35;color:#AAB4C0}html.ir-dark #rp .rp-chart .bar.pl,html.ir-dark #rp .rp-chart .fab.pl{fill:#3A424D;stroke:#6b7482}#rp .rp-chart text.fv{fill:#A67C00;font-weight:700;font-size:11px}#rp .fa-l{color:#F5C000;font-style:normal}
 #rp .rp-chart .ln{fill:none;stroke:var(--rp-blue);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
 #rp .rp-chart .dt{fill:var(--rp-blue)}
 #rp .rp-chart text{font-family:"Onest",sans-serif;font-size:11px;fill:var(--rp-mut);font-variant-numeric:tabular-nums}
@@ -430,9 +430,14 @@ html body #app #rp section.rp-sec{display:flex!important;flex-direction:column!i
   const faKg=p=>{const u=String(p.unit||"").trim().toLowerCase(),q=num(p.qty??p.count??p.quantity);if(/^(кг|kg)$/.test(u))return q;if(/^(т|тн|t)$/.test(u))return q*1000;const F=typeof window!=="undefined"&&window.irFasteners,f=F?.parse?.(String(p.name||p.text||""));const kg=f?.item?F.massOf?.(f)?.kg:0;return kg>0?q*kg:0};
   const faDays=new Map();let faAll=0;
   const dlvDays=new Map();let dlvAll=0;
-  for(const d of dlvRows){let sum=0;d._fa=0;for(const p of itemsOf(d)){if(p.accounting_type==="service"||p.is_service===true)continue;if(isFa(p)){const k=faKg(p);d._fa+=k;faAll+=k;const day=iso(d.date||d.delivery_date);if(day&&k)faDays.set(day,(faDays.get(day)||0)+k);continue}const t=itemT(p);if(t==null)continue;sum+=t;const s=sOfItem(p);if(s&&s.mass)s.dlv+=t}
+  // накладная с датой позже сегодняшней — ещё не завезено, план: другим цветом, не в «завезено» (инженер 20.12.2026 «те которые
+  // еще не завезены по дате … показывай как планируется другим цветом»)
+  const planDays=new Map(),planFaDays=new Map();let planAll=0,planFa=0;
+  for(const d of dlvRows){let sum=0;d._fa=0;const day=iso(d.date||d.delivery_date),plan=!!(day&&day>today);d._plan=plan;
+   for(const p of itemsOf(d)){if(p.accounting_type==="service"||p.is_service===true)continue;if(isFa(p)){const k=faKg(p);d._fa+=k;if(plan){planFa+=k;if(k)planFaDays.set(day,(planFaDays.get(day)||0)+k)}else{faAll+=k;if(day&&k)faDays.set(day,(faDays.get(day)||0)+k)}continue}const t=itemT(p);if(t==null)continue;sum+=t;const s=sOfItem(p);if(!plan&&s&&s.mass)s.dlv+=t}
    if(!itemsOf(d).length&&d.totals_by_unit)for(const [u,v] of Object.entries(d.totals_by_unit)){const t=tOf(v,u);if(t)sum+=t}
-   d._t=sum;dlvAll+=sum;const day=iso(d.date||d.delivery_date);if(day)dlvDays.set(day,(dlvDays.get(day)||0)+sum)}
+   d._t=sum;if(plan){planAll+=sum;planDays.set(day,(planDays.get(day)||0)+sum)}else{dlvAll+=sum;if(day)dlvDays.set(day,(dlvDays.get(day)||0)+sum)}}
+  const dlvDone=dlvRows.filter(d=>!d._plan);
   if(!dlvRows.length)for(const e of array(ctx.supplyModel?.events)){if(e.kind!=="delivered")continue;const t=tOf(e.value,e.unit);if(t==null)continue;dlvAll+=t;const s=byCode.get(String(e.code||"").trim().toLowerCase());if(s&&s.mass)s.dlv+=t;const day=iso(e.date);if(day)dlvDays.set(day,(dlvDays.get(day)||0)+t)}
   const massList=list.filter(s=>s.mass);
   const T={total:massList.reduce((a,s)=>a+s.total,0),done:massList.reduce((a,s)=>a+s.done,0),dlv:massList.reduce((a,s)=>a+Math.min(s.dlv,s.total||s.dlv),0),pcs:massList.reduce((a,s)=>a+s.pcs,0),pcsDone:massList.reduce((a,s)=>a+s.pcsDone,0)};
@@ -477,8 +482,8 @@ html body #app #rp section.rp-sec{display:flex!important;flex-direction:column!i
    return p.join(" ")})();
   const hn=[];
   if(T.total>0)hn.push('<div><b class="org">'+t3(T.done)+' т</b><span>смонтировано</span></div>');
-  if(dlvAll>0)hn.push('<div><b class="blue">'+t3(dlvAll)+' т</b><span>завезено</span></div>');
-  if(faAll>0)hn.push('<div><b class="fak">'+fmt(Math.round(faAll))+' кг</b><span>метизов завезено</span></div>');
+  if(dlvAll>0)hn.push('<div><b class="blue">'+t3(dlvAll)+' т</b><span>завезено</span>'+(planAll>0?'<span class="pl-t">планируется '+t3(planAll)+' т</span>':"")+'</div>');
+  if(faAll>0)hn.push('<div><b class="fak">'+fmt(Math.round(faAll))+' кг</b><span>метизов завезено</span>'+(planFa>0?'<span class="pl-t">планируется '+fmt(Math.round(planFa))+' кг</span>':"")+'</div>');
   if(period){const left=days(today,period.b);hn.push('<div><b>'+fmt(Math.max(0,left))+' дн.</b><span>'+(left>=0?"до "+esc(dmy(period.b)):"срок прошёл "+esc(dmy(period.b)))+'</span></div>')}
   let tl="";
   if(period){const all=Math.max(1,days(period.a,period.b)),gone=days(period.a,today),pc=Math.max(0,Math.min(100,gone/all*100)),left=days(today,period.b);
@@ -561,7 +566,7 @@ html body #app #rp section.rp-sec{display:flex!important;flex-direction:column!i
       tbl=table([["КМД",0,"30%"],["Марка",0,"14%"],["Наименование",0,"26%"],["Кол-во",1,"12%"],["Выполнено",1,"18%"]],trs,'<tfoot><tr><td colspan="3">Итого</td><td class="r">'+fmt(tq)+'</td><td class="r org">'+(vt&&tv>0?t3(tv)+" т":"")+'</td></tr></tfoot>')}
      else tbl='<p>'+esc(H.noWork())+'</p>';
      const lines=H.reportSummaryLines(r),add=H.reportAdditionalWorks(r),note=[r.note,r.extra].map(v=>String(v||"").trim()).filter(Boolean);
-     const pics=H.reportPhotos(r).map(p=>{const k=H.photoPath(p),src=/^data:image\//.test(k)?k:photos.get(k);return src?'<img src="'+esc(src)+'" loading="lazy" alt="Фото отчёта">':""}).filter(Boolean);
+     const pics=(i===0?H.reportPhotos(r).slice(0,6):[]).map(p=>{const k=H.photoPath(p),src=/^data:image\//.test(k)?k:photos.get(k);return src?'<img src="'+esc(src)+'" loading="lazy" alt="Фото отчёта">':""}).filter(Boolean);
      const kv=(items,val,empty)=>items.length?'<div class="rep-kv">'+items.map(x=>'<div><span>'+esc(x.role||x.position||x.name||x.type||"—")+'</span><b>'+esc(val(x))+'</b></div>').join("")+'</div>':'<p class="mut">'+empty+'</p>';
      const people=H.reportPeople(r),resp=H.reportResponsible(r),eq=array(r.equipment);
      const main=(lines.length?lbl("Сводка за день")+'<p>'+lines.map(esc).join("<br>")+'</p>':"")+lbl("Выполненные работы")+tbl+(add?'<div style="margin-top:14px">'+add+'</div>':"")+(note.length?lbl("Примечание")+'<p>'+note.map(esc).join("<br>")+'</p>':"")+(pics.length?lbl("Фото · "+pics.length)+'<div class="rep-thumbs">'+pics.join("")+'</div>':"");
@@ -611,7 +616,8 @@ html body #app #rp section.rp-sec{display:flex!important;flex-direction:column!i
     const gx=Object.keys(ctx.schemeData?.gridX||{}).map(axName),gy=Object.keys(ctx.schemeData?.gridY||{});
     const spanOf=g=>{const v=Object.values(g||{}).map(Number).filter(Number.isFinite);return v.length>1?(Math.max(...v)-Math.min(...v))/1000:0};
     const sx=spanOf(ctx.schemeData?.gridX),sy=spanOf(ctx.schemeData?.gridY);
-    const side='<div class="rp-pside">'+card(lbl("Схема")+(gx.length||gy.length?'<div class="rp-si"><small>Оси</small><b>'+esc([gx.length?gx[0]+"–"+gx.at(-1):"",gy.length?gy[0]+"–"+gy.at(-1):""].filter(Boolean).join(" · "))+'</b></div>':"")+(sx&&sy?'<div class="rp-si"><small>Размер в осях</small><b>'+n2(sx)+' × '+n2(sy)+' м</b></div>':"")+'<div class="rp-si"><small>Элементов на схеме</small><b>'+fmt(els.length)+'</b></div><div class="rp-si"><small>Смонтировано</small><b class="org">'+fmt(mounted.length)+(mm.length?" · "+esc(mm.slice(0,8).join(", ")+(mm.length>8?"…":"")):"")+'</b></div>')+
+    const topZ=steelOf(ctx.schemeData).reduce((m,e)=>{const g=segOf(e);return Math.max(m,g[2],g[5])},0);
+    const side='<div class="rp-pside">'+card(lbl("Схема")+(gx.length||gy.length?'<div class="rp-si"><small>Оси</small><b>'+esc([gx.length?gx[0]+"–"+gx.at(-1):"",gy.length?gy[0]+"–"+gy.at(-1):""].filter(Boolean).join(" · "))+'</b></div>':"")+(sx&&sy?'<div class="rp-si"><small>Размер в осях</small><b>'+n2(sx)+' × '+n2(sy)+' м</b></div>':"")+''+(topZ>0?'<div class="rp-si"><small>Отметка верха</small><b>+'+(topZ/1000).toFixed(3).replace(".",",")+'</b></div>':"")+'<div class="rp-si"><small>Смонтировано</small><b class="org">'+fmt(mounted.length)+(mm.length?" · "+esc(mm.slice(0,8).join(", ")+(mm.length>8?"…":"")):"")+'</b></div>')+
      card('<div class="rp-lg">'+list.map(s=>'<span class="'+s.cls+'"><i></i>'+esc(s.big)+' · '+esc(s.sub)+'</span>').join("")+'<span><i style="background:var(--rp-org)"></i>смонтировано</span></div>')+(ctx.scheme3d?'<a class="rp-btn" href="#section-scheme">Открыть 3D-схему</a>':"")+'</div>';
     const body=plan?'<div class="rp-plan">'+card(plan)+side+'</div>':ctx.scheme3d?card('<p class="mut" style="margin-bottom:12px">Схема в 3D — с узлами, болтами и карточками элементов.</p><a class="rp-btn" href="#section-scheme">Открыть 3D-схему</a>'):legacyCard(key);
     const fallback=!ctx.scheme3d&&plan?legacyCard(key):"";
@@ -621,24 +627,26 @@ html body #app #rp section.rp-sec{display:flex!important;flex-direction:column!i
    if(key==="deliveries"){
     if(!dlvRows.length&&!dlvAll){out.push(section(key,"Поставки","",legacyCard(key)||card('<div class="empty">Накладных пока нет</div>')));continue}
     for(const k of faDays.keys())if(!dlvDays.has(k))dlvDays.set(k,0);
+    const isPl=d=>d>today;
+    for(const [k,v] of planDays)dlvDays.set(k,(dlvDays.get(k)||0)+v);for(const [k,v] of planFaDays){if(!dlvDays.has(k))dlvDays.set(k,0);faDays.set(k,(faDays.get(k)||0)+v)}
     const dd=[...dlvDays.entries()].sort((p,q)=>p[0].localeCompare(q[0])).slice(-12);
     let chart="";
-    if(dd.length){const n=dd.length,step=560/n,fa=faAll>0,bw=Math.min(44,step*(fa?.4:.55)),fw=fa?Math.min(22,step*.22):0,max=Math.max(...dd.map(v=>v[1]),1),fmax=Math.max(...dd.map(v=>faDays.get(v[0])||0),1);let acc=0;const tot=dd.reduce((s,v)=>s+v[1],0),pts=[];
+    if(dd.length){const n=dd.length,step=560/n,fa=faAll>0,bw=Math.min(44,step*(fa?.4:.55)),fw=fa?Math.min(22,step*.22):0,max=Math.max(...dd.map(v=>v[1]),1),fmax=Math.max(...dd.map(v=>faDays.get(v[0])||0),1);let acc=0;const tot=dd.reduce((s,v)=>s+(isPl(v[0])?0:v[1]),0),pts=[];
      // bar rounded only on top, the bottom straight on the axis (engineer 19.12.2026 «низа сделай ровные»)
      const topBar=(c,x,y,w,h,r)=>{r=Math.min(r,w/2,h);const f=v=>v.toFixed(1);return'<path class="'+c+'" d="M'+f(x)+','+f(y+h)+'V'+f(y+r)+'Q'+f(x)+','+f(y)+' '+f(x+r)+','+f(y)+'H'+f(x+w-r)+'Q'+f(x+w)+','+f(y)+' '+f(x+w)+','+f(y+r)+'V'+f(y+h)+'Z"/>'};
-     const bars=dd.map(([d,v],i)=>{acc+=v;const cx=40+step*i+step/2,bx=cx-(bw+fw+(fa?3:0))/2,h=v/max*160,fk=faDays.get(d)||0,fh=fk/fmax*160;pts.push((bx+bw/2).toFixed(1)+","+(190-acc/Math.max(tot,1e-9)*160).toFixed(1));return(v>0?topBar("bar",bx,190-Math.max(1,h),bw,Math.max(1,h),6):"")+(fk>0?topBar("fab",bx+bw+3,190-Math.max(1,fh),fw,Math.max(1,fh),4):"")+'<text x="'+cx.toFixed(1)+'" y="210" text-anchor="middle">'+dm(d)+'</text><text class="v" x="'+cx.toFixed(1)+'" y="226" text-anchor="middle">'+(v>0?esc(n1(v)):"")+'</text>'+(fk>0?'<text class="fv" x="'+cx.toFixed(1)+'" y="242" text-anchor="middle">'+esc(fmt(Math.round(fk)))+' кг</text>':"")}).join("");
-     chart='<svg class="rp-chart" viewBox="0 0 620 '+(fa?250:240)+'" role="img" aria-label="Поставки по дням"><line class="gl" x1="30" y1="30" x2="610" y2="30"/><line class="gl" x1="30" y1="110" x2="610" y2="110"/><line class="bl" x1="30" y1="190" x2="610" y2="190"/>'+bars+'<polyline class="ln" points="'+pts.join(" ")+'"/><circle class="dt" cx="'+pts.at(-1).split(",")[0]+'" cy="'+pts.at(-1).split(",")[1]+'" r="6"/></svg>'}
-    const spanD=dd.length?days(dd[0][0],dd.at(-1)[0])+1:0;
+     const bars=dd.map(([d,v],i)=>{const pl=isPl(d);if(!pl)acc+=v;const cx=40+step*i+step/2,bx=cx-(bw+fw+(fa?3:0))/2,h=v/max*160,fk=faDays.get(d)||0,fh=fk/fmax*160;if(!pl)pts.push((bx+bw/2).toFixed(1)+","+(190-acc/Math.max(tot,1e-9)*160).toFixed(1));return(v>0?topBar(pl?"bar pl":"bar",bx,190-Math.max(1,h),bw,Math.max(1,h),6):"")+(fk>0?topBar(pl?"fab pl":"fab",bx+bw+3,190-Math.max(1,fh),fw,Math.max(1,fh),4):"")+'<text x="'+cx.toFixed(1)+'" y="210" text-anchor="middle"'+(pl?' class="pt"':"")+'>'+dm(d)+(pl?" план":"")+'</text><text class="v'+(pl?" pt":"")+'" x="'+cx.toFixed(1)+'" y="226" text-anchor="middle">'+(v>0?esc(n1(v)):"")+'</text>'+(fk>0?'<text class="fv'+(pl?" pt":"")+'" x="'+cx.toFixed(1)+'" y="242" text-anchor="middle">'+esc(fmt(Math.round(fk)))+' кг</text>':"")}).join("");
+     chart='<svg class="rp-chart" viewBox="0 0 620 '+(fa?250:240)+'" role="img" aria-label="Поставки по дням"><line class="gl" x1="30" y1="30" x2="610" y2="30"/><line class="gl" x1="30" y1="110" x2="610" y2="110"/><line class="bl" x1="30" y1="190" x2="610" y2="190"/>'+bars+(pts.length?'<polyline class="ln" points="'+pts.join(" ")+'"/><circle class="dt" cx="'+pts.at(-1).split(",")[0]+'" cy="'+pts.at(-1).split(",")[1]+'" r="6"/>':"")+'</svg>'}
+    const ddF=dd.filter(v=>!isPl(v[0])),spanD=ddF.length?days(ddF[0][0],ddF.at(-1)[0])+1:0;
     const onsite=Math.max(0,dlvAll-T.done);
     const segs=massList.filter(s=>s.dlv>0);
     const share=segs.length?'<div class="rp-sub">По шифрам КМД<span>т · доля от завезённого</span></div><div class="rp-seg">'+segs.map(s=>'<i class="'+s.cls+'" style="width:'+pct(s.dlv,dlvAll).toFixed(2)+'%"></i>').join("")+'</div><div class="rp-g3 c">'+segs.map(s=>'<div class="'+s.cls+'"><small>'+esc(s.big)+'</small><b>'+t3(s.dlv)+' · '+pf(pct(s.dlv,dlvAll))+'</b></div>').join("")+'</div>':"";
     const kinds=new Map();let kpcs=0;const kmarks=new Set();if(faAll>0)kinds.set("Метизы",0);
-    for(const d of dlvRows)for(const p of itemsOf(d)){if(p.accounting_type==="service"||p.is_service===true||isFa(p))continue;const nm=((nameOfItem(p)||String(p.work_type||"Прочее")).split(/[,(]/)[0].split(/\s+/).filter(w=>w&&!/\d/.test(w)).slice(0,3).join(" ")||"Прочее");const k=nm.charAt(0).toUpperCase()+nm.slice(1).toLowerCase();const q=num(p.qty??p.count??p.quantity)||1;kinds.set(k,(kinds.get(k)||0)+q);kpcs+=q;const m=markOf(p);if(m)kmarks.add(m)}
+    for(const d of dlvDone)for(const p of itemsOf(d)){if(p.accounting_type==="service"||p.is_service===true||isFa(p))continue;const nm=((nameOfItem(p)||String(p.work_type||"Прочее")).split(/[,(]/)[0].split(/\s+/).filter(w=>w&&!/\d/.test(w)).slice(0,3).join(" ")||"Прочее");const k=nm.charAt(0).toUpperCase()+nm.slice(1).toLowerCase();const q=num(p.qty??p.count??p.quantity)||1;kinds.set(k,(kinds.get(k)||0)+q);kpcs+=q;const m=markOf(p);if(m)kmarks.add(m)}
     const kl=[...kinds.entries()].sort((p,q)=>(q[0]==="Метизы")-(p[0]==="Метизы")||q[1]-p[1]),top9=kl.slice(0,9),rest=kl.slice(9).reduce((s,v)=>s+v[1],0);
     const what=kl.length?'<div class="rp-sub">Что завезено<span>'+(kmarks.size?cnt(kmarks.size,"марка","марки","марок")+" · ":"")+cnt(kl.length,"тип","типа","типов")+' элементов</span></div><div class="rp-chips">'+top9.map(([k,v])=>'<span>'+esc(k)+' · <b>'+(k==="Метизы"&&faAll>0?fmt(Math.round(faAll))+" кг":fmt(v))+'</b></span>').join("")+(rest?'<span>Прочие · <b>'+fmt(rest)+'</b></span>':"")+'</div>':"";
-    const left=card('<div class="rp-dlh"><div><h3>Поставки</h3><small>'+(dlvRows.length?cnt(dlvRows.length,"рейс","рейса","рейсов")+" за "+cnt(spanD,"день","дня","дней")+" · ":"")+'столбцы — за день, линия — накопительно'+(faAll>0?', <i class="fa-l">■</i> метизы, кг':"")+'</small></div><div class="tot"><b>'+t3(dlvAll)+' т</b><small>в среднем '+n1(spanD?dlvAll/spanD:0)+' т/сут · на площадке '+t3(onsite)+' т'+(faAll>0?' · метизы '+fmt(Math.round(faAll))+' кг':"")+'</small></div></div>'+chart+share+what);
+    const left=card('<div class="rp-dlh"><div><h3>Поставки</h3><small>'+(dlvDone.length?cnt(dlvDone.length,"рейс","рейса","рейсов")+" за "+cnt(spanD,"день","дня","дней")+" · ":"")+'столбцы — за день, линия — накопительно'+(faAll>0||planFa>0?', <i class="fa-l">■</i> метизы, кг':"")+(planAll>0||planFa>0?', <i class="pl-l">■</i> план — ещё не завезено':"")+'</small></div><div class="tot"><b>'+t3(dlvAll)+' т</b><small>в среднем '+n1(spanD?dlvAll/spanD:0)+' т/сут · на площадке '+t3(onsite)+' т'+(faAll>0?' · метизы '+fmt(Math.round(faAll))+' кг':"")+(planAll>0||planFa>0?'<br><span class="pl-t">план · '+[planAll>0?t3(planAll)+" т":"",planFa>0?"метизы "+fmt(Math.round(planFa))+" кг":""].filter(Boolean).join(" · ")+'</span>':"")+'</small></div></div>'+chart+share+what);
     const inv=[...dlvRows].sort((p,q)=>String(q.date||q.delivery_date||"").localeCompare(String(p.date||p.delivery_date||""))||num(q.id)-num(p.id));
-    const invRow=d=>'<div class="rp-inv"><div><b>№'+esc(d.number||d.delivery_number||d.id)+' · '+esc(dm(d.date||d.delivery_date))+'</b><small>'+esc([d.vehicle_number,d.driver_name,itemsOf(d).length?itemsOf(d).length+" поз.":""].filter(Boolean).join(" · ")||"—")+'</small></div><strong>'+([d._t>0?'<span><em>м/к</em>'+t3(d._t)+" т</span>":"",d._fa>0?'<span><em>метизы</em>'+fmt(Math.round(d._fa))+" кг</span>":""].filter(Boolean).join("")||"—")+'</strong></div>';
+    const invRow=d=>'<div class="rp-inv'+(d._plan?" pl":"")+'"><div><b>№'+esc(d.number||d.delivery_number||d.id)+' · '+esc(dm(d.date||d.delivery_date))+(d._plan?' <i class="pl-tag">план</i>':"")+'</b><small>'+esc([d.vehicle_number,d.driver_name,itemsOf(d).length?itemsOf(d).length+" поз.":""].filter(Boolean).join(" · ")||"—")+'</small></div><strong>'+([d._t>0?'<span><em>м/к</em>'+t3(d._t)+" т</span>":"",d._fa>0?'<span><em>метизы</em>'+fmt(Math.round(d._fa))+" кг</span>":""].filter(Boolean).join("")||"—")+'</strong></div>';
     const npos=dlvRows.reduce((s,d)=>s+itemsOf(d).length,0);
     const right=dlvRows.length?card('<div class="rp-ch">'+lbl("Накладные · "+fmt(dlvRows.length))+'</div>'+inv.slice(0,8).map(invRow).join("")+(inv.length>8?'<details class="more"><summary><span class="s">Показать ещё '+esc(cnt(inv.length-8,"накладная","накладные","накладных"))+'</span><span class="h">Свернуть</span></summary>'+inv.slice(8).map(invRow).join("")+'</details>':"")+'<div class="rp-invf"><span>Итого · '+fmt(npos)+' поз.</span><strong><span><em>м/к</em>'+t3(dlvAll)+' т</span>'+(faAll>0?'<span><em>метизы</em>'+fmt(Math.round(faAll))+' кг</span>':"")+'</strong></div>'):"";
     const reg=ctx.legacy(key,"register");
