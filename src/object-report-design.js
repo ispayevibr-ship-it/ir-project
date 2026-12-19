@@ -107,6 +107,8 @@ html body #app #rp section.rp-sec{display:flex!important;flex-direction:column!i
 #rp .rp-don svg{flex:none;width:120px;height:120px}
 #rp .rp-don .tk{stroke:var(--rp-ln);fill:none}
 #rp .rp-don .o{stroke:var(--rp-blue);fill:none;stroke-linecap:round}
+#rp .rp-don .pl{stroke:#9aa3af;fill:none;opacity:.55}
+#rp .rp-leg .lbl i.pl{background:#c9cfd8;border:1.2px dashed #8a94a3;box-sizing:border-box}
 #rp .rp-don .i{stroke:var(--rp-org);fill:none;stroke-linecap:round}
 #rp .rp-don .pc{fill:var(--rp-ink);font:700 26px "Onest",sans-serif;letter-spacing:-.025em}
 #rp .rp-don .pt{fill:var(--rp-mut);font:400 10px "Onest",sans-serif}
@@ -541,8 +543,8 @@ html.ir-dark #rp .rp-actb{background:#2A2112;color:#FDE68A;border-left-color:#F5
    if(T.total>0){
     const sd=pct(T.dlv,T.total),sm=pct(T.done,T.total),C1=2*Math.PI*74,C2=2*Math.PI*54,centre=dlvAll>0?sd:sm;
     const avg=massList.length?massList.reduce((a,s)=>a+pct(s.done,s.total),0)/massList.length:0;
-    cells.push(card('<div class="rp-don"><svg viewBox="0 0 180 180" aria-hidden="true"><g transform="rotate(-90 90 90)"><circle class="tk" cx="90" cy="90" r="74" stroke-width="14"/><circle class="tk" cx="90" cy="90" r="54" stroke-width="10"/>'+(sd>0?'<circle class="o" cx="90" cy="90" r="74" stroke-width="14" stroke-dasharray="'+(C1*sd/100).toFixed(1)+' '+C1.toFixed(0)+'"/>':"")+(sm>0?'<circle class="i" cx="90" cy="90" r="54" stroke-width="10" stroke-dasharray="'+Math.max(3,C2*sm/100).toFixed(1)+' '+C2.toFixed(0)+'"/>':"")+'</g><text class="pc" x="90" y="92" text-anchor="middle">'+pf(centre)+'</text><text class="pt" x="90" y="112" text-anchor="middle">'+(dlvAll>0?"на месте":"смонтировано")+'</text></svg>'+
-     '<div class="rp-leg">'+(dlvAll>0?'<div>'+lbl('<i style="background:var(--rp-blue)"></i>Поставлено')+'<b>'+t3(T.dlv)+' <small>из '+t3(T.total)+' т</small></b></div>':'<div>'+lbl("Всего по КМД")+'<b>'+t3(T.total)+' т</b></div>')+'<div>'+lbl('<i style="background:var(--rp-org)"></i>Смонтировано')+'<b>'+t3(T.done)+' т <small>· '+fmt(T.pcsDone)+' из '+cnt(T.pcs,"марки","марок","марок")+'</small></b></div></div></div>'+
+    cells.push(card('<div class="rp-don"><svg viewBox="0 0 180 180" aria-hidden="true"><g transform="rotate(-90 90 90)"><circle class="tk" cx="90" cy="90" r="74" stroke-width="14"/><circle class="tk" cx="90" cy="90" r="54" stroke-width="10"/>'+(sd>0?'<circle class="o" cx="90" cy="90" r="74" stroke-width="14" stroke-dasharray="'+(C1*sd/100).toFixed(1)+' '+C1.toFixed(0)+'"/>':"")+(planAll>0&&T.total>0?'<circle class="pl" cx="90" cy="90" r="74" stroke-width="14" stroke-dasharray="0 '+(C1*sd/100).toFixed(1)+' '+(C1*Math.min(100-sd,pct(planAll,T.total))/100).toFixed(1)+' '+C1.toFixed(0)+'"/>':"")+(sm>0?'<circle class="i" cx="90" cy="90" r="54" stroke-width="10" stroke-dasharray="'+Math.max(3,C2*sm/100).toFixed(1)+' '+C2.toFixed(0)+'"/>':"")+'</g><text class="pc" x="90" y="92" text-anchor="middle">'+pf(centre)+'</text><text class="pt" x="90" y="112" text-anchor="middle">'+(dlvAll>0?"на месте":"смонтировано")+'</text></svg>'+
+     '<div class="rp-leg">'+(dlvAll>0?'<div>'+lbl('<i style="background:var(--rp-blue)"></i>Поставлено')+'<b>'+t3(T.dlv)+' <small>из '+t3(T.total)+' т</small></b></div>'+(planAll>0?'<div>'+lbl('<i class="pl"></i>Планируется')+'<b>'+t3(planAll)+' т <small>· по накладным'+(planDays.size?' до '+dm([...planDays.keys()].sort().pop()):"")+'</small></b></div>':""):'<div>'+lbl("Всего по КМД")+'<b>'+t3(T.total)+' т</b></div>')+'<div>'+lbl('<i style="background:var(--rp-org)"></i>Смонтировано')+'<b>'+t3(T.done)+' т <small>· '+fmt(T.pcsDone)+' из '+cnt(T.pcs,"марки","марок","марок")+'</small></b></div></div></div>'+
      '<div class="rp-note">'+(dlvAll>0?'На площадке без монтажа: <b>'+t3(Math.max(0,dlvAll-T.done))+' т</b> · ':"")+'средняя готовность '+pf(avg)+'</div>',"s5"))}
    if(list.length){
     const prs=list.map(s=>{const p=planToday(s),f=pct(s.done,s.plan||s.total);let sub;
