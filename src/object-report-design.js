@@ -66,7 +66,7 @@ html body.ir-object-overview:has(#section-scheme:target) #app>#rp{display:none!i
 @media(max-width:700px){#rp .rp-hn.n4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #rp .rp-hn b{display:block;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.01em;white-space:nowrap}
 #rp .rp-hn span{display:block;font-size:11px;color:var(--rp-mut)}
-#rp .rp-fig{flex:0 1 460px;min-width:0;display:flex;justify-content:center}
+#rp .rp-fig{flex:0 1 460px;min-width:0;display:flex;justify-content:center}#rp a.rp-figl{position:relative;cursor:pointer;text-decoration:none}#rp .rp-f3d{position:absolute;right:8px;bottom:8px;font-size:12px;font-weight:600;color:#fff;background:rgba(18,22,28,.72);border-radius:999px;padding:5px 11px;opacity:.85;transition:opacity .15s}#rp a.rp-figl:hover .rp-f3d{opacity:1}#rp a.rp-figl:hover img{filter:brightness(1.04)}@media print{#rp .rp-f3d{display:none}}
 #rp .rp-fig svg,#rp .rp-fig img{display:block;width:100%;height:auto;max-height:260px;border-radius:12px;object-fit:cover}#rp .rp-fig img.rp-h3d{width:auto;max-width:100%;max-height:300px;border-radius:0;object-fit:contain}
 #rp .rp-iso .sh{fill:var(--rp-row)}
 #rp .rp-iso .gr{stroke:var(--rp-bd2);stroke-width:.6;fill:none}
@@ -184,6 +184,7 @@ html body #app #rp section.rp-sec{display:flex!important;flex-direction:column!i
 #rp .rep-kv b{text-align:right}
 #rp .rep-thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px}
 #rp .rep-thumbs img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px}
+#rp .rep-thumbs a{display:block;cursor:zoom-in}#rp .rep-thumbs a:hover img{filter:brightness(1.08)}
 #rp .t{font-size:13px;table-layout:auto}
 #rp .t th{text-align:left;font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--rp-mut);padding:8px 10px;border-bottom:1px solid var(--rp-bd);white-space:nowrap;background:var(--rp-soft)}
 #rp .t td{padding:8px 10px;border-bottom:1px solid var(--rp-ln);vertical-align:top;color:var(--rp-ink)}
@@ -282,7 +283,7 @@ html body #app #rp section.rp-sec{display:flex!important;flex-direction:column!i
 #rp .rp-chart{display:block;width:100%;height:auto;margin-top:10px}
 #rp .rp-chart .bl{stroke:var(--rp-bd2);stroke-width:1}
 #rp .rp-chart .gl{stroke:var(--rp-ln);stroke-width:1;stroke-dasharray:4 4}
-#rp .rp-chart .bar{fill:var(--rp-dlvbar)}#rp .rp-chart .fab{fill:#F5C000}#rp .rp-chart .bar.pl,#rp .rp-chart .fab.pl{fill:#c9cfd8;stroke:#8a94a3;stroke-width:1.2;stroke-dasharray:4 3}#rp .rp-chart text.pt,#rp .rp-chart text.v.pt,#rp .rp-chart text.fv.pt{fill:#8a94a3}#rp .pl-l{color:#c9cfd8;font-style:normal}#rp .pl-t{color:#8a94a3}#rp .pl-tag{font-style:normal;font-size:11px;font-weight:600;color:#6b7482;background:#e8ebf0;border-radius:6px;padding:1px 6px;margin-left:4px}#rp .rp-inv.pl b,#rp .rp-inv.pl strong{color:#8a94a3}html.ir-dark #rp .rp-chart .fab{fill:#FFCC33}html.ir-dark #rp .rp-chart text.fv{fill:#FFD666}html.ir-dark #rp .fa-l{color:#FFCC33}html.ir-dark #rp .pl-tag{background:#262C35;color:#AAB4C0}html.ir-dark #rp .rp-chart .bar.pl,html.ir-dark #rp .rp-chart .fab.pl{fill:#3A424D;stroke:#6b7482}#rp .rp-chart text.fv{fill:#A67C00;font-weight:700;font-size:11px}#rp .fa-l{color:#F5C000;font-style:normal}
+#rp .rp-chart .bar{fill:var(--rp-dlvbar)}#rp .rp-chart .fab{fill:#F5C000}#rp .rp-chart .bar.pl,#rp .rp-chart .fab.pl{fill:#c9cfd8;stroke:#8a94a3;stroke-width:1.2;stroke-dasharray:4 3}html body #rp .rp-chart text.pt,html body #rp .rp-chart text.v.pt,html body #rp .rp-chart text.fv.pt{fill:#8a94a3;font-weight:500}#rp .pl-l{color:#c9cfd8;font-style:normal}#rp .pl-t{color:#8a94a3}#rp .pl-tag{font-style:normal;font-size:11px;font-weight:600;color:#6b7482;background:#e8ebf0;border-radius:6px;padding:1px 6px;margin-left:4px}#rp .rp-inv.pl b,#rp .rp-inv.pl strong{color:#8a94a3}html.ir-dark #rp .rp-chart .fab{fill:#FFCC33}html.ir-dark #rp .rp-chart text.fv{fill:#FFD666}html.ir-dark #rp .fa-l{color:#FFCC33}html.ir-dark #rp .pl-tag{background:#262C35;color:#AAB4C0}html.ir-dark #rp .rp-chart .bar.pl,html.ir-dark #rp .rp-chart .fab.pl{fill:#3A424D;stroke:#6b7482}#rp .rp-chart text.fv{fill:#A67C00;font-weight:700;font-size:11px}#rp .fa-l{color:#F5C000;font-style:normal}
 #rp .rp-chart .ln{fill:none;stroke:var(--rp-blue);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
 #rp .rp-chart .dt{fill:var(--rp-blue)}
 #rp .rp-chart text{font-family:"Onest",sans-serif;font-size:11px;fill:var(--rp-mut);font-variant-numeric:tabular-nums}
@@ -483,14 +484,14 @@ html body #app #rp section.rp-sec{display:flex!important;flex-direction:column!i
   const hn=[];
   if(T.total>0)hn.push('<div><b class="org">'+t3(T.done)+' т</b><span>смонтировано</span></div>');
   if(dlvAll>0)hn.push('<div><b class="blue">'+t3(dlvAll)+' т</b><span>завезено</span>'+(planAll>0?'<span class="pl-t">планируется '+t3(planAll)+' т</span>':"")+'</div>');
-  if(faAll>0)hn.push('<div><b class="fak">'+fmt(Math.round(faAll))+' кг</b><span>метизов завезено</span>'+(planFa>0?'<span class="pl-t">планируется '+fmt(Math.round(planFa))+' кг</span>':"")+'</div>');
+  if(faAll>0||planFa>0)hn.push('<div><b class="fak">'+fmt(Math.round(faAll))+' кг</b><span>метизов завезено</span>'+(planFa>0?'<span class="pl-t">планируется '+fmt(Math.round(planFa))+' кг</span>':"")+'</div>');
   if(period){const left=days(today,period.b);hn.push('<div><b>'+fmt(Math.max(0,left))+' дн.</b><span>'+(left>=0?"до "+esc(dmy(period.b)):"срок прошёл "+esc(dmy(period.b)))+'</span></div>')}
   let tl="";
   if(period){const all=Math.max(1,days(period.a,period.b)),gone=days(period.a,today),pc=Math.max(0,Math.min(100,gone/all*100)),left=days(today,period.b);
    tl='<div class="rp-tl"><div class="rp-tlb"><div class="tr"></div><div class="dn" style="width:'+pc.toFixed(2)+'%"></div>'+(gone>=0&&left>=0?'<div class="mk" style="left:'+pc.toFixed(2)+'%"><em>СЕГОДНЯ</em><i></i></div>':"")+'</div><div class="rp-tlr"><span>'+esc(dmy(period.a))+' старт</span><span>'+(gone<0?"до старта "+cnt(-gone,"день","дня","дней"):left<0?"срок прошёл "+cnt(-left,"день","дня","дней")+" назад":'<b>срок: день '+fmt(gone+1)+' из '+fmt(all+1)+' · осталось '+fmt(left)+'</b>')+'</span><span>'+esc(dmy(period.b))+' финиш</span></div></div>'}
   const pic=(ctx.hero3d?'<img class="rp-h3d" src="'+esc(ctx.hero3d)+'" alt="Объект — 3D монтажной схемы">':"")||heroSvg(ctx.schemeData,list)||(ctx.heroImg?'<img src="'+esc(ctx.heroImg)+'" alt="Объект">':"");
   const hero='<section class="rp-hs"><header class="rp-hero" id="overview"><div class="rp-htop"><div class="rp-kick">Ежедневный отчёт о ходе работ'+(ctx.address?' · <span>'+esc(shortAddr(ctx.address))+'</span>':"")+'</div><div class="rp-pills">'+(lastNo?'<span>ОТЧЁТ № '+lastNo+'</span>':"")+'<span class="d">'+esc(dmy(today))+'</span>'+(ctx.langButton||"")+(ctx.themeButton||"")+'</div></div>'+
-   '<div class="rp-hbody"><div class="rp-hl"><h1>'+esc(objName)+'</h1>'+(lead?'<p class="rp-lead">'+esc(lead)+'</p>':"")+(hn.length?'<div class="rp-hn'+(hn.length>3?" n4":"")+'">'+hn.join("")+'</div>':"")+'</div>'+(pic?'<div class="rp-fig">'+pic+'</div>':"")+'</div>'+tl+'</header></section>';
+   '<div class="rp-hbody"><div class="rp-hl"><h1>'+esc(objName)+'</h1>'+(lead?'<p class="rp-lead">'+esc(lead)+'</p>':"")+(hn.length?'<div class="rp-hn'+(hn.length>3?" n4":"")+'">'+hn.join("")+'</div>':"")+'</div>'+(pic?(ctx.scheme3d?'<a class="rp-fig rp-figl" href="#section-scheme" title="Открыть 3D-схему">'+pic+'<span class="rp-f3d">Открыть 3D ↻</span></a>':'<div class="rp-fig">'+pic+'</div>'):"")+'</div>'+tl+'</header></section>';
   const top='<div class="rp-top"><div class="rp-top-in"><a href="#overview">← К отчёту</a><b>'+esc(objName)+'</b></div></div>';
 
   // ── parties ──
@@ -566,10 +567,12 @@ html body #app #rp section.rp-sec{display:flex!important;flex-direction:column!i
       tbl=table([["КМД",0,"30%"],["Марка",0,"14%"],["Наименование",0,"26%"],["Кол-во",1,"12%"],["Выполнено",1,"18%"]],trs,'<tfoot><tr><td colspan="3">Итого</td><td class="r">'+fmt(tq)+'</td><td class="r org">'+(vt&&tv>0?t3(tv)+" т":"")+'</td></tr></tfoot>')}
      else tbl='<p>'+esc(H.noWork())+'</p>';
      const lines=H.reportSummaryLines(r),add=H.reportAdditionalWorks(r),note=[r.note,r.extra].map(v=>String(v||"").trim()).filter(Boolean);
-     const pics=(i===0?H.reportPhotos(r).slice(0,6):[]).map(p=>{const k=H.photoPath(p),src=/^data:image\//.test(k)?k:photos.get(k);return src?'<img src="'+esc(src)+'" loading="lazy" alt="Фото отчёта">':""}).filter(Boolean);
+     const picSrc=(i===0?H.reportPhotos(r).slice(0,6):[]).map(p=>{const k=H.photoPath(p);return/^data:image\//.test(k)?k:photos.get(k)}).filter(Boolean),back="#rp-rep-"+esc(rec.id),rd=dmy(iso(r.date||r.report_date));
+     const pics=picSrc.map((src,j)=>'<a href="#rp-rph-'+j+'"><img src="'+esc(src)+'" loading="lazy" alt="Фото отчёта '+(j+1)+'"></a>');
+     const picLb=picSrc.map((src,j)=>'<div class="rp-lb" id="rp-rph-'+j+'"><a class="x" href="'+back+'" aria-label="Закрыть"></a><figure><img src="'+esc(src)+'" alt="Фото отчёта '+(j+1)+'"><figcaption><span>'+esc(rd)+' · фото '+(j+1)+' из '+picSrc.length+'</span><a href="'+back+'">✕ Закрыть</a></figcaption></figure></div>').join("");
      const kv=(items,val,empty)=>items.length?'<div class="rep-kv">'+items.map(x=>'<div><span>'+esc(x.role||x.position||x.name||x.type||"—")+'</span><b>'+esc(val(x))+'</b></div>').join("")+'</div>':'<p class="mut">'+empty+'</p>';
      const people=H.reportPeople(r),resp=H.reportResponsible(r),eq=array(r.equipment);
-     const main=(lines.length?lbl("Сводка за день")+'<p>'+lines.map(esc).join("<br>")+'</p>':"")+lbl("Выполненные работы")+tbl+(add?'<div style="margin-top:14px">'+add+'</div>':"")+(note.length?lbl("Примечание")+'<p>'+note.map(esc).join("<br>")+'</p>':"")+(pics.length?lbl("Фото · "+pics.length)+'<div class="rep-thumbs">'+pics.join("")+'</div>':"");
+     const main=(lines.length?lbl("Сводка за день")+'<p>'+lines.map(esc).join("<br>")+'</p>':"")+lbl("Выполненные работы")+tbl+(add?'<div style="margin-top:14px">'+add+'</div>':"")+(note.length?lbl("Примечание")+'<p>'+note.map(esc).join("<br>")+'</p>':"")+(pics.length?lbl("Фото · "+pics.length)+'<div class="rep-thumbs">'+pics.join("")+'</div>'+picLb:"");
      const side=lbl("Работники · "+fmt(people.reduce((a,x)=>a+num(x.count??x.qty),0)))+kv(people,x=>fmt(num(x.count??x.qty))+" чел.","не указаны")+lbl("Ответственные")+kv(resp,x=>x.name||x.fio||"—","не указаны")+lbl("Техника")+kv(eq,x=>fmt(num(x.count??x.qty))+" ед.","не указана");
      return'<details class="rep" id="rp-rep-'+esc(rec.id)+'"'+(i===0?" open":"")+'>'+sum+'<div class="rep-b"><div>'+main+'</div><div>'+side+'</div></div></details>'
     });
@@ -631,7 +634,7 @@ html body #app #rp section.rp-sec{display:flex!important;flex-direction:column!i
     for(const [k,v] of planDays)dlvDays.set(k,(dlvDays.get(k)||0)+v);for(const [k,v] of planFaDays){if(!dlvDays.has(k))dlvDays.set(k,0);faDays.set(k,(faDays.get(k)||0)+v)}
     const dd=[...dlvDays.entries()].sort((p,q)=>p[0].localeCompare(q[0])).slice(-12);
     let chart="";
-    if(dd.length){const n=dd.length,step=560/n,fa=faAll>0,bw=Math.min(44,step*(fa?.4:.55)),fw=fa?Math.min(22,step*.22):0,max=Math.max(...dd.map(v=>v[1]),1),fmax=Math.max(...dd.map(v=>faDays.get(v[0])||0),1);let acc=0;const tot=dd.reduce((s,v)=>s+(isPl(v[0])?0:v[1]),0),pts=[];
+    if(dd.length){const n=dd.length,step=560/n,fa=faAll>0||planFa>0,bw=Math.min(44,step*(fa?.4:.55)),fw=fa?Math.min(22,step*.22):0,max=Math.max(...dd.map(v=>v[1]),1),fmax=Math.max(...dd.map(v=>faDays.get(v[0])||0),1);let acc=0;const tot=dd.reduce((s,v)=>s+(isPl(v[0])?0:v[1]),0),pts=[];
      // bar rounded only on top, the bottom straight on the axis (engineer 19.12.2026 «низа сделай ровные»)
      const topBar=(c,x,y,w,h,r)=>{r=Math.min(r,w/2,h);const f=v=>v.toFixed(1);return'<path class="'+c+'" d="M'+f(x)+','+f(y+h)+'V'+f(y+r)+'Q'+f(x)+','+f(y)+' '+f(x+r)+','+f(y)+'H'+f(x+w-r)+'Q'+f(x+w)+','+f(y)+' '+f(x+w)+','+f(y+r)+'V'+f(y+h)+'Z"/>'};
      const bars=dd.map(([d,v],i)=>{const pl=isPl(d);if(!pl)acc+=v;const cx=40+step*i+step/2,bx=cx-(bw+fw+(fa?3:0))/2,h=v/max*160,fk=faDays.get(d)||0,fh=fk/fmax*160;if(!pl)pts.push((bx+bw/2).toFixed(1)+","+(190-acc/Math.max(tot,1e-9)*160).toFixed(1));return(v>0?topBar(pl?"bar pl":"bar",bx,190-Math.max(1,h),bw,Math.max(1,h),6):"")+(fk>0?topBar(pl?"fab pl":"fab",bx+bw+3,190-Math.max(1,fh),fw,Math.max(1,fh),4):"")+'<text x="'+cx.toFixed(1)+'" y="210" text-anchor="middle"'+(pl?' class="pt"':"")+'>'+dm(d)+(pl?" план":"")+'</text><text class="v'+(pl?" pt":"")+'" x="'+cx.toFixed(1)+'" y="226" text-anchor="middle">'+(v>0?esc(n1(v)):"")+'</text>'+(fk>0?'<text class="fv'+(pl?" pt":"")+'" x="'+cx.toFixed(1)+'" y="242" text-anchor="middle">'+esc(fmt(Math.round(fk)))+' кг</text>':"")}).join("");
