@@ -1348,12 +1348,16 @@
  // the same members, fixes and the same 3D code — takes it at once, without the 3D building of up to minutes (the
  // engineer 19.12.2026 «долго отчет выгружается», at «Картинка объекта для шапки отчёта»).
  const HERO_DB="ir-report-hero",HERO_ST="h";
+ const HERO_SKIP=["status","progress","instance_status","dlv","delivery_more","mounted_at","mounted_date","mass_kmd","check_note"];
  function heroHash(s){let a=2166136261,b=5381;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b,33)^c}return(a>>>0).toString(36)+"."+(b>>>0).toString(36)+"."+s.length}
  function heroDb(mode,fn){return new Promise(ok=>{try{const r=indexedDB.open(HERO_DB,1);r.onupgradeneeded=()=>r.result.createObjectStore(HERO_ST);r.onerror=r.onblocked=()=>ok(null);
   r.onsuccess=()=>{const db=r.result;try{const t=db.transaction(HERO_ST,mode),q=fn(t.objectStore(HERO_ST));let v=null;if(q)q.onsuccess=()=>{v=q.result};t.oncomplete=()=>{db.close();ok(v)};t.onerror=t.onabort=()=>{db.close();ok(null)}}catch(_e){db.close();ok(null)}}}catch(_e){ok(null)}})}
  async function heroPicture(D,onStep){
   const V=window.irThreeSchemeView;if(!V?.render||!V.heroShot||!Array.isArray(D?.elements)||D.elements.length<20)return"";
-  let sig="";try{sig=heroHash(JSON.stringify([D.elements,D.trimFixes||[],D.removedTrims||[],D.works||[],D.work||"",D.axesX,D.axesY,D.gridX,D.gridY])+"|"+String(V.render)+String(V.heroShot))}catch(_e){}
+  // монтаж, накладные и проценты картинку не меняют — без них в ключе и в постройке: новый отчёт не строит её заново
+  // (инженер 19.12.2026 «вот это зачем каждый раз прорисовывать при отчете?»)
+  const calm=c=>{if(!c)return c;const o={...c};for(const k of HERO_SKIP)delete o[k];return o};
+  let sig="";try{sig=heroHash(JSON.stringify([D.elements.map(calm),D.trimFixes||[],D.removedTrims||[],D.works||[],D.work||"",D.axesX,D.axesY,D.gridX,D.gridY])+"|"+String(V.render)+String(V.heroShot))}catch(_e){}
   const okey=String(D.objectId||"");
   if(sig){const kept=await Promise.race([heroDb("readonly",st=>st.get(okey)),new Promise(r=>setTimeout(()=>r(null),3000))]);if(kept&&kept.sig===sig&&/^data:image\//.test(String(kept.url||"")))return kept.url}
   const url=await heroBuild(V,D,onStep);
@@ -1366,7 +1370,7 @@
    // as the sample: the building with its panels (АР) on the steel of КМ, whatever is hidden in the scheme window; the КМД
    // layer stands on the same places as КМ — off for the picture (secForce)
    // (a copy: the building writes into the members it builds — the next export must see them as read, for the same key)
-   const cl=x=>{try{return structuredClone(x)}catch(_e){return JSON.parse(JSON.stringify(x))}},els=cl(D.elements.filter(c=>c));
+   const cl=x=>{try{return structuredClone(x)}catch(_e){return JSON.parse(JSON.stringify(x))}},els=cl(D.elements.filter(c=>c).map(c=>{const o={...c};for(const k of HERO_SKIP)delete o[k];return o}));
    await new Promise(res=>{const t=setTimeout(res,180000);
     V.render(host,{objectId:D.objectId,axesX:D.axesX,axesY:D.axesY,spanX:D.spanX,spanY:D.spanY,gridDirX:D.gridDirX,gridDirY:D.gridDirY,gridX:D.gridX,gridY:D.gridY,
      elements:els,selected:"",maxZ:els.reduce((m,c)=>Math.max(m,Number(c.z0)||0,Number(c.z2)||0,Number(c.mz)||0),0),colorMode:"status",showLabels:false,showDimensions:false,background:"light",
