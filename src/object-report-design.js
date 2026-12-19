@@ -501,8 +501,8 @@ html.ir-dark #rp .rp-actb{background:#2A2112;color:#FDE68A;border-left-color:#F5
    return p.join(" ")})();
   const hn=[];
   if(T.total>0)hn.push('<div><b class="org">'+t3(T.done)+' т</b><span>смонтировано</span></div>');
-  if(dlvAll>0)hn.push('<div><b class="blue">'+t3(dlvAll)+' т</b><span>завезено</span>'+(planAll>0?'<span class="pl-t">планируется '+t3(planAll)+' т</span>':"")+'</div>');
-  if(faAll>0||planFa>0)hn.push('<div><b class="fak">'+fmt(Math.round(faAll))+' кг</b><span>метизов завезено</span>'+(planFa>0?'<span class="pl-t">планируется '+fmt(Math.round(planFa))+' кг</span>':"")+'</div>');
+  if(dlvAll>0)hn.push('<div><b class="blue">'+t3(dlvAll)+' т</b><span>завезено</span>'+(planAll>0?'<span class="pl-t">планируется ещё '+t3(planAll)+' т</span>':"")+'</div>');
+  if(faAll>0||planFa>0)hn.push('<div><b class="fak">'+fmt(Math.round(faAll))+' кг</b><span>метизов завезено</span>'+(planFa>0?'<span class="pl-t">планируется ещё '+fmt(Math.round(planFa))+' кг</span>':"")+'</div>');
   if(period){const left=days(today,period.b);hn.push('<div><b>'+fmt(Math.max(0,left))+' дн.</b><span>'+(left>=0?"до "+esc(dmy(period.b)):"срок прошёл "+esc(dmy(period.b)))+'</span></div>')}
   let tl="";
   if(period){const all=Math.max(1,days(period.a,period.b)),gone=days(period.a,today),pc=Math.max(0,Math.min(100,gone/all*100)),left=days(today,period.b);
