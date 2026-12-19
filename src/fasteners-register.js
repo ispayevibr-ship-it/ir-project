@@ -286,13 +286,13 @@
  function usedOf(row,marksByKey,mounted){
   const chunks=arr(row.chunks);
   if(chunks.length){
-   let all=0,used=0,linked=0;
+   let all=0,used=0,linked=0;const parts=[];
    for(const c of chunks){const n=num(c.count)||0;all+=n;const ms=[...new Map(arr(c.marks).map(k=>marksByKey.get(markKey(k))).filter(Boolean).map(m=>[String(m.id),m])).values()];
     let w=0,done=0;for(const m of ms){const q=num(m.qty??m.count)||0;if(q<=0)continue;const pw=pieceWeight(m);w+=pw*q;done+=pw*Math.min(q,mounted.get(String(m.id))||0)}
-    if(w>0){linked+=n;used+=n*done/w}}
+    const u=w>0?n*done/w:0;parts.push({n,u});if(w>0){linked+=n;used+=u}}
    // (a register filled by hand with its count: the share of the drawings' tables)
    const total=row.qty!=null?row.qty:all,k=all>0?total/all:0;
-   return{total,used:Math.min(total,Math.round(used*k)),unlinked:Math.max(0,Math.round(total-linked*k))}
+   return{total,used:Math.min(total,Math.round(used*k)),unlinked:Math.max(0,Math.round(total-linked*k)),parts:parts.map(x=>({n:x.n*k,u:Math.round(x.u*k)}))}
   }
   let linkedTotal=0,linkedUsed=0;
   for(const l of arr(row.marks)){const m=marksByKey.get(markKey(l.mark));if(!m)continue;const q=num(m.qty??m.count)||0;linkedTotal+=l.per*q;linkedUsed+=l.per*Math.min(q,mounted.get(String(m.id))||0)}
@@ -341,9 +341,12 @@
  function account(data,report=null){
   const marks=data.marks,marksByKey=new Map();for(const m of marks){const k=markKey(m.mark||m.title);if(k&&!marksByKey.has(k))marksByKey.set(k,m)}
   const now=mountedBy(data.reports,marks,report?{until:report}:{}),prev=report?mountedBy(data.reports,marks,{before:report}):null;
+  // кг — как в ведомостях листов: масса строки каждого листа отдельно до 0,1 кг, потом сумма (инженер 19.12.2026 «у 104-2 и
+  // 105-2 по 0,6 кг гаек … у тебя 1,1 кг вместо 1,2»); строка без листов — штуки × масса одной
+  const r1=v=>Math.round(v*10)/10,kgOf=(kg,ps,f,whole)=>kg==null?null:ps?ps.reduce((s,p)=>s+r1(f(p)*kg),0):whole*kg;
   const rows=data.rows.map(r=>{const a=usedOf(r,marksByKey,now),b=prev?usedOf(r,marksByKey,prev):{used:0},kg=r.unit_kg;
-   const day=Math.max(0,a.used-b.used),left=Math.max(0,a.total-a.used);
-   return{...r,total:a.total,used:a.used,before:b.used,day,left,unlinked:a.unlinked,total_kg:kg!=null?a.total*kg:null,used_kg:kg!=null?a.used*kg:null,before_kg:kg!=null?b.used*kg:null,day_kg:kg!=null?day*kg:null,left_kg:kg!=null?left*kg:null}});
+   const day=Math.max(0,a.used-b.used),left=Math.max(0,a.total-a.used),ps=a.parts&&a.parts.length?a.parts:null,bp=b.parts||[];
+   return{...r,total:a.total,used:a.used,before:b.used,day,left,unlinked:a.unlinked,total_kg:kgOf(kg,ps,p=>p.n,a.total),used_kg:kgOf(kg,ps,p=>p.u,a.used),before_kg:kgOf(kg,ps&&bp.length?bp:null,p=>p.u,b.used),day_kg:kgOf(kg,ps,(p,i)=>Math.max(0,p.u-(bp[ps.indexOf(p)]?.u||0)),day),left_kg:kgOf(kg,ps,p=>Math.max(0,p.n-p.u),left)}});
   const sum=k=>rows.reduce((s,r)=>s+(r[k]||0),0);
   let dayMarks=[];
   if(report){const tied=new Set();for(const r of data.rows){for(const c of arr(r.chunks))for(const k of arr(c.marks))tied.add(markKey(k));for(const l of arr(r.marks))tied.add(markKey(l.mark))}
