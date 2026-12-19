@@ -96,14 +96,15 @@
  function nameOf(f){
   if(!f.d)return String(f.text||"").replace(/\s+/g," ").trim();
   const std=stdOf(f),st=STD_NAME[std]||(f.standard?String(f.standard).replace(/\*+$/,"").replace(/\s+/g," ").trim():""),cls=f.cls?" кл. "+f.cls:"";
-  const kit=f.bolt?" — к болту М"+f.d+(f.bolt.len?"×"+f.bolt.len:"")+(f.bolt.cls?" кл. "+f.bolt.cls:""):"";
+  // (без «— к болту …»: инженер 19.12.2026 «да, убери» — название как в ведомости метизов листа, гайки одного вида одной строкой)
+  const kit="";
   if(f.item==="washer")return"Шайба "+(f.exec&&f.exec!=="А"?f.exec+".":"")+dec(f.d)+(st?" "+st:"")+kit;
   if(f.item==="nut")return"Гайка М"+f.d+(f.pitch?"×"+dec(f.pitch):"")+cls+(st?" "+st:"")+kit;
   if(f.item==="bolt")return"Болт М"+f.d+(f.pitch?"×"+dec(f.pitch):"")+(f.len?"×"+f.len:"")+cls+(st?" "+st:"");
   if(f.item==="anchor"||f.item==="stud")return(ITEM_NAME[f.item]||"")+" М"+f.d+(f.len?"×"+f.len:"")+(st?" "+st:"");
   return(ITEM_NAME[f.item]||"")+" "+dec(f.d)+(f.len?"×"+f.len:"")+(st?" "+st:"")
  }
- const keyOf=f=>[f.item,stdOf(f),f.d||"",f.pitch||"",f.len||"",f.item==="washer"?f.exec&&f.exec!=="А"?f.exec:"":f.cls||""].join("|")+(f.bolt?"|к"+(f.bolt.len||"")+"/"+(f.bolt.cls||""):"");
+ const keyOf=f=>[f.item,stdOf(f),f.d||"",f.pitch||"",f.len||"",f.item==="washer"?f.exec&&f.exec!=="А"?f.exec:"":f.cls||""].join("|");
  // Nuts and washers of one table go with its bolts of their size (инженер 19.12.2026 «что за бред с метизами»: 48 болтов
  // М24×80 и 480 гаек, 7 572 шайбы — гайки и шайбы всех болтов того же диаметра одной строкой): split by the bolts of the
  // same diameter of the table (a nut — those of its class, 5 ↔ 5.8, 8 ↔ 8.8), in proportion to their counts.
@@ -202,7 +203,7 @@
   return all>0?done/all:0
  }
  function rowFrom(f,extra={}){
-  const mass=massOf(f),std=stdOf(f);return{key:keyOf(f),text:nameOf(f),written:f.text,item:f.item,standard:STD_NAME[std]||f.standard,d:f.d,len:f.len,pitch:f.pitch||null,cls:f.cls,bolt:f.bolt||null,exec:f.exec,high:f.high,qty:null,unit_kg:mass.kg,mass_src:mass.src,marks:[],chunks:[],sources:[],...extra}
+  const mass=massOf(f),std=stdOf(f);return{key:keyOf(f),text:nameOf(f),written:f.text,item:f.item,standard:STD_NAME[std]||f.standard,d:f.d,len:f.len,pitch:f.pitch||null,cls:f.cls,bolt:null,exec:f.exec,high:f.high,qty:null,unit_kg:mass.kg,mass_src:mass.src,marks:[],chunks:[],sources:[],...extra}
  }
  const fileKey=v=>norm(v).replace(/\s+/g,"");
  const isKmd=k=>/^кмд$/i.test(String(k||"").trim()),isKm=k=>/^км$/i.test(String(k||"").trim());

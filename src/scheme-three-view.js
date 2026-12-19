@@ -26948,7 +26948,7 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
   // The side the picture of the object looks from (the engineer 18.12.2026 «точно по фото» — the mockup of the report):
   // the existing building next to it, if any, aside to the left and running back; the face turned to the picture — of the
   // two faces along that building the one with more gates (then doors), else of all four; turned 35° off it.
-  function heroSides(c,box,bc){
+  function heroSides(c,box,bc,up){
    var cnt={},bx=new T.Box3(),q=new T.Vector3(),hx=Math.max(1e-3,(box.max.x-box.min.x)/2),hz=Math.max(1e-3,(box.max.z-box.min.z)/2),
     keys=["x+","x-","z+","z-"];
    if(bc){var o=bc.clone().sub(c);keys=Math.abs(o.x)/hx>Math.abs(o.z)/hz?["z+","z-"]:["x+","x-"]}
@@ -26957,14 +26957,29 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
      var k=Math.abs(q.x)/hx>Math.abs(q.z)/hz?(q.x>0?"x+":"x-"):(q.z>0?"z+":"z-");if(k in cnt)cnt[k]++})});return keys.some(function(k){return cnt[k]>0})});
    var k=keys.slice().sort(function(a,b){return cnt[b]-cnt[a]})[0];
    var ax=k[0]==="x"?new T.Vector3(k[1]==="+"?1:-1,0,0):new T.Vector3(0,0,k[1]==="+"?1:-1),t=new T.Vector3(ax.z,0,-ax.x);
-   return[1,-1].map(function(sg){return ax.clone().multiplyScalar(Math.cos(.61)).add(t.clone().multiplyScalar(Math.sin(.61)*sg)).add(new T.Vector3(0,.42,0)).normalize()})
+   return[1,-1].map(function(sg){return ax.clone().multiplyScalar(Math.cos(.61)).add(t.clone().multiplyScalar(Math.sin(.61)*sg)).add(new T.Vector3(0,up==null?.42:up,0)).normalize()})
   }
-  function heroShot(W,H){
-   W=W||1600;H=H||1000;setExplode(null,0);
-   var ratio=renderer.getPixelRatio(),keep={pos:camera.position.clone(),target:controls.target.clone(),up:camera.up.clone(),bg:scene.background},hid=[overlay,helpers,dims,bTexts,ground,signGroup],vis=hid.map(function(g){return g.visible}),url="";
+  function heroShot(W,H,o){
+   o=o||{};var heroHid=[];W=W||1600;H=H||1000;setExplode(null,0);
+   var ratio=renderer.getPixelRatio(),keep={pos:camera.position.clone(),target:controls.target.clone(),up:camera.up.clone(),bg:scene.background},hid=[overlay,helpers,dims,bTexts,ground,signGroup,levelDims,tankDims],vis=hid.map(function(g){return g.visible}),url="";
    try{
     renderer.setPixelRatio(1);renderer.setSize(W,H,false);camera.aspect=W/H;camera.updateProjectionMatrix();hid.forEach(function(g){g.visible=false});
     setView("iso");
+    // the picture of the report — only the building itself (the engineer 19.12.2026 «убери лестницу», «и вот этот момент с
+    // км3»): the steel standing apart from the main body — a stair at another building, a roof guard on the masonry not
+    // drawn — is left out; groups touching each other within 0.4 m are one body, the bodies under a third of the largest go
+    if(o.main!==false){var bl=[],bq=new T.Box3();elems.forEach(function(e){if(!e||e.ft==="building"||userHid.has(String(e.id)))return;var ms=meshesById.get(String(e.id))||[],b=null;
+      ms.forEach(function(m){if(!m.parent)return;bq.setFromObject(m);if(bq.isEmpty())return;b=b?b.union(bq):bq.clone()});if(b)bl.push({id:String(e.id),b:b})});
+     var par=bl.map(function(_,i){return i}),fd=function(i){while(par[i]!==i){par[i]=par[par[i]];i=par[i]}return i},TL=.4,act=[];
+     bl.map(function(_,i){return i}).sort(function(i,j){return bl[i].b.min.x-bl[j].b.min.x}).forEach(function(i){var b=bl[i].b;
+      act=act.filter(function(j){return bl[j].b.max.x+TL>=b.min.x});
+      act.forEach(function(j){var c=bl[j].b;if(c.min.y-TL<=b.max.y&&b.min.y-TL<=c.max.y&&c.min.z-TL<=b.max.z&&b.min.z-TL<=c.max.z){var a1=fd(i),a2=fd(j);if(a1!==a2)par[a1]=a2}});act.push(i)});
+     var cnt={},cb={},top=0,mr=null;bl.forEach(function(x,i){var r=fd(i);cnt[r]=(cnt[r]||0)+1;cb[r]=cb[r]?cb[r].union(x.b):x.b.clone();if(cnt[r]>top){top=cnt[r];mr=r}});
+     var mb=mr!==null?cb[mr].clone().expandByScalar(.5):null,gz=mr!==null?cb[mr].min.y:0;
+     // a body of its own stays when it stands inside the building on the ground (a platform on its columns); out of the
+     // building or not on the ground (on the roof of the masonry, on the panels) — out
+     bl.forEach(function(x,i){var r=fd(i);if(r===mr||!mb)return;var b=cb[r];if(!mb.intersectsBox(b)||b.min.y>gz+1){userHid.add(x.id);heroHid.push(x.id)}});
+     if(heroHid.length){secFilter();rebatchPart()}}
     // the frame by the object itself; the existing building next to it may run out of the picture
     var other=new Set(),own=new T.Box3(),bb=new T.Box3(),q=new T.Vector3();
     elems.forEach(function(e){if(e&&e.ft==="building")(meshesById.get(String(e.id))||[]).forEach(function(m){other.add(m)})});
@@ -26972,12 +26987,12 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
     if(own.isEmpty())own.setFromObject(steel);
     var sphere=own.getBoundingSphere(new T.Sphere());
     if(sphere.radius>0){var fov=camera.fov*Math.PI/360,fit=sphere.radius/Math.sin(Math.min(fov,Math.atan(Math.tan(fov)*camera.aspect))),
-      place=function(d){controls.target.copy(sphere.center);camera.position.copy(sphere.center).add(d.clone().multiplyScalar(fit*.85));camera.lookAt(sphere.center);camera.updateMatrixWorld()},
+      place=function(d){controls.target.copy(sphere.center);camera.position.copy(sphere.center).add(d.clone().multiplyScalar(fit*(o.far||.85)));camera.lookAt(sphere.center);camera.updateMatrixWorld()},
       bc=new T.Vector3(),nb=0;
      other.forEach(function(m){if(m.parent){bb.setFromObject(m);if(!bb.isEmpty()){bc.add(bb.getCenter(q));nb++}}});
      if(nb)bc.multiplyScalar(1/nb);
-     var sides=heroSides(sphere.center,own,nb?bc:null),dir=sides[0]||camera.position.clone().sub(controls.target).normalize();
-     if(sides.length&&nb){var best=-Infinity;sides.forEach(function(d){place(d);var x=bc.clone().project(camera).x,f=bc.distanceTo(camera.position)-sphere.center.distanceTo(camera.position),sc=(x<0?2:0)+(f>0?1:0)-x*.01;if(sc>best){best=sc;dir=d}})}
+     var sides=heroSides(sphere.center,own,nb?bc:null,o.up),dir=sides[0]||camera.position.clone().sub(controls.target).normalize();
+     if(o.side!=null&&sides[o.side])dir=sides[o.side];else if(sides.length&&nb){var best=-Infinity;sides.forEach(function(d){place(d);var x=bc.clone().project(camera).x,f=bc.distanceTo(camera.position)-sphere.center.distanceTo(camera.position),sc=(x<0?2:0)+(f>0?1:0)-x*.01;if(sc>best){best=sc;dir=d}})}
      place(dir);
      // the sun from the side of the picture, a little from the left and high: the facades light, the roofs deep
      var hd=new T.Vector3(dir.x,0,dir.z).normalize();heroSun=sun.position.clone();sun.position.set(hd.x*100-hd.z*45,32,hd.z*100+hd.x*45)}
@@ -27000,6 +27015,7 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
      url=o.toDataURL("image/webp",.86);if(url.indexOf("data:image/webp")!==0)url=o.toDataURL("image/png")}
    }catch(e){url=""}
    finally{
+    if(heroHid.length){heroHid.forEach(function(id){userHid.delete(id)});secFilter();rebatchPart()}
     lights.forEach(function(l){if(l.k!==undefined){l.o.intensity=l.k;delete l.k}});if(heroSun){sun.position.copy(heroSun);heroSun=null}
     Object.keys(buildingMats).forEach(function(k){var m=buildingMats[k];if(m.userData.heroCol!==undefined){m.color.setHex(m.userData.heroCol);delete m.userData.heroCol}});
     if(typeof clipMats==="object"&&clipMats)clipMats.forEach(function(m){m.clippingPlanes=null;m.needsUpdate=true});
@@ -27064,7 +27080,7 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
   card:function(id){return call("card",id)||null},
   lightPart:function(pos){return call("lightPart",pos)},
   snapshots:function(){return call("snapshots")||[]},
-  heroShot:function(w,h){return call("heroShot",w,h)||""},
+  heroShot:function(w,h,o){return call("heroShot",w,h,o)||""},
   modelText:function(){return call("modelText")||""},
   camAt:function(){return call("camAt")||null},
   formPreview:function(p){return call("formPreview",p)},

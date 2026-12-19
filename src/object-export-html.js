@@ -1352,32 +1352,46 @@
  function heroHash(s){let a=2166136261,b=5381;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b,33)^c}return(a>>>0).toString(36)+"."+(b>>>0).toString(36)+"."+s.length}
  function heroDb(mode,fn){return new Promise(ok=>{try{const r=indexedDB.open(HERO_DB,1);r.onupgradeneeded=()=>r.result.createObjectStore(HERO_ST);r.onerror=r.onblocked=()=>ok(null);
   r.onsuccess=()=>{const db=r.result;try{const t=db.transaction(HERO_ST,mode),q=fn(t.objectStore(HERO_ST));let v=null;if(q)q.onsuccess=()=>{v=q.result};t.oncomplete=()=>{db.close();ok(v)};t.onerror=t.onabort=()=>{db.close();ok(null)}}catch(_e){db.close();ok(null)}}}catch(_e){ok(null)}})}
+ // Картинка только из стали КМ, смонтированное — зелёным по КМД (инженер 19.12.2026 «дай мне 3-4 варианта только км»,
+ // «ты можешь в км показать по кмд что смонтировано?»): элемент КМ смонтирован, если смонтированы все копии КМД на нём
+ // (kmd_of), частично — если часть; без КМД — свой статус. В ключ идут только эти статусы: картинка строится заново
+ // лишь в день, когда что-то смонтировали, накладные и проценты её не трогают.
+ function heroMount(list){
+  const by=new Map(),out=new Map();
+  for(const c of list){if(!c||!c.kmd||!c.kmd_of)continue;const k=String(c.kmd_of);if(!by.has(k))by.set(k,[]);by.get(k).push(String(c.status||""))}
+  for(const c of list){if(!c||c.kmd)continue;const id=String(c.id),l=by.get(id);let s="";
+   if(l&&l.length)s=l.every(x=>x==="mounted")?"mounted":l.some(x=>x==="mounted"||x==="partial")?"partial":"";
+   else if(c.status==="mounted"||c.status==="partial")s=c.status;
+   if(s)out.set(id,s)}
+  return out
+ }
  async function heroPicture(D,onStep){
   const V=window.irThreeSchemeView;if(!V?.render||!V.heroShot||!Array.isArray(D?.elements)||D.elements.length<20)return"";
   // монтаж, накладные и проценты картинку не меняют — без них в ключе и в постройке: новый отчёт не строит её заново
   // (инженер 19.12.2026 «вот это зачем каждый раз прорисовывать при отчете?»)
   const calm=c=>{if(!c)return c;const o={...c};for(const k of HERO_SKIP)delete o[k];return o};
-  let sig="";try{sig=heroHash(JSON.stringify([D.elements.map(calm),D.trimFixes||[],D.removedTrims||[],D.works||[],D.work||"",D.axesX,D.axesY,D.gridX,D.gridY])+"|"+String(V.render)+String(V.heroShot))}catch(_e){}
+  const mnt=heroMount(D.elements);
+  let sig="";try{sig=heroHash(JSON.stringify([D.elements.map(calm),[...mnt].sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0),D.trimFixes||[],D.removedTrims||[],D.works||[],D.work||"",D.axesX,D.axesY,D.gridX,D.gridY])+"|"+String(V.render)+String(V.heroShot)+"|side1")}catch(_e){}
   const okey=String(D.objectId||"");
   if(sig){const kept=await Promise.race([heroDb("readonly",st=>st.get(okey)),new Promise(r=>setTimeout(()=>r(null),3000))]);if(kept&&kept.sig===sig&&/^data:image\//.test(String(kept.url||"")))return kept.url}
-  const url=await heroBuild(V,D,onStep);
+  const url=await heroBuild(V,D,onStep,mnt);
   if(sig&&url)heroDb("readwrite",st=>{st.put({sig,url,at:Date.now()},okey);return null});
   return url
  }
- async function heroBuild(V,D,onStep){
+ async function heroBuild(V,D,onStep,mnt){
   const host=document.createElement("div");host.style.cssText="position:fixed;left:-20000px;top:0;width:1600px;height:1000px;pointer-events:none";document.body.appendChild(host);
   try{
    // as the sample: the building with its panels (АР) on the steel of КМ, whatever is hidden in the scheme window; the КМД
    // layer stands on the same places as КМ — off for the picture (secForce)
    // (a copy: the building writes into the members it builds — the next export must see them as read, for the same key)
-   const cl=x=>{try{return structuredClone(x)}catch(_e){return JSON.parse(JSON.stringify(x))}},els=cl(D.elements.filter(c=>c).map(c=>{const o={...c};for(const k of HERO_SKIP)delete o[k];return o}));
+   const cl=x=>{try{return structuredClone(x)}catch(_e){return JSON.parse(JSON.stringify(x))}},els=cl(D.elements.filter(c=>c).map(c=>{const o={...c};for(const k of HERO_SKIP)delete o[k];const s=mnt&&mnt.get(String(c.id));if(s)o.status=s;return o}));
    await new Promise(res=>{const t=setTimeout(res,180000);
     V.render(host,{objectId:D.objectId,axesX:D.axesX,axesY:D.axesY,spanX:D.spanX,spanY:D.spanY,gridDirX:D.gridDirX,gridDirY:D.gridDirY,gridX:D.gridX,gridY:D.gridY,
      elements:els,selected:"",maxZ:els.reduce((m,c)=>Math.max(m,Number(c.z0)||0,Number(c.z2)||0,Number(c.mz)||0),0),colorMode:"status",showLabels:false,showDimensions:false,background:"light",
-     canEdit:false,marks:[],report:true,company:null,specs:D.specs||[],trimFixes:cl(Array.isArray(D.trimFixes)?D.trimFixes:[]),removedTrims:cl(D.removedTrims||[]),works:D.works||[],work:D.work||"",secForce:["КМД"],
+     canEdit:false,marks:[],report:true,company:null,specs:D.specs||[],trimFixes:cl(Array.isArray(D.trimFixes)?D.trimFixes:[]),removedTrims:cl(D.removedTrims||[]),works:D.works||[],work:D.work||"",secForce:["КМД","АР"],
      onFirstPaint:()=>{clearTimeout(t);res()},onProgress:v=>{try{onStep&&onStep(Number(v)||0)}catch(_e){}}})});
    await new Promise(r=>setTimeout(r,400));
-   return String(V.heroShot(1600,1000)||"")
+   return String(V.heroShot(1600,1000,{side:1})||"")
   }finally{try{V.dispose()}catch(_e){}host.remove()}
  }
  async function reportDesign(o){
