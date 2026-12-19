@@ -231,7 +231,9 @@
    const v=checked.get(fileKey(file));
    if(v){usedFiles.add(fileKey(file));
     for(const t of arr(v.tables)){const list=arr(t.rows).map(x=>({f:{item:x.item,text:"",standard:"",std:x.item==="bolt"?"7798":x.item==="nut"?"5915":x.item==="washer"?"11371":"",d:num(x.d),len:num(x.len),pitch:null,cls:x.cls||null,exec:null,high:false},count:num(x.count)}));
-     for(const x of kits(list))add(x.f,x.count,file+", л. "+t.page,{marks,file,montage:t.table==="montage"})}
+     // метизы ведомости — марок своего листа, не всего файла (инженер 19.12.2026 «при чем тут У103-1?», «у тебя марка 104-1, 104-2, 105-1, 105-2»)
+     const own=arr(t.marks).map(String),tm=own.length?marks.filter(m=>own.some(k=>markKey(m)===markKey(k)||markKey(m).startsWith(markKey(k)+"-"))):marks;
+     for(const x of kits(list))add(x.f,x.count,file+", л. "+t.page,{marks:tm.length?tm:own.length?own:marks,file,montage:t.table==="montage"})}
     continue}
    const read=[];
    for(const x of d.fasteners){
