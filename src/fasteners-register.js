@@ -96,13 +96,30 @@
  function nameOf(f){
   if(!f.d)return String(f.text||"").replace(/\s+/g," ").trim();
   const std=stdOf(f),st=STD_NAME[std]||(f.standard?String(f.standard).replace(/\*+$/,"").replace(/\s+/g," ").trim():""),cls=f.cls?" кл. "+f.cls:"";
-  if(f.item==="washer")return"Шайба "+(f.exec&&f.exec!=="А"?f.exec+".":"")+dec(f.d)+(st?" "+st:"");
-  if(f.item==="nut")return"Гайка М"+f.d+(f.pitch?"×"+dec(f.pitch):"")+cls+(st?" "+st:"");
+  const kit=f.bolt?" — к болту М"+f.d+(f.bolt.len?"×"+f.bolt.len:"")+(f.bolt.cls?" кл. "+f.bolt.cls:""):"";
+  if(f.item==="washer")return"Шайба "+(f.exec&&f.exec!=="А"?f.exec+".":"")+dec(f.d)+(st?" "+st:"")+kit;
+  if(f.item==="nut")return"Гайка М"+f.d+(f.pitch?"×"+dec(f.pitch):"")+cls+(st?" "+st:"")+kit;
   if(f.item==="bolt")return"Болт М"+f.d+(f.pitch?"×"+dec(f.pitch):"")+(f.len?"×"+f.len:"")+cls+(st?" "+st:"");
   if(f.item==="anchor"||f.item==="stud")return(ITEM_NAME[f.item]||"")+" М"+f.d+(f.len?"×"+f.len:"")+(st?" "+st:"");
   return(ITEM_NAME[f.item]||"")+" "+dec(f.d)+(f.len?"×"+f.len:"")+(st?" "+st:"")
  }
- const keyOf=f=>[f.item,stdOf(f),f.d||"",f.pitch||"",f.len||"",f.item==="washer"?f.exec&&f.exec!=="А"?f.exec:"":f.cls||""].join("|");
+ const keyOf=f=>[f.item,stdOf(f),f.d||"",f.pitch||"",f.len||"",f.item==="washer"?f.exec&&f.exec!=="А"?f.exec:"":f.cls||""].join("|")+(f.bolt?"|к"+(f.bolt.len||"")+"/"+(f.bolt.cls||""):"");
+ // Nuts and washers of one table go with its bolts of their size (инженер 19.12.2026 «что за бред с метизами»: 48 болтов
+ // М24×80 и 480 гаек, 7 572 шайбы — гайки и шайбы всех болтов того же диаметра одной строкой): split by the bolts of the
+ // same diameter of the table (a nut — those of its class, 5 ↔ 5.8, 8 ↔ 8.8), in proportion to their counts.
+ const major=c=>String(c||"").split(".")[0];
+ function kits(list){
+  const out=[];
+  for(const x of list){const f=x.f;
+   if(!f||!["nut","washer"].includes(f.item)||!f.d||x.count==null){out.push(x);continue}
+   let bs=list.filter(y=>y.f?.item==="bolt"&&y.f.d===f.d&&(num(y.count)||0)>0);
+   if(f.item==="nut"&&f.cls){const same=bs.filter(y=>major(y.f.cls)===major(f.cls));if(same.length)bs=same}
+   if(!bs.length){out.push(x);continue}
+   const all=bs.reduce((s,y)=>s+num(y.count),0),parts=bs.map(y=>{const v=x.count*num(y.count)/all;return{y,n:Math.floor(v),r:v-Math.floor(v)}});
+   let left=x.count-parts.reduce((s,p)=>s+p.n,0);for(const p of [...parts].sort((a,b)=>b.r-a.r)){if(left<=0)break;p.n++;left--}
+   for(const p of parts)if(p.n>0)out.push({...x,f:{...f,bolt:{len:p.y.f.len||null,cls:p.y.f.cls||null}},count:p.n})}
+  return out
+ }
  // A designation the montage cannot have: a bolt or a nut thinner than М6 or of no metric size («Гайка М2» — «М24» read
  // short), a bolt without its length («Болт М20х»), a length shorter than the diameter.
  function sane(f){
@@ -185,7 +202,7 @@
   return all>0?done/all:0
  }
  function rowFrom(f,extra={}){
-  const mass=massOf(f),std=stdOf(f);return{key:keyOf(f),text:nameOf(f),written:f.text,item:f.item,standard:STD_NAME[std]||f.standard,d:f.d,len:f.len,pitch:f.pitch||null,cls:f.cls,exec:f.exec,high:f.high,qty:null,unit_kg:mass.kg,mass_src:mass.src,marks:[],chunks:[],sources:[],...extra}
+  const mass=massOf(f),std=stdOf(f);return{key:keyOf(f),text:nameOf(f),written:f.text,item:f.item,standard:STD_NAME[std]||f.standard,d:f.d,len:f.len,pitch:f.pitch||null,cls:f.cls,bolt:f.bolt||null,exec:f.exec,high:f.high,qty:null,unit_kg:mass.kg,mass_src:mass.src,marks:[],chunks:[],sources:[],...extra}
  }
  const fileKey=v=>norm(v).replace(/\s+/g,"");
  const isKmd=k=>/^кмд$/i.test(String(k||"").trim()),isKm=k=>/^км$/i.test(String(k||"").trim());
@@ -213,15 +230,16 @@
    if(isKm(d.kind)&&marks.some(m=>kmdMarks.has(markKey(m))))continue;
    const v=checked.get(fileKey(file));
    if(v){usedFiles.add(fileKey(file));
-    for(const t of arr(v.tables))for(const x of arr(t.rows)){
-     const f={item:x.item,text:"",standard:"",std:x.item==="bolt"?"7798":x.item==="nut"?"5915":x.item==="washer"?"11371":"",d:num(x.d),len:num(x.len),pitch:null,cls:x.cls||null,exec:null,high:false};
-     add(f,num(x.count),file+", л. "+t.page,{marks,file,montage:t.table==="montage"})}
+    for(const t of arr(v.tables)){const list=arr(t.rows).map(x=>({f:{item:x.item,text:"",standard:"",std:x.item==="bolt"?"7798":x.item==="nut"?"5915":x.item==="washer"?"11371":"",d:num(x.d),len:num(x.len),pitch:null,cls:x.cls||null,exec:null,high:false},count:num(x.count)}));
+     for(const x of kits(list))add(x.f,x.count,file+", л. "+t.page,{marks,file,montage:t.table==="montage"})}
     continue}
+   const read=[];
    for(const x of d.fasteners){
     // (a line without a count is a note of the sheet — «болтов М20 класса точности В по…» — not a row of a table)
     if(num(x.count)==null||/^[а-яё]/u.test(String(x.text||"").trim()))continue;
     const f=parse(x.text)||(x.item?{item:x.item,text:x.text,standard:x.standard||"",std:String(x.standard||"").replace(/\D+/g," ").trim().split(" ")[0]||"",d:x.d_mm,len:x.length_mm,pitch:null,cls:x.strength_class,exec:null,high:Boolean(x.high_strength)}:null);
-    add(f,num(x.count),file+(arr(x.sheets).length?", л. "+x.sheets.join(", "):""),{marks,file,montage:Boolean(x.temporary)})}}
+    if(sane(f))read.push({f,count:num(x.count),src:file+(arr(x.sheets).length?", л. "+x.sheets.join(", "):""),montage:Boolean(x.temporary)})}
+   for(const m of[false,true])for(const x of kits(read.filter(y=>y.montage===m)))add(x.f,x.count,x.src,{marks,file,montage:m})}
   // The fasteners of each mark's assembly sheet, once per mark (not for a file whose tables are checked: the same bolts).
   const seen=new Set();
   for(const s of arr(scheme)){const d=s.data||{};if(s.record_type&&s.record_type!=="scheme_column")continue;const mark=String(d.mark||s.title||"").trim(),list=arr(d.joint?.fasteners);if(!mark||!list.length||seen.has(markKey(mark)))continue;seen.add(markKey(mark));
@@ -232,8 +250,9 @@
   const all=[...rows.values()],base=r=>r.key.split("|").slice(0,5).join("|")+(r.montage?"|m":"");
   for(const r of all){if(r.cls||r.item==="washer")continue;const kin=all.filter(x=>x!==r&&x.cls&&base(x)===base(r)&&rows.has(x.key+(x.montage?"|montage":"")));
    if(kin.length!==1)continue;const t=kin[0];if(r.qty!=null)t.qty=(t.qty||0)+r.qty;t.chunks.push(...r.chunks);for(const m of r.marks)if(!t.marks.some(x=>markKey(x.mark)===markKey(m.mark)))t.marks.push(m);for(const s2 of r.sources)if(!t.sources.includes(s2))t.sources.push(s2);rows.delete(r.key+(r.montage?"|montage":""))}
-  const order={bolt:1,anchor:2,stud:3,nut:4,washer:5};
-  return[...rows.values()].sort((x,y)=>(x.montage?1:0)-(y.montage?1:0)||(order[x.item]||9)-(order[y.item]||9)||(x.d||0)-(y.d||0)||(x.len||0)-(y.len||0)||String(x.cls||"").localeCompare(String(y.cls||"")))
+  // (each bolt with its nuts and washers right under it)
+  const order={bolt:1,anchor:2,stud:3,nut:4,washer:5},gLen=r=>r.bolt?r.bolt.len||0:r.item==="nut"||r.item==="washer"?1e9:r.len||0,gCls=r=>String((r.bolt?r.bolt.cls:r.item==="bolt"?r.cls:"")||"");
+  return[...rows.values()].sort((x,y)=>(x.montage?1:0)-(y.montage?1:0)||(x.d||0)-(y.d||0)||gLen(x)-gLen(y)||gCls(x).localeCompare(gCls(y))||(order[x.item]||9)-(order[y.item]||9)||String(x.cls||"").localeCompare(String(y.cls||"")))
  }
  // The register filled by hand.
  function fromManual(records){
