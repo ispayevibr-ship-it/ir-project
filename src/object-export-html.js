@@ -2356,7 +2356,10 @@
    }
    if(selection.pdf){
     await bar.step(.96,"PDF-файл");
-    const r=await irProject.ai.invoke("ai-documents:exec-export",{format:"pdf",name:fileName,html:pdfReportHtml(html),margins:{top:0,bottom:0.26,left:0,right:0}});
+    // ссылка на 3D-схему объекта на сервере компании — кнопка «Открыть 3D-схему» в PDF ведёт туда (инженер 20.12.2026
+    // «если ссылкой сделаешь, чтобы из пдф можно было открывать, оставь»); нет ссылки или нет связи — кнопки нет
+    let schemeUrl="";try{const li=await irProject.ai.invoke("ai-settings:server-report-link",{objectId:id,kind:"scheme"});schemeUrl=String(li?.link?.url||"")}catch(_){}
+    const r=await irProject.ai.invoke("ai-documents:exec-export",{format:"pdf",name:fileName,html:pdfReportHtml(html,schemeUrl),margins:{top:0,bottom:0.26,left:0,right:0}});
     if(r&&typeof window.irProjectNotice==="function")window.irProjectNotice("PDF-отчёт объекта сохранён.","success");
     return!!r
    }
@@ -2376,14 +2379,16 @@
  // одобрен): всё раскрыто, первая страница — шапка, компании и «Содержание» со ссылками на разделы, каждый раздел с новой
  // страницы со ссылкой «↑ К содержанию», номера страниц внизу; меню, кнопки и 3D-схема (в PDF её не вставить) убраны.
  // Печатает скрытое окно без скриптов (src/executive-docs-ipc.js pdfOf) — страница должна быть готовой без них.
- function pdfReportHtml(html){
+ function pdfReportHtml(html,schemeUrl=""){
   const doc=new DOMParser().parseFromString(html,"text/html");
   doc.querySelectorAll("script").forEach(e=>e.remove());
   doc.documentElement.classList.remove("ir-dark");
   // лист узкий — правила для узкого экрана (телефон) выключены, вёрстка как на компьютере, уменьшенная до листа
   doc.querySelectorAll("style").forEach(st=>{st.textContent=st.textContent.replace(/@media\s*\(\s*max-width\s*:\s*[\d.]+px\s*\)/g,"@media (max-width:1px)")});
   doc.querySelectorAll("details").forEach(d=>{if(!d.classList.contains("ir-export-menu"))d.setAttribute("open","")});
-  doc.querySelectorAll(".ir-export-topnav,.ir-export-menu,.ir-export-theme,.ir-export-indicator-link,.ir-export-scheme3d-group,.rp-top,.rp-lb,.rp-plan-side .rp-btn").forEach(e=>e.remove());
+  doc.querySelectorAll(".ir-export-topnav,.ir-export-menu,.ir-export-theme,.ir-export-indicator-link,.ir-export-scheme3d-group,.rp-top,.rp-lb").forEach(e=>e.remove());
+  const url3d=/^https:\/\//.test(schemeUrl)?schemeUrl:"";
+  doc.querySelectorAll('#rp a[href="#section-scheme"]').forEach(a=>{if(url3d){a.href=url3d;a.target="_blank"}else if(a.classList.contains("rp-btn"))a.remove();else{a.querySelector(".rp-f3d")?.remove();a.removeAttribute("href")}});
   const groups=[...doc.querySelectorAll('.ir-export-group[id^="section-"],#rp .rp-sec[id^="section-"]')];
   const items=groups.map(g=>{const h=g.querySelector("h2");return h?{id:g.id,t:h.textContent.trim()}:null}).filter(Boolean);
   groups.forEach(g=>{const h=g.querySelector(".rp-sh,.ir-export-section-head");if(h){const a=doc.createElement("a");a.href="#pdf-contents";a.className="pdf-back";a.textContent="↑ К содержанию";h.appendChild(a)}});
@@ -2404,6 +2409,13 @@
    // внизу первой страницы — график поставок (инженер 19.12.2026 «внизу выведи график поставок»)
    const dlc=doc.querySelector("#section-deliveries .rp-dl>.card");
    if(dlc){const w=doc.createElement("section");w.className="rp-dl pdf-dl";dlc.style.flex="1 1 100%";w.appendChild(dlc);last.after(w);last.classList.remove("pdf-p1end");last=w}
+   // дальше — последний ежедневный отчёт и план монтажной схемы без кнопки 3D (инженер 20.12.2026 «выведи последний
+   // ежедневный отчет и монтажную схему без кнопки открыть 3д»)
+   const reps=doc.querySelector("#rp .rp-reps"),rsec=reps?.closest(".rp-sec"),plan=doc.querySelector("#rp .rp-plan")?.closest(".rp-sec");
+   const tail=[];
+   if(rsec){const first=reps.querySelector("details.rep");[...reps.children].forEach(c=>{if(c!==first)c.remove()});if(first)first.setAttribute("open","");const h=rsec.querySelector(".rp-sh h2"),sp=rsec.querySelector(".rp-sh>span");if(h)h.textContent="Последний ежедневный отчёт";if(sp)sp.remove();rsec.classList.add("pdf-rep");tail.push(rsec)}
+   if(plan){plan.classList.add("pdf-plan");tail.push(plan)}
+   tail.forEach(t=>{last.after(t);last=t});
    let n=last.nextSibling;while(n){const x=n.nextSibling;n.remove();n=x}
    const keep=[...doc.querySelectorAll("#rp > *")];
    doc.querySelectorAll('.ir-export-group,[id^="section-"],.pdf-back').forEach(e=>{if(e.isConnected&&!keep.some(k=>k===e||k.contains(e)))e.remove()});
@@ -2413,12 +2425,12 @@
   }
   if(after===null){}else if(after)after.after(toc);else{const first=groups[0];if(first)first.parentNode.insertBefore(toc,first);else doc.body.appendChild(toc)}
   const st=doc.createElement("style");
-  st.textContent="@page{size:A4;margin:0 0 6.5mm"+(doc.getElementById("pdf-contents")?";@bottom-center{content:counter(page) ' / ' counter(pages);font:9px Arial,sans-serif;color:#8a9aa8}":"")+"}"+
+  st.textContent="@page:first{margin-top:0}@page{size:A4;margin:10mm 0 6.5mm"+(doc.getElementById("pdf-contents")?";@bottom-center{content:counter(page) ' / ' counter(pages);font:9px Arial,sans-serif;color:#8a9aa8}":"")+"}"+
    "*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}html,body{background:#fff!important}"+
    ".pdf-toc{margin:14px 16px;padding:16px 20px;border:1px solid #dfe7ee;border-radius:12px;background:#fff;break-inside:avoid}.ir-export-more>summary,.ir-export-daily-chevron,.ir-export-row-meta>svg{display:none!important}.pdf-toc h2{margin:0 0 10px;font-size:18px;color:#17364d}.pdf-toc ol{margin:0;padding-left:20px}.pdf-toc li{margin:6px 0;font-size:14px}"+
    ".pdf-toc a{display:flex;gap:8px;color:#1f6fd1;text-decoration:none;font-weight:600}.pdf-toc a i{flex:1;border-bottom:1px dotted #b8c6d2;transform:translateY(-4px)}.pdf-note{margin:14px 0 0;font-size:12px;color:#7e909c}"+
    "#rp .rp-more>summary{display:none!important}#rp{padding-top:0!important}#rp .rp-card,#rp .rp-rep{break-inside:avoid}#rp .rp-sec{break-inside:auto}.pdf-toc{margin:0!important}"+
-   ".pdf-dl{margin-top:0!important}.pdf-dl .rp-sub,.pdf-dl .rp-seg,.pdf-dl .rp-g3,.pdf-dl .rp-chips{display:none!important}#rp .pdf-dl>.card{display:flex!important;gap:18px;align-items:center}#rp .pdf-dl .rp-dlh{flex:0 0 270px;flex-direction:column;align-items:flex-start}#rp .pdf-dl .rp-dlh .tot{text-align:left}#rp .pdf-dl .rp-chart{flex:1 1 auto;min-width:0;height:170px!important;width:auto!important}#rp .pdf-dl>.card{padding-top:10px!important;padding-bottom:10px!important}.pdf-p1end{break-after:page}#section-work-types .rp-sh{margin-top:0}"+
+   ".pdf-dl{margin-top:0!important}.pdf-dl .rp-sub,.pdf-dl .rp-seg,.pdf-dl .rp-g3,.pdf-dl .rp-chips{display:none!important}#rp .pdf-dl>.card{display:flex!important;gap:18px;align-items:center}#rp .pdf-dl .rp-dlh{flex:0 0 270px;flex-direction:column;align-items:flex-start}#rp .pdf-dl .rp-dlh .tot{text-align:left}#rp .pdf-dl .rp-chart{flex:1 1 auto;min-width:0;height:170px!important;width:auto!important}#rp .pdf-dl>.card{padding-top:10px!important;padding-bottom:10px!important}.pdf-p1end{break-after:page}#rp .pdf-rep,#rp .pdf-plan{margin-top:14px}#rp .pdf-plan{break-inside:avoid}#rp .pdf-rep details.rep>summary{pointer-events:none}#section-work-types .rp-sh{margin-top:0}"+
    ".pdf-back{margin-left:auto;font-size:11px;color:#1f6fd1;text-decoration:none;font-weight:600;white-space:nowrap}"+
    // на весь лист и без пустот (инженер 03.12.2026 «убери отступы по краям, на весь лист и вот эти перепады»): страница
    // вёрстки как на широком экране, уменьшенная до листа; разделы идут подряд, карточки не рвутся между листами

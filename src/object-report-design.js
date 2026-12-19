@@ -139,11 +139,11 @@ html body #app #rp section.rp-sec{display:flex!important;flex-direction:column!i
 #rp .rp-pspk div{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;color:var(--rp-mut);font-variant-numeric:tabular-nums}
 #rp .rp-pspk i{display:block;width:100%;max-width:22px;border-radius:4px 4px 0 0;background:var(--rp-bd2)}
 #rp .rp-pspk div.on i{background:var(--rp-blue)}
-#rp .rp-pchip{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
-#rp .rp-pchip span{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;background:var(--rp-row);font-size:12.5px;color:var(--rp-ink)}
+#rp .rp-pchip{display:flex;flex-wrap:wrap;gap:5px;margin-top:12px}
+#rp .rp-pchip span{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;background:var(--rp-row);font-size:12px;color:var(--rp-ink)}
 #rp .rp-pchip b{font-variant-numeric:tabular-nums}
 #rp .rp-pres{margin-top:14px;padding-top:10px;border-top:1px solid var(--rp-bd2);display:flex;flex-direction:column;gap:6px;font-size:13px}
-#rp .rp-pres small{display:block;color:var(--rp-mut);font-size:11.5px}
+#rp .rp-pres small{color:var(--rp-mut);font-size:11.5px}
 #rp .rp-pres .t{font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--rp-mut)}
 @media(max-width:420px){#rp .rp-ftl{padding-left:12px;padding-right:12px}#rp .rp-ftl .fr{font-size:12px;gap:6px}}
 #rp .rp-crn{display:flex;justify-content:space-between;font-size:11px;color:var(--rp-mut);margin-top:12px}
@@ -544,7 +544,7 @@ html.ir-dark #rp .rp-actb{background:#2A2112;color:#FDE68A;border-left-color:#F5
     const sd=pct(T.dlv,T.total),sm=pct(T.done,T.total),C1=2*Math.PI*74,C2=2*Math.PI*54,centre=dlvAll>0?sd:sm;
     const avg=massList.length?massList.reduce((a,s)=>a+pct(s.done,s.total),0)/massList.length:0;
     cells.push(card('<div class="rp-don"><svg viewBox="0 0 180 180" aria-hidden="true"><g transform="rotate(-90 90 90)"><circle class="tk" cx="90" cy="90" r="74" stroke-width="14"/><circle class="tk" cx="90" cy="90" r="54" stroke-width="10"/>'+(sd>0?'<circle class="o" cx="90" cy="90" r="74" stroke-width="14" stroke-dasharray="'+(C1*sd/100).toFixed(1)+' '+C1.toFixed(0)+'"/>':"")+(planAll>0&&T.total>0?'<circle class="pl" cx="90" cy="90" r="74" stroke-width="14" stroke-dasharray="0 '+(C1*sd/100).toFixed(1)+' '+(C1*Math.min(100-sd,pct(planAll,T.total))/100).toFixed(1)+' '+C1.toFixed(0)+'"/>':"")+(sm>0?'<circle class="i" cx="90" cy="90" r="54" stroke-width="10" stroke-dasharray="'+Math.max(3,C2*sm/100).toFixed(1)+' '+C2.toFixed(0)+'"/>':"")+'</g><text class="pc" x="90" y="92" text-anchor="middle">'+pf(centre)+'</text><text class="pt" x="90" y="112" text-anchor="middle">'+(dlvAll>0?"на месте":"смонтировано")+'</text></svg>'+
-     '<div class="rp-leg">'+(dlvAll>0?'<div>'+lbl('<i style="background:var(--rp-blue)"></i>Поставлено')+'<b>'+t3(T.dlv)+' <small>из '+t3(T.total)+' т</small></b></div>'+(planAll>0?'<div>'+lbl('<i class="pl"></i>Планируется')+'<b>'+t3(planAll)+' т <small>· по накладным'+(planDays.size?' до '+dm([...planDays.keys()].sort().pop()):"")+'</small></b></div>':""):'<div>'+lbl("Всего по КМД")+'<b>'+t3(T.total)+' т</b></div>')+'<div>'+lbl('<i style="background:var(--rp-org)"></i>Смонтировано')+'<b>'+t3(T.done)+' т <small>· '+fmt(T.pcsDone)+' из '+cnt(T.pcs,"марки","марок","марок")+'</small></b></div></div></div>'+
+     '<div class="rp-leg">'+(dlvAll>0?'<div>'+lbl('<i style="background:var(--rp-blue)"></i>Поставлено')+'<b>'+t3(T.dlv)+' <small>из '+t3(T.total)+' т</small></b></div>'+(planAll>0?'<div>'+lbl('<i class="pl"></i>Планируется')+'<b><small>ещё </small>'+t3(planAll)+' т <small>· по накладным'+(planDays.size?' до '+dm([...planDays.keys()].sort().pop()):"")+'</small></b></div>':""):'<div>'+lbl("Всего по КМД")+'<b>'+t3(T.total)+' т</b></div>')+'<div>'+lbl('<i style="background:var(--rp-org)"></i>Смонтировано')+'<b>'+t3(T.done)+' т <small>· '+fmt(T.pcsDone)+' из '+cnt(T.pcs,"марки","марок","марок")+'</small></b></div></div></div>'+
      '<div class="rp-note">'+(dlvAll>0?'На площадке без монтажа: <b>'+t3(Math.max(0,dlvAll-T.done))+' т</b> · ':"")+'средняя готовность '+pf(avg)+'</div>',"s5"))}
    if(list.length){
     const prs=list.map(s=>{const p=planToday(s),f=pct(s.done,s.plan||s.total);let sub;
@@ -561,7 +561,7 @@ html.ir-dark #rp .rp-actb{background:#2A2112;color:#FDE68A;border-left-color:#F5
     const hist=ordered.slice(0,7).reverse().map(x=>({n:H.reportCountPeople(x.data||{}),d:dm(repDate(x))})),hmax=Math.max(1,...hist.map(x=>x.n));
     const spark=hist.length>1?'<div class="rp-pspk">'+hist.map((x,i)=>'<div'+(i===hist.length-1?' class="on"':"")+' title="'+esc(x.d+" — "+cnt(x.n,"человек","человека","человек"))+'"><i style="height:'+Math.max(3,x.n/hmax*34).toFixed(1)+'px"></i>'+esc(x.d)+'</div>').join("")+'</div>':"";
     const resp=H.reportResponsible(r);
-    const resB='<div class="rp-pres"><span class="t">Ответственные · отчёт №'+esc(lastNo)+'</span>'+(resp.length?resp.map(x=>'<div><b>'+esc(x.name||x.fio||"—")+'</b>'+((x.role||x.position)?'<small>'+esc(x.role||x.position)+'</small>':"")+'</div>').join(""):'<div><small>не указаны</small></div>')+'</div>';
+    const resB='<div class="rp-pres"><span class="t">Ответственные · отчёт №'+esc(lastNo)+'</span>'+(resp.length?resp.map(x=>'<div><b>'+esc(x.name||x.fio||"—")+'</b>'+((x.role||x.position)?' <small>· '+esc(x.role||x.position)+'</small>':"")+'</div>').join(""):'<div><small>не указаны</small></div>')+'</div>';
     cells.push(card(lbl("На объекте "+dm(repDate(last)))+'<div class="rp-big"><b>'+fmt(now)+'</b><span>'+plural(now,"человек","человека","человек")+(pi>0&&pw>0?" · "+fmt(pw)+" "+plural(pw,"рабочий","рабочих","рабочих")+", "+fmt(pi)+" ИТР":"")+'</span></div>'+spark+(chips?'<div class="rp-pchip">'+chips+'</div>':"")+resB,"s4"));
     const lastRows=ordered.slice(0,7).reverse();
     const crane=(()=>{for(const rec of ordered)for(const e of array(rec.data?.equipment)){const n=String(e.name||e.type||"");if(craneRe.test(n))return n}return""})();
@@ -569,12 +569,16 @@ html.ir-dark #rp .rp-actb{background:#2A2112;color:#FDE68A;border-left-color:#F5
     const eqNow=array(r.equipment).filter(e=>num(e.count??e.qty??1)>0);
     const mach=array(rows.workers).filter(w=>/машинист/i.test(String(w.position||""))).length;
     const on=lastRows.map(rec=>crane?isCrane(rec.data||{}):H.reportCountEquipment(rec.data||{})>0);
-    const eqNote=dm(repDate(last))+(eqNow.length?": "+eqNow.map(e=>String(e.name||e.type||"техника")+(num(e.count??e.qty)>1?" × "+fmt(num(e.count??e.qty)):"")).join(", "):" техника в отчёте не указана")+(mach?" · машинистов крана в штате: "+mach:"");
+    // (the technique of the day as a list under the bars — the cards of the row one height with the people card, the engineer
+    // 20.12.2026 «теперь тут пустоты»)
+    const eqList='<div class="rp-pres"><span class="t">Техника · '+esc(dm(repDate(last)))+'</span>'+(eqNow.length?eqNow.map(e=>{const nm=String(e.name||e.type||"техника"),c=num(e.count??e.qty);return'<div><b>'+esc(nm)+'</b>'+(c>1?' <small>× '+fmt(c)+'</small>':"")+'</div>'}).join(""):'<div><small>в отчёте не указана</small></div>')+(mach?'<div><small>Машинистов крана в штате: </small><b>'+fmt(mach)+'</b></div>':"")+'</div>';
     cells.push(card(lbl("Техника")+(crane?'<div class="rp-big">'+(capM?'<b>'+esc(capM[1].replace(".",","))+' т</b>':"")+'<span><strong>'+esc(crane.replace(/\s*\(?\s*\d+(?:[.,]\d+)?\s*(?:т|тн|тонн[а-я]*)(?![а-я])\s*\)?/i,"").trim()||crane)+'</strong></span></div>':'<div class="rp-big"><b>'+fmt(H.reportCountEquipment(r))+'</b><span>ед. техники</span></div>')+
-     '<div class="rp-crn"><span>'+(crane?"Кран на объекте по отчётам":"Техника по отчётам")+'</span><span><b>'+on.filter(Boolean).length+'</b> из '+cnt(on.length,"смены","смен","смен")+'</span></div><div class="rp-bars">'+lastRows.map((rec,i)=>'<div><i'+(on[i]?' class="on"':"")+'></i>'+dm(repDate(rec))+'</div>').join("")+'</div><div class="rp-note">'+esc(eqNote)+'</div>',"s4"));
+     '<div class="rp-crn"><span>'+(crane?"Кран на объекте по отчётам":"Техника по отчётам")+'</span><span><b>'+on.filter(Boolean).length+'</b> из '+cnt(on.length,"смены","смен","смен")+'</span></div><div class="rp-bars">'+lastRows.map((rec,i)=>'<div><i'+(on[i]?' class="on"':"")+'></i>'+dm(repDate(rec))+'</div>').join("")+'</div>'+eqList,"s4"));
     const W=ctx.weather,wt=W?.text||wxText(r),wtemp=String(W?.temp||tempOf(r)||"").replace(/°C$/,"°").replace(/^-/,"−"),wwind=W?.wind||windOf(r),wrain=W?.rain||"";
+    const tv=lastRows.map(rec=>parseFloat(String(tempOf(rec.data||{})).replace("−","-").replace(",","."))).filter(Number.isFinite),wv=lastRows.map(rec=>parseFloat(String(windOf(rec.data||{})).replace(",","."))).filter(Number.isFinite);
+    const wxSum=tv.length||wv.length?'<div class="rp-pres"><span class="t">За '+cnt(lastRows.length,"отчёт","отчёта","отчётов")+'</span>'+(tv.length?'<div><small>Температура </small><b>от '+String(Math.min(...tv)).replace("-","−")+'° до '+String(Math.max(...tv)).replace("-","−")+'°</b></div>':"")+(wv.length?'<div><small>Ветер до </small><b>'+n1(Math.max(...wv))+' м/с</b></div>':"")+'</div>':"";
     cells.push(card('<div class="rp-wxt">'+lbl("Погода сегодня")+(W?.place?'<small>'+esc(W.place)+'</small>':"")+'</div><div class="rp-wxn">'+wxSvg(wxKind(wt))+'<div><b>'+esc(wtemp||"—")+'</b><span>'+esc(wt||"")+'</span></div><div class="rp-wxr">'+(wwind?'<div>'+wxSvg("wind")+esc(wwind)+'</div>':"")+(wrain?'<div>'+wxSvg("drop")+esc(wrain)+'</div>':"")+'</div></div>'+
-     '<div class="rp-wxd">'+lastRows.map(rec=>{const d=rec.data||{};return'<div>'+dm(repDate(rec))+wxSvg(wxKind(wxText(d)))+'<b>'+esc(tempOf(d).replace(/^-/,"−")||"—")+'</b>'+esc(windOf(d).replace(" м/с"," м/с")||"")+'</div>'}).join("")+'</div>',"s4 rp-wx"))}
+     '<div class="rp-wxd">'+lastRows.map(rec=>{const d=rec.data||{};return'<div>'+dm(repDate(rec))+wxSvg(wxKind(wxText(d)))+'<b>'+esc(tempOf(d).replace(/^-/,"−")||"—")+'</b>'+esc(windOf(d).replace(" м/с"," м/с")||"")+'</div>'}).join("")+'</div>'+wxSum,"s4 rp-wx"))}
    dash='<section class="rp-dash" aria-label="Сводка">'+cells.join("")+'</section>'
   }
 
@@ -616,7 +620,7 @@ html.ir-dark #rp .rp-actb{background:#2A2112;color:#FDE68A;border-left-color:#F5
      const pace=s.start&&s.end?(s.start>today?dmy(s.start)+" → "+dmy(s.end)+" · марок "+fmt(s.pcsDone)+"/"+fmt(s.pcs)+(s.done>0?" · смонт. "+fmt(s.pcsDone):""):dmy(today)+" → "+dmy(s.end)+(s.mass?" · "+n1(Math.max(0,tot-s.done)/Math.max(1,days(today,s.end)))+" т/сут":"")):"Сроки по графику не заданы · марок "+fmt(s.pcsDone)+"/"+fmt(s.pcs);
      return card('<div class="rp-wch"><div><b>'+esc(s.big)+'</b><small>'+esc(s.sub)+'</small></div>'+devPill(s,true)+'</div><div class="rp-wcp"><b>'+pf(onsite)+'</b><span>'+(dlvAll>0&&s.mass?"на площадке":"смонтировано")+'</span></div><div class="rp-wcb">'+(f>0?'<i class="m" style="width:'+Math.max(.8,f).toFixed(2)+'%"></i>':"")+(dl>f?'<i class="d" style="width:'+(dl-f).toFixed(2)+'%"></i>':"")+'</div>'+
       '<div class="rp-g3"><div><small>Масса</small><b>'+(s.mass?t3(tot)+" т":fmt(tot)+" шт.")+'</b></div><div><small>Завезено</small><b>'+(s.mass&&s.dlv>0?t3(s.dlv)+" т":"—")+'</b></div>'+third+'</div><div class="rp-wcf">'+esc(pace)+'</div>',"rp-wc "+s.cls)}).join("");
-    out.push(section(key,"Монтаж металлоконструкций",dlvAll>0?"поставлено и смонтировано — доля от массы по КМД":"смонтировано — доля от массы по КМД",'<div class="rp-wcs">'+cs+'</div>'));
+    out.push(section(key,"Монтаж металлоконструкций",dlvAll>0?"поставлено и смонтировано — доля от объёма по КМД":"смонтировано — доля от объёма по КМД",'<div class="rp-wcs">'+cs+'</div>'));
     continue
    }
    if(key==="schedule"){
