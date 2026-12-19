@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=219;
+ var MODEL_BUILD=221;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -67,7 +67,8 @@ window.irThreeSchemeView=(function irThreeModule(){
  var statusColors={mounted:[0x159b65,"Смонтировано"],partial:[0xe09b00,"Частично"],delivered:[0x1e6bff,"Завезено, не смонтировано"],delivered_part:[0x19d3ff,"Завезено частично"],planned:[0x9ea8b4,"Не смонтировано"]};
  // The state the colour is by: mounted, in part, else what came by the waybills (c.dlv from the program: the whole mark,
  // part of it — the engineer 08.12.2026 «выведи на схеме что по накладным пришло … цветом каким-нибудь»), else not mounted.
- function stKey(c){var s=c&&c.status;if(s==="mounted"||s==="partial")return s;var d=c&&c.dlv;return d==="full"?"delivered":d==="part"?"delivered_part":"planned"}
+ var CHRON_ST=null;
+ function stKey(c){if(CHRON_ST&&c&&c.id!=null&&CHRON_ST.has(String(c.id)))return"mounted";var s=c&&c.status;if(s==="mounted"||s==="partial")return s;var d=c&&c.dlv;return d==="full"?"delivered":d==="part"?"delivered_part":"planned"}
  // On the dark background the steel not mounted is dark grey metal (the engineer, 06.11.2026: «при темном фоне сделай
  // металлоконструкции другого цвета», then «не голубым … серым», then «темно серым сделай»): applyBackground puts it into statusColors.planned and the metal material.
  var PLANNED_LIGHT=0x9ea8b4,PLANNED_DARK=0x23272c;
@@ -1453,7 +1454,7 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
   var secHid=new Set();
   // (and the members the engineer hid himself — «Скрыть выбранное», userHid: hidden the same way, their bolts, welds and
   // nodes with them; «Показать скрытые» brings them back; nothing is written, only the view — 24.11.2026, tools of the editor)
-  var userHid=new Set();
+  var userHid=new Set();var chronHid=null;
   // (КМ и КМД — два отдельных слоя одной конструкции, решение инженера 05.12.2026 «разделим и сделаем отдельно КМ и КМД»,
   // «отключаю КМ все, показываются КМД и АР», «отключаю АР и КМ, показывается только КМД»: выключенный слой стали не
   // скрывается, а не строится — модель собирается из одного слоя, узлы, обрезка, опирание и сэндвич по его стали, а не по
@@ -1470,7 +1471,7 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
   // the engineer, 14.12.2026 «ну и самое главное, где???» — `kmdRefOn`)
   function kmdRefOn(c){return!!(c&&c.param_sources&&c.param_sources.kmd_ref)&&secOf(c)==="КМ"&&!secOff.has("КМД")}
   function layerOff(c){if(kmdRefOn(c))return false;var k=secOf(c);return(k==="КМД"||k==="АР"||k==="КМ"&&(secOff.has("АР")||P.kmOut))&&secOff.has(k)}
-  function secFilter(){kmdRoles(allElems);try{root.setAttribute("data-kmd-tie",String(kmdTieN))}catch(e){}if(REF_LATE)allElems.forEach(function(c){if(c&&typeof c==="object"){if(kmdRefOn(c)&&secOff.has("КМ")&&(secOff.has("АР")||P.kmOut))REF_LATE.add(c);else REF_LATE.delete(c)}});P.elements=secOff.has("КМ")||secOff.has("КМД")||secOff.has("АР")?allElems.filter(function(c){return!c||!layerOff(c)}):allElems;secHid=new Set();if(secOff.size)allElems.forEach(function(c){if(c&&c.id!=null&&secOff.has(secOf(c))&&!kmdRefOn(c))secHid.add(String(c.id))});userHid.forEach(function(id){secHid.add(id)})}
+  function secFilter(){kmdRoles(allElems);try{root.setAttribute("data-kmd-tie",String(kmdTieN))}catch(e){}if(REF_LATE)allElems.forEach(function(c){if(c&&typeof c==="object"){if(kmdRefOn(c)&&secOff.has("КМ")&&(secOff.has("АР")||P.kmOut))REF_LATE.add(c);else REF_LATE.delete(c)}});P.elements=secOff.has("КМ")||secOff.has("КМД")||secOff.has("АР")?allElems.filter(function(c){return!c||!layerOff(c)}):allElems;secHid=new Set();if(secOff.size)allElems.forEach(function(c){if(c&&c.id!=null&&secOff.has(secOf(c))&&!kmdRefOn(c))secHid.add(String(c.id))});userHid.forEach(function(id){secHid.add(id)});if(chronHid)chronHid.forEach(function(id){secHid.add(id)})}
   function secHidden(id){return secHid.size>0&&id!=null&&secHid.has(String(id))}
   function secShow(){allMeshes.forEach(function(m){var h=secHidden(m.userData.memberId);if(h){if(m.visible){m.visible=false;m.userData.secHid=true}}else if(m.userData.secHid){m.visible=true;delete m.userData.secHid}})}
   secFilter();
@@ -1527,6 +1528,7 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
    // («Узлы и стыки» one button «Узлы» on the bar, in the program, the exported scheme and the report — the engineer
    // 18.12.2026 «узлы выведи, просто кнопкой одной узлы»)
    '<button type="button" class="ir-three-more ir-three-joints" id="irThreeJoints" aria-pressed="false" title="Красные точки узлов на схеме, щелчок по точке — карточка узла"><span>Узлы</span></button>'+
+   (typeof P.chronicle==="function"?'<button type="button" class="ir-three-more ir-three-chron" id="irThreeChron" aria-pressed="false" title="Хроника монтажа: схема с нуля по дням ежедневных отчётов"><span>▶ Хроника</span></button>':"")+
    '<span class="ir-three-secs" id="irThreeSecs" role="group" aria-label="Разделы чертежей" title="Показать или скрыть раздел чертежей: АР, КМ, КМД…"></span>'+
    '<span class="ir-three-count" id="irThreeCount"></span><span class="ir-three-count ir-three-notes" id="irThreeSum" hidden></span><span class="ir-three-count" id="irThreeLight" hidden title="Окно рисует 3D без видеокарты (процессором): сечения и болты показаны только вблизи, края без сглаживания. Включите видеокарту для программы в настройках Windows («Графика» → высокая производительность) или обновите её драйвер.">· упрощённый показ: видеокарта не используется</span>'+
    (P.canEdit?'<button class="ir-three-add" id="irThreeAdd" title="Добавить элемент">＋ Элемент</button>':"")+'</div>'+
@@ -4741,7 +4743,7 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
      if(!best)return;
      var N=toWorld(best.px,best.py,e[2]),U=toWorld(best.px+best.sd*best.ux*1000,best.py+best.sd*best.uy*1000,e[2]+best.sd*best.sl*1000).sub(N).normalize();
      var hp=hangPurlins.filter(function(q){return q.mk===hm&&q.c&&q.c.joint&&q.c.joint.chord_seat&&Array.isArray(q.c.joint.chord_seat.plate_mm)})[0],seat=hp?number(hp.c.joint.chord_seat.plate_mm[1])/2000:0;
-     underAt.set(String(c.id)+":"+k,{N:N,U:U,w:trussGussetT(best.t)/2+number(best.cs.b)/1000,ends:[],top:true,tid:String(best.t.id),seat:seat>0&&seat<.4?seat:0})
+     underAt.set(String(c.id)+":"+k,{N:N,U:U,w:trussGussetT(best.t)/2+number(best.cs.b)/1000,ends:[],top:true,tid:String(best.t.id),seat:seat>0&&seat<.4?seat:0,colEnd:hangCol(N)?1:0})
     })
    })
   }
@@ -4749,9 +4751,15 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
   // the bottom flange of П1, the pair «┬» under it): its top at the purlin's underside as the purlin is drawn — after its
   // own drops and turn. Left at the level the rules under a chord gave it, the plate stood 57 mm under П1 and 100 mm over
   // the chord, touching nothing: all eight Сг-9 of the annex О1–О3 hung in the air (check «Metal in the air»).
-  var hangLevelN=0,hangNodeN=0,hangJoinN=0;
+  var hangLevelN=0,hangNodeN=0,hangJoinN=0,colEndN=0;
+  // (an end of a hung pair at a truss — КМ2 л.7 узлы 6, 9: the end over the top chord of Ф-1 at the purlin crossing it, the
+  // plate −t10 343×518 under the purlin's bottom flange from 30 mm off the chord —: a node under the purlin, not a crossing
+  // plate in the span; taken as alone it stood 200 mm off the purlin over the column head, the engineer 20.12.2026 «а это
+  // зачем тогда делаешь?» — `atTrussTop`)
+  function atTrussTop(list,e){return list.some(function(t){if(!t.id||!t.truss||!Array.isArray(t.truss.members))return false;var ax=number(t.x),ay=number(t.y),L=Math.hypot(number(t.x2)-ax,number(t.y2)-ay);if(L<1000)return false;
+   var ux=(number(t.x2)-ax)/L,uy=(number(t.y2)-ay)/L,al=(e[0]-ax)*ux+(e[1]-ay)*uy;return al>-400&&al<L+400&&Math.abs((e[0]-ax)*uy-(e[1]-ay)*ux)<300})}
   function hangLevels(list){
-   hangLevelN=0;hangNodeN=0;hangJoinN=0;if(!hangPurlins.length)return;
+   hangLevelN=0;hangNodeN=0;hangJoinN=0;colEndN=0;if(!hangPurlins.length)return;
    var rows=[],hungEnds=[];
    // (the ends of the hung pairs: one meeting no other — the halves of У85…У87 055 КМД 300 mm apart each side of the
    // purlin — sits on the crossing plate under it, hungCrossPlates: down by half the plate more, as at a node, else the
@@ -4762,7 +4770,7 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
     var E=[[number(c.x),number(c.y),number(c.z0)],[number(c.x2),number(c.y2),number(c.z2)]],hd=hangDrop.get(id)||[0,0],ud=(underDrop.get(id)||[0,0]).slice(),any=false,hu=null;
     // (each end under a purlin, whether or not the rules under a chord took it — the two braces of a cross at different
     // levels, the plate of their crossing through the other)
-    E.forEach(function(e,k){var best=null,alone=!underAt.get(id+":"+k)&&!hungEnds.some(function(p){return p.id!==id&&Math.hypot(p.x-e[0],p.y-e[1])<70});
+    E.forEach(function(e,k){var best=null,alone=!underAt.get(id+":"+k)&&!hungEnds.some(function(p){return p.id!==id&&Math.hypot(p.x-e[0],p.y-e[1])<70})&&!atTrussTop(list,e);
      hangPurlins.forEach(function(q){if(q.mk!==hm||!q.c)return;var m=q.c,ax=number(m.x),ay=number(m.y),L=Math.hypot(number(m.x2)-ax,number(m.y2)-ay);if(L<500)return;
       var ux=(number(m.x2)-ax)/L,uy=(number(m.y2)-ay)/L,al=(e[0]-ax)*ux+(e[1]-ay)*uy,off=Math.abs((e[0]-ax)*uy-(e[1]-ay)*ux);if(al<-300||al>L+300||off>q.hw*1000+(alone?250:60))return;
       var f=Math.max(0,Math.min(1,al/L)),zq=number(m.z0)+((m.z2!==undefined&&m.z2!==null&&m.z2!==""?number(m.z2):number(m.z0))-number(m.z0))*f,dz=Math.abs(zq-e[2]);
@@ -4778,6 +4786,10 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
      var ex=r?Math.max(0,best.q.hw*1000*Math.abs(Math.sin(Math.abs(r))-sl*Math.cos(r))+sl*best.q.hh*1000*Math.sin(Math.abs(r))):0;
      if(ql>1)hu={x:qx/ql,y:qy/ql};
      var want=e[2]-hd[k]-(bot-gt*500)+ex;
+     // (at a column head — КМ2 л.7 узел 6, ИР-71535 02/К —: the plate goes on under the purlin's bottom flange, the plane
+     // of the bracing rising into the bay: the plate's top at the flange's underside 60 mm in from its edge on the bay side,
+     // not at the purlin's line — `colEnd` in underChord)
+     var uaK=underAt.get(id+":"+k);if(uaK&&uaK.colEnd&&!alone&&E[1-k][2]>e[2])want+=sl*best.q.hw*1000+1;
      // (an end meeting no other — on the crossing plate under the purlin, hungCrossPlates, in the plane of its bottom
      // flange, the plate's top on it —: 150…220 mm off the purlin's line, the flange's plane there 30…45 mm higher or lower
      // than under the line; the line of the pair half the plate under it, its legs clear across their width)
@@ -4880,7 +4892,7 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
    var wTop=ua.top?Math.max(ua.w,ua.seat||0)+.003:0;
    var wA=ua.top?sg*wTop:tee?sg*.02:-ua.w,wB=ua.top?wA:tee?sg*ua.w:ua.w;
    [-h-.02,h+.02].forEach(function(y){[cut,reach].forEach(function(s){var l=loc(E0.clone().add(d.clone().multiplyScalar(s)).add(ang.Y.clone().multiplyScalar(y)));g.pts.push(l);
-    if(s===cut){var uu=fl*Math.max(.01,fl*l[0]);g.pts.push([uu,fl*wA]);g.pts.push([uu,fl*wB])}})});
+    if(s===cut){if(ua.colEnd)return;var uu=fl*Math.max(.01,fl*l[0]);g.pts.push([uu,fl*wA]);g.pts.push([uu,fl*wB])}})});
    // (КМ1 л.17, разрез 10-10: at the post I35К1 of Фп1, where the trusses Фс3 end on the plates t30 of its flanges, each
    // Сгф1 on a gusset t16 С345 of its own in its corner between the chords, under the chord of Фп1 from its edge, its corner
    // at the post cut off square to the brace. The plate in the plane of the bracing, 1:3 across the level chord of Фп1,
@@ -4888,6 +4900,16 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
    // into the plate of the brace on the other side: 48 clashes. Now: rising across the chord away from the brace — only
    // to the chord's line; toward the node only as far as nothing stands there (a plate, a body), cut square to the brace;
    // a cut that would leave the bolts of a brace on the plate off it is not made.)
+   // (at a column head — ua.colEnd, КМ2 л.7 узел 6 —: the plate −t10 under the bottom flange of the purlin, welded, 50 mm
+   // off the column along it for 518 mm, from 40 mm in under the flange to 510 mm off the purlin's line into the bay, the
+   // far corner cut 243 × 243; the end of the pair under it. Cut back off the column along the brace, the plate stood
+   // 200 mm off the purlin, 40…130 mm over its underside in the air over the column head — the engineer 20.12.2026 «а это
+   // зачем тогда делаешь?» — `colEnd`)
+   if(ua.top&&ua.colEnd&&!g.colDone){g.colDone=true;var pqC=null,bdC=1e9,hmC=String(c.joint&&c.joint.hang||"");hangPurlins.forEach(function(q){if(q.mk!==hmC)return;var V=q.b.clone().sub(q.a);V.y=0;var Lq=V.length();if(Lq<.5)return;V.divideScalar(Lq);var r=E0.clone().sub(q.a);r.y=0;var al=r.dot(V);if(al<-.3||al>Lq+.3)return;var dd=Math.abs(r.x*V.z-r.z*V.x);if(dd<bdC){bdC=dd;pqC=q}});
+    if(pqC&&bdC<.6){var Pu=pqC.b.clone().sub(pqC.a);Pu.y=0;Pu.normalize();var r0=E0.clone().sub(pqC.a);r0.y=0;var C0=pqC.a.clone().add(Pu.clone().multiplyScalar(r0.dot(Pu)));var Bn=new T.Vector3(-Pu.z,0,Pu.x);if(Bn.dot(d)<0)Bn.negate();var sp=Pu.dot(d)>=0?1:-1,nq=nu0;
+     var atC=function(s,w){var P=C0.clone().add(Pu.clone().multiplyScalar(sp*s)).add(Bn.clone().multiplyScalar(w));P.y=g.o.y-(nq.x*(P.x-g.o.x)+nq.z*(P.z-g.o.z))/nq.y;return P};
+     var w0=pqC.hw-.04,s0=-1;for(var sC=0;sC<=1.5;sC+=.01)if(!hangCol(atC(sC,w0))&&!hangCol(atC(sC,.51))){s0=sC;break}
+     if(s0>=0&&Math.abs(nq.y)>.5){g.pts=g.pts.filter(function(){return true});[[s0,w0],[s0+.518,w0],[s0+.518,.51-.243],[s0+.518-.243,.51],[s0,.51]].forEach(function(q){g.pts.push(loc(atC(q[0],q[1])))});g.capCut=true;colEndN++;try{root.setAttribute("data-col-end",String(colEndN))}catch(e){}}}}
    var sid=String(c.id),dl=[d.dot(g.eu),d.dot(g.ev)],dn=Math.hypot(dl[0],dl[1]);if(!g.cuts){g.cuts=[];g.bc=[]}
    // (every bolt of the brace, not only the first: a cut made for another brace on the same plate — two braces of two bays
    // at node 8 of КМ2 л.7 — took the plate from under the last bolts of this one)
@@ -11957,6 +11979,9 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
    // — В-4 3600 × 3600 in the frame of О1 КМ1 л.40 under Рн □160×5 +3,600, 65 mm in it)
    openingGapN=0;specDeepN=0;elems=specDeep(elems);try{root.setAttribute("data-spec-deep",String(specDeepN))}catch(e){}
    planHeadN=0;elems=planHeads(elems);try{root.setAttribute("data-plan-heads",String(planHeadN))}catch(e){}
+   // (a girt stopping short of the column ahead — to its face, the bracket rule seats it; the engineer 20.12.2026 «до столика доведи», «тоже»)
+   girtReachN=0;elems=girtReach(elems);try{root.setAttribute("data-girt-reach",String(girtReachN))}catch(e){}
+   wallBracketN=0;elems=wallBrackets(elems);try{root.setAttribute("data-wall-bracket",String(wallBracketN))}catch(e){}
    // (the bars of the lattices of two-plane braces — no pass of the braces sees them; drawn after the members, latticeBarPart)
    var latticeBars=elems.filter(latticeBar);if(latticeBars.length)elems=elems.filter(function(c){return!latticeBar(c)});
    // (a brace of the КМД by its assembly sheet — a cross of lattice trusses or of paired angles: drawn whole after the members, braceAsmDraw)
@@ -12220,7 +12245,7 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
     sgfUnder(host);sgfRidge(host);consoleRibs();
    },function(more){
     // (by steps of their own — the step stood 3 s: the window of the scheme frozen; the same order — the model the same)
-    var fs=[function(m){girderBrackets(host,m)},function(){sideBeamBrackets(host);try{root.setAttribute("data-girt-heads",String(headN));root.setAttribute("data-sl-beam-seat",String(slBeamSeatN))}catch(e){};postConsoles();chordFootPlates()},function(){webPlates(host)},function(){cleatRibsDraw(host);stringerHangsDraw(host);try{root.setAttribute("data-stringer-hang",String(stringerHangN));root.setAttribute("data-stringer-top",String(stringerTopN)+"/"+String(stringerLevelIds.size));stringerTopN=0}catch(e){};try{tankUnder()}catch(e){if(window.console)console.warn("DBG tankUnder",e&&e.stack||e)};girderStiffeners(host)},function(){stringerNotches();deckRecut();try{root.setAttribute("data-deck-touch",String(deckTouch))}catch(e){};latticeBars.forEach(latticeBarPart);if(latticeBars.length)elems=elems.concat(latticeBars);if(asmBraces.length){braceAsmDraw(asmBraces);elems=elems.concat(asmBraces)}elems.forEach(function(c){if(stopOf(c))stopParts(c)})}];
+    var fs=[function(m){girderBrackets(host,m)},function(){sideBeamBrackets(host);try{root.setAttribute("data-web-seat",String(webSeatN));root.setAttribute("data-girt-heads",String(headN));root.setAttribute("data-sl-beam-seat",String(slBeamSeatN))}catch(e){};postConsoles();chordFootPlates()},function(){webPlates(host)},function(){cleatRibsDraw(host);stringerHangsDraw(host);try{root.setAttribute("data-stringer-hang",String(stringerHangN));root.setAttribute("data-stringer-top",String(stringerTopN)+"/"+String(stringerLevelIds.size));stringerTopN=0}catch(e){};try{tankUnder()}catch(e){if(window.console)console.warn("DBG tankUnder",e&&e.stack||e)};girderStiffeners(host)},function(){stringerNotches();deckRecut();try{root.setAttribute("data-deck-touch",String(deckTouch))}catch(e){};latticeBars.forEach(latticeBarPart);if(latticeBars.length)elems=elems.concat(latticeBars);if(asmBraces.length){braceAsmDraw(asmBraces);elems=elems.concat(asmBraces)}elems.forEach(function(c){if(stopOf(c))stopParts(c)})}];
     if(more)fs.forEach(function(f){more.push({w:0,text:"Кронштейны и фасонки у стенок",run:f})});else fs.forEach(function(f){f()})}];
    memberBuilder=buildOne;
    if(!queue){memberOrder.forEach(buildOne);seatHost=host;seats.forEach(seatOne);afterSteps.forEach(function(f){f()});return}
@@ -12359,44 +12384,58 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
   // the flange, the rib t10 up the flange 210 × 150, two bolts through the girder's bottom and the plate. Was none: the
   // girder over the tops of the columns, with its angles in the air — hard rule «metal-not-in-air». 250 mm in from each end
   // of the girder (its angles stop 600 short), the plate turned with the girder; none where any part of it is not free.
+  var webSeatN=0;
   function sideBeamBrackets(host){
    if(!host||!host.bodies)return;var made8=0,Y0=new T.Vector3(0,1,0);
    var beams=host.bodies.filter(function(B){var c=B.c;if(!c||!/^(beam|brace)$/.test(c.geometryType||"")||role(c)==="fahwerk"||c.ft||c.truss)return false;var q=sectionOf(c.profile_name||c.profileName,c.profile_standard);return q&&q.shape==="ibeam"&&q.h>=300&&Math.abs(B.Y.y)>.9});
-   elems.forEach(function(g){var gid=String(g.id||"");if(g.geometryType!=="beam"||!gid||g.ft||g.truss||role(g)!=="fahwerk"||!dataById.has(gid)||bracketed.has(gid)||flangesDown(g))return;
+   elems.forEach(function(g){var gid=String(g.id||"");if(g.geometryType!=="beam"||!gid||g.ft||g.truss||role(g)!=="fahwerk"||!dataById.has(gid)||flangesDown(g))return;
     var gb=host.bodies.filter(function(h){return h.id===gid});if(gb.length!==1)return;gb=gb[0];if(Math.abs(gb.Y.y)<.9||Math.abs(gb.U.y)>.32)return;
+    // (a girder with its brackets at the columns already: only an end with no bracket within 0,8 m — Ро by 08 at row А, КМ2
+    // л.13, its end by the end of Б3 over К4, the engineer 20.12.2026 «на чем держится?» — on a bracket at the web of that beam)
+    var had=bracketed.has(gid),freeE=[true,true];if(had){var bs=(meshesById.get(gid)||[]).filter(function(m){return m.userData.part&&m.userData.part.n==="столик ригеля"}).map(function(m){m.updateWorldMatrix(true,false);if(!m.geometry.boundingSphere)m.geometry.computeBoundingSphere();return m.geometry.boundingSphere.center.clone().applyMatrix4(m.matrixWorld).sub(gb.o).dot(gb.U)});
+     freeE=[!bs.some(function(q){return Math.abs(q-gb.s0)<.8}),!bs.some(function(q){return Math.abs(q-gb.s1)<.8})];if(!freeE[0]&&!freeE[1])return}
     var Lg=gb.s1-gb.s0;if(Lg<1.2)return;var n=gb.U.clone().cross(Y0);n.y=0;if(n.length()<.5)return;n.normalize();var gw=(gb.x1-gb.x0)/2,gh=(gb.y1-gb.y0)/2;
     var at=function(h,s,x,y){return h.o.clone().add(h.U.clone().multiplyScalar(s)).add(h.X.clone().multiplyScalar(x)).add(h.Y.clone().multiplyScalar(y))};
     var best=null;beams.forEach(function(B){if(Math.abs(B.U.dot(gb.U))<.998||Math.abs(B.X.dot(n))<.98)return;
      var sm=(gb.s0+gb.s1)/2,P=at(gb,sm,(gb.x0+gb.x1)/2,gb.y0),sB=P.clone().sub(B.o).dot(B.U);if(sB<B.s0||sB>B.s1)return;
      var lat=P.clone().sub(B.o).dot(n)*-1/* (from the girder to the beam along n) */,bw=(B.x1-B.x0)/2,gap=Math.abs(lat)-bw-gw;if(gap<.05||gap>.5)return;
      var bot=function(sg){var Q=at(gb,sg,(gb.x0+gb.x1)/2,gb.y0),sb=Q.clone().sub(B.o).dot(B.U);if(sb<B.s0+.1||sb>B.s1-.1)return null;return Q.y-at(B,sb,(B.x0+B.x1)/2,B.y0).y};
-     var e0=bot(gb.s0+.25),e1=bot(gb.s1-.25);if(e0==null||e1==null||Math.abs(e0)>.06||Math.abs(e1)>.06)return;
-     if(!best||gap<best.gap)best={B:B,gap:gap,out:n.clone().multiplyScalar(lat>0?1:-1)}});
+     var e0=bot(gb.s0+.25),e1=bot(gb.s1-.25),web=0,webRoom=0,okE=[true,true];if(e0==null||e1==null)return;
+     if(Math.abs(e0)>.06||Math.abs(e1)>.06){/* (the girder's bottom within the beam's web, clear of both flanges: the bracket to its web) */var qB=sectionOf(B.c.profile_name||B.c.profileName,B.c.profile_standard),tf=qB&&qB.tf?qB.tf/1000:.012,hB=(B.y1-B.y0);
+      /* (only the end whose bottom is in the web: Ро by 08 at row А, over Б3 at its other end — that end is not seated here) */
+      if(Math.abs(gb.U.y)<.03)return;okE=[e0,e1].map(function(e){return e>=tf+.045&&e<=hB-tf-.03});if(!okE[0]&&!okE[1])return;web=(B.x1-B.x0)/2-(qB&&qB.s?qB.s/2000:qB&&qB.t?qB.t/2000:.004);webRoom=Math.min(okE[0]?e0:9,okE[1]?e1:9)-tf}
+     if(!best||gap<best.gap)best={B:B,gap:gap,web:web,room:webRoom,okE:okE,out:n.clone().multiplyScalar(lat>0?1:-1)}});
     if(!best)return;
     var br=g.joint&&g.joint.bracket&&typeof g.joint.bracket==="object"?g.joint.bracket:{},mm=function(v,i,d){var x=Array.isArray(v)?number(v[i]):0;return(x>0?x:d)/1000};
     var tP=mm(br.plate_mm,0,14),wP=mm(br.plate_mm,1,200),tR=mm(br.rib_mm,0,10),oR=Math.min(mm(br.rib_mm,1,150),best.gap-.02),dR=mm(br.rib_mm,2,210);
-    var out=best.out,up=gb.Y.clone().multiplyScalar(gb.Y.y>0?1:-1),side=out.clone().cross(up).normalize(),ext=2*gw+best.gap,gsec=sectionOf(g.profile_name||g.profileName,g.profile_standard),tw=gsec&&gsec.t?gsec.t/1000:.005,d=boltMm(br.bolt,g)/1000;
+    if(best.web)oR=Math.min(mm(br.rib_mm,1,150),2*gw+best.gap);var out=best.out,up=gb.Y.clone().multiplyScalar(gb.Y.y>0?1:-1),side=out.clone().cross(up).normalize(),ext=2*gw+best.gap+best.web,gsec=sectionOf(g.profile_name||g.profileName,g.profile_standard),tw=gsec&&gsec.t?gsec.t/1000:.005,d=boltMm(br.bolt,g)/1000;
     var yb=gb.Y.y>0?gb.y0:gb.y1,mk=String(g.mark||"");
     // (clear of the other members there — the head plate of the column under the beam, the top sheet of a hanger of the
     // crane path under it: the plate's box off their parts' boxes; farther in from the end, to 500 mm, by 25)
     var skipIds=new Set([gid,String(best.B.id)]);elems.forEach(function(o){if(o.id&&mk&&String(o.mark||"")===mk)skipIds.add(String(o.id))});
     var near=[],P0=at(gb,(gb.s0+gb.s1)/2,0,0),R=Lg/2+1.5;allMeshes.forEach(function(m){var id=String(m.userData.memberId);if(skipIds.has(id)||!m.geometry||m.userData.edges||m.userData.seam||m.userData.footing)return;var mc=dataById.get(id);if(!mc||mc.ft||!/^(column|beam|brace|bent)$/.test(mc.geometryType||""))return;
      if(!m.geometry.boundingBox)m.geometry.computeBoundingBox();m.updateWorldMatrix(true,false);var bx=m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld);if(bx.distanceToPoint(P0)<R)near.push(bx)});
+    // (at the web: the beam's own ribs and plates too)
+    if(best.web)(meshesById.get(String(best.B.id))||[]).forEach(function(m){if(!m.userData.part||!m.geometry)return;if(!m.geometry.boundingBox)m.geometry.computeBoundingBox();m.updateWorldMatrix(true,false);near.push(m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld))});
     // (and a column's head drawn later: its section and 30 mm round it, to 60 mm over its top)
     elems.forEach(function(k){if(k.geometryType!=="column"||!k.id||skipIds.has(String(k.id))||k.ft)return;var hs=halfSection(k),r=Math.max(hs.h,hs.b)+.03,t=number(topOf(k))/1000,C=toWorld(k.x,k.y,number(k.z0));if(Math.hypot(C.x-P0.x,C.z-P0.z)>R)return;
-     near.push(new T.Box3(new T.Vector3(C.x-r,C.y,C.z-r),new T.Vector3(C.x+r,t+.06,C.z+r)))});
+     /* (by its own section in plan, 30 mm round it — not its largest size both ways) */var ph=planHalf(k),rx=Math.min(r,ph.x+.03),rz=Math.min(r,ph.z+.03);near.push(new T.Box3(new T.Vector3(C.x-rx,C.y,C.z-rz),new T.Vector3(C.x+rx,t+.06,C.z+rz)))});
     var hits=function(Cq){var bb=new T.Box3();[0,ext].forEach(function(o){[-1,1].forEach(function(j){[0,tP+dR].forEach(function(v){bb.expandByPoint(Cq.clone().sub(out.clone().multiplyScalar(gw)).add(out.clone().multiplyScalar(o)).add(side.clone().multiplyScalar(j*wP/2)).add(up.clone().multiplyScalar(v-tP)))})})});
      bb.min.addScalar(.0015);bb.max.addScalar(-.0015);return near.some(function(bx){return bx.intersectsBox(bb)})};
-    [[gb.s0,1],[gb.s1,-1]].forEach(function(en){var sg=null;for(var q=.25;q<=.5001&&sg===null;q+=.025){var s1=en[0]+en[1]*q;if(!hits(at(gb,s1,(gb.x0+gb.x1)/2,yb)))sg=s1}
+    [[gb.s0,1,0],[gb.s1,-1,1]].forEach(function(en){if(!freeE[en[2]]||best.okE&&!best.okE[en[2]])return;var sg=null;for(var q=.25;q<=.5001&&sg===null;q+=.025){var s1=en[0]+en[1]*q;if(!hits(at(gb,s1,(gb.x0+gb.x1)/2,yb)))sg=s1}
      if(sg===null)return;
      var C0=at(gb,sg,(gb.x0+gb.x1)/2,yb),face=C0.clone().sub(out.clone().multiplyScalar(gw)).sub(up.clone().multiplyScalar(tP))/* (the plate's bottom at the girder's outer face) */,edge=face.clone().add(out.clone().multiplyScalar(ext)).add(up.clone().multiplyScalar(tP));
      var free=true;for(var ia=0;ia<=4&&free;ia++)for(var ib=0;ib<=2&&free;ib++){var Pq=face.clone().add(out.clone().multiplyScalar(.004+ia*(ext-.008)/4)).add(side.clone().multiplyScalar((ib-1)*(wP/2-.004))).add(up.clone().multiplyScalar(tP/2));if(host.inside(gid,Pq,{ids:[best.B.id],margin:.001})||plateAt(Pq,gid))free=false}
      for(var ra=1;ra<=3&&free;ra++)for(var rb=1;rb<=3&&free;rb++){var Pr=edge.clone().sub(out.clone().multiplyScalar(oR*ra/5)).add(up.clone().multiplyScalar(dR*rb/5*(1-ra/5)));if(host.inside(gid,Pr,{ids:[best.B.id],margin:.001})||plateAt(Pr,gid))free=false}
      if(!free)return;
      keepPart(partTag(plateBox(g,face.clone().add(out.clone().multiplyScalar(ext/2)).add(up.clone().multiplyScalar(tP/2)),out,up,side,ext,tP,wP),"столик ригеля"),gid);
-     var X=out.clone().negate(),Z=X.clone().cross(up).normalize();
+     var X=out.clone().negate(),upR=best.web?up.clone().negate():up,Z=X.clone().cross(upR).normalize();if(best.web){edge.sub(up.clone().multiplyScalar(tP));dR=Math.min(dR,.15,best.room-tP-.005);
+      /* (the rib clear of the beam's lower flange where it is, not only where the room was measured: a sloped girder — Рст 6674, Ро1 6706 into Б2 by 7 mm) */
+      var qB2=sectionOf(best.B.c.profile_name||best.B.c.profileName,best.B.c.profile_standard),tfB=qB2&&(qB2.tf||qB2.t)?(qB2.tf||qB2.t)/1000:.012,BB=best.B,lowY=BB.Y.y>0?BB.y0+tfB:BB.y1-tfB,rfB=qB2&&qB2.r?qB2.r/1000:.02/* (the root fillet at the web) */;
+      var ribIn=function(){for(var a=0;a<=4;a++)for(var b=0;b<=4;b++){var Pr=edge.clone().add(X.clone().multiplyScalar(oR*a/4)).add(upR.clone().multiplyScalar(dR*b/4*(1-a/4))),yy=Pr.clone().sub(BB.o).dot(BB.Y);var cl=a===0?rfB+.002:.002;if(BB.Y.y>0?yy<lowY+cl:yy>lowY-cl)return true}return false};
+      while(dR>=.025&&ribIn())dR-=.005;if(dR<.025)return;webSeatN++}
      var rib=new T.Mesh(shared("rib8:"+oR.toFixed(3)+":"+dR.toFixed(3)+":"+tR.toFixed(3),function(){var sh=new T.Shape();sh.moveTo(0,0);sh.lineTo(oR,0);sh.lineTo(0,dR);sh.closePath();var geo=new T.ExtrudeGeometry(sh,{depth:tR,bevelEnabled:false});geo.translate(0,0,-tR/2);return geo}),baseMaterial(g));
-     rib.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(X,up,Z));rib.position.copy(edge);keepPart(partTag(rib,"ребро столика"),gid);
+     rib.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(X,upR,Z));rib.position.copy(edge);keepPart(partTag(rib,"ребро столика"),gid);
      if(d)[-1,1].forEach(function(j){addBolt(g,C0.clone().add(out.clone().multiplyScalar(j*gw/3)).add(up.clone().multiplyScalar((tw-tP)/2)),up.clone().negate(),d,tw+tP)});
      made8++});
    });
@@ -12676,6 +12715,46 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
     var hs=(Array.isArray(l.holes)?l.holes:[]).map(function(h){return[Math.max(0,number(h[0])),Math.min(w,number(h[1])),Math.max(0,number(h[2])+dz),Math.min(H,number(h[3])+dz)]}).filter(function(h){return h[1]-h[0]>5&&h[3]-h[2]>5});
     if(hs.length)lo.holes=hs;lo.width_mm=Math.round(w);o.lay=lo;
     o.x2=Math.round(x+dx*w);o.y2=Math.round(y+dy*w);o.fd=H;o.z0=o.z1=o.z2=o.mz=top-H;specDeepN++;return o})
+  }
+  var girtReachN=0;
+  function girtReach(list){
+   var isG=function(c){if(!c||c.ft||!c.id||c.truss||c.geometryType!=="beam")return false;if(Math.abs(number(c.z2!=null?c.z2:c.z0)-number(c.z0))>30)return false;
+    if(role(c)!=="fahwerk"||!/^girder/.test(String(c.type_key||""))||!/^Р/.test(String(c.mark||"")))return false;var dx=number(c.x2)-number(c.x),dy=number(c.y2)-number(c.y);return(Math.abs(dx)<1||Math.abs(dy)<1)&&Math.hypot(dx,dy)>500};
+   var gs=list.filter(isG),cols=list.filter(function(k){return k&&!k.ft&&k.id&&k.geometryType==="column"&&number(k.x)===number(k.x2!=null?k.x2:k.x)&&number(k.y)===number(k.y2!=null?k.y2:k.y)});
+   var fix=new Map();
+   gs.forEach(function(g){var alongX=Math.abs(number(g.x2)-number(g.x))>=1,z=number(g.z0),ax=alongX?"x":"y",lx=alongX?"y":"x",line=number(g[lx]);
+    [[ax,ax+"2"],[ax+"2",ax]].forEach(function(kk){var E=number(g[kk[0]]),O=number(g[kk[1]]),dir=E>O?1:-1,to=null,wide=false,met=false;
+     cols.forEach(function(k){if(to!==null)return;if(z<number(k.z0)||z>number(topOf(k)))return;var hs=planHalf(k),ha=(alongX?hs.x:hs.z)*1000,hl=(alongX?hs.z:hs.x)*1000,kc=number(k[ax]),kl=number(k[lx]);
+      /* (by the base of the column: to the edge of its base plate — К3 Бк3 at 010, Рц2 at +0,040 went into the traverse) */var bp=k.base&&Array.isArray(k.base.plate_mm)?k.base.plate_mm:null;if(bp&&z<number(k.z0)+(number(bp[2])||25)+(k.base.traverse_mm?number(k.base.traverse_mm[1])||250:250)+60)ha=Math.max(ha,Math.max(number(bp[0]),number(bp[1]))/2+5);
+      var face=kc-dir*ha,d=(face-E)*dir;if(d<30||d>450)return;var off=Math.abs(kl-line)-hl;if(off>300)return;/* (beside the column, not in line: along its side to its far face, the bracket on its side under the girder) */to=off>0?kc+dir*ha:face;wide=off>200});
+     /* (another girt of the line ending on the way — on to its end, one bracket for both: Рц1 08/Б to Рр) */
+     var blk=false;if(to!==null)gs.forEach(function(o){var dz=Math.abs(number(o.z0)-z);if(o===g||dz>250||Math.abs(number(o[lx])-line)>30||Math.abs(number(o.x2)-number(o.x))>=1!==alongX)return;[number(o[ax]),number(o[ax+"2"])].forEach(function(q){if((q-E)*dir>0&&(to-q)*dir>=0){if(dz>30)blk=true;else{to=q;met=true}}})});
+     /* (a girt of that line at another level, ending there — the two sheets disagree on the level: left as drawn; 200…300 mm off the column only on to such a girt) */if(!blk&&to!==null){var hg=halfSection(g).h*1000,pt=function(t){var r={x:0,y:0,z:z};r[ax]=E+(to-E)*t;r[lx]=line;return r};
+      /* (on the way not through another member — a purlin over it, a brace of the bay and its gusset at the column: Рр 08/Е into П1 and the Св2 gusset) */
+      list.forEach(function(o){if(blk||o===g||!o||o.ft||!o.id||o.geometryType==="column"||o.truss||isG(o)&&Math.abs(number(o[lx])-line)<=30)return;var ox=number(o.x),oy=number(o.y),oz=number(o.z0),qx=o.x2!=null?number(o.x2):ox,qy=o.y2!=null?number(o.y2):oy,qz=o.z2!=null?number(o.z2):oz,vx=qx-ox,vy=qy-oy,vz=qz-oz,L2=vx*vx+vy*vy+vz*vz;if(L2<1e4)return;
+       var br=/^(Св|Вс|Сг|Рс)/.test(String(o.mark||"")),lim=hg+(br?250:halfSection(o).h*1000+20);
+       for(var t=.1;t<=1.001;t+=.15){var P=pt(t),u=((P.x-ox)*vx+(P.y-oy)*vy+(P.z-oz)*vz)/L2;u=Math.max(0,Math.min(1,u));if(Math.hypot(P.x-ox-u*vx,P.y-oy-u*vy,P.z-oz-u*vz)<lim){blk=true;return}}})}
+     if(blk||wide&&!met)to=null;
+     if(to!==null){var f=fix.get(g)||{};f[kk[0]]=to;fix.set(g,f)}})});
+   if(!fix.size)return list;
+   return list.map(function(c){var f=fix.get(c);if(!f)return c;var n=Object.assign({},c);Object.keys(f).forEach(function(k){n[k]=f[k]});girtReachN++;return n})
+  }
+  // A wall bracket of a ladder («крепление «а»» L125×9 of Л1 КМ3 л.16) drawn to the outer face of the wall (the sandwich),
+  // over a wall girt of that level: on through the panel to the outer face of the girt, its foot on the top of the girt
+  // (up to 30 mm up, 40 mm down) — the bracket is fixed to the steel through the sandwich, not hanging in the air with the АР
+  // off (ИР-71535 010/Е +8,480, +11,680; the engineer 20.12.2026 «в воздухе висит»). A level without a girt — left as drawn.
+  var wallBracketN=0;
+  function wallBrackets(list){
+   var gs=list.filter(function(c){if(!c||c.ft||!c.id||c.truss||c.geometryType!=="beam")return false;if(Math.abs(number(c.z2!=null?c.z2:c.z0)-number(c.z0))>30)return false;if(!/^Р/.test(String(c.mark||"")))return false;var dx=number(c.x2)-number(c.x),dy=number(c.y2)-number(c.y);return(Math.abs(dx)<1||Math.abs(dy)<1)&&Math.hypot(dx,dy)>500});
+   return list.map(function(c){if(!c||c.ft||!c.id||!/крепление/i.test(String(c.title||c.name||c.mark_name||""))||!/^\s*L/.test(String(c.profile||c.profile_name||"")))return c;
+    var z=number(c.z0);if(Math.abs(number(c.z2!=null?c.z2:z)-z)>5)return c;var dx=number(c.x2)-number(c.x),dy=number(c.y2)-number(c.y);
+    var alongX=Math.abs(dx)>=1&&Math.abs(dy)<1,alongY=Math.abs(dy)>=1&&Math.abs(dx)<1;if(!alongX&&!alongY)return c;
+    var ax=alongX?"x":"y",lx=alongX?"y":"x",line=number(c[lx]),best=null;
+    [[ax+"2",ax],[ax,ax+"2"]].forEach(function(kk){if(best)return;var E=number(c[kk[0]]),O=number(c[kk[1]]),dir=E>O?1:-1;
+     gs.forEach(function(g){var gAlongX=Math.abs(number(g.x2)-number(g.x))>=1;if(gAlongX===alongX)return;var hs=halfSection(g),top=number(g.z0)+hs.h*1000,gl=number(g[ax]),hb=hs.b*1000;
+      var a0=Math.min(number(g[lx]),number(g[lx+"2"])),a1=Math.max(number(g[lx]),number(g[lx+"2"]));if(line<a0-5||line>a1+5)return;
+      var face=gl-dir*hb,d=(face-E)*dir;if(d<5||d>450)return;if(top<z-40||top>z+30)return;if(!best||d<best.d)best={k:kk[0],to:face,top:top,d:d}})});
+    if(!best)return c;var n=Object.assign({},c);n[best.k]=Math.round(best.to);n.z0=n.z1=n.z2=Math.round(best.top);wallBracketN++;return n})
   }
   function planHeads(list){
    var girt=list.filter(function(c){return c&&!c.ft&&c.id&&c.geometryType==="beam"&&number(c.z0)===number(c.z2!=null?c.z2:c.z0)});
@@ -19705,7 +19784,8 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
      if(!m.userData.hole){var gh=new T.Mesh(mine?planeGhost(m,pl):arPiece(m)?ghostFaces(m.geometry):m.geometry,litMat(i?hoverGhost:selectedGhost,m,4));gh.matrixAutoUpdate=false;gh.matrix.copy(m.matrixWorld);gh.renderOrder=20;overlay.add(gh)}})
    });
    // (the others chosen with Ctrl / Shift — lit as the selected one)
-   multi.forEach(function(id){if(id===String(selected))return;(meshesById.get(id)||[]).forEach(function(m){var u=m.userData||{};if(!m.parent||!m.isMesh||u.weld||u.edges||u.gutter||u.drain)return;
+   multi.forEach(function(id){if(id===String(selected))return;(meshesById.get(id)||[]).forEach(function(m){var u=m.userData||{};if(!m.isMesh||u.weld||u.edges||u.gutter||u.drain||u.bolt||u.nut||u.hole)return;if(!m.parent)return;
+    if(chron){if(!chronDayMat)chronDayMat=new T.MeshStandardMaterial({color:0xE8731C,emissive:0xE8731C,emissiveIntensity:.35,roughness:.6,metalness:.1,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});var co=new T.Mesh(m.geometry,litMat(chronDayMat,m,3));co.matrixAutoUpdate=false;co.matrix.copy(m.matrixWorld);co.renderOrder=2;overlay.add(co);return}
     var o=new T.Mesh(m.geometry,litMat(selectedMat,m,3));o.matrixAutoUpdate=false;o.matrix.copy(m.matrixWorld);o.renderOrder=2;overlay.add(o);var le=litEdges(m,selEdgeMat);if(le)overlay.add(le);var gh=new T.Mesh(arPiece(m)?ghostFaces(m.geometry):m.geometry,litMat(selectedGhost,m,4));gh.matrixAutoUpdate=false;gh.matrix.copy(m.matrixWorld);gh.renderOrder=20;overlay.add(gh)})});
    clearCallouts();if(parts)putCallouts(selected,parts);
    if(typeof document!=="undefined")document.querySelectorAll("[data-ec-pos]").forEach(function(r){r.classList.toggle("on",litPart!==null&&r.getAttribute("data-ec-pos")===litPart)});
@@ -26734,6 +26814,78 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    jointsEl.hidden=!on;if(!on){jointsQueue=[];invalidate();return}
    var bar=root.querySelector(".ir-three-toolbar");jointsEl.style.top=(bar?bar.offsetTop+bar.offsetHeight:0)+"px";jointsPaint()
   }
+  // «Хроника монтажа» (the engineer 20.12.2026 «при нажатие показывается с нуля как монтаж идет», «а нашу 3д схему
+  // нельзя?»): the scheme from empty, day by day of the daily reports — the members mounted that day lit orange, those
+  // before in the colours of the montage; the members with no day of mounting hidden (the building beside stays); a КМ
+  // member without its own day takes the last day of its КМД copies when all have one, a КМД copy — its КМ member's.
+  // Only the view: nothing written; closing brings all back.
+  var chron=null,chronDayMat=null;
+  function chronClose(){if(!chron)return;clearInterval(chron.timer);chronHid=null;CHRON_ST=null;multi.clear();colorMode=chron.mode;equipment.visible=chron.eq;if(chron.panel&&chron.panel.parentNode)chron.panel.parentNode.removeChild(chron.panel);chron=null;
+   var b=root.querySelector("#irThreeChron");if(b){b.classList.remove("active");b.setAttribute("aria-pressed","false");b.firstChild.textContent="▶ Хроника"}
+   secFilter();rebatchPart();refreshMaterials();lit=null;paintHighlight();paintSum();invalidate()}
+  function chronDays(map){
+   var day={},copies=new Map();Object.keys(map||{}).forEach(function(k){if(/^\d{4}-\d{2}-\d{2}$/.test(String(map[k])))day[String(k)]=String(map[k])});
+   allElems.forEach(function(c){if(c&&c.kmd_of!=null){var k=String(c.kmd_of);if(!copies.has(k))copies.set(k,[]);copies.get(k).push(String(c.id))}});
+   allElems.forEach(function(c){if(!c||c.id==null)return;var id=String(c.id);if(day[id])return;
+    if(c.kmd_of!=null&&day[String(c.kmd_of)]){day[id]=day[String(c.kmd_of)];return}
+    var l=copies.get(id);if(l&&l.length&&l.every(function(x){return map&&/^\d{4}/.test(String(map[x]||""))})){day[id]=l.map(function(x){return String(map[x])}).sort().pop()}});
+   return day}
+  function chronKeep(id){return(meshesById.get(id)||[]).some(function(m){return m.userData&&(m.userData.building||m.userData.floor)})}
+  function chronShow(i){if(!chron)return;chron.i=Math.max(0,Math.min(chron.days.length,i));var to=chron.i?chron.days[chron.i-1]:"",hid=new Set(),now=[];
+   allElems.forEach(function(c){if(!c||c.id==null)return;var id=String(c.id),d=chron.day[id];if(d&&to&&d<=to){if(d===to)now.push(id)}else if(!chron.keep.has(id))hid.add(id)});
+   chronHid=hid;multi.clear();now.forEach(function(id){multi.add(id)});secFilter();rebatchPart();lit=null;paintHighlight();invalidate();
+   var kg=0;try{kg=schemeTotals().kg}catch(e){}
+   var P0=chron.panel,q=function(s){return P0.querySelector(s)},t=function(v){return number(v/1000).toLocaleString("ru-RU",{minimumFractionDigits:3,maximumFractionDigits:3})+" т"};
+   q(".chr-d").textContent=to?to.slice(8,10)+"."+to.slice(5,7)+"."+to.slice(0,4):"Начало";
+   q(".chr-t").textContent="Смонтировано "+t(kg)+" из "+t(chron.total)+(chron.total>0?" · "+Math.round(kg/chron.total*100)+"%":"");
+   var mk={},mn=[];now.forEach(function(id){var c=chron.byId.get(id);if(!c||secHidden(id))return;var m=String(c.mark||"").trim()||"без марки";if(!mk[m]){mk[m]=0;mn.push(m)}mk[m]++});
+   mn.sort(function(x,y){return mk[y]-mk[x]});var ml=mn.slice(0,4).map(function(m){return m+" × "+mk[m]}).join(", ")+(mn.length>4?" и ещё "+(mn.length-4)+" марок":"");
+   q(".chr-n").textContent=to?(ml?"за день: "+ml:"за день монтажа этого слоя нет"):"схема пустая — ▶ запускает монтаж по дням";
+   q(".chr-r").value=String(chron.i);q(".chr-c").textContent=chron.i+" / "+chron.days.length+" дн.";
+   var pr=Math.round(chron.i/Math.max(1,chron.days.length)*100);q(".chr-r").style.setProperty("--p",pr+"%");
+   if(chron.i>=chron.days.length&&chron.timer){clearInterval(chron.timer);chron.timer=0;q(".chr-p").textContent="▶"}}
+  function chronPlay(){if(!chron)return;var b=chron.panel.querySelector(".chr-p");if(chron.timer){clearInterval(chron.timer);chron.timer=0;b.textContent="▶";return}
+   if(chron.i>=chron.days.length)chronShow(0);b.textContent="⏸";chron.timer=setInterval(function(){chronShow(chron.i+1)},chron.speed)}
+  function chronOpen(){
+   if(chron){chronClose();return}var b=root.querySelector("#irThreeChron");if(b)b.firstChild.textContent="Хроника …";
+   Promise.resolve(P.chronicle()).then(function(map){
+    if(b)b.firstChild.textContent="▶ Хроника";var day=chronDays(map||{}),set={};Object.keys(day).forEach(function(k){set[day[k]]=1});var days=Object.keys(set).sort();
+    if(!days.length){alert("Нет дней монтажа: в ежедневных отчётах нет смонтированных марок этой схемы.");return}
+    var total=0;try{total=schemeTotals().kg}catch(e){}
+    var keep=new Set();allElems.forEach(function(c){if(c&&c.id!=null&&!day[String(c.id)]&&chronKeep(String(c.id)))keep.add(String(c.id))});
+    var pn=document.createElement("div");pn.className="ir-chron";
+    pn.innerHTML='<div class="chr-h"><b>Хроника монтажа</b><span class="chr-lg"><i class="o"></i>за день<i class="g"></i>смонтировано</span><button type="button" class="chr-x" title="Закрыть — схема как была">✕</button></div>'+
+     '<div class="chr-m"><div class="chr-d"></div><div><div class="chr-t"></div><div class="chr-n"></div></div></div>'+
+     '<div class="chr-b"><button type="button" class="chr-s" data-k="0" title="К началу">⏮</button><button type="button" class="chr-s" data-k="-1" title="День назад">◀</button><button type="button" class="chr-p" title="Пуск / пауза">▶</button><button type="button" class="chr-s" data-k="1" title="День вперёд">▶▏</button><button type="button" class="chr-s" data-k="9" title="Последний день">⏭</button>'+
+     '<input type="range" class="chr-r" min="0" max="'+days.length+'" step="1" value="0" aria-label="День"><span class="chr-c"></span>'+
+     '<select class="chr-v" aria-label="Скорость"><option value="1400">0,5×</option><option value="700" selected>1×</option><option value="350">2×</option><option value="150">4×</option></select></div>';
+    root.appendChild(pn);
+    if(!document.getElementById("irChronCss")){var st=document.createElement("style");st.id="irChronCss";st.textContent=
+     ".ir-chron{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:25;width:min(560px,calc(100% - 24px));box-sizing:border-box;background:rgba(255,255,255,.96);color:#14202b;border:1px solid #d6dee6;border-radius:14px;box-shadow:0 8px 28px rgba(16,32,48,.18);padding:10px 14px 12px;font:13px/1.35 Inter,'Segoe UI',system-ui,sans-serif}"+
+     ".ir-chron .chr-h{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#5b6b7a;text-transform:uppercase;letter-spacing:.04em}.ir-chron .chr-h b{font-weight:700}"+
+     ".ir-chron button{font:inherit;border:1px solid #d6dee6;background:#fff;color:#14202b;border-radius:9px;min-width:34px;height:32px;cursor:pointer;padding:0 8px}.ir-chron button:hover{background:#eef3f7}"+
+     ".ir-chron .chr-x{border:0;min-width:28px;height:28px;font-size:14px;color:#5b6b7a}.ir-chron .chr-p{background:#E8731C;border-color:#E8731C;color:#fff;font-weight:700;min-width:44px}.ir-chron .chr-p:hover{background:#cf6414}"+
+     ".ir-chron .chr-m{display:flex;align-items:center;gap:14px;margin:6px 0 8px}.ir-chron .chr-d{font-size:24px;font-weight:800;color:#E8731C;letter-spacing:-.01em;font-variant-numeric:tabular-nums;min-width:140px}"+
+     ".ir-chron .chr-t{font-weight:700;font-variant-numeric:tabular-nums}.ir-chron .chr-n{color:#5b6b7a;font-size:12px}.ir-chron .chr-n:before{content:'';display:inline-block;width:9px;height:9px;border-radius:3px;background:#E8731C;margin-right:6px;vertical-align:0}"+
+     ".ir-chron .chr-lg{margin-left:auto;margin-right:8px;text-transform:none;letter-spacing:0;display:flex;align-items:center;gap:5px}.ir-chron .chr-lg i{display:inline-block;width:9px;height:9px;border-radius:3px;background:#E8731C;margin-left:8px}.ir-chron .chr-lg i.g{background:#159b65}"+
+     ".ir-chron .chr-b{display:flex;align-items:center;gap:6px}.ir-chron .chr-r{flex:1;min-width:60px;accent-color:#E8731C}.ir-chron .chr-c{font-size:12px;color:#5b6b7a;white-space:nowrap;font-variant-numeric:tabular-nums}"+
+     ".ir-chron select{font:inherit;height:32px;border:1px solid #d6dee6;border-radius:9px;background:#fff;color:#14202b}"+
+     ".ir-three-root.dark .ir-chron,.ir-chron.dark{background:rgba(28,32,38,.96);color:#e8edf2;border-color:#3a434d}"+
+     "@media (max-width:560px){.ir-chron{bottom:8px;padding:8px 10px}.ir-chron .chr-d{font-size:19px;min-width:112px}.ir-chron .chr-c,.ir-chron select{display:none}.ir-chron button{min-width:30px;padding:0 5px}}";
+     document.head.appendChild(st)}
+    var byId=new Map();allElems.forEach(function(c){if(c&&c.id!=null)byId.set(String(c.id),c)});
+    chron={eq:equipment.visible,day:day,days:days,keep:keep,total:total,byId:byId,panel:pn,i:0,timer:0,speed:700,mode:colorMode};
+    CHRON_ST=new Set(Object.keys(day));colorMode="status";refreshMaterials();equipment.visible=false;
+    if(b){b.classList.add("active");b.setAttribute("aria-pressed","true");b.firstChild.textContent="■ Хроника"}
+    pn.querySelector(".chr-x").onclick=function(e){e.stopPropagation();chronClose()};
+    pn.querySelector(".chr-p").onclick=function(e){e.stopPropagation();chronPlay()};
+    [].forEach.call(pn.querySelectorAll(".chr-s"),function(x){x.onclick=function(e){e.stopPropagation();var k=Number(x.getAttribute("data-k"));chronShow(k===0?0:k===9?chron.days.length:chron.i+k)}});
+    pn.querySelector(".chr-r").oninput=function(e){chronShow(Number(e.target.value))};
+    pn.querySelector(".chr-v").onchange=function(e){chron.speed=Number(e.target.value)||700;if(chron.timer){clearInterval(chron.timer);chron.timer=setInterval(function(){chronShow(chron.i+1)},chron.speed)}};
+    ["pointerdown","wheel","keydown"].forEach(function(ev){pn.addEventListener(ev,function(e){e.stopPropagation()})});
+    chronShow(0)
+   },function(e){if(b)b.firstChild.textContent="▶ Хроника";alert("Не удалось взять дни монтажа: "+(e&&e.message||e))})}
+  (function(){var b=root.querySelector("#irThreeChron");if(b)b.onclick=function(e){e.stopPropagation();chronOpen()}})();
   (function(){var b=root.querySelector("#irThreeJoints");if(b)b.onclick=function(e){e.stopPropagation();dotsToggle()};
    if(document.getElementById("irJointsCss"))return;var s=document.createElement("style");s.id="irJointsCss";
    s.textContent=".ir-joints{position:absolute;left:0;right:0;bottom:0;z-index:30;display:flex;flex-direction:column;background:#f4f7fa;color:#1d2b36;font-size:12.5px}.ir-joints[hidden]{display:none}"+

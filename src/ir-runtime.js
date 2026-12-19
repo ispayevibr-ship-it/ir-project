@@ -2676,6 +2676,19 @@ window.irSchemePage=async function(objectId,opts){
   }).catch(()=>mountDays=new Map()).finally(()=>{mountDaysLoading=null});
   return mountDaysLoading
  }
+ // «Хроника монтажа» (the engineer 20.12.2026 «показывается с нуля как монтаж идет», «а нашу 3д схему нельзя?»): the day
+ // each member of the scheme was mounted, by the daily reports — of the N pieces of its mark the j-th of the M members on
+ // the scheme (by id) is mounted on the first day the reports reach ceil((j+1)·N/M) pieces; not reached — no day.
+ const chronicleDays=()=>{
+  const out={};if(!mountDays)return out;const by=new Map();
+  for(const r of allRecords()){const m=linkedMark(r);if(!m)continue;const k=String(m.id);if(!by.has(k))by.set(k,{m,list:[]});by.get(k).list.push(r)}
+  by.forEach(({m,list})=>{
+   const l=mountDays.get(String(m.id)),total=Math.max(0,num(m.qty??m.count));if(!l?.length||!total)return;
+   list.sort((a,b)=>Number(a.id)-Number(b.id)||String(a.id).localeCompare(String(b.id)));const M=list.length;
+   let i=0,sum=0;for(const [day,q] of l){sum+=q;while(i<M&&sum>=Math.ceil((i+1)*total/M)-1e-9){out[String(list[i].id)]=day;i++}}
+  });
+  return out
+ };
  const ruDay=d=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d||""));return m?m[3]+"."+m[2]+"."+m[1]:""};
  const mountDay=(m,progress)=>{
   const l=m&&mountDays?.get(String(m.id));if(!l?.length||!progress?.total)return{date:"",more:""};
@@ -3348,6 +3361,7 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
    // model was still being built — as well); after an edit, at once, as before (a member placed, copied or deleted is
    // looked at and focused at once).
    onProgress:opened&&!(opts&&opts.steps)?undefined:(v,what)=>{const share=.12+.86*Math.max(0,Math.min(1,Number(v)||0));if(!loading.progress(share,what||"Построение модели"))rebuildBar(share,what)},
+   chronicle:()=>loadMountDays().then(()=>chronicleDays()),
    onFirstPaint:()=>{opened=true;rebuildBar(1);loading.done()}
   })
  }
@@ -3401,7 +3415,7 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
    specs=Array.isArray(all)?all:[];void labs}catch(_error){specs=[]}
   // (the sections switched off on the scheme of the program — off in the exported scheme and the report too, 03.12.2026)
   let secOff=[];try{const v=JSON.parse(localStorage.getItem("irSecOff:"+oid)||"[]");secOff=Array.isArray(v)?v.map(String):[]}catch(_e){secOff=[]}
-  return{objectId:oid,nodeCrops,specs,porchMade,trimFixes:trimFixes(),removedTrims:removedTrimsNow(),secOff,object:{name:String(object.name||object.title||""),short:String(object.short_name||""),address:String(object.address||"")},title:activeGroup()?.label||"Все",
+  return{objectId:oid,chronicle:chronicleDays(),nodeCrops,specs,porchMade,trimFixes:trimFixes(),removedTrims:removedTrimsNow(),secOff,object:{name:String(object.name||object.title||""),short:String(object.short_name||""),address:String(object.address||"")},title:activeGroup()?.label||"Все",
     axesX:[...axesX],axesY:[...axesY],spanX,spanY,gridDirX,gridDirY,gridX:Object.fromEntries(axisXPos),gridY:Object.fromEntries(axisYPos),background:currentBackground(),
     elements:list,groups:[...counts.values()].sort((a,b)=>b.count-a.count),summary:statusCounts(),reg,
     work:frameMode?(workCounts.size>1?"Все виды работ":""):currentWork?currentWork.name+(currentWork.code?" · "+currentWork.code:""):"",works:frameMode&&workCounts.size>1?[...workCounts.values()].sort((a,b)=>b.count-a.count):[]}

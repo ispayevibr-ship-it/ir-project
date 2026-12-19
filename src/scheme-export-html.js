@@ -230,7 +230,7 @@
    window.irThreeSchemeView.render($("stage3d"),{objectId:"export:"+D.objectId,axesX:D.axesX,axesY:D.axesY,spanX:D.spanX,spanY:D.spanY,gridDirX:D.gridDirX,gridDirY:D.gridDirY,
     gridX:D.gridX,gridY:D.gridY,elements:els,selected:S.sel,maxZ:els.reduce(function(m,c){return Math.max(m,c.z0,c.z2,c.mz||0)},0),
     colorMode:S.color,showLabels:S.labels,showDimensions:S.dims,background:S.bg,canEdit:false,marks:[],report:true,company:D.company||null,nodeCrops:D.nodeCrops||null,specs:D.specs||[],trimFixes:Array.isArray(D.trimFixes)?D.trimFixes:[],works:D.works||[],work:D.work||"",secOff:Array.isArray(D.secOff)?D.secOff:[],
-    onColorModeChange:function(m){S.color=m;draw3d()},onSelect:function(id){S.sel=String(id||"");details();list()},onFirstPaint:firstPaint,onProgress:building});
+    onColorModeChange:function(m){S.color=m;draw3d()},onSelect:function(id){S.sel=String(id||"");details();list()},chronicle:D.chronicle?function(){return Promise.resolve(D.chronicle)}:null,onFirstPaint:firstPaint,onProgress:building});
    $("cnt").textContent=els.filter(inLay).length+" из "+layEls().length
   }
   // The 3D drew (or showed its own error): an error, a field without height or the graphics taken away by the phone go
