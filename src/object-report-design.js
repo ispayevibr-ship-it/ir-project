@@ -168,7 +168,7 @@ html body #app #rp section.rp-sec{display:flex!important;flex-direction:column!i
 #rp .rs.wx{display:flex;align-items:center;gap:8px;font-size:13px}
 #rp .rs.wx svg{width:20px;height:20px;flex:none;color:var(--rp-mut)}
 #rp .rs.wx span{display:block;font-size:13px;line-height:1.25}
-#rp .rs.n b{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
+#rp .rs.n b{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}#rp .rs.n{display:flex;align-items:center;gap:8px}#rp .rs.n svg{width:20px;height:20px;flex:none;color:var(--rp-mut)}
 #rp .rs.v{min-width:0}
 #rp .rs.v b{font-size:13px;font-weight:700;color:var(--rp-org)}
 #rp .rs.v b.mut{color:var(--rp-mut);font-weight:600}
@@ -176,7 +176,7 @@ html body #app #rp section.rp-sec{display:flex!important;flex-direction:column!i
 #rp .chev{font-size:12px;color:var(--rp-mut);transition:transform .15s;text-align:center}
 #rp details.rep[open] .chev{transform:rotate(180deg)}
 #rp .rep-b{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px;padding:14px 16px 18px;border-top:1px solid var(--rp-bd)}
-#rp .rep-b .lbl{margin:0 0 8px}
+#rp .rep-b .lbl{margin:0 0 8px;font-weight:800;color:var(--rp-ink)}
 #rp .rep-b .lbl+*{margin-bottom:14px}html body #app #rp .rep-b p,html body #rp .rep-b p{margin:0 0 16px!important}html body #app #rp .rep-b>div>.lbl,html body #rp .rep-b>div>.lbl{margin:0 0 8px!important}html body #app #rp .rep-b .lbl+*,html body #rp .rep-b .lbl+*{margin-bottom:16px!important}
 #rp .rep-b p{font-size:13px;line-height:1.5;color:var(--rp-lead)}
 #rp .rep-kv div{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:5px 0;border-bottom:1px solid var(--rp-ln)}
@@ -559,7 +559,7 @@ html body #app #rp section.rp-sec{display:flex!important;flex-direction:column!i
     const items=ordered.map((rec,i)=>{
      const r=rec.data||{},no=numbers.get(String(rec.id))||i+1,w=H.reportWorks(r),dw=dayWorks(r),temp=tempOf(r).replace(/^-/,"−"),wind=windOf(r),wt=wxText(r);
      const line=dayLine(r)||(H.reportSummaryLines(r)[0]||"");
-     const sum='<summary><div class="rs"><b>'+esc(dmy(repDate(rec)))+'</b><small>Отчёт №'+no+'</small></div><div class="rs wx">'+wxSvg(wxKind(wt))+'<div><span>'+esc([wt,temp].filter(Boolean).join(", ")||"Погода не указана")+'</span>'+(wind?'<small>ветер '+esc(wind)+'</small>':"")+'</div></div><div class="rs n"><b>'+fmt(H.reportCountPeople(r))+'</b><small>чел.</small></div><div class="rs n"><b>'+fmt(H.reportCountEquipment(r))+'</b><small>техника</small></div><div class="rs v">'+(dw.vol>0?'<b>'+t3(dw.vol)+' т</b>':dw.any?'<b>'+cnt(dw.pcs,"элемент","элемента","элементов")+'</b>':'<b class="mut">монтаж не вёлся</b>')+(line?'<small>'+esc(line)+'</small>':"")+'</div><span class="chev">▾</span></summary>';
+     const sum='<summary><div class="rs"><b>'+esc(dmy(repDate(rec)))+'</b><small>Отчёт №'+no+'</small></div><div class="rs wx">'+wxSvg(wxKind(wt))+'<div><span>'+esc([wt,temp].filter(Boolean).join(", ")||"Погода не указана")+'</span>'+(wind?'<small>ветер '+esc(wind)+'</small>':"")+'</div></div><div class="rs n"><svg class="wi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5c0-3.3 2.5-5.6 5.5-5.6s5.5 2.3 5.5 5.6"/><circle cx="16.8" cy="9" r="2.5"/><path d="M15.6 14c2.8-.4 5 1.6 5 4.6"/></svg><div><b>'+fmt(H.reportCountPeople(r))+'</b><small>чел.</small></div></div><div class="rs n"><svg class="wi" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 17.5V12h8.5v5.5"/><path d="M11 13.5h4.5l2.5 3v1"/><path d="M5 12V9.5L19 4"/><path d="M19 4v5"/><circle cx="5.5" cy="18.5" r="1.6"/><circle cx="15.5" cy="18.5" r="1.6"/><path d="M7.1 18.5h6.8"/></svg><div><b>'+fmt(H.reportCountEquipment(r))+'</b><small>техника</small></div></div><div class="rs v">'+(dw.vol>0?'<b>'+t3(dw.vol)+' т</b>':dw.any?'<b>'+cnt(dw.pcs,"элемент","элемента","элементов")+'</b>':'<b class="mut">монтаж не вёлся</b>')+(line?'<small>'+esc(line)+'</small>':"")+'</div><span class="chev">▾</span></summary>';
      let tbl;
      if(w.length){let tq=0,tv=0,vt=true;
       const trs=w.map(x=>{const s=sOfItem(x),svc=H.reportService(x),v=H.reportVolume(x),t=tOf(v,x.unit||s?.unit||""),q=num(x.qty??x.count??x.quantity);tq+=q;if(t!=null)tv+=t;else if(!svc)vt=false;
