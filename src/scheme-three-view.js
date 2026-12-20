@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=225;
+ var MODEL_BUILD=230;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -4733,6 +4733,12 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
   // (by a column's head — its cap plate, merged with the details, is no body nor plate to find —: the box of the column
   // 70 mm wider, up to 80 mm over its top)
   function hangCol(P){return hangCols.some(function(q){var r=P.clone().sub(q.b.o);return P.y<=q.top+.08&&P.y>=q.top-1.2&&Math.abs(r.dot(q.b.X))<=Math.max(-q.b.x0,q.b.x1)+.07&&Math.abs(r.dot(q.b.Y))<=Math.max(-q.b.y0,q.b.y1)+.07})}
+  // (an end at the ridge of the truss — Сг-9 at 01/1/Е, КМ2 л.7: the top chord's highest point within 0,5 m —: a node under
+  // the purlin as at a column head, the plate −t10 under the bottom flange of the П1 on the brace's side of the ridge, from
+  // 30 mm off the chord's legs; pushed down the brace clear of the ridge gusset it hung 56 mm under nothing, 95 mm past the
+  // purlin — the engineer 20.12.2026 «я ж уже показывал как сделать» — `atApex`, colEnd 2)
+  function atApex(b){var mb=b.t.truss.members,hx=null,hy=-1e9;mb.forEach(function(q){if(q[4]!=="top")return;[[q[0],q[1]],[q[2],q[3]]].forEach(function(p){if(number(p[1])>hy){hy=number(p[1]);hx=number(p[0])}})});
+   if(hx==null)return false;var lo=1e9;mb.forEach(function(q){if(q[4]==="top")lo=Math.min(lo,number(q[1]),number(q[3]))});return hy-lo>300&&Math.abs(b.xs-hx)<500}
   function hangChords(list){
    hangPurlins.length=0;hangCols=[];if(!list.some(function(c){return c.joint&&c.joint.hang}))return;
    // (not supCols: it keeps its list for the build, and the columns are moved by the steps after this one)
@@ -4752,11 +4758,11 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
       if(!m||number(m[2])===number(m[0]))return;
       var pr=String(m[5]||""),cs=pr?sectionOf(/^\d/.test(pr)?"∟"+pr:pr):null;if(!cs||cs.shape!=="angle")return;
       var sl=(number(m[3])-number(m[1]))/((number(m[2])-number(m[0]))*kk);
-      if(!best||off<best.off)best={off:off,t:t,cs:cs,sl:sl,ux:ux,uy:uy,sd:sd,px:a.x+ux*al,py:a.y+uy*al}});
+      if(!best||off<best.off)best={off:off,t:t,cs:cs,sl:sl,ux:ux,uy:uy,sd:sd,px:a.x+ux*al,py:a.y+uy*al,xs:xs,kk:kk}});
      if(!best)return;
      var N=toWorld(best.px,best.py,e[2]),U=toWorld(best.px+best.sd*best.ux*1000,best.py+best.sd*best.uy*1000,e[2]+best.sd*best.sl*1000).sub(N).normalize();
      var hp=hangPurlins.filter(function(q){return q.mk===hm&&q.c&&q.c.joint&&q.c.joint.chord_seat&&Array.isArray(q.c.joint.chord_seat.plate_mm)})[0],seat=hp?number(hp.c.joint.chord_seat.plate_mm[1])/2000:0;
-     underAt.set(String(c.id)+":"+k,{N:N,U:U,w:trussGussetT(best.t)/2+number(best.cs.b)/1000,ends:[],top:true,tid:String(best.t.id),seat:seat>0&&seat<.4?seat:0,colEnd:hangCol(N)?1:0})
+     underAt.set(String(c.id)+":"+k,{N:N,U:U,w:trussGussetT(best.t)/2+number(best.cs.b)/1000,ends:[],top:true,tid:String(best.t.id),seat:seat>0&&seat<.4?seat:0,colEnd:hangCol(N)?1:atApex(best)?2:0})
     })
    })
   }
@@ -4764,7 +4770,7 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
   // the bottom flange of П1, the pair «┬» under it): its top at the purlin's underside as the purlin is drawn — after its
   // own drops and turn. Left at the level the rules under a chord gave it, the plate stood 57 mm under П1 and 100 mm over
   // the chord, touching nothing: all eight Сг-9 of the annex О1–О3 hung in the air (check «Metal in the air»).
-  var hangLevelN=0,hangNodeN=0,hangJoinN=0,colEndN=0,hangFitN=0;
+  var hangLevelN=0,hangNodeN=0,hangJoinN=0,colEndN=0,hangFitN=0,colFlatN=0;
   // (an end of a hung pair at a truss — КМ2 л.7 узлы 6, 9: the end over the top chord of Ф-1 at the purlin crossing it, the
   // plate −t10 343×518 under the purlin's bottom flange from 30 mm off the chord —: a node under the purlin, not a crossing
   // plate in the span; taken as alone it stood 200 mm off the purlin over the column head, the engineer 20.12.2026 «а это
@@ -4772,7 +4778,7 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
   function atTrussTop(list,e){return list.some(function(t){if(!t.id||!t.truss||!Array.isArray(t.truss.members))return false;var ax=number(t.x),ay=number(t.y),L=Math.hypot(number(t.x2)-ax,number(t.y2)-ay);if(L<1000)return false;
    var ux=(number(t.x2)-ax)/L,uy=(number(t.y2)-ay)/L,al=(e[0]-ax)*ux+(e[1]-ay)*uy;return al>-400&&al<L+400&&Math.abs((e[0]-ax)*uy-(e[1]-ay)*ux)<300})}
   function hangLevels(list){
-   hangLevelN=0;hangNodeN=0;hangJoinN=0;colEndN=0;hangFitN=0;if(!hangPurlins.length)return;
+   hangLevelN=0;hangNodeN=0;hangJoinN=0;colEndN=0;hangFitN=0;colFlatN=0;if(!hangPurlins.length)return;
    var rows=[],hungEnds=[];
    // (the ends of the hung pairs: one meeting no other — the halves of У85…У87 055 КМД 300 mm apart each side of the
    // purlin — sits on the crossing plate under it, hungCrossPlates: down by half the plate more, as at a node, else the
@@ -4783,9 +4789,11 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
     var E=[[number(c.x),number(c.y),number(c.z0)],[number(c.x2),number(c.y2),number(c.z2)]],hd=hangDrop.get(id)||[0,0],ud=(underDrop.get(id)||[0,0]).slice(),any=false,hu=null;
     // (each end under a purlin, whether or not the rules under a chord took it — the two braces of a cross at different
     // levels, the plate of their crossing through the other)
-    E.forEach(function(e,k){var best=null,alone=!underAt.get(id+":"+k)&&!hungEnds.some(function(p){return p.id!==id&&Math.hypot(p.x-e[0],p.y-e[1])<70})&&!atTrussTop(list,e);
+    E.forEach(function(e,k){var uaR=underAt.get(id+":"+k),rid=!!(uaR&&uaR.colEnd===2),best=null,alone=!underAt.get(id+":"+k)&&!hungEnds.some(function(p){return p.id!==id&&Math.hypot(p.x-e[0],p.y-e[1])<70})&&!atTrussTop(list,e);
      hangPurlins.forEach(function(q){if(q.mk!==hm||!q.c)return;var m=q.c,ax=number(m.x),ay=number(m.y),L=Math.hypot(number(m.x2)-ax,number(m.y2)-ay);if(L<500)return;
-      var ux=(number(m.x2)-ax)/L,uy=(number(m.y2)-ay)/L,al=(e[0]-ax)*ux+(e[1]-ay)*uy,off=Math.abs((e[0]-ax)*uy-(e[1]-ay)*ux);if(al<-300||al>L+300||off>q.hw*1000+(alone?250:60))return;
+      var ux=(number(m.x2)-ax)/L,uy=(number(m.y2)-ay)/L,al=(e[0]-ax)*ux+(e[1]-ay)*uy,off=Math.abs((e[0]-ax)*uy-(e[1]-ay)*ux);if(al<-300||al>L+300||off>q.hw*1000+(alone?250:rid?400:60))return;
+      // (at the ridge — atApex —: the purlin on the brace's side of it)
+      if(rid&&((ax-e[0])*-uy+(ay-e[1])*ux)*Math.sign((E[1-k][0]-e[0])*-uy+(E[1-k][1]-e[1])*ux)<-20)return;/* (the end on the purlin's own line — the ridge П1 — is on its side) */
       var f=Math.max(0,Math.min(1,al/L)),zq=number(m.z0)+((m.z2!==undefined&&m.z2!==null&&m.z2!==""?number(m.z2):number(m.z0))-number(m.z0))*f,dz=Math.abs(zq-e[2]);
       // (the nearest by level too: at 03 the П1 of the annex ends where the П1 of the main roof, 2,5 m higher, begins)
       if(!best||dz+off<best.dz+best.off)best={off:off,dz:dz,q:q,f:f}});
@@ -4806,9 +4814,10 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
      // (an end meeting no other — on the crossing plate under the purlin, hungCrossPlates, in the plane of its bottom
      // flange, the plate's top on it —: 150…220 mm off the purlin's line, the flange's plane there 30…45 mm higher or lower
      // than under the line; the line of the pair half the plate under it, its legs clear across their width)
-     if(alone){var pq=memberPoints(m);if(pq.length>1){var Uq=pq[pq.length-1].clone().sub(pq[0]);if(Uq.lengthSq()>.25){Uq.normalize();var nq=new T.Vector3(0,1,0).applyQuaternion(bodyQuat(m,Uq));if(nq.y<0)nq.negate();
+     // (so at the ridge — atApex —: the end off the purlin's line up the slope, the plate under the flange from edge to 0,5 m into the bay)
+     if(alone||rid){var pq=memberPoints(m);if(pq.length>1){var Uq=pq[pq.length-1].clone().sub(pq[0]);if(Uq.lengthSq()>.25){Uq.normalize();var nq=new T.Vector3(0,1,0).applyQuaternion(bodyQuat(m,Uq));if(nq.y<0)nq.negate();
       if(nq.y>.7){var Pe=toWorld(e[0],e[1],e[2]-hd[k]),Fq=pq[0].clone().add(Uq.clone().multiplyScalar(Pe.clone().sub(pq[0]).dot(Uq))).sub(nq.clone().multiplyScalar(halfSection(m).h));
-       var yPl=Fq.y-(nq.x*(Pe.x-Fq.x)+nq.z*(Pe.z-Fq.z))/nq.y,pad=150*Math.abs(Math.sin(Math.abs(r))-sl*Math.cos(r))+2;
+       var yPl=Fq.y-(nq.x*(Pe.x-Fq.x)+nq.z*(Pe.z-Fq.z))/nq.y,pad=(rid?600:150)*Math.abs(Math.sin(Math.abs(r))-sl*Math.cos(r))+2;
        want=(Pe.y-(yPl-gt/2))*1000+pad}}}}
      if(Math.abs(want-ud[k])<.5||Math.abs(want-ud[k])>150)return;ud[k]=want;any=true});
     if(!any)return;
@@ -4918,11 +4927,15 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
    // far corner cut 243 × 243; the end of the pair under it. Cut back off the column along the brace, the plate stood
    // 200 mm off the purlin, 40…130 mm over its underside in the air over the column head — the engineer 20.12.2026 «а это
    // зачем тогда делаешь?» — `colEnd`)
-   if(ua.top&&ua.colEnd&&!g.colDone){g.colDone=true;var pqC=null,bdC=1e9,hmC=String(c.joint&&c.joint.hang||"");hangPurlins.forEach(function(q){if(q.mk!==hmC)return;var V=q.b.clone().sub(q.a);V.y=0;var Lq=V.length();if(Lq<.5)return;V.divideScalar(Lq);var r=E0.clone().sub(q.a);r.y=0;var al=r.dot(V);if(al<-.3||al>Lq+.3)return;var dd=Math.abs(r.x*V.z-r.z*V.x);if(dd<bdC){bdC=dd;pqC=q}});
+   if(ua.top&&ua.colEnd&&!g.colDone){g.colDone=true;var pqC=null,bdC=1e9,hmC=String(c.joint&&c.joint.hang||"");hangPurlins.forEach(function(q){if(q.mk!==hmC)return;var V=q.b.clone().sub(q.a);V.y=0;var Lq=V.length();if(Lq<.5)return;V.divideScalar(Lq);var r=E0.clone().sub(q.a);r.y=0;var al=r.dot(V);if(al<-.3||al>Lq+.3)return;var dd=Math.abs(r.x*V.z-r.z*V.x);if(ua.colEnd===2&&(r.x*V.z-r.z*V.x)*Math.sign(d.x*V.z-d.z*V.x)>.02)return;/* (at the ridge: the purlin on the brace's side) */var qy=q.a.y+(q.b.y-q.a.y)*Math.max(0,Math.min(1,al/Lq)),sc=dd+Math.abs(qy-E0.y);if(dd<.6&&sc<bdC+(pqC?Math.abs(pqC.qy-E0.y):0)){bdC=dd;pqC=q;q.qy=qy}});
     if(pqC&&bdC<.6){var Pu=pqC.b.clone().sub(pqC.a);Pu.y=0;Pu.normalize();var r0=E0.clone().sub(pqC.a);r0.y=0;var C0=pqC.a.clone().add(Pu.clone().multiplyScalar(r0.dot(Pu)));var Bn=new T.Vector3(-Pu.z,0,Pu.x);if(Bn.dot(d)<0)Bn.negate();var sp=Pu.dot(d)>=0?1:-1,nq=nu0;
      var atC=function(s,w){var P=C0.clone().add(Pu.clone().multiplyScalar(sp*s)).add(Bn.clone().multiplyScalar(w));P.y=g.o.y-(nq.x*(P.x-g.o.x)+nq.z*(P.z-g.o.z))/nq.y;return P};
-     var w0=-pqC.hw,s0=-1;for(var sC=0;sC<=1.5;sC+=.01)if(!hangCol(atC(sC,w0))&&!hangCol(atC(sC,.51))){s0=sC;break}
-     if(s0>=0&&Math.abs(nq.y)>.5){g.pts=g.pts.filter(function(){return true});[[s0,w0],[s0+.518,w0],[s0+.518,.51-.243],[s0+.518-.243,.51],[s0,.51]].forEach(function(q){g.pts.push(loc(atC(q[0],q[1])))});g.capCut=true;colEndN++;try{root.setAttribute("data-col-end",String(colEndN))}catch(e){}}}}
+     var w0=-pqC.hw,s0=-1;for(var sC=ua.colEnd===2?ua.w+.03:0;sC<=1.5;sC+=.01)if(!hangCol(atC(sC,w0))&&!hangCol(atC(sC,.51))){s0=sC;break}
+     if(s0>=0&&Math.abs(nq.y)>.5){g.pts=g.pts.filter(function(){return true});[[s0,w0],[s0+.518,w0],[s0+.518,.51-.243],[s0+.518-.243,.51],[s0,.51]].forEach(function(q){g.pts.push(loc(atC(q[0],q[1])))});g.capCut=true;colEndN++;try{root.setAttribute("data-col-end",String(colEndN))}catch(e){}
+     // (the purlin level over the column head — П1 on the cap —: the plate flat under its bottom flange, welded, bent past
+     // the flange's edge into the plane of the bracing where the bolts are — КМ2 л.7 узел 6, −t10 608×485 under П1; in the
+     // plane of the bracing alone it rose across П1 from 38 mm under it, the engineer 20.12.2026 снимок 02/К — `colFlat`)
+     var pqM=memberPoints(pqC.c);if(pqM.length>1&&Math.abs(pqM[0].y-pqM[pqM.length-1].y)<.003&&Math.abs(branchTurn.get(String(pqC.c.id))||0)<.01)g.flatHb=(pqM[0].y+pqM[pqM.length-1].y)/2-halfSection(pqC.c).h}}}
    var sid=String(c.id),dl=[d.dot(g.eu),d.dot(g.ev)],dn=Math.hypot(dl[0],dl[1]);if(!g.cuts){g.cuts=[];g.bc=[]}
    if(ua.top&&dn>.5){var rpC=loc(E0.clone().add(d.clone().multiplyScalar(reach)));(g.reachC=g.reachC||[]).push([-dl[0]/dn,-dl[1]/dn,-(rpC[0]*dl[0]+rpC[1]*dl[1])/dn]);g.fitV=Math.max(ua.w+.030,wTop)}
    // (every bolt of the brace, not only the first: a cut made for another brace on the same plate — two braces of two bays
@@ -4984,7 +4997,13 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
    if(!ua.top&&!g.bend&&!g.ridge)reg.some(function(r){if(r===g||r.top||r.bend||r.ridge||!r.hullC||r.o.distanceTo(g.o)>=.06)return false;var cc=Math.abs(r.n.dot(g.n));if(cc>.995||cc<.6)return false;
     var Ln=g.n.clone().cross(r.n);if(Ln.lengthSq()<1e-6)return false;Ln.normalize();if(Math.abs(Ln.dot(g.eu))<.95||Math.abs(Ln.dot(r.eu))<.95)return false;g.bend=r;r.bend=g;var hit=[g,r].filter(function(q){delete q.vEnd;var hq=bendHull(q);if(hq===q.hullC)return true;var v0=null,u0=1e3,u1=-1e3;hq.forEach(function(x){if(!q.hullC.some(function(y){return y[0]===x[0]&&y[1]===x[1]}))v0=x[1];u0=Math.min(u0,x[0]);u1=Math.max(u1,x[0])});if(v0===null)return true;var sg=v0<0?-1:1,vE=-1e3;q.hullC.forEach(function(x){vE=Math.max(vE,x[1]*sg)});var ve=vE;for(var tt=vE+.002;tt<=v0*sg+1e-6;tt+=.002){var free=true;for(var uu=u0+.01;uu<u1-.009&&free;uu+=.02){var P=q.o.clone().add(q.eu.clone().multiplyScalar(uu)).add(q.ev.clone().multiplyScalar(sg*tt));if(plateAt(P,sid)||host.inside(sid,P,{braces:true,ids:ua.tid?[ua.tid]:[]}))free=false}if(!free)break;ve=tt}q.vEnd=sg*ve;return ve<vE+.002}).length===2;if(hit){g.bend=null;r.bend=null;return false}sgfJoinN++;try{root.setAttribute("data-sgf-join",String(sgfJoinN))}catch(e){}return true});
    var plateOf=function(q){var hq=bendHull(q);if(!hq||hq.length<3)return;var sh=new T.Shape();hq.forEach(function(p,i){i?sh.lineTo(p[0],p[1]):sh.moveTo(p[0],p[1])});sh.closePath();
-    var hg=new T.ExtrudeGeometry(sh,{depth:q.gt,bevelEnabled:false,curveSegments:1});hg.translate(0,0,-q.gt/2);if(q.geo)q.geo.dispose();q.geo=hg;q.mesh.geometry=hg};
+    var hg=new T.ExtrudeGeometry(sh,{depth:q.gt,bevelEnabled:false,curveSegments:1});hg.translate(0,0,-q.gt/2);if(q.geo)q.geo.dispose();q.geo=hg;q.mesh.geometry=hg;
+    if(q.flatHb!==undefined&&!q.bend){var nq2=q.n.y<0?q.n.clone().negate():q.n,a2=q.eu.y,b2=q.ev.y,c2=q.flatHb-q.o.y-nq2.y*q.gt/2;
+     var lo=cutBy(hq,[-a2,-b2,-c2]),hi=cutBy(hq,[a2,b2,c2]),ok=lo.length>=3&&hi.length>=3&&(q.bc||[]).every(function(x){return a2*x[0]+b2*x[1]>c2+.01});
+     if(ok){if(!hi){var eg=new T.BufferGeometry();eg.setAttribute("position",new T.Float32BufferAttribute([],3));hg.dispose();q.geo=eg;q.mesh.geometry=eg}else{var sh2=new T.Shape();hi.forEach(function(p,i){i?sh2.lineTo(p[0],p[1]):sh2.moveTo(p[0],p[1])});sh2.closePath();var hg2=new T.ExtrudeGeometry(sh2,{depth:q.gt,bevelEnabled:false,curveSegments:1});hg2.translate(0,0,-q.gt/2);hg.dispose();q.geo=hg2;q.mesh.geometry=hg2}
+      var sf=new T.Shape();lo.forEach(function(p,i){var W=q.o.clone().add(q.eu.clone().multiplyScalar(p[0])).add(q.ev.clone().multiplyScalar(p[1]));i?sf.lineTo(W.x,W.z):sf.moveTo(W.x,W.z)});sf.closePath();
+      var fg=new T.ExtrudeGeometry(sf,{depth:q.gt,bevelEnabled:false,curveSegments:1});fg.rotateX(Math.PI/2);fg.translate(0,q.flatHb,0);
+      if(!q.flatMesh){q.flatMesh=new T.Mesh(fg,q.mesh.material);q.flatMesh.userData=Object.assign({},q.mesh.userData);parts.push(q.flatMesh);colFlatN++;try{root.setAttribute("data-col-flat",String(colFlatN))}catch(e){}}else{q.flatMesh.geometry.dispose();q.flatMesh.geometry=fg}}}};
    if(hull.length>=3){plateOf(g);if(g.bend)plateOf(g.bend)}
    // (the bolts: through the plate and the leg of the angle on each side of the line)
    // (only where the plate is: the plate cut away at the joint of two halves of a truss — П150 2L125×10 053 КМД л.56 at
@@ -5017,6 +5036,42 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
    var far=0;best.forEach(function(p,i){if(Math.hypot(p[0]-best[0][0],p[1]-best[0][1])>Math.hypot(best[far][0]-best[0][0],best[far][1]-best[0][1]))far=i});
    var out=[best[0]];dp(best.concat([best[0]]),0,far,.0025,out);dp(best.concat([best[0]]),far,best.length,.0025,out);out.pop();
    return out.length>=3?out:null
+  }
+  // (straight edges over the cells: from each corner of the traced outline on to the farthest corner the straight edge to
+  // which stays in the cells all the way, 0.5 mm steps; the teeth of 4 mm along every slanted side go, the plate stays in
+  // the free cells — «где сгф1 там сплошная пластина же», the engineer 20.12.2026 on the toothed Сгф1 at 07/Б;
+  // `sgfStraight`)
+  function sgfStraight(cells,h,okPt,freePt){
+   var key=function(i,j){return i+","+j},inn=function(i,j){return cells.has(key(i,j))},E=new Map();
+   cells.forEach(function(_,k){var q=k.split(","),i=+q[0],j=+q[1];
+    if(!inn(i,j-1))E.set(key(i,j),key(i+1,j));if(!inn(i+1,j))E.set(key(i+1,j),key(i+1,j+1));
+    if(!inn(i,j+1))E.set(key(i+1,j+1),key(i,j+1));if(!inn(i-1,j))E.set(key(i,j+1),key(i,j))});
+   var best=null,seen=new Set();E.forEach(function(_,k0){if(seen.has(k0))return;var loop=[],k=k0;for(var g=0;g<1e5&&!seen.has(k);g++){seen.add(k);var q=k.split(",");loop.push([+q[0],+q[1]]);k=E.get(k);if(k===undefined)break}
+    if(loop.length>=4&&(!best||Math.abs(polyArea(loop))>Math.abs(polyArea(best))))best=loop});
+   if(!best)return null;
+   // (a point in the cells: on a cell's side or corner any cell touching it counts)
+   var inC=function(x,y){if(okPt&&okPt(x*h,y*h))return true;var e=1e-6,a=[Math.floor(x-e),Math.floor(x+e)],b=[Math.floor(y-e),Math.floor(y+e)];for(var p=0;p<2;p++)for(var r=0;r<2;r++)if(inn(a[p],b[r]))return true;return false};
+   var segOk=function(A,B){var L=Math.hypot(B[0]-A[0],B[1]-A[1]),n=Math.max(1,Math.ceil(L*h/.0005));for(var t=0;t<=n;t++){var f=t/n;if(!inC(A[0]+(B[0]-A[0])*f,A[1]+(B[1]-A[1])*f))return false}
+    // (and the cells on its inner side: the mid of each step a quarter cell in from the edge)
+    var nx=-(B[1]-A[1])/(L||1),ny=(B[0]-A[0])/(L||1);for(var t2=0;t2<n;t2++){var f2=(t2+.5)/n,x=A[0]+(B[0]-A[0])*f2+nx*.25*sg,y=A[1]+(B[1]-A[1])*f2+ny*.25*sg;if(!inn(Math.floor(x),Math.floor(y))&&!(okPt&&okPt(x*h,y*h)))return false}return true};
+   var sg=polyArea(best)>0?1:-1,N=best.length;
+   // (the staircase of the cells straightened: Douglas–Peucker at 1.6 cells, every edge checked free point by point;
+   // the greedy walk below stopped at each step corner — 74…160 corners on a slanted side)
+   var eOk=function(p,q){var L=Math.hypot(q[0]-p[0],q[1]-p[1]),n=Math.max(1,Math.ceil(L*h/.0005));for(var t=0;t<=n;t++){var f=t/n,x=p[0]+(q[0]-p[0])*f,y=p[1]+(q[1]-p[1])*f;if(!inC(x,y)&&!(freePt&&freePt(x*h,y*h)&&[-1,0,1].some(function(di){return[-1,0,1].some(function(dj){return inn(Math.floor(x)+di,Math.floor(y)+dj)})})))return false}return true};
+   var dp=function(a,b,tol,out){var A=best[a%N],B=best[b%N],L=Math.hypot(B[0]-A[0],B[1]-A[1])||1e-9,mx=-1,mi=-1;for(var k=a+1;k<b;k++){var C=best[k%N],d=Math.abs((B[0]-A[0])*(A[1]-C[1])-(A[0]-C[0])*(B[1]-A[1]))/L;if(d>mx){mx=d;mi=k}}
+    if(b-a>1&&(mx>tol||!eOk(A,B))){if(mx<=tol)mi=Math.floor((a+b)/2);dp(a,mi,tol,out);dp(mi,b,tol,out)}else out.push(b%N)};
+   if(okPt){var s1=0;best.forEach(function(p,i){if(p[0]+p[1]<best[s1][0]+best[s1][1])s1=i});var far=s1,fd=-1;best.forEach(function(p,i){var d=Math.hypot(p[0]-best[s1][0],p[1]-best[s1][1]);if(d>fd){fd=d;far=i}});
+    var a1=s1,b1=far<s1?far+N:far,ids=[];dp(a1,b1,1.6,ids);dp(b1,a1+N,1.6,ids);var D=ids.map(function(i){return best[i]});
+    var D2=[];for(var k=0;k<D.length;k++){var A=D[(k+D.length-1)%D.length],B=D[k],C=D[(k+1)%D.length];if(Math.abs((B[0]-A[0])*(C[1]-A[1])-(B[1]-A[1])*(C[0]-A[0]))>1e-9)D2.push(B)}
+    if(D2.length>=3)return D2.map(function(p){return[p[0]*h,p[1]*h]})}
+   // (start at a corner of the outline: the lowest-left one)
+   var s0=0;best.forEach(function(p,i){if(p[0]+p[1]<best[s0][0]+best[s0][1])s0=i});
+   var out=[best[s0]],i=0;
+   while(i<N){var j=i+1;while(j+1<=N&&segOk(best[(s0+i)%N],best[(s0+j+1)%N]))j++;
+    if(j>=N)break;out.push(best[(s0+j)%N]);i=j}
+   // (corners in a line dropped)
+   var q=[];for(var k=0;k<out.length;k++){var A=out[(k+out.length-1)%out.length],B=out[k],C=out[(k+1)%out.length],cr=(B[0]-A[0])*(C[1]-A[1])-(B[1]-A[1])*(C[0]-A[0]);if(Math.abs(cr)>1e-9)q.push(B)}
+   return q.length>=3?q.map(function(p){return[p[0]*h,p[1]*h]}):null
   }
   // (the outline clean: the raster region gave a toothed edge of 4 mm steps along every slanted side and notches round
   // the steel — «что за гребанные обрезанные пластины?», «это что за херня?», the engineer 20.12.2026 on Сгф1 at the
@@ -5117,7 +5172,18 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
     var sgfOk=function(Q,cs,at,dep,me){var u0=1e3,u1=-1e3,v0=1e3,v1=-1e3;Q.forEach(function(p){u0=Math.min(u0,p[0]);u1=Math.max(u1,p[0]);v0=Math.min(v0,p[1]);v1=Math.max(v1,p[1])});
      var st=.001,ok=true;for(var u=u0+st/2;u<u1&&ok;u+=st)for(var v=v0+st/2;v<v1&&ok;v+=st){if(cs.has(Math.floor(u/h)+","+Math.floor(v/h))&&!(me&&v<.02))continue;if(!inPoly(Q,[u,v]))continue;
       for(var d=0;d<dep.length;d++){var W=at(u,v,dep[d]);if(inStl(W)||me&&me(W)){ok=false;break}}}return ok};
-    var pc=sgfClean(keep,h,hull,function(i,j){var u=(i+.5)*h,v=(j+.5)*h;return!(inRegion(u,v)&&free(u,v))});if(pc&&Math.abs(polyArea(pc))>=Math.abs(polyArea(hull))*.98&&sgfOk(pc,keep,function(u,v,w){return P(u,v,w)},[-top+.0008,0,top-.0008])){poly=pc;sgfCleanN++}
+    var okPt=function(u,v){return inRegion(u,v)&&[-top+.0008,0,top-.0008].every(function(w){return!inStl(P(u,v,w))})},pst=sgfStraight(keep,h,okPt,function(u,v){return[-top+.0008,0,top-.0008].every(function(w){return!inStl(P(u,v,w))})});
+    var pip=function(Q,x){var c=false;for(var i=0,j=Q.length-1;i<Q.length;j=i++){var a=Q[i],b=Q[j];if((a[1]>x[1])!==(b[1]>x[1])&&x[0]<(b[0]-a[0])*(x[1]-a[1])/(b[1]-a[1])+a[0])c=!c}return c},
+     // (a point within 7 mm of the straight outline counts as under it: the straightening by 1.6 cells cuts a corner of a
+     // cell, not a bolt — every Сгф1 at the posts of row Б had failed on that and kept the toothed outline, the engineer
+     // 20.12.2026 «так ты нихера не исправил»)
+     edgeD=function(Q,x){var m=1e9;for(var i=0,j=Q.length-1;i<Q.length;j=i++){var A=Q[j],B=Q[i],dx=B[0]-A[0],dy=B[1]-A[1],L2=dx*dx+dy*dy||1e-12,t=Math.max(0,Math.min(1,((x[0]-A[0])*dx+(x[1]-A[1])*dy)/L2));m=Math.min(m,Math.hypot(A[0]+dx*t-x[0],A[1]+dy*t-x[1]))}return m},
+     // (the straight outline keeps the whole old plate — its bolts — under it: every cell of the old outline inside, 8 mm in)
+     oldIn=function(Q){var ok=true;keep.forEach(function(k){if(!ok)return;var q=k.split(","),u=(+q[0]+.5)*h,v=(+q[1]+.5)*h;if(!inPoly(hull,[u,v]))return;[[0,0],[.008,0],[-.008,0],[0,.008],[0,-.008]].forEach(function(c){if(ok&&inPoly(hull,[u+c[0],v+c[1]])&&!pip(Q,[u+c[0],v+c[1]])&&edgeD(Q,[u+c[0],v+c[1]])>.007)ok=false})});return ok};
+    if(pst&&oldIn(pst)&&Math.abs(polyArea(pst))>=Math.abs(polyArea(hull))*.98&&sgfOk(pst,keep,function(u,v,w){return P(u,v,w)},[-top+.0008,0,top-.0008])){poly=pst;
+     // (with a level part beyond the bend the straight outline stands 2 mm back from the old one: on its edge it went
+     // 1.5 mm into the level part at the bend — 8 plates of rows Б and Л, pack №594)
+     if(cross&&vb!==null){var cxS=0,cyS=0;poly.forEach(function(p){cxS+=p[0];cyS+=p[1]});cxS/=poly.length;cyS/=poly.length;poly=poly.map(function(p){var dx=p[0]-cxS,dy=p[1]-cyS,L=Math.hypot(dx,dy);return L>.01?[cxS+dx*(1-.002/L),cyS+dy*(1-.002/L)]:p})}}sgfCleanN+=poly.length<40?1:0
     var sh=new T.Shape();poly.forEach(function(p,ii){ii?sh.lineTo(p[0],p[1]):sh.moveTo(p[0],p[1])});sh.closePath();
     var hg=new T.ExtrudeGeometry(sh,{depth:gt,bevelEnabled:false,curveSegments:1});hg.translate(0,0,-gt/2);if(g.geo)g.geo.dispose();g.geo=hg;own.geometry=hg;sgfUnderN++;
     // (the level part beyond the bend: from the bend line under the level chord, its top at the chord's underside)
@@ -5135,8 +5201,8 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
     var lst=null;lc.forEach(function(k){var q=k.split(",");if(+q[1]===0&&!lst)lst=k});if(!lst)return;
     var lk=new Set([lst]),st2=[lst];while(st2.length){var k2=st2.pop(),q2=k2.split(","),a2=+q2[0],b2=+q2[1];[[1,0],[-1,0],[0,1],[0,-1]].forEach(function(d){var kk=(a2+d[0])+","+(b2+d[1]);if(lc.has(kk)&&!lk.has(kk)){lk.add(kk);st2.push(kk)}})}
     // (from the bend line itself: the first row reaches back to it)
-    var lp=sgfOutline(lk,0,0,h,0,0);if(!lp)return;
-    var lpc=sgfClean(lk,h,null,function(i,j){var a=(i+.5)*h,b=(j+.5)*h;return!(a>=la&&a<=lb&&b<=vEnd&&freeL(a,b))});
+    var lfree=function(a,b){return[-gt+.0008,-gt/2,-.0008].every(function(w){return!inStl(Lp(a,sgn*b,w))})},lp=sgfStraight(lk,h,function(a,b){return a>=la&&a<=lb&&b>=0&&b<=vEnd&&lfree(a,b)},null)||sgfOutline(lk,0,0,h,0,0);if(!lp)return;
+    var lpc=lp.length<40?null:sgfClean(lk,h,null,function(i,j){var a=(i+.5)*h,b=(j+.5)*h;return!(a>=la&&a<=lb&&b<=vEnd&&freeL(a,b))});
     // (the level part also clear of its own sloped part: no lap over the bend)
     var ownIn=function(W){var L=W.clone().applyMatrix4(new T.Matrix4().copy(own.matrixWorld).invert());if(Math.abs(L.z)>=top-.0008)return false;var r=false;for(var i=0,j=poly.length-1;i<poly.length;j=i++){var A=poly[i],B=poly[j];if(A[1]>L.y!==B[1]>L.y&&L.x<(B[0]-A[0])*(L.y-A[1])/(B[1]-A[1])+A[0])r=!r}return r};
     if(lpc){lpc=lpc.map(function(p){return[p[0],Math.max(0,p[1])]})}
@@ -5151,6 +5217,124 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
     steel.add(lm);allMeshes.push(lm);if(id){if(!meshesById.has(id))meshesById.set(id,[]);meshesById.get(id).push(lm)}sgfLevelN++
    });
    try{root.setAttribute("data-sgf-under",sgfUnderN+"/"+sgfLevelN);root.setAttribute("data-sgf-clean",String(sgfCleanN))}catch(e){}sgfUnderN=0;sgfLevelN=0;sgfCleanN=0
+  }
+  // Сгф1 at a corner of a column where a truss ends at one face and a bracing panel at the face beside it — К4 О3/Б,
+  // КМ1 л.18 узел 6 (the engineer 20.12.2026 «ПОКАЖИ МНЕ ЭТОТ УЗЕЛ В ЧЕРТЕЖЕ И НАРИСУЙ ЕГО»): one plate t16 under the
+  // bottom chord of the truss (Фс2), welded along the toe of its leg some 470 mm from the column, out past the corner of
+  // the column and bent to level under the first leg of the bottom chord of the panel (Св4-1), welded along its edge;
+  // the brace on its bolts in it as before. It stood 352 × 372 mm at the corner only, 55 mm under the leg of Фс2 and short
+  // of Св4-1 — hanging. The sloped part by 4 mm cells free of steel (the support rib, the table, the gussets, the column),
+  // the level part from the bend where the plate's top comes to the underside of the panel's chord; `sgfCorner`,
+  // `data-sgf-corner` — plates / level parts.
+  var sgfCornerN=0,sgfCornerL=0;
+  function sgfCorner(host){
+   var regs=(host.slopes||[]).filter(function(g){return g.hull&&g.hull.length>=3&&g.mesh&&g.mesh.parent});if(!regs.length)return;
+   steel.updateMatrixWorld(true);
+   var near=function(O,r){var list=[];allMeshes.forEach(function(m){var ud=m.userData||{};if(ud.weld||ud.hole||ud.wood||!m.geometry||!m.parent)return;var gm=m.geometry;if(!gm.boundingBox)gm.computeBoundingBox();if(!gm.boundingBox)return;
+     var wb=gm.boundingBox.clone().applyMatrix4(m.matrixWorld);if(wb.distanceToPoint(O)>r)return;list.push({m:m,b:gm.boundingBox,inv:new T.Matrix4().copy(m.matrixWorld).invert(),wb:wb})});return list};
+   regs.forEach(function(g){
+    var O=g.o,X=g.out,Y=g.by,Z=g.pn.clone().normalize(),gt=g.gt,top=gt/2,hull=g.hull,own=g.mesh,mid=String(own.userData.memberId||"");
+    if((meshesById.get(mid)||[]).some(function(m){return m.userData&&(m.userData.sgfLevel||m.userData.sgfCorner)}))return;
+    var list=near(O,1.2);
+    var P=function(u,v,w){return O.clone().add(X.clone().multiplyScalar(u)).add(Y.clone().multiplyScalar(v)).add(Z.clone().multiplyScalar(w))};
+    var inStl=function(W){var L=new T.Vector3();for(var i=0;i<list.length;i++){var q=list[i];if(q.m===own||!q.wb.containsPoint(W))continue;
+     L.copy(W).applyMatrix4(q.inv);var b=q.b,e=.0005;if(L.x>b.min.x+e&&L.x<b.max.x-e&&L.y>b.min.y+e&&L.y<b.max.y-e&&L.z>b.min.z+e&&L.z<b.max.z-e)return true}return false};
+    var hu=[1e3,-1e3],hv=[1e3,-1e3];hull.forEach(function(p){hu[0]=Math.min(hu[0],p[0]);hu[1]=Math.max(hu[1],p[0]);hv[0]=Math.min(hv[0],p[1]);hv[1]=Math.max(hv[1],p[1])});
+    // (the truss chord along the plate on its top, ending at the column: tr; the panel's chord across, beyond the column: pc)
+    var tr=null,pc=null;
+    list.forEach(function(q){var ud=q.m.userData||{};if(String(ud.memberId)===mid||ud.bolt||ud.nut||ud.anchor||ud.body&&!ud.part)return;
+     var rc=dataById.get(String(ud.memberId));if(!rc)return;var isT=rc.truss&&!rc.truss.panel&&!/^Св/.test(String(rc.mark||"")),isP=/^Св/.test(String(rc.mark||""))||rc.truss&&rc.truss.panel;if(!isT&&!isP)return;
+     var pa=q.m.geometry.getAttribute("position");if(!pa)return;var vs=[],V=new T.Vector3();
+     for(var i=0;i<pa.count;i++){V.fromBufferAttribute(pa,i).applyMatrix4(q.m.matrixWorld);var r=V.clone().sub(O);vs.push([r.dot(X),r.dot(Y),r.dot(Z),V.y])}
+     var gb=q.b,ax=new T.Vector3(),e=q.m.matrixWorld.elements,sz=[(gb.max.x-gb.min.x)*Math.hypot(e[0],e[1],e[2]),(gb.max.y-gb.min.y)*Math.hypot(e[4],e[5],e[6]),(gb.max.z-gb.min.z)*Math.hypot(e[8],e[9],e[10])],k=sz.indexOf(Math.max.apply(null,sz));
+     if(sz[k]<.4)return;ax.setComponent(k,1);ax.transformDirection(q.m.matrixWorld);
+     var near0=vs.filter(function(p){return Math.abs(p[0])<.8&&Math.abs(p[1])<.9});if(near0.length<2)return;
+     var mn=function(a,c){return Math.min.apply(null,a.map(function(p){return p[c]}))},mx=function(a,c){return Math.max.apply(null,a.map(function(p){return p[c]}))};
+     if(isT&&Math.abs(ax.dot(X))>.98){var u0=mn(vs,0),u1=mx(vs,0),v0=mn(near0,1),v1=mx(near0,1);if(v1-v0>.3||u0>.03||u0<-.03||u1<.5)return;
+      var bot=function(uu){var s=vs.filter(function(p){return Math.abs(p[0]-uu)<.006});return s.length?Math.min.apply(null,s.map(function(p){return p[2]})):NaN};
+      var bl=bot(u0),bh=bot(u1);if(!isFinite(bl)||!isFinite(bh))return;var wAt=function(uu){return bl+(bh-bl)*(uu-u0)/(u1-u0)};
+      if([.02,.25,.45].some(function(uu){var d=wAt(uu)-top;return d<-.0015||d>.012}))return;
+      var dv=Math.max(0,v0-hv[1],hv[0]-v1);if(dv>.2)return;if(!tr||dv<tr.dv)tr={v0:v0,v1:v1,dv:dv,m:q.m}}
+     else if(isP&&Math.abs(ax.dot(Y))>.98&&Math.abs(ax.y)<.02){var nu=vs.filter(function(p){return Math.abs(p[1])<.9});if(nu.length<2)return;
+      var u0b=mn(nu,0),u1b=mx(nu,0);if(u1b-u0b>.3||u1b>-.08||u0b<-.8)return;var yb=mn(nu,3);
+      var vn=mx(nu,1),vf=mn(nu,1);if(!pc||u1b>pc.u1)pc={u0:u0b,u1:u1b,y:yb,vn:vn,vf:vf,m:q.m}}});
+    if(!tr||!pc)return;
+    // (the panel on the far side from the truss; the bend where the plate's top comes to the chord's underside)
+    var sT=(tr.v0+tr.v1)/2>(hv[0]+hv[1])/2?1:-1,vPn=sT>0?pc.vn:pc.vf;if(sT*(vPn-(hv[0]+hv[1])/2)>0)return;
+    var yAt=function(uu){return P(uu,vPn,top).y},fa=yAt(0)-pc.y,fb=yAt(pc.u1)-pc.y;if(!(fa>0&&fb<0))return;var ub=pc.u1*fa/(fa-fb);
+    var vEdge=vPn-sT*.375,vGus=sT>0?tr.v1:tr.v0,uA=.47;
+    var lo=Math.min(vEdge,vGus),hi=Math.max(vEdge,vGus),inPoly=function(Pl,x){var sg=0;for(var i=0;i<Pl.length;i++){var p=Pl[i],r=Pl[(i+1)%Pl.length],cr=(r[0]-p[0])*(x[1]-p[1])-(r[1]-p[1])*(x[0]-p[0]);if(Math.abs(cr)<1e-12)continue;var sc=cr>0?1:-1;if(sg&&sc!==sg)return false;sg=sc}return true};
+    var inA=function(u,v){return u>=0&&u<=uA&&(sT>0?v>=hv[0]&&v<=vGus:v>=vGus&&v<=hv[1])},
+     inB=function(u,v){return u>=ub&&u<=0&&v>=lo&&v<=hi},
+     inRegion=function(u,v){return inPoly(hull,[u,v])||inA(u,v)||inB(u,v)},
+     h=.004,free=function(u,v){var e=h*.49;return[-top+.001,0,top-.0012].every(function(w){return[[0,0],[-e,-e],[e,-e],[-e,e],[e,e]].every(function(c){return!inStl(P(u+c[0],v+c[1],w))})})};
+    var cells=new Set(),i0=Math.floor((ub-.01)/h),i1=Math.ceil((Math.max(uA,hu[1])+.01)/h),j0=Math.floor((Math.min(lo,hv[0])-.01)/h),j1=Math.ceil((Math.max(hi,hv[1])+.01)/h);
+    for(var i=i0;i<=i1;i++)for(var j=j0;j<=j1;j++){var u=(i+.5)*h,v=(j+.5)*h;if(inRegion(u,v)&&free(u,v))cells.add(i+","+j)}
+    var start=null;cells.forEach(function(k){if(start)return;var q=k.split(",");if(inPoly(hull,[(+q[0]+.5)*h,(+q[1]+.5)*h]))start=k});if(!start)return;
+    var keep=new Set([start]),st=[start];while(st.length){var k=st.pop(),q=k.split(","),a=+q[0],b=+q[1];[[1,0],[-1,0],[0,1],[0,-1]].forEach(function(d){var kk=(a+d[0])+","+(b+d[1]);if(cells.has(kk)&&!keep.has(kk)){keep.add(kk);st.push(kk)}})}
+    // (it must reach both: under the truss's leg along the weld and beyond the column up to the bend)
+    var reachA=0,reachB=0;keep.forEach(function(kk){var q=kk.split(","),u=(+q[0]+.5)*h,v=(+q[1]+.5)*h;if(u>uA-.03)reachA++;if(u<ub+.03&&sT*(v-vPn)<=0)reachB++});if(!reachA||!reachB)return;
+    var poly=sgfClean(keep,h,hull,function(i,j){var u=(i+.5)*h,v=(j+.5)*h;return!(inRegion(u,v)&&free(u,v))});
+    var chk=function(Q){var u0=1e3,u1=-1e3,v0=1e3,v1=-1e3;Q.forEach(function(p){u0=Math.min(u0,p[0]);u1=Math.max(u1,p[0]);v0=Math.min(v0,p[1]);v1=Math.max(v1,p[1])});
+     for(var u=u0+.0005;u<u1;u+=.001)for(var v=v0+.0005;v<v1;v+=.001){if(keep.has(Math.floor(u/h)+","+Math.floor(v/h))||!inPoly(Q,[u,v]))continue;if([-top+.0008,0,top-.0008].some(function(w){return inStl(P(u,v,w))}))return false}return true};
+    if(!poly||!chk(poly)){var pS=sgfStraight(keep,h),allIn=pS&&(function(){var ok=true;keep.forEach(function(kk){if(ok){var q=kk.split(",");if(!inPoly(pS,[(+q[0]+.5)*h,(+q[1]+.5)*h])&&!inPoly(pS.slice().reverse(),[(+q[0]+.5)*h,(+q[1]+.5)*h]))ok=false}});return ok})();poly=allIn&&chk(pS)?pS:sgfOutline(keep,0,0,h,0,0)}if(!poly||Math.abs(polyArea(poly))<Math.abs(polyArea(hull))*1.2)return;
+    poly=poly.map(function(p){return[Math.max(ub,p[0]),p[1]]});
+    var sh=new T.Shape();poly.forEach(function(p,ii){ii?sh.lineTo(p[0],p[1]):sh.moveTo(p[0],p[1])});sh.closePath();
+    var hg=new T.ExtrudeGeometry(sh,{depth:gt,bevelEnabled:false,curveSegments:1});hg.translate(0,0,-gt/2);if(g.geo)g.geo.dispose();g.geo=hg;own.geometry=hg;own.userData.sgfCorner=true;sgfCornerN++;
+    // (the level part: from the bend under the first leg of the panel's chord, as wide as the plate at the bend)
+    var Zd=new T.Vector3(0,1,0),Xh=X.clone().setY(0).normalize(),Yh=new T.Vector3().crossVectors(Zd,Xh).normalize(),B=P(ub,0,top);B.y=pc.y;
+    var Lp=function(a,b,w){return B.clone().add(Xh.clone().multiplyScalar(a)).add(Yh.clone().multiplyScalar(b)).add(new T.Vector3(0,w,0))};
+    var bOf=function(v){return P(ub,v,top).sub(B).dot(Yh)},aEnd=P(pc.u0,vPn,top).sub(B).dot(Xh);
+    var rowV=[1e3,-1e3];keep.forEach(function(kk){var q=kk.split(",");if(+q[0]!==Math.floor(ub/h)+1&&+q[0]!==Math.floor(ub/h))return;var v=(+q[1]+.5)*h;rowV[0]=Math.min(rowV[0],v);rowV[1]=Math.max(rowV[1],v)});
+    if(rowV[1]-rowV[0]<.05)return;var b0=Math.min(bOf(rowV[0]),bOf(rowV[1]))-h/2,b1=Math.max(bOf(rowV[0]),bOf(rowV[1]))+h/2;
+    var freeL=function(a,b){var e=h*.49;return[-gt+.001,-gt/2,-.0012].every(function(w){return[[0,0],[-e,-e],[e,-e],[-e,e],[e,e]].every(function(c){return!inStl(Lp(a+c[0],b+c[1],w))})})};
+    var lc=new Set();for(var ia=Math.floor(aEnd/h);ia<0;ia++)for(var jb=Math.floor(b0/h);jb<=Math.ceil(b1/h);jb++){var a=(ia+.5)*h,b=(jb+.5)*h;if(a<aEnd||b<b0||b>b1)continue;if(freeL(a,b))lc.add(ia+","+jb)}
+    var ls=null;lc.forEach(function(kk){if(!ls&&+kk.split(",")[0]===-1)ls=kk});if(!ls)return;
+    var lk=new Set([ls]),s2=[ls];while(s2.length){var k2=s2.pop(),q2=k2.split(","),a2=+q2[0],b2=+q2[1];[[1,0],[-1,0],[0,1],[0,-1]].forEach(function(d){var kk=(a2+d[0])+","+(b2+d[1]);if(lc.has(kk)&&!lk.has(kk)){lk.add(kk);s2.push(kk)}})}
+    var lp=sgfClean(lk,h,null,function(i,j){var a=(i+.5)*h,b=(j+.5)*h;return!(a>=aEnd&&a<0&&b>=b0&&b<=b1&&freeL(a,b))})||sgfStraight(lk,h)||sgfOutline(lk,0,0,h,0,0);if(!lp)return;
+    lp=lp.map(function(p){return[Math.min(0,p[0]),p[1]]});if(Math.abs(polyArea(lp))<.005)return;
+    var sh2=new T.Shape();lp.forEach(function(p,ii){ii?sh2.lineTo(p[0],p[1]):sh2.moveTo(p[0],p[1])});sh2.closePath();
+    var lm=new T.Mesh(new T.ExtrudeGeometry(sh2,{depth:gt,bevelEnabled:false,curveSegments:1}),own.material);
+    lm.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(Xh,Yh,Zd));lm.position.set(B.x,pc.y-gt,B.z);
+    lm.userData=Object.assign({},own.userData,{gusset:true,sgfLevel:true,sgfCorner:true});
+    steel.add(lm);allMeshes.push(lm);if(mid){if(!meshesById.has(mid))meshesById.set(mid,[]);meshesById.get(mid).push(lm)}sgfCornerL++
+   });
+   try{root.setAttribute("data-sgf-corner",sgfCornerN+"/"+sgfCornerL)}catch(e){}sgfCornerN=0;sgfCornerL=0
+  }
+  // The strut under the common plate of a pair node (strutAtBraceNode pairB): its flat leg's top on the underside of the
+  // plate — the body along the plate's normal by what is left between them at its ends (both ends the least), 0.3 mm in.
+  function pairPlateFit(host){var L=host&&host.pairPlates;if(!L||!L.length)return;steel.updateMatrixWorld(true);var by=new Map(),n=0;
+   L.forEach(function(r){if(!by.has(r.id))by.set(r.id,[]);by.get(r.id).push(r)});
+   var V=new T.Vector3();by.forEach(function(rs,mid){var ms=(meshesById.get(mid)||[]).filter(function(m){return m.userData&&m.userData.body&&m.parent&&m.geometry&&m.geometry.attributes&&m.geometry.attributes.position});if(!ms.length)return;
+    var pn=rs[0].pn,sh=null;
+    rs.forEach(function(r){var top=-1e9,V=new T.Vector3();ms.forEach(function(m){var pa=m.geometry.attributes.position;for(var i=0;i<pa.count;i++){V.fromBufferAttribute(pa,i).applyMatrix4(m.matrixWorld);var R=V.clone().sub(r.P);if(R.clone().sub(pn.clone().multiplyScalar(R.dot(pn))).length()>.6)continue;top=Math.max(top,R.dot(pn))}});
+     if(top<-1)return;var want=-r.gt/2+.0003-top;if(sh===null||want<sh)sh=want});
+    if(sh===null||Math.abs(sh)>.012)return;ms.forEach(function(m){m.position.add(pn.clone().multiplyScalar(sh));m.updateMatrixWorld(true)});n++;
+    // (the bolts through the flat leg and the plate: across the middle of the leg lying under the plate, the package
+    // leg + plate — in the plate's middle they went down the upright leg, «стержень вдоль детали»)
+    var c=dataById.get(String(mid)),mp=c?memberPoints(c):[];if(mp.length<2)return;var dA=mp[mp.length-1].clone().sub(mp[0]).normalize(),U=pn.clone().cross(dA).normalize(),lt=legT(c)||.008;
+    rs.forEach(function(r){var top=-r.gt/2+.0003;boltList.forEach(function(b){if(String(b.id)!==String(mid)||Math.abs(b.axis.dot(pn))<.95)return;var R=b.at.clone().sub(r.P);if(R.clone().sub(pn.clone().multiplyScalar(R.dot(pn))).length()>.8)return;
+     var ta=R.dot(dA),lo=1e9,hi=-1e9;ms.forEach(function(m){var pa=m.geometry.attributes.position;for(var i=0;i<pa.count;i++){V.fromBufferAttribute(pa,i).applyMatrix4(m.matrixWorld);var Q=V.clone().sub(r.P);if(Math.abs(Q.dot(dA))>.8||Q.dot(pn)<top-lt-.001)continue;var w=Q.dot(U);lo=Math.min(lo,w);hi=Math.max(hi,w)}});
+     if(hi-lo<.02)return;b.at.copy(r.P).add(dA.clone().multiplyScalar(ta)).add(U.clone().multiplyScalar((lo+hi)/2)).add(pn.clone().multiplyScalar(top+(r.gt-lt)/2));b.axis.copy(pn);b.grip=r.gt+lt})})});
+   try{root.setAttribute("data-pair-plate",String(n)+"/"+String(L.length))}catch(e){}
+  }
+  // (the plate of Рс-1 in the flange plane at a node of the crosses Сг-1 on Б1 — 09 КМ2 л.12 узлы 32, 34 —: the gusset of
+  // the cross under the flange is there too, the plate went 5 mm into it and 2.8 mm into its own angle tilting along the
+  // span; after all is built the plate is cut back from the beam's side till it is clear of every other plate and lifted
+  // up to 4 mm off its own angle; `strutFlFit`, `data-strut-fl-fit`)
+  function strutFlFit(){var n=0;steel.updateMatrixWorld(true);
+   allMeshes.forEach(function(m){var ud=m.userData||{};if(!ud.strutFl||!m.parent)return;var mid=String(ud.memberId||""),O=new T.Vector3();m.getWorldPosition(O);
+    var list=[];allMeshes.forEach(function(q){var u=q.userData||{};if(q===m||u.weld||u.hole||u.bolt||u.nut||u.anchor||u.wood||!q.geometry||!q.parent||u.detailMerged||u.lod)return;var gm=q.geometry;if(!gm.boundingBox)gm.computeBoundingBox();if(!gm.boundingBox)return;
+     var wb=gm.boundingBox.clone().applyMatrix4(q.matrixWorld);if(wb.distanceToPoint(O)>.6)return;list.push({q:q,own:String(u.memberId||"")===mid,b:gm.boundingBox,inv:new T.Matrix4().copy(q.matrixWorld).invert(),wb:wb})});
+    var hit=function(W,own){var L=new T.Vector3();for(var i=0;i<list.length;i++){var o=list[i];if(o.own!==own||!o.wb.containsPoint(W))continue;L.copy(W).applyMatrix4(o.inv);var b=o.b,e=.0015;if(L.x>b.min.x+e&&L.x<b.max.x-e&&L.y>b.min.y+e&&L.y<b.max.y-e&&L.z>b.min.z+e&&L.z<b.max.z-e)return true}return false};
+    var sg=ud.strutFl,Lx=m.scale.x,pt=function(x,y,z){return new T.Vector3(x,y,z).applyMatrix4(m.matrixWorld)};
+    var bad=function(x0,x1,own){for(var x=x0;x<=x1+1e-9;x+=.01/Lx)for(var y=-.45;y<=.45;y+=.45)for(var z=-.45;z<=.45;z+=.225)if(hit(pt(x,y,z),own))return true;return false};
+    // (a gusset of another member — the node gusset of a brace under the same flange, Сг-1 on Б1 at 09 — where the
+    // plate goes: the strut is bolted to that gusset, the plate is not drawn a second time; 20.12.2026)
+    var gus=list.filter(function(o){return !o.own&&o.q.userData.gusset});
+    var on=false;for(var x=-.49;x<=.49&&!on;x+=.01)for(var z=-.49;z<=.49&&!on;z+=.035)for(var y=-.45;y<=.45;y+=.3){var W=pt(x,y,z),L=new T.Vector3();if(gus.some(function(o){if(!o.wb.containsPoint(W))return false;L.copy(W).applyMatrix4(o.inv);var bb=o.b,e=.0015;return L.x>bb.min.x+e&&L.x<bb.max.x-e&&L.y>bb.min.y+e&&L.y<bb.max.y-e&&L.z>bb.min.z+e&&L.z<bb.max.z-e})){on=true;break}}
+    if(on){m.parent.remove(m);var i=allMeshes.indexOf(m);if(i>=0)allMeshes.splice(i,1);var Lm=meshesById.get(mid);if(Lm){var j=Lm.indexOf(m);if(j>=0)Lm.splice(j,1)}n++}});
+   try{root.setAttribute("data-strut-fl-fit",String(n))}catch(e){}
   }
   // The level part of Сгф1 at a ridge node (underChords ridge): under the legs of Фп1 from the edge of its legs on one side
   // to the other, its top at their underside, its sides along the edge faces of the sloped halves met there (one plate
@@ -5772,6 +5956,32 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
     addBolt(c,Ec.clone().add(d.clone().multiplyScalar(r)).add(ay.clone().multiplyScalar(y)).sub(pn.clone().multiplyScalar(lt/2)),pn,dia,gt+lt)})});
    return tipX?Ec.clone().sub(Yh.clone().multiplyScalar(tipX)):Ec
   }
+  // The part of a sloped plate between the flanges of an I it meets from the open side (slopeGusset): a piece of the gusset
+  // from its face line on to the web, welded to it, clear of the root fillets by 2 mm — Сг-1 2L110×8 and Рс-3 L90×8 at the
+  // sloped Б3 I35Б2 by 09/А, КМ2 л.12 узлы 40, 42, «фасонке −t10, приваренной к балке Б3»; stopped at the tips of the
+  // flanges it hung in the air with its bolts, the engineer, 21.12.2026: «в воздухе». Along the beam only on the side of
+  // the column under the beam's end the member comes from: the support rib of the beam over the column's axis.
+  function webPiece(c,g,hit,fp,face,du,pn,gt,i0,d,parts){
+   var cs=hit.body.c?sectionOf(hit.body.c.profile_name||hit.body.c.profileName,hit.body.c.profile_standard):null;if(!cs||cs.shape!=="ibeam")return;
+   var wd=(face-hit.web)*Math.abs(du)+.0003,yc=fp.clone().sub(hit.o).dot(hit.Y),gy=gt/2/Math.max(.3,Math.abs(pn.dot(hit.Y))),rr=number(cs.r)/1000+.002;
+   if(!(wd>.005&&wd<.4&&yc-gy>=hit.lo+rr&&yc+gy<=hit.hi-rr))return;
+   var F=[g.pts[i0],g.pts[i0+2]];if(!F[0]||!F[1])return;var uF=Math.min(F[0][0],F[1][0]),lo=Math.min(F[0][1],F[1][1]),hi=Math.max(F[0][1],F[1][1]);
+   if(g.wp){lo=Math.min(lo,g.wp.lo);hi=Math.max(hi,g.wp.hi);uF=Math.min(uF,g.wp.u)}
+   var raw=[lo,hi],sd=d.dot(g.by)>=0?1:-1;
+   elems.forEach(function(m){if(m.geometryType!=="column")return;var P=new T.Vector3(number(m.x)/1000,fp.y,63.2-number(m.y)/1000),r=P.clone().sub(g.o),u=r.dot(g.out),b=r.dot(g.by);
+    if(u<uF-wd-.1||u>uF+.1||b<lo-.01||b>hi+.01)return;var tp=number(m.z2!=null?m.z2:m.z)/1000;if(m.z2!=null&&tp<fp.y-1)return;
+    if(sd>0)lo=Math.max(lo,b+.007);else hi=Math.min(hi,b-.007)});
+   if(hi-lo<.05)return;
+   var mesh=g.wp?g.wp.mesh:new T.Mesh(shared("gusset",function(){return new T.BoxGeometry(1,1,1)}),g.mesh.material);
+   mesh.quaternion.copy(g.mesh.quaternion);mesh.scale.set(wd+.0005,hi-lo,gt);
+   mesh.position.copy(g.o).add(g.out.clone().multiplyScalar(uF+.0005-(wd+.0005)/2)).add(g.by.clone().multiplyScalar((lo+hi)/2));
+   // (not where another member's plate already stands between the flanges — the gusset of the bracing on Б1 I60Ш1 at
+   // 09/В, Рс-1: the piece went 4.8 mm into it; there the end stays as it was)
+   if(!g.wp){mesh.updateMatrixWorld(true);var bad=false;
+    for(var ix=-1;ix<=1&&!bad;ix++)for(var iy=-2;iy<=2&&!bad;iy++)for(var iz=-1;iz<=1&&!bad;iz++){var Q=new T.Vector3(ix*(.5-.002/(wd+.0005)),iy*(.25-.001/(hi-lo)),iz*(.5-.002/gt)).applyMatrix4(mesh.matrixWorld);if(plateAt(Q,String(c.id)))bad=true}
+    if(bad)return;mesh.userData.gusset=true;parts.push(mesh)}
+   g.wp={mesh:mesh,lo:Math.min(raw[0],g.wp?g.wp.lo:1e9),hi:Math.max(raw[1],g.wp?g.wp.hi:-1e9),u:uF}
+  }
   // A brace or a strut of a bracing lying in a sloped plane (the bottom chords of trusses with a broken chord, ИР КМ1 л.10,
   // 23, 24: «Сгф1», «Рпф1» at the chord over row Д, 1:3) ends at the side of the chord on the gusset of the bracing
   // (фасонка t16 С345; узел 1 «проекция по уклону», разрез 30-30): in that plane, welded to the chord, one on each side of
@@ -5803,10 +6013,15 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
    // (its outline: from the face of the chord along the member past its bolts, as wide as its legs lying on it)
    var pb=pieceBox(c,a,b),side=pb&&pb.Y?pb.Y.clone():pn.clone().cross(d).normalize(),y0=pb?pb.y0-.02:-.1,y1=pb?pb.y1+.02:.1;
    var reach=cut-face+(dia?boltRow(dia)[1]+2*dia:.2)+.02,du=d.dot(g.out);
-   var loc=function(P){var r=P.clone().sub(g.o);return[r.dot(g.out),r.dot(g.by)]};
+   var loc=function(P){var r=P.clone().sub(g.o);return[r.dot(g.out),r.dot(g.by)]},i0=g.pts.length;
    [y0,y1].forEach(function(y){var P=fp.clone().add(side.clone().multiplyScalar(y)),u=P.clone().sub(g.o).dot(g.out);
     g.pts.push(loc(Math.abs(du)>.05?P.clone().sub(d.clone().multiplyScalar(u/du)):P));g.pts.push(loc(P.clone().add(d.clone().multiplyScalar(reach))))});
    var hull=hull2(g.pts);
+   // (at a beam from the open side of its I, the plate between its flanges — Сг-1 2L110×8 at the sloped Б3 I35Б2 by 09/А,
+   // КМ2 л.12 узлы 40, 42, «фасонке −t10, приваренной к балке Б3» —: on in between the flanges to the web, welded to it,
+   // clear of the root fillets by 2 mm; stopped at the tips of the flanges it hung in the air with its bolts, the engineer,
+   // 21.12.2026: «в воздухе»)
+   if(!hit.tight&&hit.web!==undefined&&hit.body&&hit.body.web&&hit.Y&&Math.abs(du)>.1)webPiece(c,g,hit,fp,face,du,pn,gt,i0,d,parts);
    // (at a column, along its face only as far as no plate stands there — the support rib of the truss on it: Сгф1 at К2,
    // О4/Е, its plate went 12 mm into the rib of Фс1)
    if(hit.tight){var plAt=function(sd,t){return[.01,.06,.12].some(function(o){return[-gt/2,0,gt/2].some(function(z){
@@ -5828,7 +6043,7 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
    var rk=dia&&riskShift(c,v,pn,dia),ang=braceAngle(c,v),one=ang&&!backToBack(ang)?ang.X.clone().multiplyScalar(lt/2):null;
    if(dia)boltRow(dia).forEach(function(s){var q=E0.clone().add(d.clone().multiplyScalar(cut+s));
     if(ang&&ang.cross&&rk){[1,-1].forEach(function(f){addBolt(c,q.clone().add(rk.clone().multiplyScalar(f)).add(ang.X.clone().multiplyScalar(f*lt/2)),pn,dia,gt+lt)});return}
-    if(rk)q.add(rk);if(one)q.add(one);addBolt(c,q,pn,dia,gt+(backToBack(ang)?2*lt:lt))})
+    if(rk)q.add(rk);if(one)q.add(one);if(hit.legUnder)q.add(pn.clone().multiplyScalar(-lt/2));addBolt(c,q,pn,dia,gt+(backToBack(ang)?2*lt:lt))})
   }
   // A gusset at y (its middle), gt thick, in the plane of a flange of the body hit: over its top or bottom flange by as much as
   // the thinner of the two (a gusset t12 at a flange t11 flush with its outer face)
@@ -5976,7 +6191,7 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
   // (single angles only: a pair of angles «2L…» comes to its node on a gusset with bolts — the portal Св-3 2L125×10 at
   // Рс-1, КМ2 л.11 —, its joint welded too)
   var apexAt=new Map();
-  var gusReachN=0,flangeGusN=0,flatSeatN=0,tipDropN=0,strutBeamGusN=0,standGusN=0;
+  var pairPlateN=0,gusReachN=0,flangeGusN=0,flatSeatN=0,tipDropN=0,strutBeamGusN=0,strutFlangeN=0,standGusN=0;
   function weldedApex(c){var j=c&&c.joint;return Boolean(j&&(j.weld===true||/сварк/i.test(String(j.text||"")))&&/^(L|∟)/i.test(String(c.profile_name||c.profileName||"").replace(/\s/g,"")))}
   function strutAtBraceNode(c,id,k,P,d,L,host,parts){
    if(c.geometryType!=="beam"||Math.abs(d.y)>.05||chordStrut(c))return null;
@@ -5987,6 +6202,21 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
     var mh=new T.Vector3(m.d.x,0,m.d.z).normalize(),cs=Math.abs(mh.dot(dh)),sn=Math.sqrt(Math.max(0,1-cs*cs));if(sn<.26||sn>.97||mh.dot(dh)<0)return;
     var hs=halfSection(m.c),hb=Math.max(hs.b,hs.h)+(/^2/.test(m.pr)?hs.b:0);S=Math.max(S,(hb+ws+.02)*cs/sn)});
    if(!S)return null;S=Math.min(S+.03,L*.4);
+   // (at a node whose brace is a pair of angles one over the other on a gusset in the slope between them — Сг-1 2L110×8
+   // at the sloped Б3 I35Б2, КМ2 л.12 узлы 40, 42: «пара 2L110×8 на общей с распоркой Рс-3 фасонке −t10, приваренной к
+   // балке Б3» —: the strut's flat leg under that common plate, the plate one with the brace's (slopeGusset), from the
+   // beam on past the strut's bolts; on a plate of its own under the tip of its upright leg the plate hung 3 mm off the
+   // angle, the engineer 21.12.2026 «в воздухе»; pairPlate)
+   var pairB=null;node.list.forEach(function(m){if(pairB||m.id===id||m.c.geometryType!=="brace"||!/^2/.test(m.pr))return;var pq=bracePlane.get(String(m.id));if(!pq)return;pq=pq.clone().normalize();if(pq.y<0)pq.negate();if(pq.y<.5||pq.y>.9995)return;
+    var mp=memberPoints(m.c);if(mp.length<2)return;if(!mp.some(function(q){return q.distanceTo(P)<.03}))return;pairB={m:m,pn:pq}});
+   // (only where the strut comes in at the beam's own level, between its flanges: over Б1 I60Ш1 at 09/В, КМ2 л.12, Рс-1
+   // and Сг-1 lie on its top flange on its gusset of the bracing — the common plate went 4.8 mm into it)
+   if(pairB){var pn9=pairB.pn,U9=pn9.clone().cross(dh).normalize(),hb9=0;
+    (elems||[]).forEach(function(m){if(!m||String(m.id)===String(id))return;var ms=sectionOf(m.profile_name||m.profileName,m.profile_standard);if(!ms||ms.shape!=="ibeam")return;var pm=memberPoints(m);if(pm.length<2)return;var A=pm[0],B=pm[pm.length-1],Uq=B.clone().sub(A),Lm=Uq.length();if(Lm<.5)return;Uq.divideScalar(Lm);
+     if(Math.abs(Uq.dot(dh))>.2)return;var t=P.clone().sub(A).dot(Uq);if(t<-.05||t>Lm+.05)return;var o=P.clone().sub(A.clone().add(Uq.clone().multiplyScalar(t)));if(Math.abs(o.y)>.15)return;o.y=0;if(o.length()>.05)return;hb9=Math.max(hb9,ms.b/2000)});
+    if(hb9>0&&S>hb9+.05){var gt9=gussetT(pairB.m.c),dia9=boltDia(c)||.02,E9=P.clone().add(d.clone().multiplyScalar(S));
+     slopeGusset(c,P,E9,P,d,d,hb9,S,dia9,{body:{U:U9},legUnder:true},pn9,host,parts);
+     pairPlateN++;var rg9=(host.slopes||[]).filter(function(q){return q.pn===pn9||q.pn.dot(pn9)>.99995}).pop();(host.pairPlates||(host.pairPlates=[])).push({id:String(id),pn:pn9,P:P.clone(),gt:gt9,g:rg9});return E9}}
    var E=P.clone().add(d.clone().multiplyScalar(S)),bx=pieceBox(c,E,E.clone().add(d.clone().multiplyScalar(.31)));if(!bx)return E;
    var lo=1e9,up=new T.Vector3(0,1,0),side=dh.clone().cross(up).normalize(),sa=[];[bx.x0,bx.x1].forEach(function(x){[bx.y0,bx.y1].forEach(function(y){var Q=bx.X.clone().multiplyScalar(x).add(bx.Y.clone().multiplyScalar(y));lo=Math.min(lo,E.y+Q.y);sa.push(Q.dot(side))})});
    var gt=gussetT(c),dia=boltDia(c)||.02,row=[.05,.1,.15],reach=row[2]+.05,s0=Math.min.apply(null,sa)-.02,s1=Math.max.apply(null,sa)+.02;
@@ -5995,19 +6225,27 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
    // strut's bolts — drawn only under the strut's end, 400 mm off Б3, it and Рс-3 9134/9136 hung in the air, the engineer
    // 20.12.2026 «выставь все связи как положено, чтобы ничего не висело в воздухе»; strutBeamGus)
    // (the beam runs on past the node — not in its list —: the beam of the data whose line goes through the node square)
-   var hb0=0;(elems||[]).forEach(function(m){if(!m||String(m.id)===String(id)||m.geometryType!=="beam")return;var pm=memberPoints(m);if(pm.length<2)return;var A=pm[0],B=pm[pm.length-1],U=B.clone().sub(A),Lm=U.length();if(Lm<.5)return;U.divideScalar(Lm);
+   var hb0=0,bTop=null,bTf=0;(elems||[]).forEach(function(m){if(!m||String(m.id)===String(id)||m.geometryType!=="beam")return;var pm=memberPoints(m);if(pm.length<2)return;var A=pm[0],B=pm[pm.length-1],U=B.clone().sub(A),Lm=U.length();if(Lm<.5)return;U.divideScalar(Lm);
     var uh=new T.Vector3(U.x,0,U.z);if(uh.length()<.9)return;uh.normalize();if(Math.abs(uh.dot(dh))>.2)return;var t=P.clone().sub(A).dot(U);if(t<-.05||t>Lm+.05)return;var Q=A.clone().add(U.clone().multiplyScalar(t)),o=P.clone().sub(Q);
-    var hs=halfSection(m);if(Math.abs(o.y)>hs.h*2+.05)return;o.y=0;if(o.length()>.05)return;hb0=Math.max(hb0,hs.b-o.length())});
+    var hs=halfSection(m);if(Math.abs(o.y)>hs.h*2+.05)return;var qy=Q.y;o.y=0;if(o.length()>.05)return;if(hs.b-o.length()>hb0){var ms=sectionOf(m.profile_name||m.profileName,m.profile_standard);bTop=qy+hs.h;bTf=ms&&ms.shape==="ibeam"?number(ms.t)/1000:0}hb0=Math.max(hb0,hs.b-o.length())});
+   // (the strut's flat leg up at the top flange of the beam running past — Рс-1 L90×8 at the beams Б1 of the annex О8–О10,
+   // КМ2 л.12 узлы 32, 34: «уголок на фасонке −t10 С255 у балки Б1», the plate welded to the edge of the top flange, in its
+   // plane, the flat leg of the angle under it —: the plate on that leg from the flange's edge, the bolts through leg and
+   // plate; under the angle it hung 100 mm under the flange at the tip of the upright leg, the engineer, 20.12.2026,
+   // «ПОЧЕМУ ВИСИТ В ВОЗДУХЕ?»; strutFlange)
+   var hiS=-1e9;[bx.x0,bx.x1].forEach(function(x){[bx.y0,bx.y1].forEach(function(y){hiS=Math.max(hiS,E.y+bx.X.clone().multiplyScalar(x).add(bx.Y.clone().multiplyScalar(y)).y)})});
+   var atFl=hb0>0&&bTop!==null&&bTf>0&&S-hb0>.02&&hiS>=bTop-bTf-.012&&hiS<=bTop+.006;
    // (short of a brace coming to the beam there under it — Сг-1 at 08 went 6 mm into the plate —: back from the beam till
    // its end is clear of every member's body, touching the brace)
-   var g0=-.03;if(hb0>0&&S-hb0>.05){var gIn=function(t){var Q=E.clone().add(d.clone().multiplyScalar(t));for(var w=0;w<=4;w++){var Sx=Q.clone().add(side.clone().multiplyScalar(s0+(s1-s0)*w/4));for(var yy=0;yy<2;yy++){var R=Sx.clone();R.y=lo-gt*(yy?.95:.05);if(host.inside(id,R,{margin:.0005}))return true}}return false};
+   var g0=-.03;if(atFl){var yF=hiS+gt/2,fIn=function(t){var Q=E.clone().add(d.clone().multiplyScalar(t));for(var w=0;w<=4;w++){var R=Q.clone().add(side.clone().multiplyScalar(s0+(s1-s0)*w/4));R.y=yF;if(host.inside(id,R,{margin:.0005}))return true}return false};
+    g0=-.03;for(var tf0=-S;tf0<-.03;tf0+=.002)if(!fIn(tf0)&&!fIn(tf0+.004)){g0=tf0;break}strutFlangeN++}else if(hb0>0&&S-hb0>.05){var gIn=function(t){var Q=E.clone().add(d.clone().multiplyScalar(t));for(var w=0;w<=4;w++){var Sx=Q.clone().add(side.clone().multiplyScalar(s0+(s1-s0)*w/4));for(var yy=0;yy<2;yy++){var R=Sx.clone();R.y=lo-gt*(yy?.95:.05);if(host.inside(id,R,{margin:.0005}))return true}}return false};
     for(var gt0=-(S-hb0-.001);gt0<-.03;gt0+=.005)if(!gIn(gt0)&&!gIn(gt0+.004)){g0=gt0;break}
     if(g0<-.03)strutBeamGusN++}
    g.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(dh,up,side));g.scale.set(reach-g0,gt,s1-s0);
-   g.position.copy(E).add(dh.clone().multiplyScalar((reach+g0)/2*(d.dot(dh)>0?1:-1))).add(side.clone().multiplyScalar((s0+s1)/2));g.position.y=lo-gt/2;parts.push(g);
+   g.position.copy(E).add(dh.clone().multiplyScalar((reach+g0)/2*(d.dot(dh)>0?1:-1))).add(side.clone().multiplyScalar((s0+s1)/2));g.position.y=atFl?hiS+gt/2:lo-gt/2;if(atFl)g.userData.strutFl=d.dot(dh)>0?-1:1;parts.push(g);
    // (on the gauge line of the flat leg, riskShift; in the middle of the plate only where that is not to be had)
    var u0=k?d.clone().negate():d,off=riskShift(c,u0,up,dia)||riskShift(c,u0,up.clone().negate(),dia);if(off)off.y=0;else off=side.clone().multiplyScalar((s0+s1)/2);
-   row.forEach(function(r){var q=E.clone().add(d.clone().multiplyScalar(r)).add(off);q.y=lo-gt/2+(gt+legT(c))/2;addBolt(c,q,up,dia,gt+legT(c))});
+   row.forEach(function(r){var q=E.clone().add(d.clone().multiplyScalar(r)).add(off);q.y=atFl?hiS+(gt-legT(c))/2:lo-gt/2+(gt+legT(c))/2;addBolt(c,q,up,dia,gt+legT(c))});
    return E
   }
   // The end of an angle lapped on a post by its back (joint.welded, joint.leg_dir — its other leg away from the post): the
@@ -6093,9 +6331,18 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
   function stringerFace(got,P,d){var hb=got.body,ax=Math.abs(hb.X.y)<.1?[hb.X,hb.x0,hb.x1]:Math.abs(hb.Y.y)<.1?[hb.Y,hb.y0,hb.y1]:null;if(!ax)return null;
    var dd=d.dot(ax[0]);if(Math.abs(dd)<.2)return null;var fx=dd>0?ax[2]:ax[1],t=(fx-P.clone().sub(hb.o).dot(ax[0]))/dd;if(!(t>0&&t<.3))return null;
    return Object.assign({},got,{t:t,n:ax[0].clone().multiplyScalar(dd>0?1:-1),web:undefined,top:undefined,bot:undefined})}
+  var guardReachN=0;
   function trimSegment(c,id,a,b,host,parts,outer){
    // (a guard of joint.guard as placed, mitred where its rails meet — guardJoints)
-   if(guardOf(c)){[0,1].forEach(function(k){var gm=guardMiter.get(id+":"+k);if(gm)endPlanes.set(id+":"+k,gm);else endPlanes.delete(id+":"+k)});return[a.clone(),b.clone()]}
+   // (a level rail, cross bar or toe board of the guard whose end stops short of the steel ahead of it — the column К1 of
+   // the landing +16,500 of Лм1, КМ3 л.11: the cross bar Ø20×2 «изнутри стоек» ended 150 mm off the column — goes on to its
+   // face, up to 300 mm, and is welded there; the engineer, 20.12.2026, «стыков у труб нет»; guardReach, data-guard-reach)
+   if(guardOf(c)){var gq=[a.clone(),b.clone()],gv=b.clone().sub(a),gL=gv.length();
+    [0,1].forEach(function(k){var gm=guardMiter.get(id+":"+k);if(gm)endPlanes.set(id+":"+k,gm);else endPlanes.delete(id+":"+k);
+     if(gm||gL<.3||c.geometryType==="column"||Math.abs(gv.y)/gL>.02||!/Ø|Тр|□/.test(String(c.profile_name||c.profile||"")))return;var e1=gv.clone().divideScalar(gL);if(k)e1.negate();var E0=k?b:a;
+     for(var ws=.005;ws<=.3;ws+=.005){var wh=host(id,E0.clone().sub(e1.clone().multiplyScalar(ws)),e1);
+      if(wh&&wh.body&&wh.t<ws+.002){if(wh.t>ws-.003)return;gq[k]=E0.clone().sub(e1.clone().multiplyScalar(ws-wh.t));guardReachN++;return}}});
+    if(root)root.setAttribute("data-guard-reach",String(guardReachN));return gq}
    var v=b.clone().sub(a),L=v.length();if(L<.3)return[a,b];v.divideScalar(L);
    endPlanes.delete(id+":0");endPlanes.delete(id+":1");
    // (a rung of a ladder of angles: on the inner legs from the wall's side; its bracket along the leg — ladderStringers)
@@ -7157,7 +7404,7 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
   function guardOf(c){var g=c&&c.joint&&c.joint.guard;return g&&typeof g==="object"&&Array.isArray(g.post_mm)?g:null}
   var guardMiter=new Map(),guardPlate=new Map(),guardCut=[];
   function guardJoints(list){
-   guardMiter.clear();guardPlate.clear();guardCut.forEach(function(k){endPlanes.delete(k)});guardCut=[];
+   guardReachN=0;guardMiter.clear();guardPlate.clear();guardCut.forEach(function(k){endPlanes.delete(k)});guardCut=[];
    var ends=[],rails=[],posts=[],beams=[];
    list.forEach(function(c){
     if(!c.id||c.ft)return;var sec=sectionOf(c.profile_name||c.profileName,c.profile_standard);if(!sec)return;var q=memberPoints(c);if(q.length!==2)return;
@@ -12376,7 +12623,7 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
     parts.forEach(function(m){m.userData.memberId=id;steel.add(m);allMeshes.push(m);if(!meshesById.has(id))meshesById.set(id,[]);meshesById.get(id).push(m)})
    })};
    var afterSteps=[function(){
-    try{root.setAttribute("data-seat-off",String(seatOffN));root.setAttribute("data-seat-cleat",String(seatCleatN));root.setAttribute("data-gus-reach",String(gusReachN));root.setAttribute("data-flange-gus",String(flangeGusN));root.setAttribute("data-flat-seat",String(flatSeatN));root.setAttribute("data-tip-drop",String(tipDropN));root.setAttribute("data-strut-beam-gus",String(strutBeamGusN))}catch(e){}
+    try{root.setAttribute("data-seat-off",String(seatOffN));root.setAttribute("data-seat-cleat",String(seatCleatN));root.setAttribute("data-gus-reach",String(gusReachN));root.setAttribute("data-flange-gus",String(flangeGusN));root.setAttribute("data-flat-seat",String(flatSeatN));root.setAttribute("data-tip-drop",String(tipDropN));root.setAttribute("data-strut-beam-gus",String(strutBeamGusN));root.setAttribute("data-strut-flange",String(strutFlangeN))}catch(e){}
     toeRuns.forEach(function(run){if(dataById.has(run.id))toeBoard(run)});
     pairChannels(elems.filter(function(c){return dataById.has(String(c.id))}));
     hungCrossPlates();
@@ -12390,10 +12637,11 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
     elems.forEach(function(c){if(c.geometryType!=="column"||!dataById.has(String(c.id)))return;if(capOf(c))capParts(c);if(c.base&&c.base.step)stepParts(c);if(standOn.has(String(c.id)))standParts(c)});
     hingeN=0;elems.forEach(function(c){if(c.geometryType==='beam'&&c.type_key==='plate_hinge'&&dataById.has(String(c.id)))hingeParts(c)});try{root.setAttribute('data-hinge',String(hingeN))}catch(e){}
     elems.forEach(function(c){if(c.geometryType==="column"&&dataById.has(String(c.id))&&footPlateSize(c.base)&&!postInWall.has(String(c.id)))footPlate(c)});
-    sgfUnder(host);sgfRidge(host);consoleRibs();
+    sgfUnder(host);sgfCorner(host);strutFlFit();pairPlateFit(host);sgfRidge(host);consoleRibs();
    },function(more){
     // (by steps of their own — the step stood 3 s: the window of the scheme frozen; the same order — the model the same)
     var fs=[function(m){girderBrackets(host,m)},function(){sideBeamBrackets(host);try{root.setAttribute("data-web-seat",String(webSeatN));root.setAttribute("data-girt-heads",String(headN));root.setAttribute("data-sl-beam-seat",String(slBeamSeatN))}catch(e){};postConsoles();chordFootPlates()},function(){webPlates(host)},function(){cleatRibsDraw(host);stringerHangsDraw(host);try{root.setAttribute("data-stringer-hang",String(stringerHangN));root.setAttribute("data-stringer-top",String(stringerTopN)+"/"+String(stringerLevelIds.size));stringerTopN=0}catch(e){};try{tankUnder()}catch(e){if(window.console)console.warn("DBG tankUnder",e&&e.stack||e)};girderStiffeners(host)},function(){stringerNotches();deckRecut();try{root.setAttribute("data-deck-touch",String(deckTouch))}catch(e){};latticeBars.forEach(latticeBarPart);if(latticeBars.length)elems=elems.concat(latticeBars);if(asmBraces.length){braceAsmDraw(asmBraces);elems=elems.concat(asmBraces)}elems.forEach(function(c){if(stopOf(c))stopParts(c)})}];
+    fs.push(function(){strutFlFit()});
     if(more)fs.forEach(function(f){more.push({w:0,text:"Кронштейны и фасонки у стенок",run:f})});else fs.forEach(function(f){f()})}];
    memberBuilder=buildOne;
    if(!queue){memberOrder.forEach(buildOne);seatHost=host;seats.forEach(seatOne);afterSteps.forEach(function(f){f()});return}
@@ -12593,7 +12841,7 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
    headN=0;slBeamSeatN=0;slSeatN=0;slAngleN=0;
    // (the columns once, not all the elements for each end of each girder: a large scheme went through them a hundred
    // thousand times)
-   var made=new Set(),tableW=new Map(),up=new T.Vector3(0,1,0),flatGirts=elems.filter(function(o){if(!o.flat||o.geometryType!=="beam"||!o.id||!dataById.has(String(o.id)))return false;var q=sectionOf(o.profile_name||o.profileName,o.profile_standard);return q&&q.shape==="channel"}),gcols=elems.filter(function(k){return k.geometryType==="column"&&!k.ft&&k.id&&dataById.has(String(k.id))&&!latticed(k)});
+   var made=new Set(),tableW=new Map(),tableC=new Map(),up=new T.Vector3(0,1,0),flatGirts=elems.filter(function(o){if(!o.flat||o.geometryType!=="beam"||!o.id||!dataById.has(String(o.id)))return false;var q=sectionOf(o.profile_name||o.profileName,o.profile_standard);return q&&q.shape==="channel"}),gcols=elems.filter(function(k){return k.geometryType==="column"&&!k.ft&&k.id&&dataById.has(String(k.id))&&!latticed(k)});
    // (a beam on the top of a column, its end over the column: the column and the beam's end are one support for a girder
    // above the column's top — the top girder Ро □180×5 of the end wall О10 of the annex О8–О10 at +13,590, КМ2 л.14, over
    // К2 (top +13,177) at the ends of Б1 I60Ш1: no bracket, the girders in the air with their angles — hard rule
@@ -12665,17 +12913,25 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
       if(z<number(k.z0)||z-(gh+tP)*1000>colTop(k)+30)return;
       // (a sloped girder over the top of a column — Ро by 010 А–Б, КМ2 л.14, +3,992 over К4 +3,900 — gets no bracket of it:
       // its rib went 10 mm into the column; it rests as before)
-      if(sl&&z>number(topOf(k))-20)return;
+      // (but one beside that column's top, not over its section — Ро by 010 А–Б 405 mm off К4 by plan: the end hung in the air
+      // by the column, КМ2 л.14 shows it on the column — the engineer, 21.12.2026 «тоже в воздухе»: its bracket on the column's
+      // face under the girder, as at its other end — `slOver`)
+      var slOver=sl&&z>number(topOf(k))-20;
       // (a column farther than 4 m in plan is neither in line with the end nor within 1,2 m of it)
       var C=toWorld(k.x,k.y,z);if(Math.abs(C.x-E[0].x)>4||Math.abs(C.z-E[0].z)>4)return;
       var rel=E[0].clone().sub(C),along=rel.dot(au),ov=rel.clone().sub(au.clone().multiplyScalar(along));ov.y=0;
       var dOut=ov.length(),ks=planHalf(k),hAlong=Math.abs(au.x)*ks.x+Math.abs(au.z)*ks.z,hOut=Math.abs(au.z)*ks.x+Math.abs(au.x)*ks.z,gap=dOut-gw-hOut;
       // (above the column's top, by the beam on it: out to the face of the beam's end)
       if(z>number(topOf(k))){var hb=headOver.get(k);if(!hb||dOut<1e-3||flatCh)return;/* (a girder laid flat — Р1 гн.[ of the frame О1–О3 — rests on the beam's end, КМ3 л.27) */var reach=hb.tip.clone().sub(C).dot(ov.clone().divideScalar(dOut));if(!(reach>-.05))return;hOut=Math.max(hOut,reach+.008);/* (the beam drawn 4 mm past its axis end with its end plate) */gap=dOut-gw-hOut;if(gap<.05)return;/* (a girder at the beam's end rests on it — Р1 of the frame О1–О3 at Б1, КМ3 л.27) */headN++}
-      if(Math.abs(along)>hAlong+.06)return;
+      // (a level girder whose end runs on past the column by up to 0,6 m — Рр1 □100×5 by 09 Б–А, КМ2 л.14, its end at Б
+      // 330 mm past К4 —: the bracket of that column under it too; «on its way» leaves the last 0,6 m to the ends, and the
+      // end took only a column in line with it: the girder hung by the column, the engineer 21.12.2026 «ригель тоже» —
+      // `pastEnd`)
+      var aIn=rel.dot(E[1]);if(Math.abs(along)>hAlong+.06&&!(!sl&&aIn<0&&-aIn<=hAlong+.6))return;/* (E[1] points into the girder from this end) */
+      if(slOver&&gap<.03)return;
       if(dOut<1e-3||gap<-.005){into=true;return}
       if(gap>1.2)return;
-      if(!best||gap<best.gap)best={k:k,C:C,along:along,out:ov.divideScalar(dOut),dOut:dOut,hAlong:hAlong,hOut:hOut,gap:gap}
+      if(!best||gap<best.gap)best={k:k,C:C,along:along,out:ov.divideScalar(dOut),dOut:dOut,hAlong:hAlong,hOut:hOut,gap:gap,over:slOver}
      });
      if(into&&!E[2])endsMade++;/* (framing into its column holds that end too) */
      if(!best||into||!flatCh&&z<number(best.k.z0)+300)return;
@@ -12685,16 +12941,35 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
      if(flatCh&&best.gap>.1)return;
      if(flatCh){seatAngle(g,gid,E,best,z,gw,gh,gsec,flatGirts);return}
      var k=best.k,cid=String(k.id),out=best.out,side=out.clone().cross(up).normalize(),bot=z/1000-gh;
+     // (a sloped girder beside the top of its column, not over it — Ро by 010 А–Б, КМ2 л.14, its bottom +3,902 by the top of К4
+     // +3,900, the cap plate there 5 mm under it, the girder 170 mm past that cap: the plate t14 under the girder's end from
+     // the edge of the cap out to the girder's far face, its top on the girder's bottom; the rib t10 under it welded to the
+     // column's face, notched under the cap — the end hung by the column, the engineer 21.12.2026 «тоже в воздухе» — `slOver`)
+     if(best.over){var k0=best.k,c0=String(k0.id),o0=best.out,sd=o0.clone().cross(up).normalize(),bt=z/1000-gh,mid0=best.C.clone().add(au.clone().multiplyScalar(Math.max(-best.hAlong,Math.min(best.hAlong,best.along))));mid0.y=bt;var gm=a.clone().add(au.clone().multiplyScalar(L/2)),inw=gm.clone().sub(E[0]);inw.y=0;var rS=null;if(inw.lengthSq()>1e-6){inw.normalize();var Pe=E[0].clone();Pe.y=bt;var kh=planHalf(k0),hIn=Math.abs(inw.x)*kh.x+Math.abs(inw.z)*kh.z,Ck=best.C.clone();Ck.y=bt;var cf=Ck.sub(mid0).dot(inw)-hIn,rc=cf-tR/2+.0003,M=Math.min(Pe.clone().sub(mid0).dot(inw),rc-tR/2)+wP/2;mid0.add(inw.clone().multiplyScalar(M));rS=rc-M}
+      var hit=function(o,y,t){var P=mid0.clone().add(o0.clone().multiplyScalar(o));if(t)P.add(sd.clone().multiplyScalar(t));P.y=y;return host&&host.inside(gid,P,{ids:[c0],margin:.001})||plateAt(P,gid)};
+      var oE=best.dOut+gw,oc=best.hOut;while(oc<oE-.06&&[0,-.06,.06].some(function(t){return hit(oc+.002,bt-tP/2,t)||hit(oc+.002,bt-tP-.002,t)}))oc+=.002;
+      var cp0=capOf(k0),ce=cp0?Math.abs(o0.dot(cp0.L))*cp0.a/2+Math.abs(o0.dot(cp0.L.clone().cross(up)))*cp0.b/2:best.hOut+.02;oc=Math.max(oc,ce+.002);var cb=Math.min(bt-tP,number(topOf(k0))/1000);while(cb>bt-.08&&hit(best.hOut+.004,cb-.001))cb-=.001;
+      var lenP=oE-oc-.002,okP=lenP>.05;for(var q=0;q<=4&&okP;q++){var Pq=mid0.clone().add(o0.clone().multiplyScalar(oc+.004+(lenP-.008)*q/4));Pq.y=bt-tP/2;[-1,1].forEach(function(sg){var Pw=Pq.clone().add(sd.clone().multiplyScalar(sg*(wP/2-.006)));if(host&&host.inside(gid,Pw,{ids:[c0],margin:.001})||plateAt(Pw,gid))okP=false})}
+      if(!okP)return;var pc=mid0.clone().add(o0.clone().multiplyScalar(oc+.002+lenP/2));
+      // (in the girder's slope, its top on the girder's bottom face, as `slSeat`: flat it touched the tube by a corner only)
+      var kS=rS!=null?(number(g.z2)-number(g.z0))/1000/L*inw.dot(au):0,qS=Math.sqrt(1+kS*kS),sC=rS!=null?mid0.clone().sub(Pe.clone().setY(mid0.y)).dot(inw):0,b0=z/1000-gh*qS,botAt=function(s){return b0+kS*s-tP*qS};pc.y=b0+kS*sC-tP*qS/2;
+      var nS=inw?up.clone().sub(inw.clone().multiplyScalar(kS)).normalize():up.clone(),aS=o0.clone().cross(nS).normalize();
+      keepPart(partTag(plateBox(g,pc,o0,nS,aS,lenP,tP,wP),"столик ригеля"),gid);var rTop=rS!=null?botAt(sC+rS-tR/2*Math.sign(kS||1))+.0003:bt-tP;bracketed.add(gid);slSeatN++;
+      var ribAt=function(P){if(rS!=null)P.add(inw.clone().multiplyScalar(rS));return P};
+      var rA=best.hOut-.1,rL=oE-.01-rA,rD=Math.min(dR,.2),r1=mid0.clone().add(o0.clone().multiplyScalar(rA+rL/2));r1.y=cb-.002-rD/2;ribAt(r1);
+      keepPart(partTag(plateBox(g,r1,o0,up,sd,rL,rD,tR),"ребро столика"),gid);
+      var hN=rTop-(cb-.0023);if(hN>.002){var rl2=oE-oc-.014,r2=mid0.clone().add(o0.clone().multiplyScalar(oc+.002+rl2/2));r2.y=cb-.0023+hN/2;ribAt(r2);keepPart(partTag(plateBox(g,r2,o0,up,sd,rl2,hN,tR),"ребро столика"),gid)}
+      try{root.setAttribute("data-sl-over",String(slSeatN))}catch(e){}return}
      // (an angle L63×5 поз. 2 welded under the girder by its face — Ро, Рст, Рц1 КМ2 л.13 «с уголками снизу» — is between
      // the girder and the bracket: the plate under the angle, welded — through the girder it went 7 mm into the angle, the
      // bolt in its leg; Ро by 08 Н–Л at the end of Б2, КМ2 л.15 узел 7)
      var lowered=false,ab=angleUnder(g,z,gw,gh,best.C.clone().add(au.clone().multiplyScalar(Math.max(-best.hAlong,Math.min(best.hAlong,best.along)))).sub(a).dot(au)*1000);var drop=0;if(ab!=null&&ab<bot-.001&&ab>bot-.12){drop=bot-ab;bot=ab;lowered=true}
-     var mid=best.C.clone().add(au.clone().multiplyScalar(Math.max(-best.hAlong,Math.min(best.hAlong,best.along)))),ext=best.dOut+gw-best.hOut;var slK=null,slQ=1,slA=0,slTop=0;
+     var mid=best.C.clone().add(au.clone().multiplyScalar(Math.max(-best.hAlong,Math.min(best.hAlong,best.along)))),ext=best.dOut+gw-best.hOut;var slK=null,slQ=1,slA=0,slTop=0,slDrop=0;
      if(slBeam){var k2=Math.abs(number(g.z2)-number(g.z0))/1000/L;bot-=k2*wP/2+gh*(Math.sqrt(1+k2*k2)-1)+.001;slBeamSeatN++}
      // (a sloped girder — Ро □180×5 of the gable О8, КМ1 л.31 — lies on its bracket: the plate in the slope of the girder
      // under its own end, its top on the girder's bottom face. A flat plate under its lowest point left a wedge from 20 to
      // 85 mm under the girder at each column — the engineer, 18.12.2026 «этот ригель на чем стоит?» — `slSeat`)
-     else if(sl){slK=(number(g.z2)-number(g.z0))/1000/L*E[1].dot(au);slQ=Math.sqrt(1+slK*slK);var sh0=Math.max(0,wP/2-mid.clone().sub(E[0]).dot(E[1]));mid.add(E[1].clone().multiplyScalar(sh0));slA=mid.clone().sub(E[0]).dot(E[1]);slTop=z/1000+slK*slA-gh*slQ;var slDrop=slEnd&&E[2]?angleUnderSl(g,gh,gw,mid.clone().sub(a).dot(au)*1000,wP*500+5):0;if(slDrop>0){slTop-=slDrop;lowered=true;slAngleN++}bot=slTop-tP*(slQ-1)}
+     else if(sl){slK=(number(g.z2)-number(g.z0))/1000/L*E[1].dot(au);slQ=Math.sqrt(1+slK*slK);var sh0=Math.max(0,wP/2-mid.clone().sub(E[0]).dot(E[1]));mid.add(E[1].clone().multiplyScalar(sh0));slA=mid.clone().sub(E[0]).dot(E[1]);slTop=z/1000+slK*slA-gh*slQ;slDrop=slEnd&&E[2]?angleUnderSl(g,gh,gw,mid.clone().sub(a).dot(au)*1000,wP*500+5):0;if(slDrop>0){slTop-=slDrop;lowered=true;slAngleN++}bot=slTop-tP*(slQ-1)}
      var key=cid+":"+Math.round(mid.x*20)+":"+Math.round(mid.z*20)+":"+Math.round(bot*20)+":"+Math.round(out.x*2)+":"+Math.round(out.z*2);
      if(!made.has(key)){
       made.add(key);
@@ -12726,14 +13001,14 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
       var tc=face.clone().add(out.clone().multiplyScalar(ext/2)).add(up.clone().multiplyScalar(tP/2)),blocked=false;
       // (every eighth of its length, not its ends and middle only: the bracket 0,9 m from К of the shop at О3 out to Р1
       // interrupted at the brace Св1 by О3 went through the brace's angles between those points — 19.11.2026)
-      for(var ia=-1;ia<=1.001&&!blocked;ia+=.25)for(var ib=-1;ib<=1&&!blocked;ib++){var Pt=tc.clone().add(out.clone().multiplyScalar(ia*(ext/2-.006))).add(side.clone().multiplyScalar(ib*(wB/2-.006)));
+      for(var ia=-1;ia<=1.001&&!blocked;ia+=.25)for(var ib=-1;ib<=1&&!blocked;ib++){var Pt=tc.clone().add(out.clone().multiplyScalar(ia*(ext/2-.006))).add(side.clone().multiplyScalar(ib*(wB/2-.006)));/* (a plate in the slope of its girder: the point in that slope — tested level, the bracket of Ро at К7 08/Б went into the angle L63×5 over its upper side and was dropped; the engineer 20.12.2026 «тут тоже нету стульчика под ригелем») */if(slK!==null)Pt.y+=slK*Pt.clone().sub(tc).dot(E[1]);
        if(ia>-.999&&(host&&host.inside(gid,Pt,{ids:[cid],margin:.002})||plateAt(Pt,gid)||inVBrace(Pt)))blocked=true}
       if(blocked){tableW.set(key,0);return}
       // (between the flanges of a rolled I its plate stops short of the web by the root radius — the corners of a plate
       // sniped there: square to the web it went 9 mm into the fillets of К2 I50Ш3 (r 26) at the girders of the wall Ж
       // of the annex О8–О10, КМ2 л.13; the rib under it to the web all the same, in the middle clear of the fillets)
       var rr=inn>0&&ks&&number(ks.r)>0?number(ks.r)/1000+.001:0;
-      bracketed.add(gid);tableW.set(key,wB);if(slK!=null){var nT=up.clone().sub(E[1].clone().multiplyScalar(slK)).normalize(),tcT=tc.clone().add(out.clone().multiplyScalar(rr/2));tcT.y=slTop-tP*slQ/2;slSeatN++;try{root.setAttribute("data-sl-seat",slSeatN+"/"+slAngleN)}catch(e){}keepPart(partTag(plateBox(g,tcT,out,nT,out.clone().cross(nT).normalize(),ext-rr,tP,wB),"столик ригеля"),gid)}else keepPart(partTag(plateBox(g,tc.clone().add(out.clone().multiplyScalar(rr/2)),out,up,side,ext-rr,tP,wB),"столик ригеля"),gid);
+      bracketed.add(gid);tableW.set(key,wB);tableC.set(key,tc.clone());if(slK!=null){var nT=up.clone().sub(E[1].clone().multiplyScalar(slK)).normalize(),tcT=tc.clone().add(out.clone().multiplyScalar(rr/2));tcT.y=slTop-tP*slQ/2;slSeatN++;try{root.setAttribute("data-sl-seat",slSeatN+"/"+slAngleN)}catch(e){}keepPart(partTag(plateBox(g,tcT,out,nT,out.clone().cross(nT).normalize(),ext-rr,tP,wB),"столик ригеля"),gid)}else keepPart(partTag(plateBox(g,tc.clone().add(out.clone().multiplyScalar(rr/2)),out,up,side,ext-rr,tP,wB),"столик ригеля"),gid);
       // (the rib under the plate as deep as is free under it, else none: under the girder Рр +5,000 of the wall Б of the
       // annex О8–О10 at К4 О9/Б the end of the beam Б3 I35Б2 of the lean-to А–Б 210 mm lower — the rib 200 deep went into
       // its flange, КМ2 л.13; down from the plate at the face and a quarter, a half, three quarters out to the girder)
@@ -12752,7 +13027,7 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
      // edge with the washer, at least as far from the girder's end)
      var at=E[0].clone();at.y=bot;
      if(tableW.get(key)===0)return;
-     var hw=(tableW.get(key)||wP)/2,a0=mid.clone().sub(E[0]).dot(E[1]),rb=d?(boltSet(Math.round(d*1000))||{d2:d*2}).d2/2+.005:.03,sb=Math.max(Math.max(0,a0-hw)+rb,Math.min(.09,a0+hw-rb));
+     /* (an end past its column — `pastEnd` —: by the plate itself, at the column, not by its face) */var hw=(tableW.get(key)||wP)/2,a0=(Math.abs(best.along)>best.hAlong&&tableC.get(key)?tableC.get(key):mid).clone().sub(E[0]).dot(E[1]),rb=d?(boltSet(Math.round(d*1000))||{d2:d*2}).d2/2+.005:.03,sb=Math.max(Math.max(0,a0-hw)+rb,Math.min(.09,a0+hw-rb));
      if(d&&!lowered&&!sl)[-1,1].forEach(function(j){addBolt(g,at.clone().add(E[1].clone().multiplyScalar(sb)).add(out.clone().multiplyScalar(j*gw/3)).add(up.clone().multiplyScalar((tw-tP)/2)),up.clone().negate(),d,tw+tP)});
      // (the end cap of a tube is set in its end, of its inner contour — as the outer size it went the cap's 6 mm into the
      // walls: 570 clashes of the girders Рр □180×5 of the shop, КМ1 л.29, л.30 узел 3, «торцы ригелей закрыты листом t6»)
@@ -12904,7 +13179,16 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
      gs.forEach(function(g){var gAlongX=Math.abs(number(g.x2)-number(g.x))>=1;if(gAlongX===alongX)return;var hs=halfSection(g),top=number(g.z0)+hs.h*1000,gl=number(g[ax]),hb=hs.b*1000;
       var a0=Math.min(number(g[lx]),number(g[lx+"2"])),a1=Math.max(number(g[lx]),number(g[lx+"2"]));if(line<a0-5||line>a1+5)return;
       var face=gl-dir*hb,d=(face-E)*dir;if(d<5||d>450)return;if(top<z-40||top>z+30)return;if(!best||d<best.d)best={k:kk[0],to:face,top:top,d:d}})});
-    if(!best)return c;var n=Object.assign({},c);n[best.k]=Math.round(best.to);n.z0=n.z1=n.z2=Math.round(best.top);wallBracketN++;return n})
+    // (a level without a girt: to the outer face of the wall panel there — КМ3 л.16 1-1, «а» from the stringer to the wall;
+    // Л1 at 010/Е +2,900, +5,900, +14,055 stopped 490 mm short of Пс-34, Пс-35 — the engineer 20.12.2026 «ты лестницы
+    // доведешь или нет?»)
+    if(!best)[[ax+"2",ax],[ax,ax+"2"]].forEach(function(kk){if(best)return;var E=number(c[kk[0]]),O=number(c[kk[1]]),dir=E>O?1:-1;
+     // (the wall panels also when the АР layer is off — the bracket is the same; the engineer 20.12.2026 снимок Л1 «а» 010/Е)
+     (typeof allElems!=="undefined"&&allElems&&allElems.length?allElems:list).forEach(function(w){if(!w||!/^Пс/.test(String(w.mark||"")))return;var wAlongX=Math.abs(number(w.x2)-number(w.x))>=1;if(wAlongX===alongX)return;
+      var a0=Math.min(number(w[lx]),number(w[lx+"2"])),a1=Math.max(number(w[lx]),number(w[lx+"2"]));if(line<a0||line>a1)return;
+      var wz=number(w.z0),wh=number(w.fd)||0;if(!(wh>0)||z<wz+20||z>wz+wh-20)return;var t=(w.lay&&number(w.lay.thickness_mm))||120,face=number(w[ax])-dir*t/2,d=(face-E)*dir;
+      if(d<5||d>600)return;if(!best||d<best.d)best={k:kk[0],to:face,top:z,d:d,panel:true}})});
+    if(!best)return c;var n=Object.assign({},c);n[best.k]=Math.round(best.to);if(!best.panel)n.z0=n.z1=n.z2=Math.round(best.top);wallBracketN++;return n})
   }
   function planHeads(list){
    var girt=list.filter(function(c){return c&&!c.ft&&c.id&&c.geometryType==="beam"&&number(c.z0)===number(c.z2!=null?c.z2:c.z0)});

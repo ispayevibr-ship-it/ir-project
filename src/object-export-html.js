@@ -2275,6 +2275,10 @@
     ].join("\n");
     // (the frame takes the rule of the report: its scripts with the report's nonce, the scripts it unpacks — with theirs)
     const inner=schemePage.replace(/<script(?=[\s>])/g,'<script nonce="'+nonce+'"');
+    // по ссылке отчёт открывает саму схему со страницы схемы объекта (она обновляется сама, scheme-page.js autoLinkNow) —
+    // всегда последнюю; нет ссылки на схему, нет связи или файл открыт с диска — схема, положенная в отчёт (инженер
+    // 21.12.2026 «вот отчет …, в нем одна схема. Вот страница самой схемы, в нем тоже уже другая новая схема»)
+    let schemeLive="";if(selection.share)try{const li=await irProject.ai.invoke("ai-settings:server-report-link",{objectId:id,kind:"scheme"});const u=String(li?.link?.url||"");if(u)schemeLive=new URL(u).pathname}catch(_){}
     viewerScripts+='<script type="application/json" id="ir-export-scheme-page" nonce="'+nonce+'">'+safeJson(inner)+'</script><script nonce="'+nonce+'">(function(){var box=document.getElementById("ir-export-scheme3d"),src=document.getElementById("ir-export-scheme-page"),f=null;'+
      'function fit(){var n=document.querySelector("#app>.rp-top");if(box)box.style.setProperty("--ir-scheme-top",(n&&n.offsetParent!==null?n.offsetHeight:0)+"px")}'+
      // (a reload on the scheme: the browser put back the scroll of before after the first measure, and the scheme stood
@@ -2291,7 +2295,8 @@
      'd.addEventListener("pointerdown",function(){[].forEach.call(document.querySelectorAll(".rp-top details[open]"),function(x){x.removeAttribute("open")})},true);var st=d.createElement("style");st.id="ir-embed";st.textContent='+JSON.stringify(EMBED_CSS)+';d.head.appendChild(st);'+
      'window.__irLangSync&&window.__irLangSync();window.__irSchemeTheme=('+exportTheme.toString()+')(d,{scope:""});window.__irSchemeSync&&window.__irSchemeSync();f.style.visibility=""});'+
      // (the page of the scheme packed — unpacked here; written plain in a report of before)
-     '(src.type==="application/gzip"?new Response(new Blob([Uint8Array.from(atob(src.textContent),function(c){return c.charCodeAt(0)})]).stream().pipeThrough(new DecompressionStream("gzip"))).text():Promise.resolve(JSON.parse(src.textContent))).then(function(page){'+
+     'var own=function(){return src.type==="application/gzip"?new Response(new Blob([Uint8Array.from(atob(src.textContent),function(c){return c.charCodeAt(0)})]).stream().pipeThrough(new DecompressionStream("gzip"))).text():Promise.resolve(JSON.parse(src.textContent))},live='+safeJson(schemeLive)+';'+
+     '(live&&/^https?:$/.test(location.protocol)?fetch(live,{cache:"no-store"}).then(function(r){if(!r.ok)throw Error("scheme "+r.status);return r.text()}).then(function(t){if(!/id="ir-pack"/.test(t))throw Error("not a scheme");return t.replace(/<script(?=[\\s>])/g,\'<script nonce="'+nonce+'"\')}).catch(function(){return own()}):own()).then(function(page){'+
      'var dk=document.documentElement.classList.contains("ir-dark");if(dk){f.style.visibility="hidden";page=page.replace(/<head>/i,function(h){return h+\'<script nonce="'+nonce+'">window.__irBg="dark"<\\/script><style>html,body{background:#0f1317!important}</style>\'})}'+
      'f.srcdoc=page;box.textContent="";box.appendChild(f)}).catch(function(){box.textContent="Монтажная схема не открылась в этом браузере — откройте отчёт в Chrome, Edge или Safari."})}'+
      // (the theme of the report given to the scheme: its page and its 3D background — once the 3D button is there)
@@ -2343,7 +2348,7 @@
      'b.addEventListener("click",function(){on=!on;paint();try{localStorage.setItem(key,on?"kk":"ru")}catch(e){}})})();</script>'
    }
    // по ссылке страница сама берёт с сервера свежие ежедневные отчёты (object-report-design.js liveRun) — запрос только к своему серверу
-   const liveOn=!!selection.share&&keys.includes("reports");
+   const liveOn=!!selection.share&&(keys.includes("reports")||keys.includes("scheme"));
    if(viewerScripts||liveOn)viewerCsp="; script-src 'nonce-"+nonce+"'; connect-src "+(liveOn?"'self'":"'none'")+"; object-src 'none'";
    
    // (a dark report opens dark: the page waits hidden on the dark background until the dark colours are made — the engineer,

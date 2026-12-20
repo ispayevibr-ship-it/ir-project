@@ -1364,6 +1364,9 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
  // A set taken from the knowledge base at «Анализ» is read from the base again at each placement: the copy kept with the
  // analysis was the base as it was that day, «Расставить заново» put back the old consoles Кр1–Кр5, the old cage of Л2
  // after the set was corrected (the engineer, 18.11.2026 «почему-то все обновления которые ты делал сегодня в итоге где?»).
+ // The set data reach the engineer's objects only with a placement: a pack that changes only the set data (Л4 КМ3 л.26
+ // fastenings «а», К5 КМ1 л.8 turn) carries this file as well, so the program places the objects again by itself
+ // (pack №594; the engineer, 20.12.2026 Л4 «в этот же пакет включи» — the fastenings were not on his scheme).
  function checkedResult(data){
   let r=data.ai?.result||null;
   if(data.ai?.source==="knowledge"&&base?.match)try{const docs=(data.source?.documents||[]).map(x=>({sha256:x.sha256,name:x.name})).filter(x=>x.sha256),known=docs.length?base.match(docs):[];if(known.length){const fresh=base.merged(known);if(fresh)r=fresh}}catch(_e){}
@@ -2157,7 +2160,13 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   // a mark he deleted from the register (mark_removed, src/marks-page.js) is not made again and its elements not placed
   // while the register has no row of it. Both are listed; he adds them back by hand (a row of the mark — and it is placed).
   const trainingRows=database.listEntity(oid,"ai-training"),inScheme=new Set(elementsBefore.map(r=>String(r.id)));
-  const goneEls=trainingRows.filter(r=>r.record_type==="element_removed"&&!inScheme.has(String(r.data?.id||""))).flatMap(r=>[r.data?.element,r.data?.placed]).filter(o=>o&&o.mark!==undefined);
+  // (an element he asked back after deleting it — the set's `restored`, his words and the date: a deletion made before that
+  // date no longer holds it off; the deck of the right leg of the platform +9,500 КМ3 л.25, deleted 03.11.2026 at x 66408
+  // when it lay wrong, the engineer 20.12.2026 «ГДЕ ГРЕБАННЫЙ НАСТИЛ? СКОЛЬКО РАЗ МОЖНО СПРАШИВАТЬ?»)
+  const restored=[ai0?.restored,ai0?.verified?.restored].flatMap(v=>Array.isArray(v)?v:[]);
+  const askedBack=(o,at)=>restored.some(b=>normMark(b.mark)===normMark(o.mark)&&String(at||"")<String(b.after||"")&&Math.abs(Number(o.z0)-Number(b.z0))<=500&&
+   Math.hypot(Number(o.x)-Number(b.x),Number(o.y)-Number(b.y))<=Number(b.r_mm||600));
+  const goneEls=trainingRows.filter(r=>r.record_type==="element_removed"&&!inScheme.has(String(r.data?.id||""))).flatMap(r=>[r.data?.element,r.data?.placed].map(o=>o&&askedBack(o,r.data?.at)?null:o)).filter(o=>o&&o.mark!==undefined);
   const goneMarks=new Set(trainingRows.filter(r=>r.record_type==="mark_removed").map(r=>normMark(r.data?.mark||r.title)).filter(Boolean));
   const within=(a,b,t)=>a===null||a===undefined||b===null||b===undefined||Math.abs(Number(a)-Number(b))<=t;
   const deletedHere=p=>goneEls.some(o=>normMark(o.mark)===normMark(p.mark)&&(!o.geometry||o.geometry===p.geometry_type)&&within(o.z0,p.z0_mm,500)&&
