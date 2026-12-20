@@ -24,7 +24,7 @@ const DIM=/^[~≈]?\d{2,6}(?:[,.]\d)?\*?$/u;
 const MARK=/^[А-ЯЁA-Z][А-ЯЁа-яёA-Za-z]{0,4}(?:\s?-\s?|\s)?\d{1,3}(?:[.\-]\d{1,2})?[а-яa-z]?$/u;
 const AXIS=/^(?:[А-ЯЁ]\d?|\d{1,2}[а-я]?|0\d{1,2}(?:\/\d)?)$/u;
 const PLATE=/^[-–—−]\s?\d{1,2}(?:[,.]\d)?\s*[xх×*]\s*\d{2,4}(?:\s*[xх×*]\s*\d{2,5})?/u;
-const PROFILE=/(?:^|\s)(L\s?\d{2,3}\s*[xх×]\s*\d{1,3}(?:\s*[xх×]\s*\d{1,2})?|∟\s?\d{2,3}\s*[xх×]\s*\d{1,2}|\[\s?\d{1,2}[ПУПа-я]*|I\s?\d{2}[А-ЯБКШ]\d?|\d{2}[БКШ]\d|□\s?\d{2,3}\s*[xх×]\s*\d{1,2}(?:[,.]\d)?|гн\.?\s?\[?\s?\d{2,3}\s*[xх×]\s*\d{2,3}\s*[xх×]\s*\d|Тр\.?\s?\S+|Ø\s?\d{1,3}(?:\s*[xх×]\s*\d{1,2}(?:[,.]\d)?)?)/u;
+const PROFILE=/(?:^|\s)((?:2\s?)?L\s?\d{2,3}\s*[xх×]\s*\d{1,3}(?:\s*[xх×]\s*\d{1,2})?|∟\s?\d{2,3}\s*[xх×]\s*\d{1,2}|\[\s?\d{1,2}[ПУПа-я]*|I\s?\d{2}[А-ЯБКШ]\d?|\d{2}[БКШ]\d|□\s?\d{2,3}\s*[xх×]\s*\d{1,2}(?:[,.]\d)?|гн\.?\s?\[?\s?\d{2,3}\s*[xх×]\s*\d{2,3}\s*[xх×]\s*\d|Тр\.?\s?\S+|Ø\s?\d{1,3}(?:\s*[xх×]\s*\d{1,2}(?:[,.]\d)?)?)/u;
 const BOLT=/(?:^|[^А-ЯЁA-Za-z])(М\s?\d{2})(?:\s*[xх×]\s*\d{2,3})?/u;
 const WELD=/(?:[kк]\s?[fф]\s*=?\s*\d{1,2}|катет\S*\s*\d{1,2}|^\d{1,2}\s*[▷◁⊿]|Ш\d+|по\s+контуру)/iu;
 const POS=/^(?:поз\.?\s*)?(\d{1,3})$|поз\s*\.?\s*(\d{1,3})/iu;
@@ -287,9 +287,15 @@ function viewsOf(items,segments,W=0,H=0){
   if(PLATE.test(s))v.plates.add(s);
   // (a plate written by its thickness, the steel after a slash — КМ1 л.34 sections 1-1, 2-2: «t8/C245» with «с двух
   //  сторон» under it, «t10» with «C245» under it)
-  const tp=/^t\s?=?\s?(\d{1,2}(?:[,.]\d)?)\s*(?:мм)?(?:\s*\/\s*([СC])\s?(\d{3}))?$/u.exec(s);
-  if(tp){const two=items.some(o=>o!==t&&/^с\s+двух\s+сторон/iu.test(o.str)&&Math.abs(o.c.x-t.c.x)<60&&o.c.y>t.c.y&&o.c.y-t.c.y<t.h*2.5);
-   v.plates.add("t"+tp[1]+(two?" с двух сторон":""));if(tp[3])v.steel.add("С"+tp[3]);continue}
+  //  (1.12 пакет №587: «-t10» с «С 255» под ней — КМ2 л.11 узел 22, КМ1 л.4 «-t45», 411 подписей КМ1–КМ3 не читались;
+  //  толщина без «t» «-10», «−9» — КМ2 л.6, л.7; полоса «-40 х 4» — КМ3 л.16, л.17; сталь под пластиной — её сталь)
+  const tp=/^[-–—−]?\s?t\s?=?\s?(\d{1,2}(?:[,.]\d)?)\s*(?:мм)?(?:\s*[\/\s]\s*([СC])\s?(\d{3}))?$/u.exec(s)
+   ||/^[-–—−]\s?([4-9]|[1-5]\d)()()$/u.exec(s);
+  const strip=!tp&&/^[-–—−]\s?(\d{2,3})\s*[xх×*]\s*(\d{1,2})$/u.exec(s);
+  if(tp||strip){const two=items.some(o=>o!==t&&/^с\s+двух\s+сторон/iu.test(o.str)&&Math.abs(o.c.x-t.c.x)<60&&o.c.y>t.c.y&&o.c.y-t.c.y<t.h*2.5);
+   const under=!(tp&&tp[3])&&items.find(o=>o!==t&&/^(?:С|C)\s?\d{3}(?:-\d)?$/u.test(o.str)&&Math.abs(o.c.x-t.c.x)<60&&o.c.y>t.c.y&&o.c.y-t.c.y<t.h*2.5);
+   const st=tp&&tp[3]?"С"+tp[3]:under?under.str.replace(/\s/gu,"").replace(/^C/u,"С"):"";
+   v.plates.add((strip?"−"+strip[1]+"×"+strip[2]:"t"+tp[1])+(two?" с двух сторон":""));if(st)v.steel.add(st);continue}
   const pr=PROFILE.exec(" "+s);if(pr)v.profiles.add(pr[1].trim());
   const b=BOLT.exec(s);if(b&&!/кл\.?\s*$/iu.test(s))v.bolts.add(s.length<=40?s:b[1].replace(/\s/gu,""));
   // (a «по контуру» under «Клей герметик» — the glue's line, not a weld: АР ч.1 л.13 node 41)

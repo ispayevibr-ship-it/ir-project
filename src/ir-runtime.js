@@ -2106,6 +2106,10 @@ window.irSchemePage=async function(objectId,opts){
  const metaApi=root.section("object-meta"),LOCK="scheme_lock";
  let lockRow=null;
  const readLock=async()=>{try{lockRow=arr(await metaApi.list()).find(r=>r.record_type===LOCK&&r.data?.value===true)||null}catch{lockRow=null}return lockRow};
+ // Хроника монтажа в выгрузке и по ссылке — запись «scheme_chronicle» объекта, data.value=true; без неё выключена
+ // (инженер 20.12.2026 «в выгруженной схеме … отключать и включать», «пока кмд не готово толку от хроники»).
+ const CHRON="scheme_chronicle";let chronRow=null;
+ const readChron=async()=>{try{chronRow=arr(await metaApi.list()).find(r=>r.record_type===CHRON&&r.data?.value===true)||null}catch{chronRow=null}return chronRow};
  const mayEdit=()=>window.irAccess?window.irAccess.canEdit("scheme"):false;
  // Режим редактирования (просьба инженера 20.11.2026: «захожу, только могу смотреть. перехожу в режим редактирования.
  // редактирую (чтобы ничего не висло…), далее нажимаю сохранить и схема перестраивается»): схема открывается только для
@@ -2404,7 +2408,7 @@ window.irSchemePage=async function(objectId,opts){
  // (clearing, «Вернуть», «Удалённые» go through the main program straight to the base: only without unsaved edits)
  const direct=async fn=>{if(editStage&&stageOps(editStage.ops).length){alert("Сначала нажмите «Сохранить» или «Отмена» в режиме редактирования.");return}
   const keep=!!editStage,was=allRecords().length;editStage=null;try{return await fn()}finally{if(keep&&editOn)editStage=newStage();const gone=was-allRecords().length;if(gone>0){directNote=`Удалено ${gone}, записано`;paintEditState()}}};
- await readLock();
+ await readLock();await readChron();
  const num=v=>{const n=Number(String(v??"").trim().replace(/\s/g,"").replace(",","."));return Number.isFinite(n)?n:0};
  // (one number format for the page: toLocaleString with options builds a new one at each call — several thousand
  // elements of the list cost a third of a second of the opening)
@@ -3415,7 +3419,7 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
    specs=Array.isArray(all)?all:[];void labs}catch(_error){specs=[]}
   // (the sections switched off on the scheme of the program — off in the exported scheme and the report too, 03.12.2026)
   let secOff=[];try{const v=JSON.parse(localStorage.getItem("irSecOff:"+oid)||"[]");secOff=Array.isArray(v)?v.map(String):[]}catch(_e){secOff=[]}
-  return{objectId:oid,chronicle:chronicleDays(),nodeCrops,specs,porchMade,trimFixes:trimFixes(),removedTrims:removedTrimsNow(),secOff,object:{name:String(object.name||object.title||""),short:String(object.short_name||""),address:String(object.address||"")},title:activeGroup()?.label||"Все",
+  return{objectId:oid,chronicle:chronRow?chronicleDays():null,nodeCrops,specs,porchMade,trimFixes:trimFixes(),removedTrims:removedTrimsNow(),secOff,object:{name:String(object.name||object.title||""),short:String(object.short_name||""),address:String(object.address||"")},title:activeGroup()?.label||"Все",
     axesX:[...axesX],axesY:[...axesY],spanX,spanY,gridDirX,gridDirY,gridX:Object.fromEntries(axisXPos),gridY:Object.fromEntries(axisYPos),background:currentBackground(),
     elements:list,groups:[...counts.values()].sort((a,b)=>b.count-a.count),summary:statusCounts(),reg,
     work:frameMode?(workCounts.size>1?"Все виды работ":""):currentWork?currentWork.name+(currentWork.code?" · "+currentWork.code:""):"",works:frameMode&&workCounts.size>1?[...workCounts.values()].sort((a,b)=>b.count-a.count):[]}
@@ -4508,6 +4512,17 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
    draw()
   }catch(error){if(btn)btn.disabled=false;alert("Не удалось изменить запрет: "+(typeof irErrText==="function"?irErrText(error?.message||error):String(error?.message||error)))}
  }
+ async function toggleChron(){
+  if(!mayEdit())return;
+  const btn=document.getElementById("schemeChronExp");if(btn)btn.disabled=true;
+  try{
+   await readChron();
+   if(chronRow){await metaApi.remove(chronRow.id);chronRow=null}
+   else{await metaApi.create({record_type:CHRON,title:"Хроника монтажа в выгрузке схемы",data:{entity_type:CHRON,value:true,at:new Date().toISOString()}});await readChron()}
+   try{irProject.dataCache?.forget?.()}catch{}
+   autoLinkLater();draw()
+  }catch(error){if(btn)btn.disabled=false;alert("Не удалось изменить хронику: "+(typeof irErrText==="function"?irErrText(error?.message||error):String(error?.message||error)))}
+ }
  async function clearMissing(){
   if(!canEdit())return;
   const n=leftovers().length;if(!n)return;
@@ -4570,10 +4585,11 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
   const s=stats(),mp=statusCounts(),works=enabledWorks(),currentWork=works.find(w=>w.id===activeWorkId)||null,workOptions='<option value="__frame__" '+(frameMode?'selected':'')+'>Все виды работ вместе</option>'+works.map(w=>'<option value="'+esc(w.id)+'" '+(!frameMode&&w.id===activeWorkId?'selected':'')+'>'+esc(w.name)+(w.code?' · '+esc(w.code):'')+'</option>').join(""),groupOptions=schemeGroups().map(g=>`<option value="${esc(g.key)}" ${g.key===activeScheme?"selected":""}>${esc(g.label)} · ${g.marks} марок · ${g.placed} элементов</option>`).join(""),editActions=canEdit()?`<button type="button" class="scheme-grid-button" id="schemeGridConfig">⚙ Параметры сетки</button>${irProject.ai?.invoke?`<button type="button" class="scheme-grid-button danger" id="schemeClear" ${s.total?"":"disabled"} title="Удалить все элементы схемы; копия сохраняется">Очистить схему</button>${prelimLive().length?`<button type="button" class="scheme-grid-button danger" id="schemeClearPrelim" title="Удалить все предварительные элементы — определённые по чертежам не полностью (бледные). Смонтированные остаются. Следующая расстановка их заново не ставит. Копия сохраняется — их можно вернуть кнопкой «Вернуть».">Удалить все предварительные (${prelimLive().length})</button>`:""}${leftovers().length?`<button type="button" class="scheme-grid-button danger" id="schemeClearMissing" title="Удалить элементы, которых нет в новом анализе чертежей, — остатки прежних расстановок. Смонтированные и изменённые вами остаются. Копия сохраняется — их можно вернуть кнопкой «Вернуть».">Убрать «нет в анализе» (${leftovers().length})</button>`:""}${schemeSnapshot?`<button type="button" class="scheme-grid-button" id="schemeRestore" title="Вернуть элементы, удалённые очисткой ${esc(new Date(schemeSnapshot.at).toLocaleString("ru-RU"))}">↺ Вернуть (${schemeSnapshot.count})</button>`:""}${`<button type="button" class="scheme-grid-button" id="schemeTrash" title="Удалённое со схемы за последние 7 дней: элементы, марки целиком, сетки, очистки — можно вернуть">🗑 Удалённые${schemeTrashCount?" ("+schemeTrashCount+")":""}</button>`}`:""}${!frameMode&&activeWorkId?`<button type="button" class="scheme-grid-button" id="schemeNewView">＋ Добавить сетку</button>${activeView()?`<button type="button" class="scheme-grid-button" id="schemeEditView">Изменить</button><button type="button" class="scheme-grid-button danger" id="schemeDeleteView">Удалить сетку</button>`:""}`:""}`:"",lockWho=lockRow?[lockRow.data?.by,lockRow.data?.at?new Date(lockRow.data.at).toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}):""].filter(Boolean).join(", "):"",
    editAction=canWrite()?(editOn?"":`<button type="button" class="scheme-grid-button scheme-edit-on" id="schemeEditOn" title="Включить правку схемы: правки видны сразу, записываются кнопкой «Сохранить»">✎ Режим редактирования</button>`):"",
    lockAction=mayEdit()&&!editOn?(lockRow?`<button type="button" class="scheme-grid-button scheme-lock-button on" id="schemeLock" aria-pressed="true" title="Снять запрет: схему снова можно менять вручную и расстановкой по чертежам">🔓 Разрешить редактирование</button>`:`<button type="button" class="scheme-grid-button scheme-lock-button" id="schemeLock" aria-pressed="false" title="Запретить любые изменения схемы — вручную, расстановкой по чертежам и автоматически — пока запрет не снимут">🔒 Запретить к редактированию</button>`):"",
+   chronAction=mayEdit()&&!editOn?`<button type="button" class="scheme-grid-button${chronRow?" on":""}" id="schemeChronExp" aria-pressed="${chronRow?"true":"false"}" title="Кнопка «▶ Хроника» в выгруженной схеме, отчёте и по ссылке">${chronRow?"▶ Хроника в выгрузке: вкл":"▶ Хроника в выгрузке: выкл"}</button>`:"",
    lockBanner=lockRow?`<div class="scheme-lock-banner" role="status">🔒 <b>Схема запрещена к редактированию</b>${lockWho?`<span>${esc(lockWho)}</span>`:""}<small>Изменения вручную, расстановка по чертежам и автоматические изменения не вносятся, пока запрет не снимут.</small></div>`:"",
    emptyOverlay=activeWorkId?(s.total?"":`<div class="scheme-empty-overlay"><b>Схема пока пустая</b><span>Нажмите «Добавить элемент» и выберите марку для этой монтажной схемы${window.irAiRecognitionPage?" или загрузите чертежи в «ИИ-распознавание»":""}.</span></div>`):`<div class="scheme-empty-overlay"><b>Монтажная схема не включена</b><span>Откройте «Виды работ» и включите галочку «Нужна монтажная схема» у нужного вида работ.</span></div>`;
   app.innerHTML=`<div class="scheme-page${editOn?" scheme-editing":""}">${editOn?editTopHtml():""}
-   <div class="scheme-head"><button class="back" id="schemeBack">← Назад</button><div><h1>Монтажная схема</h1><p>${esc(object.name||"")}${frameMode?"":currentWork?` · ${esc(currentWork.name)}`:""} · ${esc(activeGroup().label)}</p></div><div class="scheme-head-actions">${window.irAiRecognitionPage?`<a class="scheme-grid-button scheme-ai-button" id="schemeAiRecognition" href="#/objects/object/${esc(oid)}/ai-recognition" title="Загрузить чертежи КМ / КМД / АР и расставить элементы на этой схеме">ИИ-распознавание</a>`:""}<label class="scheme-type-select-wrap work"><span>Режим / вид работ</span><select id="schemeWorkSelect">${workOptions}</select></label><label class="scheme-type-select-wrap"><span>Схема</span><select id="schemeTypeSelect" ${frameMode||activeWorkId?"":"disabled"}>${groupOptions}</select></label>${editAction}${editActions}${lockAction}${ownWindowAction()}</div></div>${lockBanner}
+   <div class="scheme-head"><button class="back" id="schemeBack">← Назад</button><div><h1>Монтажная схема</h1><p>${esc(object.name||"")}${frameMode?"":currentWork?` · ${esc(currentWork.name)}`:""} · ${esc(activeGroup().label)}</p></div><div class="scheme-head-actions">${window.irAiRecognitionPage?`<a class="scheme-grid-button scheme-ai-button" id="schemeAiRecognition" href="#/objects/object/${esc(oid)}/ai-recognition" title="Загрузить чертежи КМ / КМД / АР и расставить элементы на этой схеме">ИИ-распознавание</a>`:""}<label class="scheme-type-select-wrap work"><span>Режим / вид работ</span><select id="schemeWorkSelect">${workOptions}</select></label><label class="scheme-type-select-wrap"><span>Схема</span><select id="schemeTypeSelect" ${frameMode||activeWorkId?"":"disabled"}>${groupOptions}</select></label>${editAction}${editActions}${chronAction}${lockAction}${ownWindowAction()}</div></div>${lockBanner}
    <details class="scheme-data" id="schemeDataPanel" ${dataPanelOpen?"open":""}><summary><b>Данные схемы</b><small>оси ${fmt(spanX)} × ${fmt(spanY)} мм · на схеме ${s.total} · готовность ${mp.pct}% · смонтировано ${fmt(mp.mounted)} из ${fmt(mp.total)} шт.</small><span class="scheme-data-act"><i class="when-open">Скрыть</i><i class="when-closed">Показать</i></span></summary>
    <div class="scheme-summary">
     <div><span>Оси ${esc(axesX[0])}–${esc(axesX.at(-1))}</span><b>${fmt(spanX)} мм</b><small>${gridDirX==="ltr"?"Слева направо":"Справа налево"}: ${esc(axesX[0])} → ${esc(axesX.at(-1))} · ${gridXSpans.length} пролётов</small></div>
@@ -4665,6 +4681,7 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
   document.getElementById("schemeClearMissing")?.addEventListener("click",()=>direct(clearMissing));
   document.getElementById("schemeClearPrelim")?.addEventListener("click",()=>direct(clearPreliminary));
   document.getElementById("schemeLock")?.addEventListener("click",toggleLock);
+ document.getElementById("schemeChronExp")?.addEventListener("click",toggleChron);
   document.getElementById("schemeEditOn")?.addEventListener("click",editEnter);document.getElementById("schemeEditSave")?.addEventListener("click",()=>editLeave(true));document.getElementById("schemeEditCancel")?.addEventListener("click",()=>editLeave(false));bindEditLayout();paintEditState();
   document.getElementById("schemeOwnWindow")?.addEventListener("click",()=>{try{window.top.irTabWindow.open(location.hash.slice(1))}catch(e){}});
   renderScene();renderDetails();bindGridEditor();bindEditor();bindViewManager()
