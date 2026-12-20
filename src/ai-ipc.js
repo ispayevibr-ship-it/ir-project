@@ -197,6 +197,9 @@ function registerAll({ipcMain,getUserDataPath,safeStorage,netFetch,dialog:native
  handle("ai-settings:clipboard-read",()=>{try{return String(require("electron").clipboard.readText()||"")}catch{return""}});
 // Writing the clipboard from the main process (letters editor: copied table cells — text by tabs and the table as HTML).
 handle("ai-settings:clipboard-write",(_e,p)=>{try{const t=String(p&&p.text||""),h=p&&p.html?String(p.html):"";require("electron").clipboard.write(h?{text:t,html:h}:{text:t});return true}catch{return false}});
+ // сколько секунд за компьютером не трогали мышь и клавиатуру — ссылка на отчёт по объекту обновляется сама, когда он свободен
+ // (src/report-autolink.js, инженер 20.12.2026)
+ handle("ai-settings:system-idle",()=>{try{return require("electron").powerMonitor.getSystemIdleTime()}catch(_e){return 0}});
  handle("ai-settings:refocus",(e,{force}={})=>refocus(require("electron").BrowserWindow.fromWebContents(e.sender),e.sender,force===true));
  handle("ai-engine:status",()=>engine.status());
  handle("ai-engine:start",()=>engine.start());

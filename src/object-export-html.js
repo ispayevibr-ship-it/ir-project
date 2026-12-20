@@ -1326,6 +1326,9 @@
  // The bar of the export (the engineer, 06.11.2026: «при выгрузке отчета сделай полосу загрузки, а то будто зависает,
  // ждешь ждешь, а потом бац и уведомление»): what is done now and how much, from the choice of the sections to the file;
  // its light runs by itself (an animation of transform — moves even while a long step holds the page).
+ // полоса без окна — для обновления ссылки самой (кадр не ждётся: окно может быть свёрнуто)
+ const arr0=v=>Array.isArray(v)?v:[];
+ function quietProgress(){return{async step(){await new Promise(r=>setTimeout(r,0))},quiet(){},done(){}}}
  function exportProgress(){
   const box=document.createElement("div");box.className="ir-export-progress";box.setAttribute("role","status");
   box.innerHTML='<style>.ir-export-progress{position:fixed;inset:0;z-index:100000;display:grid;place-items:center;background:rgba(15,30,45,.28)}.ir-export-progress>div{width:min(440px,calc(100% - 32px));padding:16px 18px 14px;background:#fff;border:1px solid #dce5ed;border-radius:12px;box-shadow:0 12px 34px rgba(15,30,60,.22);color:#21435b;font:14px/1.4 Inter,"Segoe UI",Arial,sans-serif}.ir-export-progress b{display:block;font-size:15px;margin-bottom:10px}.ir-export-progress .row{display:flex;align-items:center;gap:10px}.ir-export-progress .bar{position:relative;flex:1 1 auto;height:10px;border-radius:5px;background:#e3eaf3;overflow:hidden}.ir-export-progress .bar i{display:block;height:100%;width:2%;border-radius:5px;background:linear-gradient(90deg,#1f5fbf,#4f8fe6);transition:width .3s ease-out}.ir-export-progress .bar:after{content:"";position:absolute;top:0;bottom:0;left:0;width:40%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.6),transparent);animation:irExportRun 1.3s linear infinite}@keyframes irExportRun{from{transform:translateX(-100%)}to{transform:translateX(250%)}}.ir-export-progress em{min-width:40px;text-align:right;font-style:normal;font-weight:650;font-variant-numeric:tabular-nums}.ir-export-progress span{display:block;margin-top:8px;color:#6f879b;font-size:13px;min-height:1.4em}</style><div><b>Выгрузка отчёта по объекту</b><div class="row"><div class="bar"><i></i></div><em>0%</em></div><span>Подготовка…</span></div>';
@@ -1462,7 +1465,8 @@
    brand:{logo:o.companyHeader.brandLogo,name:o.companyHeader.brandName},parties:o.companyHeader.parties||[],heroImg,address,weather,resources,overview:o.overview,
    langButton:o.langButton,themeButton:o.themeButton,legacy})
  }
- async function exportObject(objectId){
+ // auto — сама, без окна выбора и без полосы (src/report-autolink.js): {keys, overview} прошлого «Поделиться ссылкой»
+ async function exportObject(objectId,auto){
   const id=String(objectId);
   if(!/^\d+$/.test(id))throw Error("Неверный ID объекта.");
   if(exportObject.busy)return false;
@@ -1471,7 +1475,7 @@
    const object=await irProject.data.objects.get(id);
    if(!object)throw Error("Объект не найден.");
    const sections=array(await irProject.data.sections.get(id));
-   const nav=document.querySelector(".ir-object-sidebar-fixed .ir-object-nav");
+   const nav=auto?null:document.querySelector(".ir-object-sidebar-fixed .ir-object-nav");// (сама — меню открытой страницы может быть другого объекта)
    const visibleKeys=nav?[...nav.querySelectorAll("button[data-key]")].filter(b=>!b.disabled&&b.dataset.key!=="overview").map(b=>b.dataset.key):[];
    // (the trash is never in the report — not offered, not shown: the engineer, 06.11.2026 «корзина не выводится никогда»)
    const availableKeys=[...new Set(visibleKeys.length?visibleKeys:sections.filter(s=>s.enabled).map(s=>s.section_key))].filter(key=>key!=="trash"&&key!=="finance")// «Работники» — общий список компании, не данные объекта: в выгрузку не идёт (инженер 03.12.2026: пустой раздел «workers»)
@@ -1497,10 +1501,13 @@
   // под флагом генподрядчика наши исходящие письма в отчёт не идут — они ему же (инженер 11.12.2026 «если письма самому
   // генподрядчику, то зачем их показывать?»)
   if(gcFlag)availableKeys.splice(0,availableKeys.length,...availableKeys.filter(k=>k!=="letters"));
-  const selection=await chooseExportSections(availableKeys,nav,gcFlag);
+  const selection=auto?{overview:auto.overview!==false,keys:availableKeys.filter(k=>arr0(auto.keys).includes(k)),underContractor:!!gcFlag,share:true,pdf:false}:await chooseExportSections(availableKeys,nav,gcFlag);
+  if(auto&&!selection.keys.length&&!selection.overview)return false;
   if(!selection)return false;
   const keys=selection.keys;
-   bar=exportProgress();await bar.step(.03,"Логотипы и сведения о компаниях");
+   bar=auto?quietProgress():exportProgress();await bar.step(.03,"Логотипы и сведения о компаниях");
+   // отпечаток данных объекта до сборки — ссылка потом обновляется сама, только когда он изменится (src/report-autolink.js)
+   let autoSig="";if(selection.share&&window.irReportAutoLink)try{autoSig=await window.irReportAutoLink.sig(id,keys)}catch(_e){}
    const api=irProject.data.forObject(id,"export");
    const companyHeader=await exportCompanyHeader(api,object,selection.underContractor?gcFlag:false);
    await bar.step(.08,"Разделы объекта");
@@ -2362,7 +2369,8 @@
    if(selection.share){
     await bar.step(.96,"Отправка отчёта на сервер компании");
     const r=await irProject.ai.invoke("ai-settings:server-report-share",{objectId:id,objectName:object.name||object.short_name||"",label:object.short_name||object.name||"",title:reportName,html:dedupeImages(html,nonce)});
-    bar.done();bar=null;showReportLink(id,r);return true
+    if(window.irReportAutoLink)window.irReportAutoLink.remember(id,{keys:selection.keys,overview:selection.overview},autoSig);
+    bar.done();bar=null;if(auto)return{ok:true,size:r&&r.size};showReportLink(id,r);return true
    }
    if(selection.pdf){
     await bar.step(.96,"PDF-файл");
@@ -2378,6 +2386,7 @@
    if(result&&typeof window.irProjectNotice==="function")window.irProjectNotice("HTML-отчёт объекта сохранён. Файл доступен только для просмотра.","success");
    return result
   }catch(error){
+   if(auto){console.warn("Ссылка на отчёт сама не обновилась",error);throw error}
    console.error("HTML export of object failed",error);
    if(typeof window.irProjectNotice==="function")window.irProjectNotice("Не удалось выгрузить объект: "+(typeof irErrText==="function"?irErrText(error):String(error?.message||error)),"error");
    else alert("Не удалось выгрузить объект: "+(typeof irErrText==="function"?irErrText(error):String(error?.message||error)));
@@ -2450,5 +2459,5 @@
   doc.head.appendChild(st);
   return"<!doctype html>"+doc.documentElement.outerHTML
  }
- window.irObjectHtmlExport={save:exportObject,theme:exportTheme,slimCss};
+ window.irObjectHtmlExport={save:exportObject,auto:(id,sel)=>exportObject(id,sel||{}),theme:exportTheme,slimCss};
 })();
