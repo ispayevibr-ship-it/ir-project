@@ -274,15 +274,15 @@
   // program are pages of their own — one of them shows it (a lock, then the day written down).
   const REMIND_HOUR=17;
   function backupReminder(){
-   const doc=document,d=doc.createElement("dialog");d.className="ir-backup-remind";
-   d.style.cssText="border:0;border-radius:14px;padding:22px 24px;max-width:420px;box-shadow:0 18px 60px rgba(15,30,50,.35);font:14px/1.45 Inter,'Segoe UI',Arial,sans-serif;color:#18202b";
-   d.innerHTML='<b style="display:block;font-size:17px;margin-bottom:8px">Резервная копия базы</b><p style="margin:0 0 16px">Не забудьте сделать резервную копию базы данных. Сохраните файл на другой диск или флешку.</p>'+
-    '<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"><button type="button" data-later style="padding:8px 14px;border:1px solid #c9d3de;border-radius:8px;background:#fff;cursor:pointer">Напомнить через час</button>'+
-    '<button type="button" data-skip style="padding:8px 14px;border:1px solid #c9d3de;border-radius:8px;background:#fff;cursor:pointer">Не сегодня</button>'+
-    '<button type="button" data-make style="padding:8px 14px;border:0;border-radius:8px;background:#1f6fb2;color:#fff;cursor:pointer">Сделать копию сейчас</button></div>';
+   const doc=document,d=doc.createElement("dialog");d.className="ir-remind ir-backup-remind";
+   // 1.12.685: вид как у всех окон-напоминаний программы (irRemindStyle), кнопки единого размера
+   try{window.irRemindStyle&&window.irRemindStyle(doc)}catch{}
+   d.innerHTML='<div class="ir-remind-head"><span class="ir-remind-ico">!</span><div><h2>Резервная копия базы</h2><p>Сохраните файл на другой диск или флешку</p></div><button type="button" class="ir-remind-x" data-skip aria-label="Закрыть">×</button></div>'+
+    '<div class="ir-remind-list"><div class="ir-remind-more">Не забудьте сделать резервную копию базы данных.</div></div>'+
+    '<div class="ir-remind-actions"><button type="button" data-later>Напомнить через час</button><button type="button" data-skip>Не сегодня</button><button type="button" class="primary" data-make autofocus>Сделать копию сейчас</button></div>';
    doc.body.appendChild(d);const close=()=>{try{d.close()}catch{}d.remove()};
    d.querySelector("[data-later]").onclick=()=>{try{localStorage.setItem("irBackupSnooze",String(Date.now()+36e5));localStorage.removeItem("irBackupRemind")}catch{}close()};
-   d.querySelector("[data-skip]").onclick=close;
+   d.querySelectorAll("[data-skip]").forEach(b=>b.onclick=close);
    d.querySelector("[data-make]").onclick=()=>{close();backupButton.onclick()};
    try{d.showModal()}catch{d.setAttribute("open","")}
    // the program behind other windows — the notification of Windows too
