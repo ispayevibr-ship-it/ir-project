@@ -3696,6 +3696,13 @@ function deckFrames(elements,only){
    if(alongX){const y=snap((b.y_mm+b.y2_mm)/2,ys);hor.push({at:y,lo:Math.min(b.x_mm,b.x2_mm),hi:Math.max(b.x_mm,b.x2_mm),b})}
    else{const x=snap((b.x_mm+b.x2_mm)/2,xs);vert.push({at:x,lo:Math.min(b.y_mm,b.y2_mm),hi:Math.max(b.y_mm,b.y2_mm),b})}
   }
+  // A beam stopping up to 300 mm short of a beam across it on the same level reaches it for the deck (КМ3 л.25: Б1 of the
+  // leg at 010 along row Е placed to the brace Кс1, 1000, not 1000 + 245 to the outer Б1 — the leg got no deck;
+  // the engineer, 20.12.2026, «где настил?»).
+  const reachTo=(segs,cross)=>{for(const s of segs){const c=cross.filter(q=>q.lo<=s.at+60&&q.hi>=s.at-60);
+   const up=c.filter(q=>q.at>s.hi+60&&q.at<=s.hi+300).sort((p,q)=>p.at-q.at)[0],dn=c.filter(q=>q.at<s.lo-60&&q.at>=s.lo-300).sort((p,q)=>q.at-p.at)[0];
+   if(up)s.hi=up.at;if(dn)s.lo=dn.at}};
+  reachTo(hor,vert);reachTo(vert,hor);
   xs.sort((a,b)=>a-b);ys.sort((a,b)=>a-b);if(xs.length<2||ys.length<2||xs.length*ys.length>40000)continue;
   // A side is closed when the beams on its line cover it end to end (a beam may run past it, several may meet on it).
   const closed=(lines,at,lo,hi)=>{const segs=lines.filter(l=>l.at===at&&l.hi>=lo-60&&l.lo<=hi+60).sort((p,q)=>p.lo-q.lo);let reach=lo;

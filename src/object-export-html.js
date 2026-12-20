@@ -1508,6 +1508,7 @@
    bar=auto?quietProgress():exportProgress();await bar.step(.03,"Логотипы и сведения о компаниях");
    // отпечаток данных объекта до сборки — ссылка потом обновляется сама, только когда он изменится (src/report-autolink.js)
    let autoSig="";if(selection.share&&window.irReportAutoLink)try{autoSig=await window.irReportAutoLink.sig(id,keys)}catch(_e){}
+   const liveSince=new Date().toISOString();
    const api=irProject.data.forObject(id,"export");
    const companyHeader=await exportCompanyHeader(api,object,selection.underContractor?gcFlag:false);
    await bar.step(.08,"Разделы объекта");
@@ -2341,7 +2342,9 @@
      'try{on=localStorage.getItem(key)==="kk"}catch(e){}window.__irLangSync=function(){var x=frame();if(x)x.set(on)};if(on)paint();'+
      'b.addEventListener("click",function(){on=!on;paint();try{localStorage.setItem(key,on?"kk":"ru")}catch(e){}})})();</script>'
    }
-   if(viewerScripts)viewerCsp="; script-src 'nonce-"+nonce+"'; connect-src 'none'; object-src 'none'";
+   // по ссылке страница сама берёт с сервера свежие ежедневные отчёты (object-report-design.js liveRun) — запрос только к своему серверу
+   const liveOn=!!selection.share&&keys.includes("reports");
+   if(viewerScripts||liveOn)viewerCsp="; script-src 'nonce-"+nonce+"'; connect-src "+(liveOn?"'self'":"'none'")+"; object-src 'none'";
    
    // (a dark report opens dark: the page waits hidden on the dark background until the dark colours are made — the engineer,
    // 06.11.2026 «весь отчет то белый, то темный при перезагрузке. если стоял темный режим»)
@@ -2362,6 +2365,7 @@
    // engineer, 06.11.2026 «При выгрузке пиши в название отчета. Отчет на 06.11.2026г. (Пример), Краткое название объекта»)
    const reportName="Отчёт на "+exportedDate+"., "+String(object.short_name||object.name||"Объект").trim();
    html=html.replace(/<title>[^<]*<\/title>/,()=>"<title>"+esc(reportName)+"</title>");
+   if(liveOn&&window.irReportDesign?.live?.()){const L={...window.irReportDesign.live(),since:liveSince};const js='<script nonce="'+nonce+'">('+window.irReportDesign.liveRun.toString()+')('+safeJson(L)+')</script>';const at=html.lastIndexOf("</body>");html=at>=0?html.slice(0,at)+js+html.slice(at):html+js}
    if(selection.underContractor)html=redactCompanyIdentity(html,companyHeader.ownName);
     html=html.split(SUB_NAME).join(esc(companyHeader.subName||"")).split(OWN_NAME).join(esc(companyHeader.ownShown||""));
    const name=safeFile(reportName);

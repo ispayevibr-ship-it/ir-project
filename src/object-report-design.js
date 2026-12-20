@@ -383,6 +383,77 @@ html.ir-dark #rp .rp-actb{background:#2A2112;color:#FDE68A;border-left-color:#F5
  const NAMES=[["колонн","колонны","колонн"],["балк","балки","балок"],["ферм","фермы","ферм"],["связ","связи","связей"],["прогон","прогоны","прогонов"],["ригел","ригели","ригелей"],["распорк","распорки","распорок"],["стойк","стойки","стоек"],["площадк","площадки","площадок"],["лестниц","лестницы","лестниц"],["марш","марши","маршей"],["панел","панели","панелей"],["огражден","ограждения","ограждений"],["настил","настилы","настилов"],["тяж","тяжи","тяжей"],["косоур","косоуры","косоуров"],["кронштейн","кронштейны","кронштейнов"],["подкос","подкосы","подкосов"],["рам","рамы","рам"],["пластин","пластины","пластин"],["надколонник","надколонники","надколонников"],["траверс","траверсы","траверс"]];
  const nameForm=(n,i)=>{const w=String(n||"").trim().split(/\s+/)[0].toLowerCase().replace(/ё/g,"е");if(!w)return"";const x=NAMES.find(([s])=>w.startsWith(s));return x?x[i]:""};
 
+ // Свежие ежедневные отчёты на странице по ссылке (инженер 20.12.2026 «С телефона ежедневный добавил и отчет обновился»,
+ // «Если без программы было обновление, программа с сервера подхватывает потом»): страница, открытая по ссылке
+ // r.a-ts.kz, спрашивает сервер (pb_hooks/ir_report_links.pb.js ?live=1) об отчётах, записанных после выгрузки, и
+ // дорисовывает их карточки тем же видом, что build; удалённый — убирает. Функция самостоятельная — уходит в страницу текстом.
+ let LIVE=null;
+ function liveRun(C){
+  if(!/^https?:$/.test(location.protocol))return;
+  var A=function(v){return Array.isArray(v)?v:[]},E=function(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})};
+  var N=function(v){var n=Number(String(v==null?0:v).replace(/\s/g,"").replace(",","."));return isFinite(n)?n:0};
+  var F=function(v){var n=Number(N(v).toFixed(4)),p=String(Math.abs(n)).split(".");return(n<0?"−":"")+p[0].replace(/\B(?=(\d{3})+(?!\d))/g," ")+(p[1]?","+p[1]:"")};
+  var T3=function(v){return F(Math.round(N(v)*1000)/1000)};
+  var PL=function(n,a,b,c){n=Math.abs(Math.round(n))%100;var m=n%10;return n>10&&n<20?c:m===1?a:m>=2&&m<=4?b:c};
+  var day=function(r){var s=String(r.date||r.report_date||"").slice(0,10);return/^\d{4}-\d{2}-\d{2}$/.test(s)?s:""};
+  var dmy=function(s){return s?s.slice(8,10)+"."+s.slice(5,7)+"."+s.slice(0,4):"—"};
+  var tOf=function(v,u){u=String(u||"").trim().toLowerCase().replace(/\.$/,"");return/^(т|тн|тонн?|тонна|t)$/.test(u)?N(v):/^кг$/.test(u)?N(v)/1000:null};
+  var svc=function(w){return w.accounting_type==="service"||w.is_service===true||String(w.unit||"").toLowerCase()==="услуга"};
+  var vol=function(w){var d=N(w.volume!=null?w.volume:w.total_volume);if(d)return d;var q=N(w.qty!=null?w.qty:w.count!=null?w.count:w.quantity),u=N(w.unit_volume!=null?w.unit_volume:w.volume_one);return u?q*u:(w.mark_id||w.mark?0:q)};
+  var kmd=function(c){var m=String(c||"").trim().match(/(\d{2,4})\s*-\s*(\d{4})\s*-?\s*([А-ЯЁA-Z]{2,4})$/);return m?m[1]+"-"+m[2]+" "+m[3]:""};
+  var codeOf=function(x){var id=String(x.work_type_id||""),c1=String(x.project_code||x.code||"").trim().toLowerCase(),c2=String(x.project_code_2||"").trim().toLowerCase();
+   for(var i=0;i<C.codes.length;i++){var s=C.codes[i];if((id&&s.id===id))return s}for(i=0;i<C.codes.length;i++){s=C.codes[i];if((c1&&(s.code||"").toLowerCase()===c1)||(c2&&(s.code2||"").toLowerCase()===c2)||(c1&&(s.code2||"").toLowerCase()===c1))return s}return null};
+  var wxk=function(t){t=String(t||"").toLowerCase();return/снег|метел|вьюг/.test(t)?"snow":/дожд|ливн|гроз|морос/.test(t)?"rain":/туман|дымк/.test(t)?"fog":/ясн|солн/.test(t)?"sun":"cloud"};
+  var svg=function(k){return'<svg class="wi" viewBox="0 0 24 24" aria-hidden="true">'+(C.wx[k]||C.wx.cloud||"")+'</svg>'};
+  var works=function(r){return A(r.items).length?A(r.items):A(r.works)},people=function(r){return A(r.workers).length?A(r.workers):A(r.people)},resp=function(r){return A(r.responsible).length?A(r.responsible):A(r.responsibles)};
+  var lines=function(r){return A(r.daily_summary).map(function(x){return typeof x==="string"?x:x&&x.text?String(x.text):""}).map(function(v){return String(v||"").trim()}).filter(Boolean)};
+  var lbl=function(t){return'<div class="lbl">'+t+'</div>'};
+  function card(id,r,no){
+   var w=works(r),pc=people(r).reduce(function(t,x){return t+N(x.count!=null?x.count:x.qty)},0)+resp(r).reduce(function(t,x){var n=N(x.count!=null?x.count:x.qty);return t+(n>0?n:(x.role||x.name?1:0))},0);
+   var eqn=A(r.equipment).reduce(function(t,x){return t+N(x.count!=null?x.count:x.qty)},0),wt=typeof r.weather==="string"?r.weather:(r.weather&&(r.weather.text||r.weather.condition))||"";
+   var tv=r.temperature!=null&&r.temperature!==""?r.temperature:r.temp,temp=tv!=null&&tv!==""?((N(tv)>0?"+":"")+F(N(tv))+"°").replace(/^-/,"−"):"";
+   var wd=r.wind!=null&&r.wind!==""?String(r.wind):"",wn=N(wd.replace(/[^\d.,-]/g,"")),wind=wd?(wn||/\d/.test(wd)?F(Math.round(wn*10)/10)+" м/с":wd):"";
+   var dv=0,pcs=0,any=false,ms=[];
+   w.forEach(function(x){if(svc(x))return;var s=codeOf(x),t=tOf(vol(x),x.unit||(s&&s.unit)||"");if(t!=null)dv+=t;pcs+=N(x.qty!=null?x.qty:x.count);any=true;var m=String(x.mark||"").trim();if(m&&ms.indexOf(m)<0)ms.push(m)});
+   var line=ms.length?"Монтаж "+ms.slice(0,6).join(", ")+(ms.length>6?" и др.":""):(lines(r)[0]||"");
+   var sum='<summary><div class="rs"><b>'+E(dmy(day(r)))+'</b><small>Отчёт №'+no+'</small></div><div class="rs wx">'+svg(wxk(wt))+'<div><span>'+E([wt,temp].filter(Boolean).join(", ")||"Погода не указана")+'</span>'+(wind?'<small>ветер '+E(wind)+'</small>':"")+'</div></div>'+
+    '<div class="rs n"><svg class="wi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5c0-3.3 2.5-5.6 5.5-5.6s5.5 2.3 5.5 5.6"/><circle cx="16.8" cy="9" r="2.5"/><path d="M15.6 14c2.8-.4 5 1.6 5 4.6"/></svg><div><b>'+F(pc)+'</b><small>чел.</small></div></div>'+
+    '<div class="rs n"><svg class="wi" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 17.5V12h8.5v5.5"/><path d="M11 13.5h4.5l2.5 3v1"/><path d="M5 12V9.5L19 4"/><path d="M19 4v5"/><circle cx="5.5" cy="18.5" r="1.6"/><circle cx="15.5" cy="18.5" r="1.6"/><path d="M7.1 18.5h6.8"/></svg><div><b>'+F(eqn)+'</b><small>техника</small></div></div>'+
+    '<div class="rs v">'+(dv>0?'<b>'+T3(dv)+' т</b>':any?'<b>'+F(pcs)+' '+PL(pcs,"элемент","элемента","элементов")+'</b>':'<b class="mut">монтаж не вёлся</b>')+(line?'<small>'+E(line)+'</small>':"")+'</div><span class="chev">▾</span></summary>';
+   var tbl;
+   if(w.length){var tq=0,tt=0,vt=true,trs=w.map(function(x){var s=codeOf(x),sv=svc(x),v=vol(x),t=tOf(v,x.unit||(s&&s.unit)||""),q=N(x.qty!=null?x.qty:x.count!=null?x.count:x.quantity);tq+=q;if(t!=null)tt+=t;else if(!sv)vt=false;
+     var code=s?'<span class="code '+E(s.cls)+'">'+E(s.big)+'</span>':E(kmd(x.project_code_2)||kmd(x.project_code)||x.project_code_2||x.project_code||"—");
+     return'<tr><td>'+code+'</td><td><b>'+E(String(x.mark||"").trim()||"—")+'</b></td><td>'+E(x.name||x.work_type||"—")+'</td><td class="r">'+F(q)+'</td><td class="r org"><b>'+(sv?(x.completed===true||x.status==="done"?"Выполнено":"Не выполнено"):t!=null?T3(t)+" т":F(v)+" "+E(x.unit||""))+'</b></td></tr>'});
+    var cols=[["КМД",0,"30%"],["Марка",0,"14%"],["Наименование",0,"26%"],["Кол-во",1,"12%"],["Выполнено",1,"18%"]];
+    tbl='<div class="tw"><table class="t"><colgroup>'+cols.map(function(c){return'<col style="width:'+c[2]+'">'}).join("")+'</colgroup><thead><tr>'+cols.map(function(c){return'<th'+(c[1]?' class="r"':"")+'>'+c[0]+'</th>'}).join("")+'</tr></thead><tbody>'+trs.join("")+'</tbody><tfoot><tr><td colspan="3">Итого</td><td class="r">'+F(tq)+'</td><td class="r org">'+(vt&&tt>0?T3(tt)+" т":"")+'</td></tr></tfoot></table></div>'}
+   else tbl='<p>'+E(C.nowork||"Работы не проводились")+'</p>';
+   var ls=lines(r),note=[r.note,r.extra].map(function(v){return String(v||"").trim()}).filter(Boolean);
+   var kv=function(items,val,empty){return items.length?'<div class="rep-kv">'+items.map(function(x){return'<div><span>'+E(x.role||x.position||x.name||x.type||"—")+'</span><b>'+E(val(x))+'</b></div>'}).join("")+'</div>':'<p class="mut">'+empty+'</p>'};
+   var pp=people(r),main=(ls.length?lbl("Сводка за день")+'<p>'+ls.map(E).join("<br>")+'</p>':"")+lbl("Выполненные работы")+tbl+(note.length?lbl("Примечание")+'<p>'+note.map(E).join("<br>")+'</p>':"");
+   var side=lbl("Работники · "+F(pp.reduce(function(a,x){return a+N(x.count!=null?x.count:x.qty)},0)))+kv(pp,function(x){return F(N(x.count!=null?x.count:x.qty))+" чел."},"не указаны")+lbl("Ответственные")+kv(resp(r),function(x){return x.name||x.fio||"—"},"не указаны")+lbl("Техника")+kv(A(r.equipment),function(x){return F(N(x.count!=null?x.count:x.qty))+" ед."},"не указана");
+   return'<details class="rep" id="rp-rep-'+E(id)+'" data-day="'+E(day(r))+'">'+sum+'<div class="rep-b"><div>'+main+'</div><div>'+side+'</div></div></details>'}
+  var dayOf=function(el){if(el.getAttribute("data-day"))return el.getAttribute("data-day");var b=el.querySelector("summary .rs b"),m=b&&/(\d{2})\.(\d{2})\.(\d{4})/.exec(b.textContent);return m?m[3]+"-"+m[2]+"-"+m[1]:""};
+  function apply(list){
+   var sec=document.getElementById("section-reports");if(!sec||!list.length)return;
+   var box=sec.querySelector(".rp-reps");
+   if(!box){var em=sec.querySelector(".empty");if(!em)return;box=document.createElement("div");box.className="rp-reps";var cd=em.closest(".card")||em;cd.parentNode.replaceChild(box,cd)}
+   var known=C.ids||{},next=C.n,changed=false;
+   list.sort(function(a,b){return a.id-b.id}).forEach(function(x){
+    var old=document.getElementById("rp-rep-"+x.id);
+    if(x.deleted){if(old){old.parentNode.removeChild(old);changed=true}return}
+    var no=known[x.id]||(known[x.id]=++next),t=document.createElement("div");t.innerHTML=card(x.id,x.data||{},no);var el=t.firstChild;
+    if(old){el.open=old.open;old.parentNode.replaceChild(el,old);changed=true;return}
+    var d=day(x.data||{}),cards=[].slice.call(box.querySelectorAll("details.rep")),at=null;
+    for(var i=0;i<cards.length;i++){if(dayOf(cards[i])<=d){at=cards[i];break}}
+    if(at)at.parentNode.insertBefore(el,at);else box.appendChild(el);changed=true});
+   if(!changed)return;
+   var all=[].slice.call(sec.querySelectorAll("details.rep")),first=box.querySelector("details.rep");
+   if(first&&!all.some(function(e){return e.open}))first.open=true;
+   var sp=sec.querySelector(".rp-sh span"),n=all.length;
+   if(sp&&first)sp.textContent=F(n)+" "+PL(n,"отчёт","отчёта","отчётов")+" · последний "+dmy(dayOf(first))+" · нажмите на отчёт, чтобы раскрыть"}
+  function ask(){try{fetch(location.pathname+"?live=1&since="+encodeURIComponent(C.since),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&Array.isArray(j.reports))apply(j.reports)}).catch(function(){})}catch(e){}}
+  ask();setInterval(function(){if(!document.hidden)ask()},120000);document.addEventListener("visibilitychange",function(){if(!document.hidden)ask()})
+ }
  function build(ctx){
   const H=ctx.H,esc=H.esc,array=H.array,num=H.exportNumber,fmt=H.exportFormat,dmy=H.exportDate;
   const keys=ctx.keys||[],rows=ctx.rows||{},works=ctx.workTypes||[],reports=ctx.reports||[],marks=ctx.marks||[],photos=ctx.photos||new Map();
@@ -469,6 +540,7 @@ html.ir-dark #rp .rp-actb{background:#2A2112;color:#FDE68A;border-left-color:#F5
   const repDate=r=>iso(r.data?.date||r.data?.report_date);
   const ordered=[...reports].sort((a,b)=>repDate(b).localeCompare(repDate(a))||(Number(b.id)||0)-(Number(a.id)||0));
   const last=ordered[0]||null,lastNo=last?numbers.get(String(last.id)):0;
+  LIVE={codes:list.map(s=>({id:s.id,code:s.code,code2:s.code2,cls:s.cls,big:s.big,unit:s.unit})),wx:WX,n:reports.length,ids:Object.fromEntries([...numbers.entries()]),nowork:H.noWork()};
   const tempOf=r=>String(H.reportTemp(r)||"").replace(/°C$/,"°");
   const windOf=r=>{const v=r.wind??r.wind_speed??r.windSpeed??r.weather?.wind;if(v==null||v==="")return"";const n=num(String(v).replace(/[^\d.,-]/g,""));return n||String(v).match(/\d/)?n1(n)+" м/с":String(v)};
   const wxText=r=>{const w=H.reportWeather(r);return w==="Не указана"?"":w};
@@ -851,5 +923,5 @@ html.ir-dark #rp .rp-actb{background:#2A2112;color:#FDE68A;border-left-color:#F5
  }
  function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 
- window.irReportDesign={css:CSS,build,planSvg,heroSvg};
+ window.irReportDesign={css:CSS,build,planSvg,heroSvg,liveRun,live:()=>LIVE};
 })();

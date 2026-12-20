@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=224;
+ var MODEL_BUILD=225;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -4914,14 +4914,14 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
    // to the chord's line; toward the node only as far as nothing stands there (a plate, a body), cut square to the brace;
    // a cut that would leave the bolts of a brace on the plate off it is not made.)
    // (at a column head — ua.colEnd, КМ2 л.7 узел 6 —: the plate −t10 under the bottom flange of the purlin, welded, 50 mm
-   // off the column along it for 518 mm, from 40 mm in under the flange to 510 mm off the purlin's line into the bay, the
+   // off the column along it for 518 mm, from the far edge of the flange (the whole flange on it, 608 across — 20.12.2026 «опять нифига не сделал ты») to 510 mm off the purlin's line into the bay, the
    // far corner cut 243 × 243; the end of the pair under it. Cut back off the column along the brace, the plate stood
    // 200 mm off the purlin, 40…130 mm over its underside in the air over the column head — the engineer 20.12.2026 «а это
    // зачем тогда делаешь?» — `colEnd`)
    if(ua.top&&ua.colEnd&&!g.colDone){g.colDone=true;var pqC=null,bdC=1e9,hmC=String(c.joint&&c.joint.hang||"");hangPurlins.forEach(function(q){if(q.mk!==hmC)return;var V=q.b.clone().sub(q.a);V.y=0;var Lq=V.length();if(Lq<.5)return;V.divideScalar(Lq);var r=E0.clone().sub(q.a);r.y=0;var al=r.dot(V);if(al<-.3||al>Lq+.3)return;var dd=Math.abs(r.x*V.z-r.z*V.x);if(dd<bdC){bdC=dd;pqC=q}});
     if(pqC&&bdC<.6){var Pu=pqC.b.clone().sub(pqC.a);Pu.y=0;Pu.normalize();var r0=E0.clone().sub(pqC.a);r0.y=0;var C0=pqC.a.clone().add(Pu.clone().multiplyScalar(r0.dot(Pu)));var Bn=new T.Vector3(-Pu.z,0,Pu.x);if(Bn.dot(d)<0)Bn.negate();var sp=Pu.dot(d)>=0?1:-1,nq=nu0;
      var atC=function(s,w){var P=C0.clone().add(Pu.clone().multiplyScalar(sp*s)).add(Bn.clone().multiplyScalar(w));P.y=g.o.y-(nq.x*(P.x-g.o.x)+nq.z*(P.z-g.o.z))/nq.y;return P};
-     var w0=pqC.hw-.04,s0=-1;for(var sC=0;sC<=1.5;sC+=.01)if(!hangCol(atC(sC,w0))&&!hangCol(atC(sC,.51))){s0=sC;break}
+     var w0=-pqC.hw,s0=-1;for(var sC=0;sC<=1.5;sC+=.01)if(!hangCol(atC(sC,w0))&&!hangCol(atC(sC,.51))){s0=sC;break}
      if(s0>=0&&Math.abs(nq.y)>.5){g.pts=g.pts.filter(function(){return true});[[s0,w0],[s0+.518,w0],[s0+.518,.51-.243],[s0+.518-.243,.51],[s0,.51]].forEach(function(q){g.pts.push(loc(atC(q[0],q[1])))});g.capCut=true;colEndN++;try{root.setAttribute("data-col-end",String(colEndN))}catch(e){}}}}
    var sid=String(c.id),dl=[d.dot(g.eu),d.dot(g.ev)],dn=Math.hypot(dl[0],dl[1]);if(!g.cuts){g.cuts=[];g.bc=[]}
    if(ua.top&&dn>.5){var rpC=loc(E0.clone().add(d.clone().multiplyScalar(reach)));(g.reachC=g.reachC||[]).push([-dl[0]/dn,-dl[1]/dn,-(rpC[0]*dl[0]+rpC[1]*dl[1])/dn]);g.fitV=Math.max(ua.w+.030,wTop)}
@@ -5018,6 +5018,31 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
    var out=[best[0]];dp(best.concat([best[0]]),0,far,.0025,out);dp(best.concat([best[0]]),far,best.length,.0025,out);out.pop();
    return out.length>=3?out:null
   }
+  // (the outline clean: the raster region gave a toothed edge of 4 mm steps along every slanted side and notches round
+  // the steel — «что за гребанные обрезанные пластины?», «это что за херня?», the engineer 20.12.2026 on Сгф1 at the
+  // columns; the approved node «Б» КМ1 л.16 узел 2 is one plate with straight edges. The convex outline of the free cells,
+  // cut by straight lines (along the plate's axes or at 45°) off every cell not free, the least area each time, the old
+  // outline — the bolts of the brace — always kept; `sgfClean`, `data-sgf-clean`)
+  var sgfCleanN=0;
+  function sgfClean(keep,h,must,bad){
+   var pts=[];keep.forEach(function(k){var q=k.split(","),i=+q[0],j=+q[1];pts.push([i*h,j*h],[(i+1)*h,j*h],[i*h,(j+1)*h],[(i+1)*h,(j+1)*h])});
+   var P=hull2(pts);if(P.length<3)return null;
+   var cut=function(Q,hp){var out=[];for(var i=0;i<Q.length;i++){var p=Q[i],r=Q[(i+1)%Q.length],fp=hp[0]*p[0]+hp[1]*p[1]-hp[2],fr=hp[0]*r[0]+hp[1]*r[1]-hp[2];if(fp>=0)out.push(p);if(fp*fr<0){var f=fp/(fp-fr);out.push([p[0]+(r[0]-p[0])*f,p[1]+(r[1]-p[1])*f])}}return out};
+   var inP=function(Q,x){var sg=0;for(var i=0;i<Q.length;i++){var p=Q[i],r=Q[(i+1)%Q.length],cr=(r[0]-p[0])*(x[1]-p[1])-(r[1]-p[1])*(x[0]-p[0]);if(Math.abs(cr)<1e-12)continue;var sc=cr>0?1:-1;if(sg&&sc!==sg)return false;sg=sc}return true};
+   var s2=Math.SQRT1_2,D=[[1,0],[-1,0],[0,1],[0,-1],[s2,s2],[-s2,-s2],[s2,-s2],[-s2,s2]];
+   for(var it=0;it<60;it++){var u0=1e3,u1=-1e3,v0=1e3,v1=-1e3;P.forEach(function(p){u0=Math.min(u0,p[0]);u1=Math.max(u1,p[0]);v0=Math.min(v0,p[1]);v1=Math.max(v1,p[1])});
+    var bads=[];for(var i=Math.floor(u0/h)-1;i<=Math.ceil(u1/h);i++)for(var j=Math.floor(v0/h)-1;j<=Math.ceil(v1/h);j++){if(keep.has(i+","+j))continue;
+     var c=[[i+.15,j+.15],[i+.85,j+.15],[i+.15,j+.85],[i+.85,j+.85],[i+.5,j+.5]].map(function(q){return[q[0]*h,q[1]*h]});
+     if(!c.some(function(q){return inP(P,q)}))continue;if(bad&&!bad(i,j))continue;bads.push(c)}
+    if(!bads.length)break;
+    var A0=Math.abs(polyArea(P)),best=null;
+    bads.forEach(function(c){D.forEach(function(n){var m=-1e9;[[0,0],[h,0],[0,h],[h,h]].forEach(function(o){var q=[c[0][0]-.15*h+o[0],c[0][1]-.15*h+o[1]];m=Math.max(m,n[0]*q[0]+n[1]*q[1])});
+     // (the cut keeps n·x >= m: the cell on the other side)
+     var hp=[n[0],n[1],m];if(must&&must.some(function(q){return n[0]*q[0]+n[1]*q[1]<m-1e-6}))return;
+     var R=cut(P,hp);if(R.length<3)return;var L=A0-Math.abs(polyArea(R));if(!best||L<best.L)best={R:R,L:L}})});
+    if(!best)return null;P=best.R}
+   return P
+  }
   function sgfUnder(host){
    var regs=(host.slopes||[]).filter(function(g){return g.hull&&g.hull.length>=3&&g.mesh&&g.mesh.parent});if(!regs.length)return;
    steel.updateMatrixWorld(true);
@@ -5047,7 +5072,11 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
       var bl=bot(vl),bh=bot(vh);if(!isFinite(bl)||!isFinite(bh)||vh-vl<.2)return;
       var s={u0:u0,u1:u1,v0:vl,v1:vh,w:function(vv){return bl+(bh-bl)*(vv-vl)/(vh-vl)},m:q.m};
       if(!side||Math.abs((u0+u1)/2)<Math.abs((side.u0+side.u1)/2))side=s}
-     else if(Math.abs(ax.dot(X))>.9&&Math.abs(ax.y)<.02&&v1-v0<.3&&ext(3)<.2){
+     // (the level chord only of a truss — Фп1 —, not the chord of a bracing panel Св4 on the same line on the other side
+     // of the column: 5-5 bends the plate at Фп1 only; at О7/Б a level part stood under Св4-3 — the engineer 20.12.2026
+     // «Это что за пластины?»; and the chord must run over the plate itself — Фп1 ending at the column does not carry a
+     // level part on the other side of it)
+     else if(Math.abs(ax.dot(X))>.9&&Math.abs(ax.y)<.02&&v1-v0<.3&&ext(3)<.2&&(function(){var rc=dataById.get(String(ud.memberId));return!rc||!(rc.truss&&rc.truss.panel)&&!/^Св/.test(String(rc.mark||""))})()&&(function(){var hm=0;hull.forEach(function(p){hm+=p[0]});hm/=hull.length;var c0=Math.min.apply(null,vs.map(function(p){return p[0]})),c1=Math.max.apply(null,vs.map(function(p){return p[0]}));return c0<hm-.05&&c1>hm+.05})()){
       var yb=Math.min.apply(null,near0.map(function(p){return p[3]}));
       var c2={v0:v0,v1:v1,y:yb,m:q.m};if(!cross||Math.abs((v0+v1)/2)<Math.abs((cross.v0+cross.v1)/2))cross=c2}});
     if(!side&&!cross)return;
@@ -5084,6 +5113,11 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
      // (only if the far rows stay: a neck is not cut)
      var far=function(S0){var m=-1e9;S0.forEach(function(k){m=Math.max(m,dirV*+k.split(",")[1])});return m};if(k3.size>keep.size*.9&&far(k3)>=far(keep))keep=k3}
     var poly=sgfOutline(keep,0,0,h,0,0);if(!poly||Math.abs(polyArea(poly))<Math.abs(polyArea(hull))*.98)return;
+    // (the straight outline checked in 1 mm steps over all it adds to the cells: not in any steel, else the cells' outline)
+    var sgfOk=function(Q,cs,at,dep,me){var u0=1e3,u1=-1e3,v0=1e3,v1=-1e3;Q.forEach(function(p){u0=Math.min(u0,p[0]);u1=Math.max(u1,p[0]);v0=Math.min(v0,p[1]);v1=Math.max(v1,p[1])});
+     var st=.001,ok=true;for(var u=u0+st/2;u<u1&&ok;u+=st)for(var v=v0+st/2;v<v1&&ok;v+=st){if(cs.has(Math.floor(u/h)+","+Math.floor(v/h))&&!(me&&v<.02))continue;if(!inPoly(Q,[u,v]))continue;
+      for(var d=0;d<dep.length;d++){var W=at(u,v,dep[d]);if(inStl(W)||me&&me(W)){ok=false;break}}}return ok};
+    var pc=sgfClean(keep,h,hull,function(i,j){var u=(i+.5)*h,v=(j+.5)*h;return!(inRegion(u,v)&&free(u,v))});if(pc&&Math.abs(polyArea(pc))>=Math.abs(polyArea(hull))*.98&&sgfOk(pc,keep,function(u,v,w){return P(u,v,w)},[-top+.0008,0,top-.0008])){poly=pc;sgfCleanN++}
     var sh=new T.Shape();poly.forEach(function(p,ii){ii?sh.lineTo(p[0],p[1]):sh.moveTo(p[0],p[1])});sh.closePath();
     var hg=new T.ExtrudeGeometry(sh,{depth:gt,bevelEnabled:false,curveSegments:1});hg.translate(0,0,-gt/2);if(g.geo)g.geo.dispose();g.geo=hg;own.geometry=hg;sgfUnderN++;
     // (the level part beyond the bend: from the bend line under the level chord, its top at the chord's underside)
@@ -5101,7 +5135,13 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
     var lst=null;lc.forEach(function(k){var q=k.split(",");if(+q[1]===0&&!lst)lst=k});if(!lst)return;
     var lk=new Set([lst]),st2=[lst];while(st2.length){var k2=st2.pop(),q2=k2.split(","),a2=+q2[0],b2=+q2[1];[[1,0],[-1,0],[0,1],[0,-1]].forEach(function(d){var kk=(a2+d[0])+","+(b2+d[1]);if(lc.has(kk)&&!lk.has(kk)){lk.add(kk);st2.push(kk)}})}
     // (from the bend line itself: the first row reaches back to it)
-    var lp=sgfOutline(lk,0,0,h,0,0);if(!lp)return;lp=lp.map(function(p){return[p[0],Math.max(0,p[1])]});
+    var lp=sgfOutline(lk,0,0,h,0,0);if(!lp)return;
+    var lpc=sgfClean(lk,h,null,function(i,j){var a=(i+.5)*h,b=(j+.5)*h;return!(a>=la&&a<=lb&&b<=vEnd&&freeL(a,b))});
+    // (the level part also clear of its own sloped part: no lap over the bend)
+    var ownIn=function(W){var L=W.clone().applyMatrix4(new T.Matrix4().copy(own.matrixWorld).invert());if(Math.abs(L.z)>=top-.0008)return false;var r=false;for(var i=0,j=poly.length-1;i<poly.length;j=i++){var A=poly[i],B=poly[j];if(A[1]>L.y!==B[1]>L.y&&L.x<(B[0]-A[0])*(L.y-A[1])/(B[1]-A[1])+A[0])r=!r}return r};
+    if(lpc){lpc=lpc.map(function(p){return[p[0],Math.max(0,p[1])]})}
+    if(lpc&&Math.abs(polyArea(lpc))>=Math.abs(polyArea(lp))*.7&&sgfOk(lpc,lk,function(a,b,w){return Lp(a,sgn*b,w)},[-gt+.0008,-gt/2,-.0008],ownIn)){lp=lpc;sgfCleanN++}
+    lp=lp.map(function(p){return[p[0],Math.max(0,p[1])]});
     var sh2=new T.Shape();lp.forEach(function(p,ii){ii?sh2.lineTo(p[0],sgn*p[1]):sh2.moveTo(p[0],sgn*p[1])});sh2.closePath();
     var g2=new T.ExtrudeGeometry(sh2,{depth:gt,bevelEnabled:false,curveSegments:1});
     var lm=new T.Mesh(g2,own.material),Zd=new T.Vector3(0,1,0);
@@ -5110,7 +5150,7 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
     lm.userData=Object.assign({},own.userData,{gusset:true,sgfLevel:true});var id=String(own.userData.memberId||"");
     steel.add(lm);allMeshes.push(lm);if(id){if(!meshesById.has(id))meshesById.set(id,[]);meshesById.get(id).push(lm)}sgfLevelN++
    });
-   try{root.setAttribute("data-sgf-under",sgfUnderN+"/"+sgfLevelN)}catch(e){}sgfUnderN=0;sgfLevelN=0
+   try{root.setAttribute("data-sgf-under",sgfUnderN+"/"+sgfLevelN);root.setAttribute("data-sgf-clean",String(sgfCleanN))}catch(e){}sgfUnderN=0;sgfLevelN=0;sgfCleanN=0
   }
   // The level part of Сгф1 at a ridge node (underChords ridge): under the legs of Фп1 from the edge of its legs on one side
   // to the other, its top at their underside, its sides along the edge faces of the sloped halves met there (one plate
@@ -6867,6 +6907,33 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
   // falling 10 % (КМ2 л.11, узлы 15–21: П1 square to the slope, on its plates on the top flange) — is turned about its
   // line with the slope: its bottom flange on the top flange, its web square to it. Upright, the high edge of its flange
   // went 8 mm into the beam under it. Its line is lifted by what the turn takes off its bottom there ((h/2)(1/cos − 1)).
+  // A purlin П1 whose end stops short of the rolled beam across it, its bottom on that beam's top there (КМ2 л.9, л.10:
+  // П1 I35Б2 of the annex О8–О10 from row Б — the data put the end at 6200, 350 past the axis of Б1 I60Ш1 5850, 200 mm
+  // off its flange: every П1 of the row hung in the air, the engineer 20.12.2026 «почему прогон висит?»), is drawn to the
+  // beam's line — on its top flange. Up to 400 mm, only when nothing else carries that end.
+  var purlinReachN=0;
+  function purlinReach(list){
+   var beams=[];
+   list.forEach(function(b){
+    if(b.geometryType!=="beam"&&b.geometryType!=="brace"||!b.id||b.ft||b.truss||slight(b)||/purlin/.test(b.type_key||""))return;/* (Б1 I60Ш1 of the annex comes as a "brace" of the purlins' group) */
+    var sec=sectionOf(b.profile_name||b.profileName,b.profile_standard);if(!sec||sec.shape!=="ibeam"||sec.h<200)return;
+    var run=Math.hypot(number(b.x2)-number(b.x),number(b.y2)-number(b.y));if(run<1500)return;
+    beams.push({c:b,sec:sec,run:run,rise:number(b.z2)-number(b.z0),ux:(number(b.x2)-number(b.x))/run,uy:(number(b.y2)-number(b.y))/run})});
+   list.forEach(function(p){
+    if(p.geometryType!=="beam"||!p.id||p.ft||p.truss||!(/purlin/.test(p.type_key||"")||p.scheme_group==="purlins"))return;
+    var sec=sectionOf(p.profile_name||p.profileName,p.profile_standard);if(!sec||sec.shape!=="ibeam"&&sec.shape!=="channel")return;
+    var ax=number(p.x),ay=number(p.y),L=Math.hypot(number(p.x2)-ax,number(p.y2)-ay);if(L<1500||Math.abs(number(p.z2)-number(p.z0))>5)return;
+    var ux=(number(p.x2)-ax)/L,uy=(number(p.y2)-ay)/L,bottom=number(p.z0)-sec.h/2;
+    var hit=function(t0,t1){var got=null;beams.forEach(function(s){var den=ux*s.uy-uy*s.ux;if(Math.abs(den)<.85)return;
+     var rx=number(s.c.x)-ax,ry=number(s.c.y)-ay,t=(rx*s.uy-ry*s.ux)/den,w=(rx*uy-ry*ux)/den;
+     if(t<t0||t>t1||w<0||w>s.run)return;var top=number(s.c.z0)+s.rise*(w/s.run)+s.sec.h/2;if(Math.abs(top-bottom)>20)return;
+     if(!got||Math.abs(t)<Math.abs(got))got=t});return got};
+    // (an end already on a beam — up to 30 mm of it — stays)
+    if(hit(-30,60)==null){var t=hit(-400,-30);if(t!=null){p.x=ax+ux*t;p.y=ay+uy*t;purlinReachN++}}
+    if(hit(L-60,L+30)==null){var t2=hit(L+30,L+400);if(t2!=null){p.x2=ax+ux*t2;p.y2=ay+uy*t2;purlinReachN++}}
+   });
+   try{root.setAttribute("data-purlin-reach",String(purlinReachN))}catch(e){}purlinReachN=0
+  }
   function purlinTilts(list){
    var sloped=[];
    list.forEach(function(b){
@@ -12294,7 +12361,7 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(l
    deckPairs.clear();deckRects=null;deckCols=null;bridgeList=null;bridgePlates=[];
    // (the porches moved with their walls before the steel's seats and nodes are found — porchWithWall; once more after)
    try{wallLines(elems);porchWithWall(elems)}catch(e){if(window.console)console.warn("porchWithWall",e&&e.stack||e)}
-   strutGus.length=0;ribGus.length=0;apexAt.clear();angleBacks(elems);standTrusses(elems);subPosts(elems);slopedBeams(elems);branchTurns(elems);seatOnTops(elems);hangTies(elems);standBraces(elems);beamEndNodes(elems);ribsUnderPlates(elems);ribStruts(elems);underChords(elems);});partBs.push(function(){hangChords(elems);purlinNodes(elems);seatLevels(elems);purlinTilts(elems);chordSeats(elems);parSeats(elems);restLifts(elems);hangLevels(elems);ridgeMiters(elems);guardLines(elems);roofSeats(elems);guardFeet(elems);postFeet(elems);weldedTops();});partBs.push(function(){girtPlumbEnds(elems);stubTops(elems);guardRails(elems);wallLines(elems);porchWithWall(elems);try{root.setAttribute("data-plan-in-wall",String(planInWallN))}catch(e){}gateNiches(elems);wallCuts(elems);deckCuts(elems);panelCorners(elems);});partBs.push(function(){wallUnderRoof(elems);shoulderN=0;shoulderTrim=0;shoulderCuts(elems);var reGone=roofEdgeAfterShoulder();try{root.setAttribute("data-roof-edge-cut",roofEdgeCutN+"/"+reGone)}catch(e){}overhangCuts(elems);});partBs.push(function(){trimCorners(elems);bracePlanes(elems);roofCones(elems);ladderStringers(elems);stairStringers(elems);landingChannels(elems);toeBoards(elems);flightPosts(elems);guardBraces(elems);wallRings(elems);guardJoints(elems);
+   strutGus.length=0;ribGus.length=0;apexAt.clear();purlinReach(elems);angleBacks(elems);standTrusses(elems);subPosts(elems);slopedBeams(elems);branchTurns(elems);seatOnTops(elems);hangTies(elems);standBraces(elems);beamEndNodes(elems);ribsUnderPlates(elems);ribStruts(elems);underChords(elems);});partBs.push(function(){hangChords(elems);purlinNodes(elems);seatLevels(elems);purlinTilts(elems);chordSeats(elems);parSeats(elems);restLifts(elems);hangLevels(elems);ridgeMiters(elems);guardLines(elems);roofSeats(elems);guardFeet(elems);postFeet(elems);weldedTops();});partBs.push(function(){girtPlumbEnds(elems);stubTops(elems);guardRails(elems);wallLines(elems);porchWithWall(elems);try{root.setAttribute("data-plan-in-wall",String(planInWallN))}catch(e){}gateNiches(elems);wallCuts(elems);deckCuts(elems);panelCorners(elems);});partBs.push(function(){wallUnderRoof(elems);shoulderN=0;shoulderTrim=0;shoulderCuts(elems);var reGone=roofEdgeAfterShoulder();try{root.setAttribute("data-roof-edge-cut",roofEdgeCutN+"/"+reGone)}catch(e){}overhangCuts(elems);});partBs.push(function(){trimCorners(elems);bracePlanes(elems);roofCones(elems);ladderStringers(elems);stairStringers(elems);landingChannels(elems);toeBoards(elems);flightPosts(elems);guardBraces(elems);wallRings(elems);guardJoints(elems);
    // (the posts with no conditional plate of their own before the members: a column on a member stands on its plate)
    });partBs.push(function(){platelessPosts();
    });var partB=function(){partBs.forEach(function(f){f()})};var partC=function(){
