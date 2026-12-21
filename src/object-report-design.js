@@ -447,6 +447,12 @@ html.ir-dark #rp .rp-actb{background:#2A2112;color:#FDE68A;border-left-color:#F5
     for(var i=0;i<cards.length;i++){if(dayOf(cards[i])<=d){at=cards[i];break}}
     if(at)at.parentNode.insertBefore(el,at);else box.appendChild(el);changed=true});
    if(!changed)return;
+   // на виду 5 отчётов, остальные под «Показать ещё» (и после дорисовки свежих)
+   var top=[].slice.call(box.children).filter(function(e){return e.matches&&e.matches("details.rep")});
+   var mo=[].slice.call(box.children).filter(function(e){return e.matches&&e.matches("details.more")})[0];
+   if(top.length>5){if(!mo){mo=document.createElement("details");mo.className="more";mo.innerHTML='<summary><span class="s"></span><span class="h">Свернуть</span></summary><div class="rp-reps"></div>';box.appendChild(mo)}
+    var inner=mo.querySelector(".rp-reps");top.slice(5).reverse().forEach(function(e){inner.insertBefore(e,inner.firstChild)})}
+   if(mo){var k=mo.querySelectorAll("details.rep").length,ms=mo.querySelector("summary .s");if(!k)mo.parentNode.removeChild(mo);else if(ms)ms.textContent="Показать ещё "+F(k)+" "+PL(k,"отчёт","отчёта","отчётов")}
    var all=[].slice.call(sec.querySelectorAll("details.rep")),first=box.querySelector("details.rep");
    if(first&&!all.some(function(e){return e.open}))first.open=true;
    var sp=sec.querySelector(".rp-sh span"),n=all.length;
@@ -681,7 +687,8 @@ html.ir-dark #rp .rp-actb{background:#2A2112;color:#FDE68A;border-left-color:#F5
      const side=lbl("Работники · "+fmt(people.reduce((a,x)=>a+num(x.count??x.qty),0)))+kv(people,x=>fmt(num(x.count??x.qty))+" чел.","не указаны")+lbl("Ответственные")+kv(resp,x=>x.name||x.fio||"—","не указаны")+lbl("Техника")+kv(eq,x=>fmt(num(x.count??x.qty))+" ед.","не указана");
      return'<details class="rep" id="rp-rep-'+esc(rec.id)+'"'+(i===0?" open":"")+'>'+sum+'<div class="rep-b"><div>'+main+'</div><div>'+side+'</div></div></details>'
     });
-    const more=items.length>10?items.slice(0,10).join("")+'<details class="more"><summary><span class="s">Показать ещё '+esc(cnt(items.length-10,"отчёт","отчёта","отчётов"))+'</span><span class="h">Свернуть</span></summary><div class="rp-reps">'+items.slice(10).join("")+'</div></details>':items.join("");
+    // инженер 21.12.2026 «отчетов только 5 показывай, остальные Показать еще»
+    const more=items.length>5?items.slice(0,5).join("")+'<details class="more"><summary><span class="s">Показать ещё '+esc(cnt(items.length-5,"отчёт","отчёта","отчётов"))+'</span><span class="h">Свернуть</span></summary><div class="rp-reps">'+items.slice(5).join("")+'</div></details>':items.join("");
     out.push(section(key,"Ежедневные отчёты",cnt(ordered.length,"отчёт","отчёта","отчётов")+" · последний "+esc(dmy(repDate(last)))+" · нажмите на отчёт, чтобы раскрыть",'<div class="rp-reps">'+more+'</div>'));
     continue
    }
