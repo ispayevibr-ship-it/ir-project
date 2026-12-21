@@ -2733,6 +2733,16 @@ window.irSchemePage=async function(objectId,opts){
   const e=idx.get(String(m.id)),total=Math.max(0,num(m.qty??m.count)),got=total>0?Math.min(total,e.qty):e.qty;
   return{state:total>0&&got>=total-1e-9?"full":"part",qty:got,total,docs:e.docs.slice(-3).map(d=>"№"+d.no+(d.day?" от "+d.day:"")).join(", ")+(e.docs.length>3?" и ещё "+(e.docs.length-3):"")}
  }
+ // Марки элемента для живой окраски выгруженной схемы по ссылке (инженер 20.12.2026 «вот отчет … в нем одна схема», без
+ // программы): mid — марка ведомости и ms — сумма её штук по ежедневным отчётам на время выгрузки (страница прибавляет к
+ // смонтированному разницу свежей суммы с сервера), dl — марки накладных [id, штук по ведомости]: своя, затем той же
+ // марки других видов работ того же шифра — как deliveryOf.
+ const liveKeys=(c,lm,pr)=>{
+  const o={};if(lm&&pr&&pr.total>0){o.mid=String(lm.id);o.mw=String(lm.work_type_id||"");o.ms=(mountDays?.get(String(lm.id))||[]).reduce((s,x)=>s+x[1],0)}
+  const code=codeOfWork(recordWorkId(c)),named=(marksByName.get(norm(c?.mark))||[]).filter(x=>!lm||String(x.id)!==String(lm.id)),same=code?named.filter(x=>codeOfWork(x.work_type_id)===code):[];
+  const dl=[...(lm?[lm]:[]),...(same.length?same:named)].slice(0,6).map(x=>[String(x.id),Math.max(0,num(x.qty??x.count))]);if(dl.length)o.dl=dl;
+  return o
+ };
  const dlvFields=c=>{const d=deliveryOf(c);return d?{dlv:d.state,delivery_more:"Завезено "+fmt(d.qty)+(d.total?" из "+fmt(d.total):"")+" шт. · накл. "+d.docs}:{}};
  // (the engineer 12–13.12.2026 «почему 49021 марка? если кмд включен?»: «По ведомости марок» of «Весь каркас» summed every
  // mark of the object, of the work types not on the scheme too — only the work types shown on the scheme count)
@@ -3387,7 +3397,7 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
    return{id:String(c.id),mark:String(c.mark||""),mark_name:name,title:String(name||c.title||""),type_name:String(c.type_name||FITTING_LABEL[p.ft]||geometryLabel(p.geometryType)),
     section:sectionShown(p),profile:profileShown(p),status:effectiveStatus(c),...dlvFields(c),scheme_group:g.key,role:recordRole(c),axisX:p.axisX,axisY:p.axisY,axisText:axisText(p),
     x:p.x,y:p.y,x2:p.x2,y2:p.y2,z0:p.z0,z1:p.z1,z2:p.z2,mx:p.mx,my:p.my,mz:p.mz,r:p.r,ri:p.ri,open:p.open,sa:p.sa,sw:p.sw,cr:p.cr,lay:p.lay,ft:p.ft,fd:p.fd,geometryType:p.geometryType,
-    progress:pr&&pr.total>0?pr:null,draft:false,draft_doc:srcOf(c).doc,work:workOf(c),
+    progress:pr&&pr.total>0?pr:null,...liveKeys(c,lm,pr),draft:false,draft_doc:srcOf(c).doc,work:workOf(c),
     // What the 3D draws a member by: its rolled section, a truss or a lattice column, the base, the joint and the nodes of
     // the drawings — without them the exported scheme showed conventional sections, trusses as beams and no bolts.
     profile_name:String(c.profile_name||""),profile_standard:String(c.profile_standard||""),section_type:String(c.section_type||""),type_key:String(c.type_key||""),

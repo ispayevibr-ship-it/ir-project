@@ -241,6 +241,7 @@
   function firstPaint(){
    if(window.__irLoad)window.__irLoad(1);
    paintSum();
+   setTimeout(liveMarks,1500);
    // (once the 3D is up, a later picture — after a filter or a closed card — checks nothing again: the field may be hidden
    // then, the report showing another section, and it took the working 3D for a broken one — the engineer, 09.11.2026:
    // «Поле 3D-схемы получилось высотой 0 пкс»)
@@ -470,6 +471,28 @@
    if(!D.reg)return;var by={},rt=0,rd=0;D.elements.forEach(function(c){var w=by[c.work]||(by[c.work]={n:0,i:0});w.n++;if(inLay(c))w.i++});
    D.reg.forEach(function(r){var w=by[r.id];if(w&&w.i*2>=w.n){rt+=r.total;rd+=r.mounted}});
    var p=rt?Math.round(rd/rt*100):0;x("sumPct",p+"%");x("sumPcs",f(rd)+" из "+f(rt)+" шт.");var bar=$("sumBar");if(bar)bar.style.width=p+"%"}
+  // Живая окраска по ссылке (инженер 20.12.2026 «вот отчет … в нем одна схема», «Почему так»): страница, открытая с сервера
+  // (ссылка на схему или схема в отчёте — адрес страницы отчёта), берёт там же ?live=marks — штуки по ежедневным отчётам
+  // и накладным объекта сейчас — и перекрашивает марки: смонтировано = на выгрузке + (сейчас − на выгрузке), завезено по
+  // накладным; при открытии, раз в 2 минуты и при возврате на вкладку. Файл, открытый с диска, не ходит никуда.
+  var liveAt=0;
+  function liveMarks(){
+   var u;try{u=new URL(document.baseURI)}catch(e){return}if(!/^https?:$/.test(u.protocol)||!/^\/r\//.test(u.pathname)&&!/^\/[a-z0-9-]+\/(scheme|report)-[a-z0-9]{10}$/.test(u.pathname))return;
+   if(Date.now()-liveAt<60e3)return;liveAt=Date.now();u.search="?live=marks";u.hash="";
+   fetch(u.href,{cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
+    var M=j&&j.mounted||{},L=j&&j.delivered||{},ch=0,seen={},fm=function(n){return String(Math.round(n*1000)/1000).replace(".",",").replace(/\B(?=(\d{3})+(?!\d))/g," ")};
+    D.elements.forEach(function(c){
+     if(c.mid!=null&&c.progress&&c.progress.total>0){var p=c.progress,t=p.total,was=p.mounted,m=Math.max(0,Math.min(t,was+(+M[c.mid]||0)-(+c.ms||0)));
+      if(m!==was){var st=m>=t-1e-9?"mounted":m>0?"partial":"planned";if(!seen[c.mid]){seen[c.mid]=1;(D.reg||[]).forEach(function(r){if(String(r.id)===String(c.mw||c.work))r.mounted=Math.max(0,r.mounted+m-was)})}
+       c.progress={total:t,mounted:m,left:Math.max(0,t-m),state:st};c.ms=+M[c.mid]||0;if(c.status!==st){c.status=st;c.status_date="";c.status_more=st==="partial"?fm(m)+" из "+fm(t)+" шт.":""}ch++}}
+     if(c.dl){var pick=null;if(c.dl[0]&&+L[c.dl[0][0]]>0)pick=c.dl[0];else{var o=c.dl.slice(1).filter(function(x){return+L[x[0]]>0});if(o.length===1)pick=o[0]}
+      var dv="",more="";if(pick){var q=+L[pick[0]],tt=+pick[1]||0,g=tt>0?Math.min(tt,q):q;dv=tt>0&&g>=tt-1e-9?"full":"part";more="Завезено "+fm(g)+(tt?" из "+fm(tt):"")+" шт."}
+      if((c.dlv||"")!==dv){if(dv)c.dlv=dv;else delete c.dlv;if(more)c.delivery_more=more;else delete c.delivery_more;ch++}}
+    });
+    if(ch){draw3d();list();paintSum();if(S.sel)details()}
+   }).catch(function(){})
+  }
+  setInterval(function(){if(!document.hidden)liveMarks()},120e3);document.addEventListener("visibilitychange",function(){if(!document.hidden)liveMarks()});
   function kmdNote(){var e=$("kmdNote"),f=window.irSchemeSecOf;if(!e)return;e.hidden=!(f&&!layOff.has("КМД")&&D.elements.some(function(c){return f(c)==="КМД"}))}
   window.addEventListener("ir-sec-off",function(ev){var d=ev.detail||{};if(String(d.objectId)!=="export:"+D.objectId)return;
    // (the layers switched on the 3D bar are the layers of every later picture — a closed card, a filter: they drew again
