@@ -1473,7 +1473,7 @@
   var K=null;try{K=JSON.parse(document.getElementById("ir-live-kit").textContent)}catch(e){return}
   var keys=encodeURIComponent(K.served.join(",")),seen=null,busy=false,again=false;
   function swap(body){
-   var t=document.createElement("div");t.innerHTML=body;var nr=t.querySelector("#rp"),or=document.getElementById("rp");if(!nr||!or)return;
+   var t=document.createElement("template");t.innerHTML=body;var nr=t.content.querySelector("#rp"),or=document.getElementById("rp");if(!nr||!or)return;
    K.keep.concat(["ir-export-theme","ir-export-lang"]).forEach(function(id){var o=document.getElementById(id),n=nr.querySelector("#"+id);if(o&&n)n.parentNode.replaceChild(o,n)});
    var of=or.querySelector(".rp-fig"),nf=nr.querySelector(".rp-fig");if(of&&!nf){var hl=nr.querySelector(".rp-hbody");if(hl)hl.appendChild(of)}
    var open=[].map.call(or.querySelectorAll("details[id][open]"),function(d){return d.id});
@@ -1543,7 +1543,7 @@
   let out;try{out=D.build(bctx)}finally{if(WN&&fmt0)WN.format=fmt0}
   const F=window.irFasteners;if(F?.parse)for(const d of array(o.rows.deliveries))for(const k of ["items","marks","positions","rows"])for(const p of array(d?.data?.[k])){const n=String(p?.name||p?.text||"");if(!n||n in fa)continue;try{const f=F.parse(n);const kg=f?.item?F.massOf?.(f)?.kg:0;if(kg>0)fa[n]=kg}catch(e){}}
   const {H:_h,legacy:_l,photos:_p,today:_t,rows:_r,workTypes:_w,reports:_rp,marks:_m,markNames:_mn,schemeData:_sd,...rest}=bctx;
-  const rowsKeep={};for(const k of o.keys)if(!LIVE_SERVED.includes(k)&&k!=="finance")rowsKeep[k]=o.rows[k];
+  const rowsKeep={};for(const k of o.keys)if(!LIVE_SERVED.includes(k)&&k!=="finance"&&k!=="scheme")rowsKeep[k]=o.rows[k];// схема остаётся страницей выгрузки — её 6 МБ элементов сборке не нужны (инженер 22.12.2026 «долго открывается»)
   o.live.kit={ctx:rest,keys:o.keys,rows:rowsKeep,wl,legacy:lg,fa,noWork:EXP_NOWORK,photos:Object.fromEntries(o.photos instanceof Map?o.photos:[]),served:LIVE_SERVED.filter(k=>o.keys.includes(k)||["reports","marks","work-types"].includes(k)),keep:LIVE_KEEP,wids:array(works).map(r=>String(r.id))};
   return out
  }
