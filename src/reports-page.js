@@ -118,7 +118,7 @@
    };
   }
   if(route.mode==="new"){
-   let copied={};try{const keys=[`ir-report-copy-${window.name?.startsWith("ir-tab-")?window.name+"-":""}${oid}`,`ir-report-copy-${oid}`],key=keys.find(k=>sessionStorage.getItem(k)),raw=key&&sessionStorage.getItem(key);if(raw){const{id,...rest}=JSON.parse(raw)||{};copied=rest;keys.forEach(k=>sessionStorage.removeItem(k))}}catch{}return form("new",copied);
+   let copied={};try{const keys=[`ir-report-copy-${window.name?.startsWith("ir-tab-")?window.name+"-":""}${oid}`,`ir-report-copy-${oid}`],key=keys.find(k=>sessionStorage.getItem(k)),raw=key&&sessionStorage.getItem(key);if(raw){const{id,photos,...rest}=JSON.parse(raw)||{};copied=rest;/* фото дня в копию не идут (инженер 22.12.2026) */keys.forEach(k=>sessionStorage.removeItem(k))}}catch{}return form("new",copied);
   }
   if(route.mode==="edit"||route.mode==="view"){
    const rec=reports().find(r=>String(r.id)===String(route.reportId));if(!rec){location.hash=`/objects/object/${oid}/reports`;return}return form(route.mode,rec);

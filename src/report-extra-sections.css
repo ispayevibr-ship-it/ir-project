@@ -30,3 +30,11 @@
 .report-form-page .report-fold-toggle{display:none!important}
 .report-form-page .report-inline-error{display:block;margin:10px 15px;padding:11px 14px;border:1px solid #e2aaa6;border-radius:8px;background:#fff2f0;color:#a23933;font-size:11px;line-height:1.5}
 .report-form-page .report-inline-error[hidden]{display:none!important}
+
+/* «＋ Марки»: выбор марок ведомости в сводку, доп. работы и доп. информацию */
+#markPick .mark-pick-type{width:100%;height:34px;margin:4px 0 0;padding:0 9px;border:1px solid #d5dee5;border-radius:8px;background:#fff;color:#263f50;font-size:12px;box-sizing:border-box}
+#markPick .mark-pick-row{grid-template-columns:18px minmax(0,1fr) auto 76px;padding:5px 8px 5px 12px}
+#markPick .mark-pick-row b small{margin-left:4px;font-weight:400}
+#markPick .mark-pick-row input{width:76px;height:28px;padding:0 8px;border:1px solid #d5dee5;border-radius:6px;background:#fff;color:#263f50;font-size:12px;text-align:right;box-sizing:border-box}
+#markPick .mark-pick-more{padding:8px 12px;color:#8a99a4;font-size:11px;text-align:center}
+#markPick .actions .primary:disabled{opacity:.5;cursor:default}

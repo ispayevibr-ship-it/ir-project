@@ -197,7 +197,7 @@
   if(!works.length)return"";
   const rows=works.map(w=>{
    const name=String(w.name||w.work||"Работа"),qty=w.qty??w.count,unit=String(w.unit||"").trim(),volume=w.volume;
-   const qtyText=qty!==null&&qty!==undefined&&String(qty).trim()!==""?String(qty)+" "+unit:"—";
+   const qtyText=qty!==null&&qty!==undefined&&String(qty).trim()!==""?String(qty)+(String(volume??"").trim()?"":" "+unit):"—";
    const volumeText=volume!==null&&volume!==undefined&&String(volume).trim()!==""?String(volume)+(unit?" "+unit:""):"—";
    return'<tr><td><b>'+esc(name)+'</b></td><td>'+esc(qtyText.trim())+'</td><td>'+esc(volumeText.trim())+'</td></tr>'
   }).join("");
