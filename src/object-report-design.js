@@ -488,7 +488,36 @@ html.ir-dark #rp .rp-actb{background:#2A2112;color:#FDE68A;border-left-color:#F5
    if(first&&!all.some(function(e){return e.open}))first.open=true;
    var sp=sec.querySelector(".rp-sh span"),n=all.length;
    if(sp&&first)sp.textContent=F(n)+" "+PL(n,"отчёт","отчёта","отчётов")+" · последний "+dmy(dayOf(first))+" · нажмите на отчёт, чтобы раскрыть"}
-  function ask(){try{fetch(location.pathname+"?live=1&since="+encodeURIComponent(C.since),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&Array.isArray(j.reports))apply(j.reports)}).catch(function(){})}catch(e){}}
+  // накладные, записанные после выгрузки (инженер 22.12.2026 «Накладные добавляю, отчет не обновляется»): итог «завезено» в шапке
+  // и в «Поставках», список накладных; график и доли по шифрам — как при выгрузке (пометка под итогом)
+  var DL=C.dl||{},dlNote=false;
+  var dItems=function(d){var k=["items","marks","positions","rows"];for(var i=0;i<k.length;i++)if(Array.isArray(d&&d[k[i]]))return d[k[i]];return[]};
+  var FA=/^\s*(болт|гайк|шайб|анкер|шпильк|винт|саморез|заклеп|заклёп|дюбел|штифт)/i;
+  function dlvOf(d){var t=0,fa=0,its=dItems(d),dd=day({date:d.date||d.delivery_date});
+   its.forEach(function(p){if(p.accounting_type==="service"||p.is_service===true)return;
+    if(!p.mark_id&&!String(p.mark||"").trim()&&(FA.test(String(p.name||p.text||""))||/метиз/i.test(String(p.work_type||"")))){var u=String(p.unit||"").trim().toLowerCase(),q=N(p.qty!=null?p.qty:p.count!=null?p.count:p.quantity);fa+=/^(кг|kg)$/.test(u)?q:/^(т|тн|t)$/.test(u)?q*1000:0;return}
+    var s=codeOf(p),v=p.volume!=null&&p.volume!==""?N(p.volume):p.total_volume!=null&&p.total_volume!==""?N(p.total_volume):N(p.qty!=null?p.qty:p.count!=null?p.count:p.quantity)*N(p.unit_volume),x=tOf(v,p.unit||(s&&s.unit)||"");if(x)t+=x});
+   if(!its.length&&d.totals_by_unit)for(var u in d.totals_by_unit){var x=tOf(d.totals_by_unit[u],u);if(x)t+=x}
+   return[t,fa,dd&&C.today&&dd>C.today?1:0,its.length]}
+  var tTxt=function(el,v){if(el)el.textContent=T3(v)+" т"};
+  function applyDlv(list){
+   if(!list.length)return;var dT=0,dN=0,dP=0,changed=false,box=document.getElementById("rp-dlv-n");
+   list.forEach(function(x){var id=String(x.id),o=DL[id],nw=x.deleted?null:dlvOf(x.data||{}),row=document.querySelector('[data-dlv="'+id+'"]');
+    if(!o&&!nw)return;
+    var ot=o&&!o[2]?o[0]:0,nt=nw&&!nw[2]?nw[0]:0;if(o&&nw&&o[0]===nw[0]&&o[1]===nw[1]&&o[2]===nw[2]&&o[3]===nw[3]&&row)return;
+    dT+=nt-ot;dN+=(nw?1:0)-(o?1:0);dP+=(nw?nw[3]:0)-(o?o[3]:0);changed=true;
+    if(nw)DL[id]=nw;else delete DL[id];
+    if(row&&!nw){row.parentNode.removeChild(row);return}
+    if(!nw||!box)return;var d=x.data||{},h=document.createElement("div");
+    h.innerHTML='<div class="rp-inv'+(nw[2]?" pl":"")+'" data-dlv="'+E(id)+'"><div><b>№'+E(d.number||d.delivery_number||id)+' · '+E(dmy(day({date:d.date||d.delivery_date})).slice(0,5))+(nw[2]?' <i class="pl-tag">план</i>':' <i class="pl-tag">новая</i>')+'</b><small>'+E([d.vehicle_number,d.driver_name,nw[3]?nw[3]+" поз.":""].filter(Boolean).join(" · ")||"—")+'</small></div><strong>'+([nw[0]>0?'<span><em>м/к</em>'+T3(nw[0])+" т</span>":"",nw[1]>0?'<span><em>метизы</em>'+F(Math.round(nw[1]))+" кг</span>":""].filter(Boolean).join("")||"—")+'</strong></div>';
+    var el=h.firstChild;if(row)row.parentNode.replaceChild(el,row);else box.parentNode.insertBefore(el,box.nextSibling)});
+   if(!changed)return;
+   var sum=0,n=0,pos=0;for(var k in DL){n++;pos+=DL[k][3];if(!DL[k][2])sum+=DL[k][0]}
+   tTxt(document.getElementById("rp-dlv-h"),sum);tTxt(document.getElementById("rp-dlv-t"),sum);
+   var lb=box&&box.querySelector(".lbl");if(lb)lb.textContent="Накладные · "+F(n);
+   var ff=document.getElementById("rp-dlv-f");if(ff){var sp=ff.querySelector("span");if(sp)sp.textContent="Итого · "+F(pos)+" поз.";var mk=ff.querySelector("strong span");if(mk)mk.innerHTML="<em>м/к</em>"+T3(sum)+" т"}
+   var tb=document.getElementById("rp-dlv-t");if(tb&&!dlNote){dlNote=true;var nt=document.createElement("small");nt.className="pl-t";nt.style.display="block";nt.textContent="итог с новыми накладными; график — по выгрузке";tb.parentNode.appendChild(nt)}}
+  function ask(){try{fetch(location.pathname+"?live=1&since="+encodeURIComponent(C.since),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&Array.isArray(j.reports))apply(j.reports);if(j&&Array.isArray(j.deliveries))applyDlv(j.deliveries)}).catch(function(){})}catch(e){}}
   ask();setInterval(function(){if(!document.hidden)ask()},120000);document.addEventListener("visibilitychange",function(){if(!document.hidden)ask()})
  }
  function build(ctx){
@@ -577,7 +606,7 @@ html.ir-dark #rp .rp-actb{background:#2A2112;color:#FDE68A;border-left-color:#F5
   const repDate=r=>iso(r.data?.date||r.data?.report_date);
   const ordered=[...reports].sort((a,b)=>repDate(b).localeCompare(repDate(a))||(Number(b.id)||0)-(Number(a.id)||0));
   const last=ordered[0]||null,lastNo=last?numbers.get(String(last.id)):0;
-  LIVE={codes:list.map(s=>({id:s.id,code:s.code,code2:s.code2,cls:s.cls,big:s.big,unit:s.unit})),wx:WX,n:reports.length,ids:Object.fromEntries([...numbers.entries()]),nowork:H.noWork()};
+  LIVE={codes:list.map(s=>({id:s.id,code:s.code,code2:s.code2,cls:s.cls,big:s.big,unit:s.unit})),wx:WX,n:reports.length,ids:Object.fromEntries([...numbers.entries()]),nowork:H.noWork(),dl:Object.fromEntries(dlvRows.map(d=>[String(d.id),[Math.round(d._t*1e6)/1e6,Math.round(d._fa*1000)/1000,d._plan?1:0,itemsOf(d).length]])),today};
   const tempOf=r=>String(H.reportTemp(r)||"").replace(/°C$/,"°");
   const windOf=r=>{const v=r.wind??r.wind_speed??r.windSpeed??r.weather?.wind;if(v==null||v==="")return"";const n=num(String(v).replace(/[^\d.,-]/g,""));return n||String(v).match(/\d/)?n1(n)+" м/с":String(v)};
   const wxText=r=>{const w=H.reportWeather(r);return w==="Не указана"?"":w};
@@ -610,7 +639,7 @@ html.ir-dark #rp .rp-actb{background:#2A2112;color:#FDE68A;border-left-color:#F5
    return p.join(" ")})();
   const hn=[];
   if(T.total>0)hn.push('<div><b class="org">'+t3(T.done)+' т</b><span>смонтировано</span></div>');
-  if(dlvAll>0)hn.push('<div><b class="blue">'+t3(dlvAll)+' т</b><span>завезено</span>'+(planAll>0?'<span class="pl-t">планируется ещё '+t3(planAll)+' т</span>':"")+'</div>');
+  if(dlvAll>0)hn.push('<div><b class="blue" id="rp-dlv-h">'+t3(dlvAll)+' т</b><span>завезено</span>'+(planAll>0?'<span class="pl-t">планируется ещё '+t3(planAll)+' т</span>':"")+'</div>');
   if(faAll>0||planFa>0)hn.push('<div><b class="fak">'+fmt(Math.round(faAll))+' кг</b><span>метизов завезено</span>'+(planFa>0?'<span class="pl-t">планируется ещё '+fmt(Math.round(planFa))+' кг</span>':"")+'</div>');
   if(period){const left=days(today,period.b);hn.push('<div><b>'+fmt(Math.max(0,left))+' дн.</b><span>'+(left>=0?"до "+esc(dmy(period.b)):"срок прошёл "+esc(dmy(period.b)))+'</span></div>')}
   let tl="";
@@ -816,11 +845,11 @@ html.ir-dark #rp .rp-actb{background:#2A2112;color:#FDE68A;border-left-color:#F5
     for(const d of dlvDone)for(const p of itemsOf(d)){if(p.accounting_type==="service"||p.is_service===true||isFa(p))continue;const nm=((nameOfItem(p)||String(p.work_type||"Прочее")).split(/[,(]/)[0].split(/\s+/).filter(w=>w&&!/\d/.test(w)).slice(0,3).join(" ")||"Прочее");const k=nm.charAt(0).toUpperCase()+nm.slice(1).toLowerCase();const q=num(p.qty??p.count??p.quantity)||1;kinds.set(k,(kinds.get(k)||0)+q);kpcs+=q;const m=markOf(p);if(m)kmarks.add(m)}
     const kl=[...kinds.entries()].sort((p,q)=>(q[0]==="Метизы")-(p[0]==="Метизы")||q[1]-p[1]),top9=kl.slice(0,9),rest=kl.slice(9).reduce((s,v)=>s+v[1],0);
     const what=kl.length?'<div class="rp-sub">Что завезено<span>'+(kmarks.size?cnt(kmarks.size,"марка","марки","марок")+" · ":"")+cnt(kl.length,"тип","типа","типов")+' элементов</span></div><div class="rp-chips">'+top9.map(([k,v])=>'<span>'+esc(k)+' · <b>'+(k==="Метизы"&&faAll>0?fmt(Math.round(faAll))+" кг":fmt(v))+'</b></span>').join("")+(rest?'<span>Прочие · <b>'+fmt(rest)+'</b></span>':"")+'</div>':"";
-    const left=card('<div class="rp-dlh"><div><h3>'+(mn?"Поставки и монтаж":"Поставки")+'</h3><small>'+(dlvDone.length?cnt(dlvDone.length,"рейс","рейса","рейсов")+" за "+cnt(spanD,"день","дня","дней")+" · ":"")+'столбцы — за день, линия — накопительно'+(mn?', <i class="mn-l">■</i> монтаж за день':"")+(faAll>0||planFa>0?', <i class="fa-l">■</i> метизы, кг':"")+(planAll>0||planFa>0?', <i class="pl-l">■</i> план — ещё не завезено':"")+'</small></div><div class="tot"><b>'+t3(dlvAll)+' т</b><small>в среднем '+n1(spanD?dlvAll/spanD:0)+' т/сут · на площадке '+t3(onsite)+' т'+(mn?' · <span class="mn-t">смонтировано '+t3(T.done)+' т</span>':"")+(faAll>0?' · метизы '+fmt(Math.round(faAll))+' кг':"")+(planAll>0||planFa>0?'<br><span class="pl-t">план · '+[planAll>0?t3(planAll)+" т":"",planFa>0?"метизы "+fmt(Math.round(planFa))+" кг":""].filter(Boolean).join(" · ")+'</span>':"")+'</small></div></div>'+chart+share+what);
+    const left=card('<div class="rp-dlh"><div><h3>'+(mn?"Поставки и монтаж":"Поставки")+'</h3><small>'+(dlvDone.length?cnt(dlvDone.length,"рейс","рейса","рейсов")+" за "+cnt(spanD,"день","дня","дней")+" · ":"")+'столбцы — за день, линия — накопительно'+(mn?', <i class="mn-l">■</i> монтаж за день':"")+(faAll>0||planFa>0?', <i class="fa-l">■</i> метизы, кг':"")+(planAll>0||planFa>0?', <i class="pl-l">■</i> план — ещё не завезено':"")+'</small></div><div class="tot"><b id="rp-dlv-t">'+t3(dlvAll)+' т</b><small>в среднем '+n1(spanD?dlvAll/spanD:0)+' т/сут · на площадке '+t3(onsite)+' т'+(mn?' · <span class="mn-t">смонтировано '+t3(T.done)+' т</span>':"")+(faAll>0?' · метизы '+fmt(Math.round(faAll))+' кг':"")+(planAll>0||planFa>0?'<br><span class="pl-t">план · '+[planAll>0?t3(planAll)+" т":"",planFa>0?"метизы "+fmt(Math.round(planFa))+" кг":""].filter(Boolean).join(" · ")+'</span>':"")+'</small></div></div>'+chart+share+what);
     const inv=[...dlvRows].sort((p,q)=>String(q.date||q.delivery_date||"").localeCompare(String(p.date||p.delivery_date||""))||num(q.id)-num(p.id));
-    const invRow=d=>'<div class="rp-inv'+(d._plan?" pl":"")+'"><div><b>№'+esc(d.number||d.delivery_number||d.id)+' · '+esc(dm(d.date||d.delivery_date))+(d._plan?' <i class="pl-tag">план</i>':"")+'</b><small>'+esc([d.vehicle_number,d.driver_name,itemsOf(d).length?itemsOf(d).length+" поз.":""].filter(Boolean).join(" · ")||"—")+'</small></div><strong>'+([d._t>0?'<span><em>м/к</em>'+t3(d._t)+" т</span>":"",d._fa>0?'<span><em>метизы</em>'+fmt(Math.round(d._fa))+" кг</span>":""].filter(Boolean).join("")||"—")+'</strong></div>';
+    const invRow=d=>'<div class="rp-inv'+(d._plan?" pl":"")+'" data-dlv="'+esc(d.id)+'"><div><b>№'+esc(d.number||d.delivery_number||d.id)+' · '+esc(dm(d.date||d.delivery_date))+(d._plan?' <i class="pl-tag">план</i>':"")+'</b><small>'+esc([d.vehicle_number,d.driver_name,itemsOf(d).length?itemsOf(d).length+" поз.":""].filter(Boolean).join(" · ")||"—")+'</small></div><strong>'+([d._t>0?'<span><em>м/к</em>'+t3(d._t)+" т</span>":"",d._fa>0?'<span><em>метизы</em>'+fmt(Math.round(d._fa))+" кг</span>":""].filter(Boolean).join("")||"—")+'</strong></div>';
     const npos=dlvRows.reduce((s,d)=>s+itemsOf(d).length,0);
-    const right=dlvRows.length?card('<div class="rp-ch">'+lbl("Накладные · "+fmt(dlvRows.length))+'</div>'+inv.slice(0,8).map(invRow).join("")+(inv.length>8?'<details class="more"><summary><span class="s">Показать ещё '+esc(cnt(inv.length-8,"накладная","накладные","накладных"))+'</span><span class="h">Свернуть</span></summary>'+inv.slice(8).map(invRow).join("")+'</details>':"")+'<div class="rp-invf"><span>Итого · '+fmt(npos)+' поз.</span><strong><span><em>м/к</em>'+t3(dlvAll)+' т</span>'+(faAll>0?'<span><em>метизы</em>'+fmt(Math.round(faAll))+' кг</span>':"")+'</strong></div>'):"";
+    const right=dlvRows.length?card('<div class="rp-ch" id="rp-dlv-n">'+lbl("Накладные · "+fmt(dlvRows.length))+'</div>'+inv.slice(0,8).map(invRow).join("")+(inv.length>8?'<details class="more"><summary><span class="s">Показать ещё '+esc(cnt(inv.length-8,"накладная","накладные","накладных"))+'</span><span class="h">Свернуть</span></summary>'+inv.slice(8).map(invRow).join("")+'</details>':"")+'<div class="rp-invf" id="rp-dlv-f"><span>Итого · '+fmt(npos)+' поз.</span><strong><span><em>м/к</em>'+t3(dlvAll)+' т</span>'+(faAll>0?'<span><em>метизы</em>'+fmt(Math.round(faAll))+' кг</span>':"")+'</strong></div>'):"";
     const reg=ctx.legacy(key,"register");
     out.push(section(key,"","",'<div class="rp-dl">'+left+right+'</div>'+(reg?'<details class="more"><summary><span class="s">Накладные с позициями</span><span class="h">Свернуть</span></summary>'+card(reg,"rp-legacy")+'</details>':"")));
     continue
