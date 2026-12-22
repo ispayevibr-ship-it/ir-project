@@ -30,7 +30,7 @@
  // Фото отчёта — не больше PHOTO_MAX точек по длинной стороне, webp: снимок телефона 4000×3000 в отчёте открывался
  // долго, пока браузер его разжимал (инженер 20.12.2026 «фотки долго подгружаются»). Фото, которое браузер не может
  // открыть (не картинка под именем .jpg), в отчёт не идёт — вместо него пустая рамка с подписью.
- const PHOTO_MAX=1600;
+ const PHOTO_MAX=1200;// 1600 → 1200: отчёт по ссылке открывался долго (инженер 22.12.2026 «особенно фото»)
  function photoFit(url){
   if(typeof document==="undefined"||!/^data:image\/(?:jpe?g|png|webp);base64,/i.test(url))return Promise.resolve(url);
   return new Promise(ok=>{const im=new Image();im.onload=()=>{try{const w=im.naturalWidth,h=im.naturalHeight;if(!w||!h)return ok("");const k=Math.min(1,PHOTO_MAX/Math.max(w,h));
@@ -1458,18 +1458,22 @@
   // картинки один раз: в странице и в снимке — номером в хранилище ir-live-img
   const imgs=[],idx=new Map(),tok=v=>{if(typeof v!=="string"||v.length<200||!/^data:image\//.test(v))return v;if(!idx.has(v)){idx.set(v,imgs.length);imgs.push(v)}return"irimg:"+idx.get(v)};
   const kit=JSON.parse(JSON.stringify({...K,since,redact:ownName?btoa(unescape(encodeURIComponent(ownName))):""},(k,v)=>tok(v)));
-  for(const [v,i] of idx)html=html.split('src="'+v+'"').join('src="irimg:'+i+'"');
+  for(const [v,i] of idx)html=html.split('src="'+v+'"').join('data-irimg="'+i+'"');// без src — браузер не грузит «irimg:» до подстановки
+  // код сборки отчёта (~0,6 МБ) — сжатым, раскрывается только когда отчёт строится заново (инженер 22.12.2026 «что еще сжать можно?»)
+  let code='<script nonce="'+nonce+'">'+src.join("\n;\n")+'</script>';
+  if(typeof CompressionStream==="function"){const buf=new Uint8Array(await new Response(new Blob([src.join("\n;\n")]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());let b="";for(let i=0;i<buf.length;i+=32768)b+=String.fromCharCode.apply(null,buf.subarray(i,i+32768));code='<script type="application/gzip" id="ir-live-code" nonce="'+nonce+'">'+btoa(b)+'</script>'}
   const js='<script type="application/json" id="ir-live-img" nonce="'+nonce+'">'+safeJson(imgs)+'</script><script type="application/json" id="ir-live-kit" nonce="'+nonce+'">'+safeJson(kit)+'</script>'+
-   '<script nonce="'+nonce+'">'+src.join("\n;\n")+'</script><script nonce="'+nonce+'">('+liveAll.toString()+')()</script>';
+   code+'<script nonce="'+nonce+'">('+liveAll.toString()+')()</script>';
   const at=html.lastIndexOf("</body>");return at>=0?html.slice(0,at)+js+html.slice(at):html+js
  }
  // в странице по ссылке: картинки из хранилища; раз в 2 минуты (и при возврате на вкладку) — есть ли на сервере новое
  // (?live=stamp), есть — записи объекта (?live=all) и отчёт заново тем же build; схема, метизы, персонал и склад — прежние
  function liveAll(){
   var store=[];try{store=JSON.parse(document.getElementById("ir-live-img").textContent)}catch(e){}
-  var fix=function(root){[].forEach.call(root.querySelectorAll('img[src^="irimg:"]'),function(i){var n=+i.getAttribute("src").slice(6);if(store[n])i.src=store[n]})};
+  var fix=function(root){[].forEach.call(root.querySelectorAll('img[src^="irimg:"],img[data-irimg]'),function(i){var a=i.getAttribute("data-irimg"),n=a!=null?+a:+i.getAttribute("src").slice(6);i.removeAttribute("data-irimg");if(store[n])i.src=store[n]})};
   fix(document);
   if(!/^https?:$/.test(location.protocol))return;
+  var nc=(document.currentScript||document.querySelector("script[nonce]")||{}).nonce||"";
   var K=null;try{K=JSON.parse(document.getElementById("ir-live-kit").textContent)}catch(e){return}
   var keys=encodeURIComponent(K.served.join(",")),seen=null,busy=false,again=false;
   function swap(body){
@@ -1481,7 +1485,9 @@
    open.forEach(function(id){var d=document.getElementById(id);if(d)d.open=true});window.scrollTo(0,y);
    try{if(window.__irThemeT&&document.documentElement.classList.contains("ir-dark")){window.__irThemeT.light();window.__irThemeT.dark()}}catch(e){}
    try{if(window.__irLangRe)window.__irLangRe()}catch(e){}}
-  function all(){busy=true;fetch(location.pathname+"?live=all&keys="+keys,{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(j){busy=false;if(!j||!j.sections)return;
+  var code=null;function load(){if(window.irObjectHtmlExport)return Promise.resolve();if(code)return code;var el=document.getElementById("ir-live-code");if(!el||typeof DecompressionStream!=="function")return Promise.resolve();
+   code=new Response(new Blob([Uint8Array.from(atob(el.textContent),function(c){return c.charCodeAt(0)})]).stream().pipeThrough(new DecompressionStream("gzip"))).text().then(function(t){var sc=document.createElement("script");sc.nonce=nc;sc.textContent=t;document.head.appendChild(sc)});return code}
+  function all(){busy=true;Promise.all([fetch(location.pathname+"?live=all&keys="+keys+"&w="+encodeURIComponent((K.wids||[]).join(",")),{cache:"no-store"}).then(function(r){return r.ok?r.json():null}),load()]).then(function(a){var j=a[0];busy=false;if(!j||!j.sections)return;
    var X=window.irObjectHtmlExport,need=[];try{need=X.liveNeed(K,j.sections)}catch(e){}K.photos=K.photos||{};
    var pic=function(k){return fetch(location.pathname+"?live=photo&p="+encodeURIComponent(k)).then(function(r){return r.ok?r.blob():null}).then(function(b){if(!b)return;return new Promise(function(ok){var fr=new FileReader();fr.onload=function(){K.photos[k]=String(fr.result||"");ok()};fr.onerror=function(){ok()};fr.readAsDataURL(b)})}).catch(function(){})};
    return Promise.all(need.map(pic)).then(function(){
@@ -2360,8 +2366,11 @@
     // по ссылке отчёт открывает саму схему со страницы схемы объекта (она обновляется сама, scheme-page.js autoLinkNow) —
     // всегда последнюю; нет ссылки на схему, нет связи или файл открыт с диска — схема, положенная в отчёт (инженер
     // 21.12.2026 «вот отчет …, в нем одна схема. Вот страница самой схемы, в нем тоже уже другая новая схема»)
-    let schemeLive="";if(selection.share)try{const li=await irProject.ai.invoke("ai-settings:server-report-link",{objectId:id,kind:"scheme"});const u=String(li?.link?.url||"");if(u)schemeLive=new URL(u).pathname}catch(_){}
-    viewerScripts+='<script type="application/json" id="ir-export-scheme-page" nonce="'+nonce+'">'+safeJson(inner)+'</script><script nonce="'+nonce+'">(function(){var box=document.getElementById("ir-export-scheme3d"),src=document.getElementById("ir-export-scheme-page"),f=null;'+
+    let schemeLive="",schemeFull="";if(selection.share)try{const li=await irProject.ai.invoke("ai-settings:server-report-link",{objectId:id,kind:"scheme"});const u=String(li?.link?.url||"");if(u){schemeLive=new URL(u).pathname;schemeFull=/^https:\/\//.test(u)?u:""}}catch(_){}
+    // по ссылке со своей ссылкой на схему копия схемы в отчёт не кладётся (4,7 МБ, инженер 22.12.2026 «Убрать»): нет связи —
+    // в рамке пояснение и ссылка на схему
+    const innerSrc=schemeLive?'<!doctype html><html><head><meta charset="utf-8"></head><body style="font:14px Inter,Arial,sans-serif;padding:24px;color:#21435b">Монтажная схема не загрузилась. <a target="_blank" href="'+(schemeFull||schemeLive).replace(/"/g,"%22")+'">Открыть схему отдельно</a></body></html>':inner;
+    viewerScripts+='<script type="application/json" id="ir-export-scheme-page" nonce="'+nonce+'">'+safeJson(innerSrc)+'</script><script nonce="'+nonce+'">(function(){var box=document.getElementById("ir-export-scheme3d"),src=document.getElementById("ir-export-scheme-page"),f=null;'+
      'function fit(){var n=document.querySelector("#app>.rp-top");if(box)box.style.setProperty("--ir-scheme-top",(n&&n.offsetParent!==null?n.offsetHeight:0)+"px")}'+
      // (a reload on the scheme: the browser put back the scroll of before after the first measure, and the scheme stood
      // half down the window without the menu — the engineer, 06.11.2026 «после перезагрузки страницы»)
