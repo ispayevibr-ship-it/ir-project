@@ -200,6 +200,24 @@ html.ir-dark #rp .rp-actb{background:#2A2112;color:#FDE68A;border-left-color:#F5
 #rp .rep-kv div{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:5px 0;border-bottom:1px solid var(--rp-ln)}
 #rp .rep-kv div:last-child{border-bottom:0}
 #rp .rep-kv b{text-align:right}
+#rp .rep-tl{border-left:2px solid var(--rp-bd2);margin:2px 0 16px 5px;padding:0 0 0 16px}
+#rp .rep-tl>div{position:relative;font-size:13.5px;line-height:1.45;color:var(--rp-ink);margin:0 0 10px}#rp .rep-tl>div:last-child{margin-bottom:0}
+#rp .rep-tl>div::before{content:"";position:absolute;left:-22px;top:4px;width:10px;height:10px;border-radius:50%;background:var(--rp-c1);box-shadow:0 0 0 3px var(--rp-card)}
+#rp .rep-tl>div.g{color:var(--rp-ink2)}#rp .rep-tl>div.g::before{background:var(--rp-mut)}#rp .rep-tl>div.ok::before{background:var(--rp-org)}#rp .rep-tl>div.ok b{color:var(--rp-org)}
+#rp .rep-mos{margin-bottom:16px;display:grid;grid-auto-flow:column dense;grid-template-rows:110px 110px;gap:6px;border-radius:12px;overflow:hidden}
+#rp .rep-mos a{display:block;cursor:zoom-in;min-height:0}#rp .rep-mos a.big{grid-row:span 2}#rp .rep-mos a.tall{grid-row:span 2}
+#rp .rep-mos img{display:block;width:100%;height:100%;object-fit:cover}#rp .rep-mos a:hover img{filter:brightness(1.08)}
+#rp .rep-mos.one{grid-template-rows:226px}
+@media(max-width:700px){#rp .rep-mos{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:none;grid-auto-rows:110px;grid-auto-flow:row}#rp .rep-mos a.big{grid-column:span 2}#rp .rep-mos a.tall{grid-row:auto}#rp .rep-mos.one{grid-auto-rows:220px}}
+#rp .rep-bar{display:flex;height:12px;border-radius:6px;overflow:hidden;margin:2px 0 10px;background:var(--rp-row)}#rp .rep-bar i{display:block;height:100%}
+#rp .rep-leg{margin-bottom:18px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 16px;font-size:12.5px;color:var(--rp-ink2)}
+#rp .rep-leg div{display:flex;align-items:center;gap:7px;min-width:0}#rp .rep-leg i{flex:none;width:9px;height:9px;border-radius:3px}
+#rp .rep-leg span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#rp .rep-leg b{color:var(--rp-ink)}
+#rp .rep-per{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;margin-bottom:16px}
+#rp .rep-per>div{display:flex;align-items:center;gap:10px;background:var(--rp-soft);border:1px solid var(--rp-ln);border-radius:12px;padding:9px 10px;min-width:0}
+#rp .rep-per .av{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:12px}
+#rp .rep-per b{display:block;font-size:13px;color:var(--rp-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#rp .rep-per small{display:block;font-size:11px;color:var(--rp-mut)}#rp .rep-per>div>div{min-width:0}
+#rp .rep-per.rep-eq{grid-template-columns:minmax(0,1fr)}#rp .rep-eq .av{border-radius:10px;background:rgba(255,176,32,.16);color:#D08A00}html.ir-dark #rp .rep-eq .av{color:#FFB020}#rp .rep-eq .av svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 #rp .rep-thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px}
 #rp .rep-thumbs img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px}
 #rp .rep-thumbs a{display:block;cursor:zoom-in}#rp .rep-thumbs a:hover img{filter:brightness(1.08)}
@@ -429,8 +447,21 @@ html.ir-dark #rp .rp-actb{background:#2A2112;color:#FDE68A;border-left-color:#F5
    else tbl='<p>'+E(C.nowork||"Работы не проводились")+'</p>';
    var ls=lines(r),note=[r.note,r.extra].map(function(v){return String(v||"").trim()}).filter(Boolean);
    var kv=function(items,val,empty){return items.length?'<div class="rep-kv">'+items.map(function(x){return'<div><span>'+E(x.role||x.position||x.name||x.type||"—")+'</span><b>'+E(val(x))+'</b></div>'}).join("")+'</div>':'<p class="mut">'+empty+'</p>'};
-   var pp=people(r),main=(ls.length?lbl("Сводка за день")+'<p>'+ls.map(E).join("<br>")+'</p>':"")+lbl("Выполненные работы")+tbl+(note.length?lbl("Примечание")+'<p>'+note.map(E).join("<br>")+'</p>':"");
-   var side=lbl("Работники · "+F(pp.reduce(function(a,x){return a+N(x.count!=null?x.count:x.qty)},0)))+kv(pp,function(x){return F(N(x.count!=null?x.count:x.qty))+" чел."},"не указаны")+lbl("Ответственные")+kv(resp(r),function(x){return x.name||x.fio||"—"},"не указаны")+lbl("Техника")+kv(A(r.equipment),function(x){return F(N(x.count!=null?x.count:x.qty))+" ед."},"не указана");
+   // вариант А «Лента дня» (инженер 22.12.2026) — так же, как в отчёте при выгрузке
+   var pp=people(r),rr=resp(r),eq=A(r.equipment);
+   var tl=ls.map(function(x){return'<div>'+E(x)+'</div>'}).concat(any?[dv>0?'<div class="ok">Смонтировано <b>'+T3(dv)+' т</b></div>':'<div class="ok">Выполнено <b>'+F(w.length)+' '+PL(w.length,"позиция","позиции","позиций")+'</b></div>']:['<div class="g">'+E(C.nowork||"Работы не проводились")+'</div>']);
+   var main=lbl("Ход дня")+'<div class="rep-tl">'+tl.join("")+'</div>'+(w.length?lbl("Выполненные работы")+tbl:"")+(note.length?lbl("Примечание")+'<p>'+note.map(E).join("<br>")+'</p>':"");
+   var PCOL=["var(--rp-c0)","var(--rp-c1)","var(--rp-c4)","var(--rp-c5)","var(--rp-c2)","var(--rp-addr)","var(--rp-c3)","var(--rp-dlvbar)"];
+   var roles=pp.map(function(x){return{n:String(x.role||x.position||x.name||"—"),c:N(x.count!=null?x.count:x.qty)}}).filter(function(x){return x.c>0}).sort(function(a,b){return b.c-a.c});
+   if(rr.length)roles.push({n:"Ответственные",c:rr.length,g:1});
+   var colOf=function(x,i){return x.g?"var(--rp-old)":PCOL[i%PCOL.length]};
+   var ppl=roles.length?'<div class="rep-bar">'+roles.map(function(x,i){return'<i style="flex:'+x.c+';background:'+colOf(x,i)+'"></i>'}).join("")+'</div><div class="rep-leg">'+roles.map(function(x,i){return'<div><i style="background:'+colOf(x,i)+'"></i><span>'+E(x.n)+'</span><b>'+F(x.c)+'</b></div>'}).join("")+'</div>':'<p class="mut">не указаны</p>';
+   var ini=function(n){return String(n||"").replace(/[^A-Za-zА-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі\s-]/g," ").trim().split(/[\s-]+/).filter(Boolean).slice(0,2).map(function(x){return x[0].toUpperCase()}).join("")||"—"};
+   var AV=[["rgba(90,169,255,.18)","var(--rp-c0)"],["rgba(255,165,82,.18)","var(--rp-c1)"],["rgba(79,214,200,.18)","var(--rp-c4)"],["rgba(199,155,255,.18)","var(--rp-c5)"]];
+   var respH=rr.length?'<div class="rep-per">'+rr.map(function(x,i){var nm=x.name||x.fio||"—",a=AV[i%AV.length];return'<div><span class="av" style="background:'+a[0]+';color:'+a[1]+'">'+E(ini(nm))+'</span><div><b>'+E(nm)+'</b>'+((x.role||x.position)?'<small>'+E(x.role||x.position)+'</small>':"")+'</div></div>'}).join("")+'</div>':'<p class="mut">не указаны</p>';
+   var crSvg='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 17.5V12h8.5v5.5"/><path d="M11 13.5h4.5l2.5 3v1"/><path d="M5 12V9.5L19 4"/><path d="M19 4v5"/><circle cx="5.5" cy="18.5" r="1.6"/><circle cx="15.5" cy="18.5" r="1.6"/><path d="M7.1 18.5h6.8"/></svg>';
+   var eqH=eq.length?'<div class="rep-per rep-eq">'+eq.map(function(x){var nm=String(x.name||x.type||"техника"),c=N(x.count!=null?x.count:x.qty!=null?x.qty:1),cap=nm.match(/\(?\s*(\d+(?:[.,]\d+)?)\s*(?:т|тн|тонн[а-я]*)(?![а-я])\s*\)?/i),base=cap?nm.replace(cap[0],"").trim()||nm:nm;return'<div><span class="av">'+crSvg+'</span><div><b>'+E(base)+'</b><small>'+(cap?E(cap[1].replace(".",","))+' т · ':"")+F(c)+' ед.</small></div></div>'}).join("")+'</div>':'<p class="mut">не указана</p>';
+   var side=lbl("На объекте · "+F(pc)+" чел.")+ppl+lbl("Ответственные")+respH+lbl("Техника")+eqH;
    return'<details class="rep" id="rp-rep-'+E(id)+'" data-day="'+E(day(r))+'">'+sum+'<div class="rep-b"><div>'+main+'</div><div>'+side+'</div></div></details>'}
   var dayOf=function(el){if(el.getAttribute("data-day"))return el.getAttribute("data-day");var b=el.querySelector("summary .rs b"),m=b&&/(\d{2})\.(\d{2})\.(\d{4})/.exec(b.textContent);return m?m[3]+"-"+m[2]+"-"+m[1]:""};
   function apply(list){
@@ -683,8 +714,23 @@ html.ir-dark #rp .rp-actb{background:#2A2112;color:#FDE68A;border-left-color:#F5
      const picLb=picSrc.map((src,j)=>'<div class="rp-lb" id="rp-rph-'+j+'"><a class="x" href="'+back+'" aria-label="Закрыть"></a><figure><img src="'+esc(src)+'" alt="Фото отчёта '+(j+1)+'"><figcaption><span>'+esc(rd)+' · фото '+(j+1)+' из '+picSrc.length+'</span><a href="'+back+'">✕ Закрыть</a></figcaption></figure></div>').join("");
      const kv=(items,val,empty)=>items.length?'<div class="rep-kv">'+items.map(x=>'<div><span>'+esc(x.role||x.position||x.name||x.type||"—")+'</span><b>'+esc(val(x))+'</b></div>').join("")+'</div>':'<p class="mut">'+empty+'</p>';
      const people=H.reportPeople(r),resp=H.reportResponsible(r),eq=array(r.equipment);
-     const main=(acts.length?'<div class="rp-actb"><b>Актированный день</b>'+acts.map(a=>'<span>'+esc(actText(a))+'</span>').join("")+'</div>':"")+(lines.length?lbl("Сводка за день")+'<p>'+lines.map(esc).join("<br>")+'</p>':"")+lbl("Выполненные работы")+tbl+(add?'<div style="margin-top:14px">'+add+'</div>':"")+(note.length?lbl("Примечание")+'<p>'+note.map(esc).join("<br>")+'</p>':"")+(pics.length?lbl("Фото · "+pics.length)+'<div class="rep-thumbs">'+pics.join("")+'</div>'+picLb:"");
-     const side=lbl("Работники · "+fmt(people.reduce((a,x)=>a+num(x.count??x.qty),0)))+kv(people,x=>fmt(num(x.count??x.qty))+" чел.","не указаны")+lbl("Ответственные")+kv(resp,x=>x.name||x.fio||"—","не указаны")+lbl("Техника")+kv(eq,x=>fmt(num(x.count??x.qty))+" ед.","не указана");
+     // вариант А «Лента дня» (инженер 22.12.2026 «предложи поинтереснее вариант» → «А вариант»): ход дня точками, фото
+     // мозаикой, люди полосой по ролям, ответственные и техника карточками
+     const tl=lines.map(x=>'<div>'+esc(x)+'</div>').concat(w.length?[dw.vol>0?'<div class="ok">Смонтировано <b>'+t3(dw.vol)+' т</b></div>':'<div class="ok">Выполнено <b>'+cnt(w.length,"позиция","позиции","позиций")+'</b></div>']:['<div class="g">'+esc(H.noWork())+'</div>']);
+     const nP=pics.length,rest=nP-1,cols=Math.max(1,Math.ceil(rest/2));
+     const mos=nP===1?'<div class="rep-mos one" style="grid-template-columns:1fr">'+pics[0]+'</div>':'<div class="rep-mos" style="grid-template-columns:2fr'+" 1fr".repeat(cols)+'">'+pics.map((h,j)=>j===0?h.replace('<a ','<a class="big" '):(rest%2&&j===1?h.replace('<a ','<a class="tall" '):h)).join("")+'</div>';
+     const main=(acts.length?'<div class="rp-actb"><b>Актированный день</b>'+acts.map(a=>'<span>'+esc(actText(a))+'</span>').join("")+'</div>':"")+lbl("Ход дня")+'<div class="rep-tl">'+tl.join("")+'</div>'+(w.length?lbl("Выполненные работы")+tbl:"")+(add?'<div style="margin-top:14px">'+add+'</div>':"")+(note.length?lbl("Примечание")+'<p>'+note.map(esc).join("<br>")+'</p>':"")+(nP?lbl("Фото · "+nP)+mos+picLb:"");
+     const PCOL=["var(--rp-c0)","var(--rp-c1)","var(--rp-c4)","var(--rp-c5)","var(--rp-c2)","var(--rp-addr)","var(--rp-c3)","var(--rp-dlvbar)"];
+     const roles=people.map(x=>({n:String(x.role||x.position||x.name||"—"),c:num(x.count??x.qty)})).filter(x=>x.c>0).sort((a,b)=>b.c-a.c);
+     if(resp.length)roles.push({n:"Ответственные",c:resp.length,g:1});
+     const tot=fmt(H.reportCountPeople(r)||roles.reduce((a,x)=>a+x.c,0)),colOf=(x,i)=>x.g?"var(--rp-old)":PCOL[i%PCOL.length];
+     const ppl=roles.length?'<div class="rep-bar">'+roles.map((x,i)=>'<i style="flex:'+x.c+';background:'+colOf(x,i)+'" title="'+esc(x.n+" — "+x.c)+'"></i>').join("")+'</div><div class="rep-leg">'+roles.map((x,i)=>'<div><i style="background:'+colOf(x,i)+'"></i><span>'+esc(x.n)+'</span><b>'+fmt(x.c)+'</b></div>').join("")+'</div>':'<p class="mut">не указаны</p>';
+     const ini=n=>String(n||"").replace(/[^A-Za-zА-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі\s-]/g," ").trim().split(/[\s-]+/).filter(Boolean).slice(0,2).map(x=>x[0].toUpperCase()).join("")||"—";
+     const AV=[["rgba(90,169,255,.18)","var(--rp-c0)"],["rgba(255,165,82,.18)","var(--rp-c1)"],["rgba(79,214,200,.18)","var(--rp-c4)"],["rgba(199,155,255,.18)","var(--rp-c5)"]];
+     const respH=resp.length?'<div class="rep-per">'+resp.map((x,i)=>{const nm=x.name||x.fio||"—",a=AV[i%AV.length];return'<div><span class="av" style="background:'+a[0]+';color:'+a[1]+'">'+esc(ini(nm))+'</span><div><b>'+esc(nm)+'</b>'+((x.role||x.position)?'<small>'+esc(x.role||x.position)+'</small>':"")+'</div></div>'}).join("")+'</div>':'<p class="mut">не указаны</p>';
+     const crSvg='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 17.5V12h8.5v5.5"/><path d="M11 13.5h4.5l2.5 3v1"/><path d="M5 12V9.5L19 4"/><path d="M19 4v5"/><circle cx="5.5" cy="18.5" r="1.6"/><circle cx="15.5" cy="18.5" r="1.6"/><path d="M7.1 18.5h6.8"/></svg>';
+     const eqH=eq.length?'<div class="rep-per rep-eq">'+eq.map(x=>{const nm=String(x.name||x.type||"техника"),c=num(x.count??x.qty??1),cap=nm.match(/\(?\s*(\d+(?:[.,]\d+)?)\s*(?:т|тн|тонн[а-я]*)(?![а-я])\s*\)?/i),base=cap?nm.replace(cap[0],"").trim()||nm:nm;return'<div><span class="av">'+crSvg+'</span><div><b>'+esc(base)+'</b><small>'+(cap?esc(cap[1].replace(".",","))+' т · ':"")+fmt(c)+' ед.</small></div></div>'}).join("")+'</div>':'<p class="mut">не указана</p>';
+     const side=lbl("На объекте · "+tot+" чел.")+ppl+lbl("Ответственные")+respH+lbl("Техника")+eqH;
      return'<details class="rep" id="rp-rep-'+esc(rec.id)+'"'+(i===0?" open":"")+'>'+sum+'<div class="rep-b"><div>'+main+'</div><div>'+side+'</div></div></details>'
     });
     // инженер 21.12.2026 «отчетов только 5 показывай, остальные Показать еще»
