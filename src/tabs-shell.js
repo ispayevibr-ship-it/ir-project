@@ -15,11 +15,11 @@
  const storeKey=isDetached?"ir-project-tabs-detached-"+params.get("detached"):"ir-project-tabs-v1";
  const frames=new Map(),objectsCache=new Map(),MAX_TABS=12;
  let order=[],activeId="",serial=0,restoring=false;
- const sections={"reports":"Ежедневные отчёты","marks":"Ведомость марок","fasteners":"Ведомость метизов","executive-docs":"Исполнительная документация","letters":"Исходящие письма","warehouse":"Склад (ТМЦ)","timesheet":"Табель","trash":"Корзина","work-types":"Виды работ","schedule":"График работ","deliveries":"Поставки","scheme":"Монтажная схема","ai-recognition":"ИИ-распознавание","extra-works":"Доп. работы","acted-days":"Актированные дни","penalties":"Штрафы","finance":"Финансы","photos":"Фотографии объекта","workers":"Работники"};
+ const sections={"reports":"Ежедневные отчёты","marks":"Ведомость марок","fasteners":"Ведомость метизов","executive-docs":"Исполнительная документация","letters":"Исходящие письма","warehouse":"Склад (ТМЦ)","timesheet":"Табель","trash":"Корзина","work-types":"Виды работ","schedule":"График работ","deliveries":"Поставки","scheme":"Монтажная схема","ai-recognition":"ИИ-распознавание","extra-works":"Доп. работы","acted-days":"Актированные дни","penalties":"Штрафы","finance":"Финансы","photos":"Фотографии объекта","workers":"Работники","handbook":"Справочник"};
  // (a page's own state after «?» — the delivery being edited, a page of a list: «?mode=edit&id=…», «?page=2» — and
  // «/workers» are pages too; without them the address was taken as wrong and «Эту страницу в новом окне», «Дублировать
  // вкладку» opened «Все объекты» — the engineer 03.12.2026 «открываю страницу в новом окне ведомость марок, а меня кидает на все объекты»)
- const ROUTE_RE=/^\/(?:objects(?:\/object\/\d+(?:\/[a-z0-9_-]+)*)?|workers)(?:\?[a-z0-9_=&%.+-]{0,200})?$/i;
+ const ROUTE_RE=/^\/(?:objects(?:\/object\/\d+(?:\/[a-z0-9_-]+)*)?|workers|handbook)(?:\?[a-z0-9_=&%.+-]{0,200})?$/i;
  const routeValid=route=>typeof route==="string"&&route.length<350&&ROUTE_RE.test(route);
  const cleanRoute=route=>routeValid(route)?route:"/objects";
  // The montage scheme is not built at the start of the program (the engineer, 01.12.2026: «чтобы при открытие монтажная
@@ -30,7 +30,7 @@
  const newId=()=>String(Date.now().toString(36))+"-"+(++serial).toString(36);
  const routeLabel=route=>{
   if(route==="/objects")return"Все объекты";
-  if(/^\/workers(?:\?|$)/.test(route))return"Работники";
+  if(/^\/workers(?:\?|$)/.test(route))return"Работники";if(/^\/handbook(?:\?|$)/.test(route))return"Справочник";
   const match=String(route).split("?")[0].match(/^\/objects\/object\/(\d+)(?:\/([^/]+))?(?:\/([^/]+))?(?:\/([^/]+))?$/);
   if(!match)return"IR Project";
   const [,oid,section,entry,action]=match,object=objectsCache.get(oid)||"Объект "+oid;
@@ -46,6 +46,7 @@
 
  // Small section-specific line icons, consistently styled for the IR Project tab bar.
  const iconPaths={
+  handbook:'<path d="M12 6.5C10 5 7 4.5 3.5 4.5v14c3.5 0 6.5.5 8.5 2 2-1.5 5-2 8.5-2v-14C17 4.5 14 5 12 6.5zM12 6.5v14"/>',
   objects:'<rect x="3" y="7" width="7" height="14" rx="1"/><path d="M5 7V3h11v18M10 12h11v9M6 10h1m-1 4h1m-1 4h1m7-11h1m-1 4h1m-1 4h1m-1 4h1"/>',
   object:'<path d="M3 21V5l9-3 9 3v16H3Z"/><path d="M9 21v-5h6v5M7 8h2m6 0h2M7 12h2m6 0h2"/>',
   scheme:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/><circle cx="9" cy="9" r="1.25"/><circle cx="15" cy="15" r="1.25"/>',
@@ -70,7 +71,7 @@
  };
  function iconForRoute(route){
   const match=String(route||"").match(/^\/objects\/object\/\d+(?:\/([^/]+))?/);
-  const key=route==="/objects"?"objects":/^\/workers(?:\?|$)/.test(String(route||""))?"workers":match?(String(match[1]||"object").split("?")[0]):"objects";
+  const key=route==="/objects"?"objects":/^\/workers(?:\?|$)/.test(String(route||""))?"workers":/^\/handbook(?:\?|$)/.test(String(route||""))?"handbook":match?(String(match[1]||"object").split("?")[0]):"objects";
   return '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(iconPaths[key]||iconPaths.object)+'</svg>'
  }
  // Открытие на прежнем месте (инженер 20.11.2026 «если программу открываю где-то через полчаса, то открывается на главной
@@ -686,7 +687,7 @@
   const id=order.find(x=>cleanRoute(frames.get(x)?.route||"")===r);if(id){if(id!==activeId)selectTab(id);return true}
   createTab(r,true);return true};
  // Back along the pages of a tab.
- const HOME_BACK=new Set(["back","actedBack","deliveriesBack","financeBack","marksBack","fastenersBack","execDocsBack","lettersBack","trashBack","penaltiesBack","objectPhotosBack","reportsBack","scheduleBack","schemeBack","unifiedBack","warehouseBack","timesheetBack","wtBack"]);
+ const HOME_BACK=new Set(["back","actedBack","deliveriesBack","financeBack","marksBack","fastenersBack","handbookBack","execDocsBack","lettersBack","trashBack","penaltiesBack","objectPhotosBack","reportsBack","scheduleBack","schemeBack","unifiedBack","warehouseBack","timesheetBack","wtBack"]);
  function goBack(tab){
   const trail=tab?.trail||[];if(trail.length<2)return false;
   try{const child=tab.frame.contentWindow;trail.pop();tab.goingBack=true;child.location.hash=trail[trail.length-1];return true}catch{tab.goingBack=false;return false}

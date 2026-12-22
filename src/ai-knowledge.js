@@ -133,7 +133,12 @@ function createKnowledge({getUserDataPath}){
  }
  // For the request to Claude: the engineer's rules and notes in plain words.
  // Rules of other projects are left out: their marks mean other things.
+ // правила инженера из «Справочника» (узлы, швы, раскрой, нащельники) — вместе с указаниями
  function forPrompt(projectHint=""){
+  const own=ownPrompt(projectHint);let book="";try{book=require("./handbook").forPrompt()}catch{}
+  return[own,book].filter(Boolean).join("\n")
+ }
+ function ownPrompt(projectHint=""){
   const hard=hardRules().filter(r=>r.prompt);
   const proj=String(projectHint||""),d=read(),repo=repoRules();if(!hard.length&&!d.rules.length&&!d.notes.length&&!repo.length&&!d.types.length&&!lessons().length)return"";
   d.rules=[...d.rules,...repo].filter(r=>!r.project||proj.includes(r.project));

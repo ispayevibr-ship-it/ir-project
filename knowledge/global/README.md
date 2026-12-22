@@ -33,6 +33,8 @@
 | `fasteners.json` | метизы: как пишут обозначения (`kind: designation` по ГОСТ 7798, 22353, 5915, 22354, 11371, 22355, 10906, 6402, 24379.1, 32484), классы прочности ISO 898-1, размеры болтов, гаек, шайб и массы 1000 шт.; масса сверена с геометрией, несопоставленные строки — `needs_check` |
 | `colors-ral.json` | цвета RAL: Classic (216: код, название англ./рус., группа, CIELab, экранный hex), Design System+ (1825: код = тон, светлота, насыщенность CIE LCh, hex по коду), Effect (490, `needs_check`) |
 | `standards-registry.json` | реестр ~560 стандартов: крепёж (~300: болты, винты, гайки, шайбы, шпильки, шурупы, заклёпки, штифты — ГОСТ, ГОСТ Р, ГОСТ ISO, ISO, DIN, поле `item`), прокат, трубы, металлоконструкции, СПДС, сварка; действие в РФ (`ru.status`: in_force / replaced / cancelled / not_in_force) по каталогу files.stroyinf.ru, в РК — `kz.status` (пока unknown, кроме проверенных в standards.json). Размеров нет |
+| `handbook.json` | «Справочник» программы (инженер 23.12.2026): карточки узлов, стыков, сварки, метизов, фасонок, нащельников, обрезок, сборки, монтажа и демонтажа — `{id, section, group, name, what, draw, parts, how, no, sources, status}`; `draw` — чертёж примитивами `src/handbook-draw.js`; `status: confirmed` — только с источником |
+| `handbook-albums.json` | типовые серии листами: `{id, code, title, group, first, pages}`; сами листы — ветка `handbook-media` открытого хранилища (`media`), программа качает лист при открытии и хранит на диске |
 
 Остальные каталоги (`construction-types`, `drawing-rules`, `symbols`,
 `geometry-rules`, `examples`) добавляются по мере наполнения в том же формате.

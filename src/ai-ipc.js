@@ -119,6 +119,9 @@ function registerAll({ipcMain,getUserDataPath,safeStorage,netFetch,dialog:native
  handle("ai-documents:specs-km",()=>{try{const d=JSON.parse(require("node:fs").readFileSync(require("./ai-knowledge-dirs").file("specs-km.json"),"utf8"));return Array.isArray(d?.records)?d.records:[]}catch{return[]}});
  // Ведомости метизов листов КМД, прочитанные целиком (knowledge/fasteners-kmd.json — данные чертежей, из закрытого хранилища)
  handle("ai-documents:fasteners-kmd",()=>{try{return JSON.parse(require("node:fs").readFileSync(require("./ai-knowledge-dirs").file("fasteners-kmd.json"),"utf8"))}catch{return null}});
+ // «Справочник» (инженер 23.12.2026): карточки, таблицы, листы альбомов — src/handbook.js, страница src/handbook-page.js
+ const handbook=require("./handbook").createHandbook({getUserDataPath,fetch:netFetch});
+ handle("ai-settings:handbook",(_e,{part,...more}={})=>part==="sheet"?handbook.sheet(more):handbook.data(part||""));
  handle("ai-documents:node-crop",(_e,{objectId,sheet,title})=>nodeCrops.crop(objectId,{sheet,title}));
  handle("ai-documents:purge-info",(_e,{objectId})=>({...documents.purgeInfo(objectId),admin:Boolean(account?.isAdmin?.())||!account?.info?.()?.signedIn}));
  handle("ai-documents:purge-object",(e,{objectId})=>{checkAdmin(e);return documents.purge(objectId)});
@@ -175,7 +178,7 @@ function registerAll({ipcMain,getUserDataPath,safeStorage,netFetch,dialog:native
   for(const e of evs)for(const n of Object.keys(map)){e.removeAllListeners(n);e.on(n,x=>all(map[n](x||{})))}
  }catch(error){console.warn("IR Project: update status to all windows",error&&error.message)}},0);
  handle("ai-settings:window-open",(e,{route,hidden}={})=>{
-  const r=String(route||"");if(r.length>350||!/^\/(?:objects(?:\/object\/\d+(?:\/[a-z0-9_-]+)*)?|workers)(?:\?[a-z0-9_=&%.+-]{0,200})?$/i.test(r))return false;
+  const r=String(route||"");if(r.length>350||!/^\/(?:objects(?:\/object\/\d+(?:\/[a-z0-9_-]+)*)?|workers|handbook)(?:\?[a-z0-9_=&%.+-]{0,200})?$/i.test(r))return false;
   const {BrowserWindow,app}=require("electron"),path=require("path"),fs=require("fs"),dir=app.getAppPath();
   // (one window to a page: asked again — the open one comes forward, not a second scheme built beside it)
   const was=ownWindows.get(r);if(was&&!was.isDestroyed()){if(hidden===true)return true;try{if(was.isMinimized())was.restore();was.show();was.focus();was.webContents.executeJavaScript("window.irShowRoute&&window.irShowRoute("+JSON.stringify(r)+")").catch(()=>{})}catch{}return true}

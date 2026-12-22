@@ -113,7 +113,11 @@
   " #stage3d .ir-three-toolbar{left:6px;right:6px;top:6px;min-height:0;padding:4px 5px;gap:4px;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;scrollbar-width:none;border-radius:9px;background:#ffffffe6}",
   " #stage3d .ir-three-toolbar::-webkit-scrollbar{display:none}#stage3d .ir-three-toolbar>*{flex:none}#stage3d .ir-three-views{flex-wrap:nowrap;padding:2px}",
   " #stage3d .ir-three-toolbar button,#stage3d .ir-three-toolbar select{min-height:30px;padding:4px 7px;font-size:11.5px}#stage3d .ir-three-check{font-size:11.5px;margin:0 2px;white-space:nowrap}",
-  " #stage3d .ir-three-count{display:none}#stage3d .ir-three-footer{display:none}.card{top:52px;left:6px;max-width:calc(100% - 12px);max-height:calc(100% - 64px)}}",
+  " #stage3d .ir-three-count{display:none}#stage3d .ir-three-footer{display:none}.card{top:auto;bottom:6px;left:6px;right:6px;width:auto;max-width:none;max-height:36%;padding:8px 10px 10px;border-radius:14px 14px 12px 12px;transition:max-height .2s}",
+  // (телефон: карточка элемента — нижней панелью на треть схемы, схема над ней видна; полоска сверху разворачивает её —
+  // инженер 22.12.2026 «В мобильной версии карточка перекрывает и ничего не видно»)
+  " .card.big{max-height:calc(100% - 64px)}#details .grab{display:block;width:100%;height:18px;margin:-4px 0 2px;border:0;background:none;padding:0;cursor:pointer}#details .grab:before{content:'';display:block;width:44px;height:5px;border-radius:3px;background:#c3cfda;margin:6px auto 0}.card h3{display:none}}",
+  ".card .grab{display:none}",
   "#helpBtn{display:inline-flex;align-items:center;gap:6px}#helpBtn .ic{flex:none;color:#1668ea}.help{position:absolute;right:12px;top:52px;width:380px;max-width:calc(100% - 24px);z-index:16;box-shadow:0 8px 24px rgba(15,30,60,.18)}.help[hidden]{display:none}.help ul{margin:0;padding-left:18px;display:grid;gap:5px;font-size:13px}.help p{margin:8px 0 0;color:var(--muted);font-size:12px}",
   ".side{display:flex;flex-direction:column;gap:10px;min-height:0;overflow:auto}.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}",
   ".box h3{margin:0 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}",
@@ -399,7 +403,7 @@
   function details(){
    var c=D.elements.find(function(x){return x.id===S.sel}),box=$("details");
    // The card of the element: apart from the panel, shown while an element is selected.
-   box.hidden=!c;if(!c){box.innerHTML="";return}
+   box.hidden=!c;if(!c){box.innerHTML="";box.classList.remove("big");return}
    var p=c.progress,a=c.axisText,cls=c.status==="mounted"?"ok":c.status==="partial"?"partial":"wait",EC=window.irSchemeElementCard,V=window.irThreeSchemeView;
    var prog=p&&p.total>0?'<div class="prog"><b>Марка '+esc(c.mark)+' по ведомости:</b> всего '+fmt(p.total)+' шт., смонтировано '+fmt(p.mounted)+', осталось '+fmt(p.left)+'<div class="bar"><i style="width:'+Math.max(0,Math.min(100,p.mounted/p.total*100))+'%"></i></div></div>':"";
    if(EC){
@@ -409,12 +413,12 @@
      // As in the program: the day of mounting, the sheet, the masses, the bolts, the nodes and the parts in their colours.
      status_date:c.status_date||"",status_more:c.status_more||"",delivery_more:c.delivery_more||"",sheet:c.sheet||"",mass_kmd:c.mass_kmd||null,spec:c.parts||null,
      model:V&&V.card?V.card(c.id):null,kgm:function(t){return V&&V.massPerMetre?V.massPerMetre(t,c.profile_standard):null}};
-    box.innerHTML='<button type="button" class="side-close" id="uncard" aria-label="Закрыть карточку">✕</button><h3>Выбранный элемент</h3><div class="ec-card">'+EC.head(e)+EC.facts(e)+EC.nodes(e)+EC.tools(e)+EC.parts(e)+EC.traits(e,{axesX:D.axesX,axesY:D.axesY,posX:D.gridX||{},posY:D.gridY||{}})+EC.drawings(e)+
+    box.innerHTML='<button type="button" class="grab" id="cardGrab" aria-label="Развернуть карточку"></button><button type="button" class="side-close" id="uncard" aria-label="Закрыть карточку">✕</button><h3>Выбранный элемент</h3><div class="ec-card">'+EC.head(e)+EC.facts(e)+EC.nodes(e)+EC.tools(e)+EC.parts(e)+EC.traits(e,{axesX:D.axesX,axesY:D.axesY,posX:D.gridX||{},posY:D.gridY||{}})+EC.drawings(e)+
      prog+fastenersHtml(c.joint)+drillHtml(c)+cutsHtml(c)+platesHtml(c)+EC.coords(e)+'</div>';
     if(EC.bind)EC.bind(box,c.id);
-    $("uncard").onclick=function(){S.sel="";details();list();draw3d()};return
+    $("uncard").onclick=function(){S.sel="";details();list();draw3d()};$("cardGrab").onclick=function(){box.classList.toggle("big")};return
    }
-   box.innerHTML='<button type="button" class="side-close" id="uncard" aria-label="Закрыть карточку">✕</button><h3>Выбранный элемент</h3>'+(c.draft?'<div class="warn">Черновое размещение из чертежей — координаты и отметки требуют проверки'+(c.draft_doc?" · "+esc(c.draft_doc):"")+'</div>':"")+
+   box.innerHTML='<button type="button" class="grab" id="cardGrab" aria-label="Развернуть карточку"></button><button type="button" class="side-close" id="uncard" aria-label="Закрыть карточку">✕</button><h3>Выбранный элемент</h3>'+(c.draft?'<div class="warn">Черновое размещение из чертежей — координаты и отметки требуют проверки'+(c.draft_doc?" · "+esc(c.draft_doc):"")+'</div>':"")+
     '<div class="det-title"><b>'+esc(c.mark||"—")+'</b>'+(c.mark_name?'<small>'+esc(c.mark_name)+'</small>':"")+'</div>'+
     (instText[c.instance_status]?'<div class="'+(c.preliminary?"warn":"inst")+'">По чертежам: '+esc(instText[c.instance_status])+(c.preliminary?" · предварительно":"")+(c.source_section?" · раздел "+esc(c.source_section):"")+
      '</div>':"")+
@@ -424,7 +428,7 @@
      ["Низ",fmt(c.z0)+" мм"],["Верх / конец Z",fmt(c.z2)+" мм"]].concat(c.geometryType!=="column"&&c.geometryType!=="shell"&&c.geometryType!=="plate"?[["Конец X",fmt(c.x2)+" мм"],["Конец Y",fmt(c.y2)+" мм"]]:[])
      .map(function(r){return'<div><span>'+esc(r[0])+'</span><b>'+(r[2]?r[1]:esc(r[1]||"—"))+'</b></div>'}).join("")+'</div>'+
     fastenersHtml(c.joint)+drillHtml(c)+cutsHtml(c)+platesHtml(c)+partsHtml(c)+prog;
-   $("uncard").onclick=function(){S.sel="";details();list();draw3d()}
+   $("uncard").onclick=function(){S.sel="";details();list();draw3d()};$("cardGrab").onclick=function(){box.classList.toggle("big")}
   }
   $("status").onchange=function(e){S.status=e.target.value;draw3d();list()};
   if($("conf"))$("conf").onchange=function(e){S.conf=e.target.value;draw3d();list()};

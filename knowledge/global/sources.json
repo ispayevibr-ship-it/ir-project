@@ -1233,6 +1233,87 @@
    "publisher": "dnaop.com",
    "license": "ссылка; текст стандарта не копируется",
    "accessed": "2026-10-30"
+  },
+  {
+   "id": "engineer",
+   "title": "Правила инженера проекта",
+   "kind": "engineer",
+   "url": "",
+   "publisher": "IR Project",
+   "license": "",
+   "accessed": "2026-12-22"
+  },
+  {
+   "id": "stroyinf-files",
+   "title": "Электронный фонд типовых серий и технологических карт",
+   "kind": "library",
+   "url": "https://files.stroyinf.ru/",
+   "publisher": "stroyinf.ru",
+   "license": "",
+   "accessed": "2026-12-22"
+  },
+  {
+   "id": "nngasu-877697",
+   "title": "ННГАСУ, учебное пособие № 877697 (узлы стальных конструкций)",
+   "kind": "учебное пособие",
+   "url": "https://bibl.nngasu.ru/",
+   "publisher": "ННГАСУ",
+   "license": "",
+   "accessed": "2026-12-22"
+  },
+  {
+   "id": "nngasu-877044",
+   "title": "ННГАСУ, учебное пособие № 877044 (узлы стальных конструкций)",
+   "kind": "учебное пособие",
+   "url": "https://bibl.nngasu.ru/",
+   "publisher": "ННГАСУ",
+   "license": "",
+   "accessed": "2026-12-22"
+  },
+  {
+   "id": "seria-2440-1-2",
+   "title": "Серия 2.440-1 выпуск 2. Узлы покрытий",
+   "kind": "типовая серия",
+   "url": "https://files.stroyinf.ru/Data2/1/4293853/4293853027.pdf",
+   "publisher": "stroyinf.ru",
+   "license": "",
+   "accessed": "2026-12-22"
+  },
+  {
+   "id": "seria-2440-1-4",
+   "title": "Серия 2.440-1 выпуск 4. Узлы тормозных конструкций и связей",
+   "kind": "типовая серия",
+   "url": "https://files.stroyinf.ru/Data2/1/4293853/4293853025.pdf",
+   "publisher": "stroyinf.ru",
+   "license": "",
+   "accessed": "2026-12-22"
+  },
+  {
+   "id": "saitinpro-shvy",
+   "title": "Обозначение сварных швов на чертежах",
+   "kind": "статья",
+   "url": "https://saitinpro.ru/",
+   "publisher": "saitinpro.ru",
+   "license": "",
+   "accessed": "2026-12-22"
+  },
+  {
+   "id": "metallprofil-tsp",
+   "title": "Технический каталог «Трёхслойные сэндвич-панели Металл Профиль»",
+   "kind": "каталог изготовителя",
+   "url": "https://belovo.metallprofil.ru/about/documents/tekh-dokumentatsiya/ppr-tehnicheskie-katalogi-metodiki-rascheta/tekhnicheskiy-katalog-trekhsloynye-sendvich-paneli-metall-profil.pdf",
+   "publisher": "Металл Профиль",
+   "license": "",
+   "accessed": "2026-12-22"
+  },
+  {
+   "id": "idea-sp16",
+   "title": "Конструктивные проверки болтов, сварных швов и анкеров по СП 16",
+   "kind": "статья",
+   "url": "https://www.ideastatica.com/support-center/detailing-of-bolts-and-welds-and-anchors-according-to-sp",
+   "publisher": "IDEA StatiCa",
+   "license": "",
+   "accessed": "2026-12-22"
   }
  ]
 }
