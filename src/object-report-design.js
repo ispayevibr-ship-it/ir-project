@@ -208,7 +208,7 @@ html.ir-dark #rp .rp-actb{background:#2A2112;color:#FDE68A;border-left-color:#F5
 #rp .rep-mos a{display:block;cursor:zoom-in;min-height:0}#rp .rep-mos a.big{grid-row:span 2}#rp .rep-mos a.tall{grid-row:span 2}
 #rp .rep-mos img{display:block;width:100%;height:100%;object-fit:cover}#rp .rep-mos a:hover img{filter:brightness(1.08)}
 #rp .rep-mos.one{grid-template-rows:226px}
-@media(max-width:700px){#rp .rep-mos{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:none;grid-auto-rows:110px;grid-auto-flow:row}#rp .rep-mos a.big{grid-column:span 2}#rp .rep-mos a.tall{grid-row:auto}#rp .rep-mos.one{grid-auto-rows:220px}}
+@media(max-width:700px){#rp .rep-mos{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:none;grid-auto-rows:110px;grid-auto-flow:row}#rp .rep-mos a.big{grid-column:span 2}#rp .rep-mos a.tall{grid-row:auto}#rp .rep-mos a.lw{grid-column:span 2;grid-row:span 2}#rp .rep-mos.one{grid-auto-rows:220px}}
 #rp .rep-bar{display:flex;height:12px;border-radius:6px;overflow:hidden;margin:2px 0 10px;background:var(--rp-row)}#rp .rep-bar i{display:block;height:100%}
 #rp .rep-leg{margin-bottom:18px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 16px;font-size:12.5px;color:var(--rp-ink2)}
 #rp .rep-leg div{display:flex;align-items:center;gap:7px;min-width:0}#rp .rep-leg i{flex:none;width:9px;height:9px;border-radius:3px}
@@ -747,7 +747,7 @@ html.ir-dark #rp .rp-actb{background:#2A2112;color:#FDE68A;border-left-color:#F5
      // мозаикой, люди полосой по ролям, ответственные и техника карточками
      const tl=lines.map(x=>'<div>'+esc(x)+'</div>').concat(w.length?[dw.vol>0?'<div class="ok">Смонтировано <b>'+t3(dw.vol)+' т</b></div>':'<div class="ok">Выполнено <b>'+cnt(w.length,"позиция","позиции","позиций")+'</b></div>']:['<div class="g">'+esc(H.noWork())+'</div>']);
      const nP=pics.length,rest=nP-1,cols=Math.max(1,Math.ceil(rest/2));
-     const mos=nP===1?'<div class="rep-mos one" style="grid-template-columns:1fr">'+pics[0]+'</div>':'<div class="rep-mos" style="grid-template-columns:2fr'+" 1fr".repeat(cols)+'">'+pics.map((h,j)=>j===0?h.replace('<a ','<a class="big" '):(rest%2&&j===1?h.replace('<a ','<a class="tall" '):h)).join("")+'</div>';
+     const mos=nP===1?'<div class="rep-mos one" style="grid-template-columns:1fr">'+pics[0]+'</div>':'<div class="rep-mos" style="grid-template-columns:2fr'+" 1fr".repeat(cols)+'">'+pics.map((h,j)=>{const c=j===0?"big":[rest%2&&j===1?"tall":"",rest%2&&j===nP-1?"lw":""].join(" ").trim();return c?h.replace('<a ','<a class="'+c+'" '):h;}).join("")+'</div>';
      const main=(acts.length?'<div class="rp-actb"><b>Актированный день</b>'+acts.map(a=>'<span>'+esc(actText(a))+'</span>').join("")+'</div>':"")+lbl("Ход дня")+'<div class="rep-tl">'+tl.join("")+'</div>'+(w.length?lbl("Выполненные работы")+tbl:"")+(add?'<div style="margin-top:14px">'+add+'</div>':"")+(note.length?lbl("Примечание")+'<p>'+note.map(esc).join("<br>")+'</p>':"")+(nP?lbl("Фото · "+nP)+mos+picLb:"");
      const PCOL=["var(--rp-c0)","var(--rp-c1)","var(--rp-c4)","var(--rp-c5)","var(--rp-c2)","var(--rp-addr)","var(--rp-c3)","var(--rp-dlvbar)"];
      const roles=people.map(x=>({n:String(x.role||x.position||x.name||"—"),c:num(x.count??x.qty)})).filter(x=>x.c>0).sort((a,b)=>b.c-a.c);

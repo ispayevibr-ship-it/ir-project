@@ -1433,19 +1433,27 @@
  function liveBuild(K,S){
   const has=k=>Array.isArray(S&&S[k]);
   if(!has("reports")||!has("marks")||!has("work-types"))return null;
-  const works=S["work-types"],reports=S.reports,marks=S.marks,rows={...K.rows};
-  for(const k of K.keys)if(has(k))rows[k]=S[k];
+  // только виды работ, что были в выгрузке: скрытые в отчёте (ir-data-cache) сервер отдаёт все — без этого по ссылке
+  // появлялись скрытые КМ-1…КМ-3 и АР «без графика», марки всех видов (инженер 22.12.2026 «почему работы которые скрыты
+  // показываются в отчете»)
+  const ok=Array.isArray(K.wids)?new Set(K.wids):new Set(S["work-types"].filter(r=>!(r.data&&r.data.hidden)).map(r=>String(r.id))),wOk=r=>{const d=r&&r.data||r||{},w=String(d.work_type_id??d.workTypeId??"");return!ok||!w||ok.has(w)};
+  // фото, ещё не дошедшие на сервер с компьютера (программа отправляет их позже записи), не рисуются пустой рамкой —
+  // появятся при следующей проверке (инженер 22.12.2026 снимок «Фото отчёта 1» без картинок)
+  const pk=K.photos||{},pOk=p=>{const k=photoPath(p);return!/images[\\/]/i.test(k)||k in pk},
+   pFix=r=>{const d=r&&r.data;if(!d)return r;const x={...d};for(const f of ["photos","reportPhotos","photo_paths","images"])if(Array.isArray(d[f]))x[f]=d[f].filter(pOk);return{...r,data:x}};
+  const works=ok?S["work-types"].filter(r=>ok.has(String(r.id))):S["work-types"],reports=S.reports.map(pFix),marks=S.marks.filter(wOk),rows={...K.rows};
+  for(const k of K.keys)if(has(k))rows[k]=k==="reports"?reports:k==="schedule"||k==="marks"?S[k].filter(wOk):k==="work-types"?works:S[k];
   if(!window.irWorkNames)window.irWorkNames={format:(v,c)=>{const x=K.wl[(c||"base")+"|"+String(v??"")];return x!=null?x:String(v??"")},noWorkText:()=>K.noWork};
   if(!window.irFasteners)window.irFasteners={parse:n=>K.fa[String(n)]?{item:"x",_n:String(n)}:null,massOf:f=>({kg:K.fa[f&&f._n]||0})};
   EXP_CODE2=new Map(works.map(r=>[String(r.id),String(r.data?.project_code_2||"").trim()]));EXP_NOWORK=K.noWork;
   const legacy=(key,part)=>{if(key==="deliveries"&&part==="register"&&window.irObjectExportExtras)try{return window.irObjectExportExtras.deliveries(rows.deliveries||[],works)}catch(e){}return K.legacy[key+"|"+(part||"")]||""};
   const nd=new Date(),today=nd.getFullYear()+"-"+String(nd.getMonth()+1).padStart(2,"0")+"-"+String(nd.getDate()).padStart(2,"0");
-  return window.irReportDesign.build({...K.ctx,today,H:designH(),keys:K.keys,rows,workTypes:works,reports,marks,photos:new Map(Object.entries(K.photos||{})),markNames:reportMarkNames(marks),scheduleRows:has("schedule")?S.schedule:K.ctx.scheduleRows,schemeData:null,legacy})
+  return window.irReportDesign.build({...K.ctx,today,H:designH(),keys:K.keys,rows,workTypes:works,reports,marks,photos:new Map(Object.entries(K.photos||{})),markNames:reportMarkNames(marks),scheduleRows:has("schedule")?S.schedule.filter(wOk):K.ctx.scheduleRows,schemeData:null,legacy})
  }
  // фото, которых не было при выгрузке, но которые отчёт покажет (из чата, с другого компьютера) — страница берёт их с сервера
  function liveNeed(K,S){let allow=null;try{allow=photoPick(array(S&&S.reports),array(S&&S.photos))}catch(e){}const have=K.photos||{};return allow?[...allow].filter(k=>!(k in have)&&/images[\\/]/i.test(k)).slice(0,24):[]}
  async function liveKitHtml(K,html,nonce,ownName,since){
-  const safeJson=value=>JSON.stringify(value).replace(/</g,"\\u003c").replace(/\u2028/g,"\\u2028").replace(/\u2029/g,"\\u2029");
+  const safeJson=value=>JSON.stringify(value).replace(/</g,"\\u003c").replace(/\u2028/g,"\\u2028").replace(/\u2029/g,"\\u2029").replace(/\u2060/g,"\\u2060");
   const src=[];for(const f of ["object-report-design.js","object-export-extras.js","object-export-html.js"]){const r=await fetch("./"+f,{cache:"no-store"});if(!r.ok)throw Error("нет "+f);src.push((await r.text()).replace(/<\/(script)/gi,"<\\/$1").replace(/<!--/g,"<\\!--"))}
   // картинки один раз: в странице и в снимке — номером в хранилище ir-live-img
   const imgs=[],idx=new Map(),tok=v=>{if(typeof v!=="string"||v.length<200||!/^data:image\//.test(v))return v;if(!idx.has(v)){idx.set(v,imgs.length);imgs.push(v)}return"irimg:"+idx.get(v)};
@@ -1463,10 +1471,10 @@
   fix(document);
   if(!/^https?:$/.test(location.protocol))return;
   var K=null;try{K=JSON.parse(document.getElementById("ir-live-kit").textContent)}catch(e){return}
-  var keys=encodeURIComponent(K.served.join(",")),seen=null,busy=false;
+  var keys=encodeURIComponent(K.served.join(",")),seen=null,busy=false,again=false;
   function swap(body){
    var t=document.createElement("div");t.innerHTML=body;var nr=t.querySelector("#rp"),or=document.getElementById("rp");if(!nr||!or)return;
-   K.keep.forEach(function(id){var o=document.getElementById(id),n=nr.querySelector("#"+id);if(o&&n)n.parentNode.replaceChild(o,n)});
+   K.keep.concat(["ir-export-theme","ir-export-lang"]).forEach(function(id){var o=document.getElementById(id),n=nr.querySelector("#"+id);if(o&&n)n.parentNode.replaceChild(o,n)});
    var of=or.querySelector(".rp-fig"),nf=nr.querySelector(".rp-fig");if(of&&!nf){var hl=nr.querySelector(".rp-hbody");if(hl)hl.appendChild(of)}
    var open=[].map.call(or.querySelectorAll("details[id][open]"),function(d){return d.id});
    fix(nr);var y=window.scrollY;or.parentNode.replaceChild(nr,or);
@@ -1477,12 +1485,13 @@
    var X=window.irObjectHtmlExport,need=[];try{need=X.liveNeed(K,j.sections)}catch(e){}K.photos=K.photos||{};
    var pic=function(k){return fetch(location.pathname+"?live=photo&p="+encodeURIComponent(k)).then(function(r){return r.ok?r.blob():null}).then(function(b){if(!b)return;return new Promise(function(ok){var fr=new FileReader();fr.onload=function(){K.photos[k]=String(fr.result||"");ok()};fr.onerror=function(){ok()};fr.readAsDataURL(b)})}).catch(function(){})};
    return Promise.all(need.map(pic)).then(function(){
+    again=need.some(function(k){return!K.photos[k]});
     var out=null;try{out=X.liveBuild(K,j.sections)}catch(e){console.warn("отчёт по ссылке:",e)}
-    if(out&&out.body){var b=out.body;if(K.redact&&X.redact)b=X.redact(b,decodeURIComponent(escape(atob(K.redact))));swap(b)}})}).catch(function(){busy=false})}
+    if(out&&out.body){var b=out.body;var en=function(v){return String(v||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")},nm=K.names||{};b=b.split("\u2060IR_SUBCONTRACTOR_NAME\u2060").join(en(nm.sub)).split("\u2060IR_OWN_NAME\u2060").join(en(nm.own));if(K.redact&&X.redact)b=X.redact(b,decodeURIComponent(escape(atob(K.redact))));swap(b)}})}).catch(function(){busy=false})}
   function ask(){if(busy)return;fetch(location.pathname+"?live=stamp&keys="+keys,{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(j){if(!j||!j.stamp)return;var k=j.stamp+"|"+j.n;
    if(seen===null){seen=k;if(Date.parse(String(j.stamp).replace(" ","T"))>Date.parse(K.since)-60e3)all();return}
-   if(k!==seen){seen=k;all()}}).catch(function(){})}
-  ask();setInterval(function(){if(!document.hidden)ask()},120000);document.addEventListener("visibilitychange",function(){if(!document.hidden)ask()})
+   if(k!==seen||again){seen=k;all()}}).catch(function(){})}
+  ask();setInterval(function(){if(!document.hidden)ask()},120000);setInterval(function(){if(again&&!document.hidden)ask()},20000);document.addEventListener("visibilitychange",function(){if(!document.hidden)ask()})
  }
  async function reportDesign(o){
   const D=window.irReportDesign;if(!D)throw Error("Модуль оформления отчёта не загружен. Перезапустите IR Project.");
@@ -1535,7 +1544,7 @@
   const F=window.irFasteners;if(F?.parse)for(const d of array(o.rows.deliveries))for(const k of ["items","marks","positions","rows"])for(const p of array(d?.data?.[k])){const n=String(p?.name||p?.text||"");if(!n||n in fa)continue;try{const f=F.parse(n);const kg=f?.item?F.massOf?.(f)?.kg:0;if(kg>0)fa[n]=kg}catch(e){}}
   const {H:_h,legacy:_l,photos:_p,today:_t,rows:_r,workTypes:_w,reports:_rp,marks:_m,markNames:_mn,schemeData:_sd,...rest}=bctx;
   const rowsKeep={};for(const k of o.keys)if(!LIVE_SERVED.includes(k)&&k!=="finance")rowsKeep[k]=o.rows[k];
-  o.live.kit={ctx:rest,keys:o.keys,rows:rowsKeep,wl,legacy:lg,fa,noWork:EXP_NOWORK,photos:Object.fromEntries(o.photos instanceof Map?o.photos:[]),served:LIVE_SERVED.filter(k=>o.keys.includes(k)||["reports","marks","work-types"].includes(k)),keep:LIVE_KEEP};
+  o.live.kit={ctx:rest,keys:o.keys,rows:rowsKeep,wl,legacy:lg,fa,noWork:EXP_NOWORK,photos:Object.fromEntries(o.photos instanceof Map?o.photos:[]),served:LIVE_SERVED.filter(k=>o.keys.includes(k)||["reports","marks","work-types"].includes(k)),keep:LIVE_KEEP,wids:array(works).map(r=>String(r.id))};
   return out
  }
  // auto — сама, без окна выбора и без полосы (src/report-autolink.js): {keys, overview} прошлого «Поделиться ссылкой»
@@ -2446,7 +2455,7 @@
    html=html.replace(/<title>[^<]*<\/title>/,()=>"<title>"+esc(reportName)+"</title>");
    // отчёт по ссылке целиком по свежим данным сервера (liveBuild): нет файлов программы под рукой — как раньше, только
    // свежие ежедневные отчёты и накладные (liveRun)
-   let liveKit="";if(liveBox?.kit)try{liveKit=await liveKitHtml(liveBox.kit,html,nonce,selection.underContractor?companyHeader.ownName:"",liveSince)}catch(e){console.warn("Отчёт по ссылке без сборки по серверу:",e)}
+   let liveKit="";if(liveBox?.kit)try{liveKit=await liveKitHtml({...liveBox.kit,names:{sub:String(companyHeader.subName||""),own:String(companyHeader.ownShown||"")}},html,nonce,selection.underContractor?companyHeader.ownName:"",liveSince)}catch(e){console.warn("Отчёт по ссылке без сборки по серверу:",e)}
    if(liveKit){html=liveKit}
    else if(liveOn&&window.irReportDesign?.live?.()){const L={...window.irReportDesign.live(),since:liveSince};const js='<script nonce="'+nonce+'">('+window.irReportDesign.liveRun.toString()+')('+safeJson(L)+')</script>';const at=html.lastIndexOf("</body>");html=at>=0?html.slice(0,at)+js+html.slice(at):html+js}
    if(selection.underContractor)html=redactCompanyIdentity(html,companyHeader.ownName);

@@ -528,7 +528,7 @@
  var HEAD='document.documentElement.className+=" js";(function(){var E=window.__irErrors=[],W=window;'+
   'W.__irLoad=function(v,what){var b=document.getElementById("irLoad");if(!b)return;if(!(v<1)){b.hidden=true;return}b.hidden=false;var p=Math.max(2,Math.min(99,Math.round(v*100)));'+
   'b.setAttribute("aria-valuenow",p);document.getElementById("irLoadBar").style.width=p+"%";document.getElementById("irLoadPct").textContent=p+" %";if(what)document.getElementById("irLoadText").textContent=what};'+
-  'W.__irFail=function(why){if(why)E.push(String(why));if(W.__irOk){var n=document.getElementById("errnote");if(!n&&document.body){n=document.createElement("div");n.id="errnote";n.className="errnote";'+
+  'W.__irFail=function(why){if(why&&E.indexOf(String(why))<0)E.push(String(why));if(W.__irOk){var n=document.getElementById("errnote");if(!n&&document.body){n=document.createElement("div");n.id="errnote";n.className="errnote";'+
   'n.innerHTML=\'<button type="button" aria-label="Закрыть">×</button><span></span>\';n.firstChild.onclick=function(){n.remove()};document.body.appendChild(n)}if(n)n.lastChild.textContent="Ошибка на странице: "+E.join("\\n");return}'+
   'document.documentElement.classList.remove("js");var f=document.getElementById("fail"),t=document.getElementById("failText");if(f&&t){f.hidden=false;t.textContent=E.join("\\n")}};'+
   'W.addEventListener("error",function(e){var m=String(e.message||"ошибка");if(/ResizeObserver loop/i.test(m))return;W.__irFail(m+(e.lineno?" (строка "+e.lineno+")":""))});'+

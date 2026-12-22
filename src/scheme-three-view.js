@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=232;
+ var MODEL_BUILD=233;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -27954,8 +27954,13 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
     setView(view);var sphere=new T.Box3().setFromObject(steel).getBoundingSphere(new T.Sphere());
     if(sphere.radius>0){var dir=camera.position.clone().sub(controls.target).normalize(),fov=camera.fov*Math.PI/360,fit=sphere.radius/Math.sin(Math.min(fov,Math.atan(Math.tan(fov)*camera.aspect)));
      controls.target.copy(sphere.center);camera.position.copy(sphere.center).add(dir.multiplyScalar(fit*.8));camera.lookAt(sphere.center)}
-    paintNodesFrame();helpers.visible=false;renderer.render(scene,camera);helpers.visible=true;
-    var c=document.createElement("canvas");c.width=W;c.height=H;var g=c.getContext("2d");g.drawImage(renderer.domElement,0,0,W,H);
+    paintNodesFrame();
+    // (the near/far planes, the details and the cells of the picture by ITS camera, as a frame draws them: the first
+    // picture took them from the screen's camera and showed the grid without the steel; the field white under it — the
+    // transparent field of the 3D became black in the JPEG, the engineer 22.12.2026 photo of the report «чёрный прямоугольник»)
+    camera.updateMatrixWorld();try{camRange();camera.updateProjectionMatrix();lod();boltView(H)}catch(e){}
+    helpers.visible=false;renderer.render(scene,camera);helpers.visible=true;
+    var c=document.createElement("canvas");c.width=W;c.height=H;var g=c.getContext("2d");g.fillStyle="#ffffff";g.fillRect(0,0,W,H);g.drawImage(renderer.domElement,0,0,W,H);
     if(showAxes&&showGrid){var taken=[];g.font="600 22px system-ui,sans-serif";g.textAlign="center";g.textBaseline="middle";
      sideNow();screenTags.forEach(function(t){if(t.group!=="axes"||t.side!=null&&t.side!==tagSide[t.dir])return;var q=project(t.pos,W,H);if(!q.inside||q.x<14||q.x>W-14||q.y<14||q.y>H-14)return;
       if(taken.some(function(o){return Math.abs(o.x-q.x)<46&&Math.abs(o.y-q.y)<36}))return;taken.push(q);
