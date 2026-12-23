@@ -5,7 +5,9 @@
  *  - knowledge/global/handbook.json — карточки с чертежами, handbook-albums.json — перечень альбомов типовых серий;
  *  - металлопрокат, профлист, метизы, стали, перечень узлов — из того же knowledge/global, второй раз не хранятся;
  *  - узлы объекта — из комплектов чертежей (knowledge/sets, закрытое хранилище), если они пришли на этот компьютер;
- *  - листы альбомов (193 МБ) не входят в обновление: лист берётся из ветки handbook-media открытого хранилища при
+ *  - handbook-sheets.json — узлы и листы альбомов по содержанию серий: [обозначение, название, лист, 1 — лист примерно];
+ *  - «Нормы РК» — standards-registry.json: что действует в Казахстане и чем заменено («все под Казахстан и нормы РК»);
+ *  - листы альбомов (больше 1 ГБ) не входят в обновление: лист берётся из ветки handbook-media открытого хранилища при
  *    показе и остаётся на компьютере в userData/handbook.
  */
 const fs=require("node:fs"),path=require("node:path");
@@ -23,9 +25,14 @@ const METAL=[
  ["rails-crane-4121","Рельсы","R"],["rails-30165","Рельсы","R"],["rails-19240","Рельсы","R"]
 ];
 const KEEP=["designation","standard","h_mm","b_mm","B_mm","b1_mm","b2_mm","a_mm","s_mm","t_mm","R_mm","r_mm","A_cm2","mass_kg_m","flange_slope","status"];
+// Чем стандарт заменён в Казахстане; действующему подпись не нужна
+function kzOf(){const m={};for(const r of glob("standards-registry").records){const k=r.kz?.status;m[r.designation]=k==="replaced"?"в РК "+(r.kz.current?"действует "+r.kz.current:"заменён"):k==="cancelled"||k==="not_applicable"?"в РК не действует":""}return s=>m[s]||""}
+function kzMark(rows){const kz=kzOf();return rows.map(r=>{const now=kz(r.standard);return now?{...r,kz_note:now}:r})}
+function norms(){return glob("standards-registry").records.map(r=>({name:r.designation,title:r.title,group:r.group,kz:r.kz?.status||"",now:r.kz?.current||"",note:r.note||""}))}
 function metal(){
+ const kz=kzOf();
  const out=[];
- for(const[f,group,shape]of METAL)for(const r of glob(f).records){const o={group,shape};for(const k of KEEP)if(r[k]!=null)o[k]=r[k];out.push(o)}
+ for(const[f,group,shape]of METAL)for(const r of glob(f).records){const o={group,shape};for(const k of KEEP)if(r[k]!=null)o[k]=r[k];const now=kz(r.standard);if(now)o.kz_note=now;out.push(o)}
  const list=(f,kind)=>glob(f).records.filter(r=>r.kind===kind);
  const sizes=[
   ...list("sheets","sheet_standard").map(r=>({group:"Лист",standard:r.standard,title:r.title,sizes:r.thicknesses_mm,unit:"толщина, мм",mass:"t"})),
@@ -48,15 +55,17 @@ function rules(){return(json(dirs.file("hard-rules.json"))?.rules||[]).map(r=>({
 function data(part){
  if(part==="metal")return metal();
  if(part==="joints")return joints();
+ if(part==="norms")return norms();
+ if(part==="sheets")return json(dirs.file("global/handbook-sheets.json"))?.albums||{};
  if(part==="object")return objectJoints();
  if(part==="rules")return rules();
- if(part==="deck")return{gost:glob("profiled-sheets-24045").records,market:glob("profiled-sheets-market").records};
+ if(part==="deck")return{gost:kzMark(glob("profiled-sheets-24045").records),market:glob("profiled-sheets-market").records};
  if(part==="ral")return glob("colors-ral").records.filter(r=>r.system==="classic").map(r=>({code:"RAL "+r.code,name:r.name_ru||r.name_en,group:r.group,hex:r.hex}));
- if(part==="fasteners")return glob("fasteners").records;
+ if(part==="fasteners")return kzMark(glob("fasteners").records);
  const h=glob("handbook"),a=glob("handbook-albums"),src={};
  for(const s of glob("sources").records)src[s.id]={title:s.title,url:s.url||""};
  const used=new Set(h.records.flatMap(r=>r.sources||[]));
- return{sections:h.sections||[],links:h.links||{},cards:h.records,albums:a.records,sources:Object.fromEntries([...used].filter(k=>src[k]).map(k=>[k,src[k]]))}
+ return{sections:h.sections||[],links:h.links||{},cards:h.records,albums:a.records,sheetCount:a.sheets||0,sources:Object.fromEntries([...used].filter(k=>src[k]).map(k=>[k,src[k]]))}
 }
 // Коротко для распознавания: что уже записано об узлах — Claude читает узел листа, зная, как он собран и что в нём неверно
 function forPrompt(limit=9000){

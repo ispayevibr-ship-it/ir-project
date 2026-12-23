@@ -14,7 +14,7 @@
  const href=q=>"#"+base()+(q?"?"+q:"");
  const query=()=>new URLSearchParams((location.hash.split("?")[1]||""));
  const TABLES=[["metal","Металлопрокат"],["deck","Профлист: размеры"],["fast","Болты, гайки, шайбы"],["steel","Марки стали"],["ral","Цвета RAL"]];
- const LISTS=[["albums","Альбомы серий"],["object","Узлы объекта"],["joints","Перечень узлов"],["rules","Правила"]];
+ const LISTS=[["nodes","Узлы и листы серий"],["albums","Альбомы серий"],["norms","Нормы РК"],["object","Узлы объекта"],["joints","Перечень узлов"],["rules","Правила"]];
 
  // ---------- просмотр чертежа ----------
  const TOOL=(k,t,p)=>`<button type="button" data-k="${k}" title="${t}" aria-label="${t}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg></button>`;
@@ -123,7 +123,8 @@
  const tile=c=>`<a class="hb-tile" href="${href("t="+c.section+"&c="+c.id)}"><span class="hb-pic${black?" hb-black":""}">${c.draw?irHandbookDraw.svg(c.draw):'<i class="hb-tab-ico"></i>'}</span><i class="hb-gr">${esc(c.group)}</i><b>${esc(c.name)}</b><small>${esc(c.what||"")}</small></a>`;
  const table=(head,rows,o={})=>`<div class="hb-tablebox${o.cls?" "+o.cls:""}"><table class="hb-table"><thead><tr>${head.map(h=>`<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map((r,i)=>`<tr${o.pick?` data-i="${i}" tabindex="0"`:""}>${r.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table>${rows.length?"":'<p class="hb-empty">Ничего не найдено</p>'}</div>`;
  const chips=(list,on,key)=>`<div class="hb-chips">${list.map((n,i)=>`<button type="button" data-chip="${key}" data-v="${esc(n)}" class="${n===on?"on":""}">${esc(n)}</button>`).join("")}</div>`;
- const pick={metal:"Двутавры",std:"",fast:"Болты",joints:"",weld:""};
+ const std=r=>esc(r.standard)+(r.kz_note?`<small class="hb-now">${esc(r.kz_note)}</small>`:"");
+ const pick={metal:"Двутавры",nodes:"Узлы",norms:"СН, СП, НТП РК",std:"",fast:"Болты",joints:"",weld:""};
 
  async function page(id){
   oid=id||"";const app=document.getElementById("app");if(!app)return;
@@ -133,7 +134,7 @@
   if(root!==me)return;
   const count=k=>d.cards.filter(c=>c.section===k).length;
   const item=(k,n,c)=>`<a data-t="${k}" href="${href("t="+k)}"><span>${esc(n)}</span>${c?`<em>${c}</em>`:""}</a>`;
-  me.innerHTML=`<header class="hb-head">${oid?"":'<button type="button" class="back" id="handbookBack">← Назад</button>'}<h1>Справочник</h1><input type="search" class="hb-search" placeholder="Найти: фланец, катет, 20Б1…" value="${esc(search)}" aria-label="Поиск"></header><div class="hb-body"><nav class="hb-nav">${d.sections.map(s=>item(s.key,s.name,count(s.key))).join("")}<h2>Таблицы</h2>${TABLES.map(x=>item(...x)).join("")}<h2>Чертежи и перечни</h2>${LISTS.map(([k,n])=>item(k,n,k==="albums"?d.albums.length:0)).join("")}</nav><main class="hb-main"></main></div>`;
+  me.innerHTML=`<header class="hb-head">${oid?"":'<button type="button" class="back" id="handbookBack">← Назад</button>'}<h1>Справочник</h1><input type="search" class="hb-search" placeholder="Найти: фланец, катет, 20Б1…" value="${esc(search)}" aria-label="Поиск"></header><div class="hb-body"><nav class="hb-nav">${d.sections.map(s=>item(s.key,s.name,count(s.key))).join("")}<h2>Таблицы</h2>${TABLES.map(x=>item(...x)).join("")}<h2>Чертежи и перечни</h2>${LISTS.map(([k,n])=>item(k,n,k==="albums"?d.albums.length:k==="nodes"?d.sheetCount:0)).join("")}</nav><main class="hb-main"></main></div>`;
   const back=me.querySelector("#handbookBack");if(back)back.onclick=()=>history.length>1?history.back():location.hash="/objects";
   me.querySelector(".hb-search").oninput=e=>{clearTimeout(timer);const was=location.hash;timer=setTimeout(()=>{search=e.target.value.trim();if(location.hash!==was)return;if(query().get("c")||query().get("a"))history.replaceState(null,"",href("t="+(query().get("t")||"uzly")));show(d)},180)};
   await show(d)
@@ -147,24 +148,51 @@
    if(q.get("c"))return cardView(d,main,q.get("c"));
    if(t==="albums"&&q.get("a"))return albumView(d,main,q.get("a"),Number(q.get("p"))||0);
    if(t==="albums")return albums(d,main,s,q.get("g"));
-   if(t==="metal")return await metal(main,s);if(t==="deck")return await deck(main,s);if(t==="fast")return await fast(main,s);if(t==="steel")return await steel(main,s);if(t==="ral")return await ral(main,s);
+   if(t==="nodes")return await nodes(d,main,s);if(t==="norms")return await norms(main,s);if(t==="metal")return await metal(main,s);if(t==="deck")return await deck(main,s);if(t==="fast")return await fast(main,s);if(t==="steel")return await steel(main,s);if(t==="ral")return await ral(main,s);
    if(t==="object")return await object(main,s);if(t==="joints")return await joints(d,main,s);if(t==="rules")return await rules(main,s);
-   cards(d,main,t,s)
+   if(s)await list(d);cards(d,main,t,s)
   }catch(e){main.innerHTML=`<p class="hb-empty">${esc(window.irErrText?irErrText(e):"Не удалось открыть")}</p>`}
  }
  function cards(d,main,t,s){
   if(s){const list=d.cards.filter(c=>said(textOf(c),s)),al=d.albums.filter(a=>hit(norm(a.code+" "+a.title+" "+a.group),s));
-   main.innerHTML=`<h2 class="hb-g">Найдено: ${list.length+al.length}</h2><div class="hb-grid">${list.map(tile).join("")}</div>${al.length?`<h2 class="hb-g">Альбомы</h2><div class="hb-grid">${al.map(albumTile).join("")}</div>`:""}${list.length+al.length?"":'<p class="hb-empty">Ничего не найдено</p>'}`;thumbs(main);return}
+   const nd=(d.nodes||[]).filter(n=>said(n.x,s));
+   main.innerHTML=`<h2 class="hb-g">Найдено: ${num(list.length+al.length+nd.length)}</h2><div class="hb-grid">${list.map(tile).join("")}</div>${al.length?`<h2 class="hb-g">Альбомы</h2><div class="hb-grid">${al.map(albumTile).join("")}</div>`:""}${nd.length?`<h2 class="hb-g">Узлы и листы серий: ${num(nd.length)}</h2><div class="hb-more"></div>`:""}${list.length+al.length+nd.length?"":'<p class="hb-empty">Ничего не найдено</p>'}`;thumbs(main);if(nd.length)nodeGrid(main.querySelector(".hb-more"),nd);return}
   const list=d.cards.filter(c=>c.section===t);main.innerHTML=list.length?`<div class="hb-grid">${list.map(tile).join("")}</div>`:'<p class="hb-empty">Пока пусто</p>'}
  function cardView(d,main,id){
   const c=d.cards.find(x=>x.id===id);if(!c){main.innerHTML='<p class="hb-empty">Такой записи нет</p>';return}
   const same=d.cards.filter(x=>x.section===c.section),i=same.indexOf(c),go=n=>()=>location.hash=href("t="+c.section+"&c="+same[n].id).slice(1);
   const ul=(h,l,cls="")=>l?.length?`<h3>${h}</h3><${cls==="num"?"ol":"ul"} class="${cls}">${l.map(x=>`<li>${esc(x)}</li>`).join("")}</${cls==="num"?"ol":"ul"}>`:"";
   const link=d.links[c.section+"/"+c.group]||d.links[c.section],gi=[...new Set(d.albums.map(a=>a.group))].indexOf(link);
-  const src=(c.sources||[]).filter(k=>k!=="engineer"&&d.sources[k]).map(k=>esc(d.sources[k].title)).join("; ");
+  const src=(c.sources||[]).filter(k=>k!=="engineer"&&d.sources[k]).map(k=>esc(d.sources[k].title)+(/^(sp16|idea-sp16|ideastatica-sp16|studfile-sp16)/.test(k)?" (РФ, справочно)":"")).join("; ");
   main.className="hb-main one";
-  main.innerHTML=`<div class="hb-crumb"><a href="${href("t="+c.section)}">← ${esc(d.sections.find(x=>x.key===c.section)?.name||"")}</a>${mark(c)}</div><div class="hb-card${c.draw?"":" text"}">${c.draw?'<div class="hb-view"></div>':""}<div class="hb-info"><h2>${esc(c.name)}</h2><p>${esc(c.what||"")}</p>${ul("Детали",c.parts,"num")}${ul("Как собрано",c.how)}${ul("Ошибка, если",c.errors,"bad")}${c.read?`<h3>Как узнать на чертеже</h3><p>${esc(c.read)}</p>`:""}${c.table?table(c.table.head,c.table.rows.map(r=>r.map(esc))):""}${gi>=0?`<a class="hb-link" href="${href("t=albums&g="+gi)}">Листы серий: ${esc(link)}</a>`:""}${src?`<small class="hb-src">Источник: ${src}</small>`:""}</div></div>`;
+  main.innerHTML=`<div class="hb-crumb"><a href="${href("t="+c.section)}">← ${esc(d.sections.find(x=>x.key===c.section)?.name||"")}</a>${mark(c)}</div><div class="hb-card${c.draw?"":" text"}">${c.draw?'<div class="hb-view"></div>':""}<div class="hb-info"><h2>${esc(c.name)}</h2><p>${esc(c.what||"")}</p>${ul("Детали",c.parts,"num")}${ul("Как собрано",c.how)}${ul("Ошибка, если",c.errors,"bad")}${c.read?`<h3>Как узнать на чертеже</h3><p>${esc(c.read)}</p>`:""}${c.table?table(c.table.head,c.table.rows.map(r=>r.map(esc))):""}${gi>=0?`<a class="hb-link" href="${href("t=albums&g="+gi)}">Листы серий: ${esc(link)}</a>`:""}${src?`<small class="hb-src">Источник: ${src}</small>`:""}${/РФ, справочно/.test(src)?'<small class="hb-src">Расчёт в Казахстане: СП РК EN 1993-1-1, 1993-1-8 и НТП РК 03-01-1.1, 03-01-8.1</small>':""}</div></div>`;
   if(c.draw)cad(main.querySelector(".hb-view"),{svg:irHandbookDraw.svg(c.draw),prev:i>0?go(i-1):null,next:i<same.length-1?go(i+1):null})}
+
+ // ---------- узлы и листы серий ----------
+ // d.nodes — строки содержания альбомов: c — обозначение, n — название, p — лист (0 — не найден), q — лист примерно
+ const isNode=/узел|узл|стык|крепл|опиран|опорн|сопряж|примык|детал|соедин|баз[аы]|оголов/i;
+ async function list(d){
+  if(d.nodes)return d.nodes;
+  const m=await load("sheets"),out=[];
+  for(const a of d.albums)for(const[c,n,p,q]of m[a.id]||[])out.push({a,c,n,p,q,k:isNode.test(n),x:norm(n+" "+c+" "+a.title+" "+a.code+" "+a.group)});
+  // сначала узлы, затем остальные листы; внутри — сначала те, у которых известен лист
+  const w=n=>(n.k?0:2)+(n.p?0:1);
+  return d.nodes=out.sort((a,b)=>w(a)-w(b))}
+ const nodeTile=n=>`<a class="hb-tile" href="${href("t=albums&a="+n.a.id+"&p="+(n.p||n.a.first))}"><span class="hb-pic sheet" data-thumb="${n.a.id}/${n.p||n.a.first}"></span><i class="hb-gr">${esc(n.a.group)}</i><b>${esc(n.n)}</b><small>${esc(n.a.code)} · ${n.p?"лист "+(n.q?"≈ ":"")+n.p:"лист не указан"} · ${esc(n.a.title)}</small></a>`;
+ function nodeGrid(box,rows){let at=0;box.innerHTML='<div class="hb-grid"></div><button type="button" class="hb-add">Показать ещё</button>';
+  const grid=box.querySelector(".hb-grid"),b=box.querySelector(".hb-add"),add=()=>{const part=document.createElement("template");part.innerHTML=rows.slice(at,at+60).map(nodeTile).join("");const f=part.content;thumbs(f);grid.append(f);at+=60;b.hidden=at>=rows.length};b.onclick=add;add()}
+ async function nodes(d,main,s){
+  const all=await list(d),names=["Узлы","Все листы",...new Set(all.map(n=>n.a.group))],rows=all.filter(n=>(s||pick.nodes==="Все листы"||(pick.nodes==="Узлы"?n.k:n.a.group===pick.nodes))&&(!s||said(n.x,s)));
+  main.innerHTML=chips(names,s?"":pick.nodes,"nodes")+`<h2 class="hb-g">${s?"Найдено":esc(pick.nodes)}: ${num(rows.length)}</h2>`+(rows.length?'<div class="hb-more"></div>':'<p class="hb-empty">Ничего не найдено</p>');
+  onChips(main,()=>nodes(d,main,norm(search)));if(rows.length)nodeGrid(main.querySelector(".hb-more"),rows)}
+ // ---------- нормы РК ----------
+ const NORMS=[["norm","СН, СП, НТП РК"],["structure","Конструкции"],["fastener","Метизы"],["welding","Сварка"],["rolled","Прокат"],["pipe","Трубы"],["drawing","Чертежи"],["protection","Защита"]];
+ const KZ={in_force:["действует","ok"],replaced:["заменён","bad"],cancelled:["отменён","bad"],adopted_not_introduced:["принят, не введён","chk"],not_applicable:["в РК не применяется","bad"]};
+ async function norms(main,s){
+  const all=await load("norms"),k=NORMS.find(x=>x[1]===pick.norms)?.[0]||"norm",rank=r=>r.kz==="in_force"?0:/РК/.test(r.name)?1:2;
+  const rows=all.filter(r=>s?hit(norm(r.name+" "+r.title+" "+r.now),s):r.group===k).sort((a,b)=>rank(a)-rank(b));
+  main.innerHTML=chips(NORMS.map(x=>x[1]),s?"":pick.norms,"norms")+table(["Норма","Название","В Казахстане","Действует вместо"],rows.map(r=>{const[n,c]=KZ[r.kz]||["не подтверждено","chk"];return[`<b>${esc(r.name)}</b>`,esc(r.title),`<em class="hb-kz ${c}">${n}</em>`,esc(r.now)]}),{cls:"wrap"});
+  onChips(main,()=>norms(main,norm(search)))}
 
  // ---------- альбомы ----------
  const albumTile=a=>`<a class="hb-tile" href="${href("t=albums&a="+a.id+"&p="+a.first)}"><span class="hb-pic sheet" data-thumb="${a.id}/${Math.min(a.first+Math.min(12,a.pages-1),a.first+a.pages-1)}"></span><b>${esc(a.title)}</b><small>${esc(a.code)} · листов: ${a.pages}</small></a>`;
@@ -174,18 +202,20 @@
   const names=[...new Set(d.albums.map(a=>a.group))],only=g!=null&&names[g];
   const list=d.albums.filter(a=>(!only||a.group===only)&&(!s||hit(norm(a.code+" "+a.title+" "+a.group),s)));
   main.innerHTML=`<div class="hb-chips"><a class="${only?"":"on"}" href="${href("t=albums")}">Все</a>${names.map((n,i)=>`<a class="${n===only?"on":""}" href="${href("t=albums&g="+i)}">${esc(n)}</a>`).join("")}</div>`+names.filter(n=>list.some(a=>a.group===n)).map(n=>`<h2 class="hb-g">${esc(n)}</h2><div class="hb-grid">${list.filter(a=>a.group===n).map(albumTile).join("")}</div>`).join("")+(list.length?"":'<p class="hb-empty">Ничего не найдено</p>');thumbs(main)}
+ const NOTE="Справочный чертёж. В проекте РК ссылаются только на действующую серию (СН РК 1.02-03-2022, п. 5.17), расчёт — по СП РК EN 1993.";
  function albumView(d,main,id,p){
   const a=d.albums.find(x=>x.id===id);if(!a){main.innerHTML='<p class="hb-empty">Такого альбома нет</p>';return}
   const last=a.first+a.pages-1;p=Math.max(a.first,Math.min(last,p||a.first));
   main.className="hb-main one";
-  main.innerHTML=`<div class="hb-crumb"><a href="${href("t=albums")}">← Альбомы</a><b>${esc(a.title)}</b><span>${esc(a.code)}</span><label class="hb-goto">Лист<input type="number" min="${a.first}" max="${last}" value="${p}"> из ${last}</label></div><div class="hb-album"><div class="hb-strip">${Array.from({length:a.pages},(_,i)=>`<button type="button" data-p="${a.first+i}"><span data-thumb="${a.id}/${a.first+i}"></span>${a.first+i}</button>`).join("")}</div><div class="hb-view"></div></div>`;
+  main.innerHTML=`<div class="hb-crumb"><a href="${href("t=albums")}">← Альбомы</a><b>${esc(a.title)}</b><span>${esc(a.code)}</span><label class="hb-goto">Лист<input type="number" min="${a.first}" max="${last}" value="${p}"> из ${last}</label></div><p class="hb-note">${NOTE}</p><div class="hb-album"><div class="hb-strip">${Array.from({length:a.pages},(_,i)=>`<button type="button" data-p="${a.first+i}"><span data-thumb="${a.id}/${a.first+i}"></span>${a.first+i}<small></small></button>`).join("")}</div><div class="hb-view"></div></div>`;
   const strip=main.querySelector(".hb-strip"),view=main.querySelector(".hb-view"),input=main.querySelector(".hb-goto input");
   let now=view;
   const open=n=>{const full=now.classList.contains("full");n=Math.max(a.first,Math.min(last,n||a.first));input.value=n;history.replaceState(null,"",href("t=albums&a="+a.id+"&p="+n));
    strip.querySelectorAll("button").forEach(b=>b.classList.toggle("on",Number(b.dataset.p)===n));strip.querySelector("button.on")?.scrollIntoView({block:"nearest"});
    const box=document.createElement("div");now.replaceWith(box);now=box;const c=cad(box,{image:sheet(a.id,n),prev:n>a.first?()=>open(n-1):null,next:n<last?()=>open(n+1):null});if(full)c.full(true);if(n<last)sheet(a.id,n+1).catch(()=>{})};
   strip.onclick=e=>{const b=e.target.closest("[data-p]");if(b)open(Number(b.dataset.p))};input.onchange=()=>open(Number(input.value));
-  thumbs(strip,strip);open(p)}
+  thumbs(strip,strip);open(p);
+  list(d).then(all=>{for(const n of all)if(n.a===a&&n.p){const b=strip.querySelector(`[data-p="${n.p}"]`);if(b){const t=b.querySelector("small");t.textContent=(t.textContent?t.textContent+"; ":"")+n.n;b.title=t.textContent}}}).catch(()=>{})}
 
  // ---------- таблицы ----------
  const onChips=(main,again)=>main.querySelectorAll("[data-chip]").forEach(b=>b.onclick=()=>{pick[b.dataset.chip]=b.dataset.v;if(b.dataset.chip==="metal")pick.std="";again()});
@@ -199,7 +229,7 @@
   if(size&&size.length){main.innerHTML=top+size.map(g=>{const m=v=>g.mass==="t"?num(7.85*v)+" кг/м²":g.mass==="o"?num(.00616538*v*v,3)+" кг/м":g.mass==="q"?num(.00785*v*v,3)+" кг/м":"";return`<h2 class="hb-g">${esc(g.standard)} · ${esc(g.title.replace(/\.?\s*Сортамент\.?$/,""))}</h2><p class="hb-unit">${esc(g.unit)}</p><div class="hb-sizes">${g.sizes.map(v=>`<span><b>${num(v,2)}</b>${m(v)?`<small>${m(v)}</small>`:""}</span>`).join("")}</div>`}).join("");onChips(main,again);return}
   const N=600,shown=rows.slice(0,N);let at=0;
   main.className="hb-main one";
-  main.innerHTML=top+(stds.length>1?chips(["Все ГОСТ",...stds],pick.std||"Все ГОСТ","std"):"")+`<div class="hb-split">${table(["Профиль","h","b","s","t","кг/м","см²","ГОСТ"],shown.map(r=>[`<b>${esc(r.designation)}</b>`,num(r.h_mm||r.B_mm||r.b_mm,1),num(r.b_mm,1),num(r.s_mm,1),num(r.t_mm,1),num(r.mass_kg_m),num(r.A_cm2),esc(r.standard)]),{pick:true})}<div class="hb-side"></div></div>${rows.length>N?`<p class="hb-empty">Показано ${N} из ${rows.length} — уточните поиск</p>`:""}`;
+  main.innerHTML=top+(stds.length>1?chips(["Все ГОСТ",...stds],pick.std||"Все ГОСТ","std"):"")+`<div class="hb-split">${table(["Профиль","h","b","s","t","кг/м","см²","ГОСТ"],shown.map(r=>[`<b>${esc(r.designation)}</b>`,num(r.h_mm||r.B_mm||r.b_mm,1),num(r.b_mm,1),num(r.s_mm,1),num(r.t_mm,1),num(r.mass_kg_m),num(r.A_cm2),std(r)]),{pick:true})}<div class="hb-side"></div></div>${rows.length>N?`<p class="hb-empty">Показано ${N} из ${rows.length} — уточните поиск</p>`:""}`;
   onChips(main,()=>{if(pick.std==="Все ГОСТ")pick.std="";again()});
   const side=main.querySelector(".hb-side"),trs=main.querySelectorAll("tr[data-i]");
   const sel=i=>{at=i;const r=shown[i];trs.forEach((t,j)=>t.classList.toggle("on",i===j));if(!r){side.innerHTML="";return}const dr=section(r);
@@ -211,15 +241,15 @@
  async function deck(main,s){
   const d=await load("deck"),f=r=>!s||hit(norm(r.designation),s),g=d.gost.filter(f),m=d.market.filter(f);
   const all=[...g,...m];main.className="hb-main one";
-  main.innerHTML=`<div class="hb-split">${table(["Профиль","высота","ширина","t","заготовка","кг/м²","кг/м",""],all.map(r=>[`<b>${esc(r.designation)}</b>`,num(r.h_mm),num(r.width_mm,0),r.t_mm?num(r.t_mm):r.t_range_mm?r.t_range_mm.map(v=>num(v)).join("–"):"—",num(r.blank_width_mm,0),num(r.mass_kg_m2),num(r.mass_kg_m),r.standard?esc(r.standard):"прайс, требует проверки"]),{pick:true})}<div class="hb-side"></div></div>`;
+  main.innerHTML=`<div class="hb-split">${table(["Профиль","высота","ширина","t","заготовка","кг/м²","кг/м",""],all.map(r=>[`<b>${esc(r.designation)}</b>`,num(r.h_mm),num(r.width_mm,0),r.t_mm?num(r.t_mm):r.t_range_mm?r.t_range_mm.map(v=>num(v)).join("–"):"—",num(r.blank_width_mm,0),num(r.mass_kg_m2),num(r.mass_kg_m),r.standard?std(r):"прайс, требует проверки"]),{pick:true})}<div class="hb-side"></div></div>`;
   const side=main.querySelector(".hb-side"),trs=main.querySelectorAll("tr[data-i]"),sel=i=>{const r=all[i];trs.forEach((t,j)=>t.classList.toggle("on",i===j));if(!r)return;side.innerHTML=`<h2>${esc(r.designation)}</h2><small>Схема: число волн условно</small><div class="hb-view"></div>`;cad(side.querySelector(".hb-view"),{svg:irHandbookDraw.svg(deckDraw(r)).replace('class="hbd','class="hbd wide')})};
   main.querySelector("tbody").onclick=e=>{const t=e.target.closest("tr[data-i]");if(t)sel(Number(t.dataset.i))};sel(0)}
  async function fast(main,s){
   const d=await load("fasteners"),K={"Болты":"bolt","Гайки":"nut","Шайбы":"washer","Классы прочности":"strength_class","Обозначения":"designation"},k=K[pick.fast]||"bolt",ok=r=>!s||hit(norm(JSON.stringify(r)),s);
   const top=chips(Object.keys(K),pick.fast,"fast"),l=d.filter(r=>r.kind===k&&ok(r));let html="";
-  if(k==="bolt")html=`<div class="hb-split">${table(["Болт","ключ S","головка k","шайба не меньше","ГОСТ"],l.map(r=>["<b>М"+num(r.d_mm)+"</b>",num(r.S_mm,1),num(r.k_mm,1),num(r.dw_min_mm,1),esc(r.standard)]),{pick:true})}<div class="hb-side"></div></div>`;
-  else if(k==="nut")html=table(["Гайка","ключ S","высота","1000 шт., кг","ГОСТ"],l.map(r=>["<b>М"+num(r.d_mm)+"</b>",num(r.S_mm,1),num(r.m_mm,1),num(r.mass_kg_1000,1),esc(r.standard)]));
-  else if(k==="washer")html=table(["Шайба под","отверстие","наружный Ø","толщина","1000 шт., кг","ГОСТ"],l.map(r=>["<b>М"+num(r.d_mm)+"</b>",num(r.d1_C_mm??r.d1_A_mm??r.d1_mm,1),num(r.d2_mm,1),num(r.s_mm,1),num(r.mass_kg_1000_C??r.mass_kg_1000_A??r.mass_kg_1000,1),esc(r.standard)]));
+  if(k==="bolt")html=`<div class="hb-split">${table(["Болт","ключ S","головка k","шайба не меньше","ГОСТ"],l.map(r=>["<b>М"+num(r.d_mm)+"</b>",num(r.S_mm,1),num(r.k_mm,1),num(r.dw_min_mm,1),std(r)]),{pick:true})}<div class="hb-side"></div></div>`;
+  else if(k==="nut")html=table(["Гайка","ключ S","высота","1000 шт., кг","ГОСТ"],l.map(r=>["<b>М"+num(r.d_mm)+"</b>",num(r.S_mm,1),num(r.m_mm,1),num(r.mass_kg_1000,1),std(r)]));
+  else if(k==="washer")html=table(["Шайба под","отверстие","наружный Ø","толщина","1000 шт., кг","ГОСТ"],l.map(r=>["<b>М"+num(r.d_mm)+"</b>",num(r.d1_C_mm??r.d1_A_mm??r.d1_mm,1),num(r.d2_mm,1),num(r.s_mm,1),num(r.mass_kg_1000_C??r.mass_kg_1000_A??r.mass_kg_1000,1),std(r)]));
   else if(k==="strength_class")html=table(["Класс болта","прочность, МПа","текучесть, МПа"],l.map(r=>[`<b>${esc(r.class)}</b>`,num(r.Rm_MPa,0),num(r.yield_MPa,0)]));
   else html=l.map(r=>`<h2 class="hb-g">${esc(r.title)} · ${esc(r.standard)}</h2><ul class="hb-ex">${(r.examples||[]).map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`).join("");
   main.className="hb-main"+(k==="bolt"?" one":"");main.innerHTML=top+html;onChips(main,()=>fast(main,norm(search)));

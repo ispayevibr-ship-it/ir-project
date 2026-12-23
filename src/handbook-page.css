@@ -72,3 +72,9 @@
 .hb-page.alone{padding:14px 18px 60px}.hb-gr{padding:4px 4px 0;color:var(--ac);font-style:normal;font-size:11px}.hb-tile .hb-gr+b{padding-top:0}
 .hb-side .hb-stage{top:46px}.hb-side .hb-tools{left:8px;top:8px}.hb-side .hb-cad.full .hb-stage{top:0}
 .hbd .k.hole{fill:var(--bg)}.hb-side .hbd .dt,.hb-side .hbd .dl{font-size:10px}.hb-side .hbd.wide .dt{font-size:14px}
+
+/* Узлы серий, нормы РК */
+.hb-page .hb-add{display:block;margin:14px auto;padding:8px 18px;border:1px solid var(--ln);border-radius:8px;background:var(--b);font-weight:600}.hb-page .hb-add[hidden]{display:none}
+.hb-note{margin:-4px 0 8px;color:var(--mu);font-size:11px}.hb-now{display:block;color:#a05a00}
+.hb-strip small{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:10px;font-weight:400;line-height:1.25;text-align:center}
+.hb-kz{font-style:normal;white-space:nowrap}.hb-kz.ok{color:#15803d}.hb-kz.bad{color:#b42318}.hb-kz.chk{color:var(--mu)}
