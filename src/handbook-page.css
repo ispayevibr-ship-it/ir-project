@@ -78,3 +78,7 @@
 .hb-note{margin:-4px 0 8px;color:var(--mu);font-size:11px}.hb-now{display:block;color:#a05a00}
 .hb-strip small{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:10px;font-weight:400;line-height:1.25;text-align:center}
 .hb-kz{font-style:normal;white-space:nowrap}.hb-kz.ok{color:#15803d}.hb-kz.bad{color:#b42318}.hb-kz.chk{color:var(--mu)}
+
+/* Узлы объекта: вырез листа целиком в плитке */
+.hb-pic.cut img{object-fit:contain;object-position:center}.hb-chips em{font-style:normal;font-weight:400;opacity:.7}
+.own .hb-main.one>.hb-cad{height:calc(100vh - 190px);min-height:420px}.own .hb-crumb{flex-wrap:wrap}.hb-page .hb-whole{margin-left:auto;height:34px;padding:0 12px;border:1px solid var(--ln);border-radius:8px;background:var(--b);font-weight:600}

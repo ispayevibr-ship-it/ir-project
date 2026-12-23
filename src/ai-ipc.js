@@ -121,7 +121,9 @@ function registerAll({ipcMain,getUserDataPath,safeStorage,netFetch,dialog:native
  handle("ai-documents:fasteners-kmd",()=>{try{return JSON.parse(require("node:fs").readFileSync(require("./ai-knowledge-dirs").file("fasteners-kmd.json"),"utf8"))}catch{return null}});
  // «Справочник» (инженер 23.12.2026): карточки, таблицы, листы альбомов — src/handbook.js, страница src/handbook-page.js
  const handbook=require("./handbook").createHandbook({getUserDataPath,fetch:netFetch});
- handle("ai-settings:handbook",(_e,{part,...more}={})=>part==="sheet"?handbook.sheet(more):handbook.data(part||""));
+ // В объекте — только узлы его чертежей (src/object-nodes.js), каналом справочника: установленный preload его пропускает
+ const{createObjectNodes,nodeSource}=require("./object-nodes"),objectNodes=createObjectNodes({source:nodeSource({database,documents,draftIds}),renderer:raster,getUserDataPath});
+ handle("ai-settings:handbook",(_e,{part,...more}={})=>part==="sheet"?handbook.sheet(more):part==="objectNodes"?objectNodes.list(more.objectId):part==="objectNode"?objectNodes.picture(more.objectId,more):handbook.data(part||""));
  handle("ai-documents:node-crop",(_e,{objectId,sheet,title})=>nodeCrops.crop(objectId,{sheet,title}));
  handle("ai-documents:purge-info",(_e,{objectId})=>({...documents.purgeInfo(objectId),admin:Boolean(account?.isAdmin?.())||!account?.info?.()?.signedIn}));
  handle("ai-documents:purge-object",(e,{objectId})=>{checkAdmin(e);return documents.purge(objectId)});

@@ -1,6 +1,7 @@
 // «Справочник» (инженер 23.12.2026: «создай в программе справочник, в который будешь все записывать, полностью, узлы,
 // стыки, сварки, метизы, нащельники, фасонки, обрезки…», «с картинками», «к утру я должен видеть справочник не хуже
-// автокада»). Одна страница для всей компании: #/handbook и та же в меню объекта. Данные — src/handbook.js (главный
+// автокада»). Одна страница для всей компании: #/handbook. В объекте — «Узлы объекта»: только
+// узлы его КМ, КМД, АР (инженер 23.12.2026 «если ты делаешь на объект, то делай только те которые идут в кмд и км и ар»). Данные — src/handbook.js (главный
 // процесс), чертежи карточек рисует src/handbook-draw.js. Чертёж смотрят как в чертёжной программе: колесо — ближе и
 // дальше к курсору, перетаскивание, чёрный или белый фон, слои, линейка по листу. Только просмотр.
 (()=>{
@@ -10,11 +11,11 @@
  const cache={};const load=part=>cache[part]||(cache[part]=ask(part).then(d=>{if(!d)throw Error("Нет данных справочника");return d}).catch(e=>{delete cache[part];throw e}));
  const BLACK="ir-handbook-black";let black=false;try{black=localStorage.getItem(BLACK)==="1"}catch{}
  let root=null,oid="",search="",timer=0;
- const base=()=>(oid?"/objects/object/"+oid:"")+"/handbook";
+ const base=()=>"/handbook";
  const href=q=>"#"+base()+(q?"?"+q:"");
  const query=()=>new URLSearchParams((location.hash.split("?")[1]||""));
  const TABLES=[["metal","Металлопрокат"],["deck","Профлист: размеры"],["fast","Болты, гайки, шайбы"],["steel","Марки стали"],["ral","Цвета RAL"]];
- const LISTS=[["nodes","Узлы и листы серий"],["albums","Альбомы серий"],["norms","Нормы РК"],["object","Узлы объекта"],["joints","Перечень узлов"],["rules","Правила"]];
+ const LISTS=[["nodes","Узлы и листы серий"],["albums","Альбомы серий"],["norms","Нормы РК"],["joints","Перечень узлов"],["rules","Правила"]];
 
  // ---------- просмотр чертежа ----------
  const TOOL=(k,t,p)=>`<button type="button" data-k="${k}" title="${t}" aria-label="${t}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg></button>`;
@@ -126,15 +127,15 @@
  const std=r=>esc(r.standard)+(r.kz_note?`<small class="hb-now">${esc(r.kz_note)}</small>`:"");
  const pick={metal:"Двутавры",nodes:"Узлы",norms:"СН, СП, НТП РК",std:"",fast:"Болты",joints:"",weld:""};
 
- async function page(id){
-  oid=id||"";const app=document.getElementById("app");if(!app)return;
-  root=document.createElement("div");root.className="hb-page"+(oid?"":" alone");app.replaceChildren(root);
+ async function page(){
+  oid="";const app=document.getElementById("app");if(!app)return;
+  root=document.createElement("div");root.className="hb-page alone";app.replaceChildren(root);
   root.innerHTML='<p class="hb-empty">Загрузка…</p>';const me=root;
   let d;try{d=await load("")}catch(e){me.innerHTML=`<header class="hb-head"><h1>Справочник</h1></header><p class="hb-empty">Справочник не открылся. Перезапустите программу — обновление ещё не включилось.</p>`;return}
   if(root!==me)return;
   const count=k=>d.cards.filter(c=>c.section===k).length;
   const item=(k,n,c)=>`<a data-t="${k}" href="${href("t="+k)}"><span>${esc(n)}</span>${c?`<em>${c}</em>`:""}</a>`;
-  me.innerHTML=`<header class="hb-head">${oid?"":'<button type="button" class="back" id="handbookBack">← Назад</button>'}<h1>Справочник</h1><input type="search" class="hb-search" placeholder="Найти: фланец, катет, 20Б1…" value="${esc(search)}" aria-label="Поиск"></header><div class="hb-body"><nav class="hb-nav">${d.sections.map(s=>item(s.key,s.name,count(s.key))).join("")}<h2>Таблицы</h2>${TABLES.map(x=>item(...x)).join("")}<h2>Чертежи и перечни</h2>${LISTS.map(([k,n])=>item(k,n,k==="albums"?d.albums.length:k==="nodes"?d.sheetCount:0)).join("")}</nav><main class="hb-main"></main></div>`;
+  me.innerHTML=`<header class="hb-head"><button type="button" class="back" id="handbookBack">← Назад</button><h1>Справочник</h1><input type="search" class="hb-search" placeholder="Найти: фланец, катет, 20Б1…" value="${esc(search)}" aria-label="Поиск"></header><div class="hb-body"><nav class="hb-nav">${d.sections.map(s=>item(s.key,s.name,count(s.key))).join("")}<h2>Таблицы</h2>${TABLES.map(x=>item(...x)).join("")}<h2>Чертежи и перечни</h2>${LISTS.map(([k,n])=>item(k,n,k==="albums"?d.albums.length:k==="nodes"?d.sheetCount:0)).join("")}</nav><main class="hb-main"></main></div>`;
   const back=me.querySelector("#handbookBack");if(back)back.onclick=()=>history.length>1?history.back():location.hash="/objects";
   me.querySelector(".hb-search").oninput=e=>{clearTimeout(timer);const was=location.hash;timer=setTimeout(()=>{search=e.target.value.trim();if(location.hash!==was)return;if(query().get("c")||query().get("a"))history.replaceState(null,"",href("t="+(query().get("t")||"uzly")));show(d)},180)};
   await show(d)
@@ -149,7 +150,7 @@
    if(t==="albums"&&q.get("a"))return albumView(d,main,q.get("a"),Number(q.get("p"))||0);
    if(t==="albums")return albums(d,main,s,q.get("g"));
    if(t==="nodes")return await nodes(d,main,s);if(t==="norms")return await norms(main,s);if(t==="metal")return await metal(main,s);if(t==="deck")return await deck(main,s);if(t==="fast")return await fast(main,s);if(t==="steel")return await steel(main,s);if(t==="ral")return await ral(main,s);
-   if(t==="object")return await object(main,s);if(t==="joints")return await joints(d,main,s);if(t==="rules")return await rules(main,s);
+   if(t==="joints")return await joints(d,main,s);if(t==="rules")return await rules(main,s);
    if(s)await list(d);cards(d,main,t,s)
   }catch(e){main.innerHTML=`<p class="hb-empty">${esc(window.irErrText?irErrText(e):"Не удалось открыть")}</p>`}
  }
@@ -260,9 +261,6 @@
  async function ral(main,s){
   const d=(await load("ral")).filter(r=>!s||hit(norm(r.code+" "+r.name+" "+r.group),s));
   main.innerHTML=`<div class="hb-ral">${d.map(r=>`<span><i style="background:${esc(r.hex)}"></i><b>${esc(r.code)}</b><small>${esc(r.name)}</small></span>`).join("")}</div>${d.length?"":'<p class="hb-empty">Ничего не найдено</p>'}`}
- async function object(main,s){
-  const d=await load("object");
-  main.innerHTML=d.map(o=>`<h2 class="hb-g">${esc(o.title)}</h2>`+table(["Узел","болты","сварка","фасонка t","описание"],o.rows.filter(r=>!s||hit(norm(r.key+" "+r.text),s)).map(r=>[`<b>${esc(r.key)}</b>`,esc([r.bolt,r.cls&&"кл. "+r.cls].filter(Boolean).join(" "))||"—",r.weld?"есть":"—",r.gusset?num(r.gusset):"—",esc(r.text)]),{cls:"wrap"})).join("")||'<p class="hb-empty">Узлы чертежей объекта ещё не пришли на этот компьютер</p>'}
  async function joints(d,main,s){
   const j=await load("joints"),g=j.groups.find(x=>x.name===pick.joints)||j.groups[0],rows=j.records.filter(r=>s?hit(norm(r.name+" "+r.code),s):r.group===g.code),M={bolted:"болты",welded:"сварка",anchor:"анкеры",flange:"фланец",temporary:"временное",milled:"фрезерованный торец",hsb:"высокопрочные болты",screws:"саморезы",pin:"палец",bearing:"опирание",threaded:"резьба",clamp:"зажим"},Bh={pinned:"шарнир",rigid:"жёсткий",sliding:"подвижный","semi-rigid":"полужёсткий",temporary:"на время монтажа"};
   main.innerHTML=`<select class="hb-sel" aria-label="Группа">${j.groups.map(x=>`<option${x===g?" selected":""} value="${esc(x.name)}">${esc(x.name)} (${x.count})</option>`).join("")}</select>`+table(["№","Узел","соединение","работа"],rows.slice(0,400).map(r=>[esc(r.code),esc(r.name),esc(M[r.method]||"—"),esc(Bh[r.behaviour]||"—")]),{cls:"wrap"});
@@ -271,5 +269,47 @@
   const d=(await load("rules")).filter(r=>!s||hit(norm(r.title+" "+r.text),s));
   main.innerHTML=`<div class="hb-rules">${d.map(r=>`<details${s?" open":""}><summary>${esc(r.title)}</summary><p>${esc(r.text)}</p></details>`).join("")}</div>${d.length?"":'<p class="hb-empty">Ничего не найдено</p>'}`}
 
- window.irHandbookPage=async id=>{if(root&&root.isConnected&&oid===(id||"")&&cache[""])return show(await load(""));return page(id)};
+ // ---------- узлы объекта ----------
+ // вырезы с листов этого объекта из последнего анализа (src/object-nodes.js); f — вкладка (КМ1, КМД 053, АР ч.2), n — узел
+ const own={data:null,search:"",tab:"",pics:new Map()};
+ const cut=(id,o={})=>{const k=id+(o.thumb?"t":o.whole?"w":"");if(!own.pics.has(k)){own.pics.set(k,ask("objectNode",{objectId:Number(oid),id,...o}).catch(e=>{own.pics.delete(k);throw e}));if(!o.thumb)for(const x of[...own.pics.keys()].filter(x=>!x.endsWith("t")).slice(0,-8))own.pics.delete(x)}return own.pics.get(k)};
+ const ownHref=q=>"#/objects/object/"+oid+"/handbook"+(q?"?"+q:"");
+ const sheetName=h=>(h.sheet?"Лист "+h.sheet:/КМД/i.test(h.file)?h.file.replace(/\.pdf$/i,"")+", стр. "+h.page:"Стр. "+h.page)+(h.name?" · "+h.name:"");
+ async function ownPage(id){
+  if(oid!==id){own.search="";own.tab="";own.pics.clear()}oid=id;
+  const app=document.getElementById("app");if(!app)return;root=document.createElement("div");root.className="hb-page own";app.replaceChildren(root);const me=root;
+  me.innerHTML=`<header class="hb-head"><h1>Узлы объекта</h1><input type="search" class="hb-search" placeholder="Найти: узел 5, К1, М24…" value="${esc(own.search)}" aria-label="Поиск"></header><main class="hb-main"><p class="hb-empty">Загрузка…</p></main>`;
+  let d;try{d=await ask("objectNodes",{objectId:Number(id)});if(!d)throw 0}catch{if(root===me)me.querySelector(".hb-main").innerHTML='<p class="hb-empty">Узлы не открылись. Перезапустите программу — обновление ещё не включилось.</p>';return}
+  if(root!==me)return;own.data=d;
+  me.querySelector(".hb-search").oninput=e=>{clearTimeout(timer);const was=location.hash;timer=setTimeout(()=>{own.search=e.target.value.trim();if(location.hash!==was||root!==me)return;if(query().get("n"))history.replaceState(null,"",ownHref(""));ownShow()},180)};
+  ownShow()}
+ function ownShow(){
+  const main=root.querySelector(".hb-main"),tabs=own.data.tabs,s=norm(own.search),q=query(),all=tabs.flatMap(t=>t.sheets.flatMap(h=>h.nodes.map(n=>({t,h,n}))));
+  document.documentElement.classList.remove("hb-full");
+  if(!all.length){main.innerHTML=`<p class="hb-empty">${own.data.analysis?"В прочитанных чертежах узлов не найдено.":"Чертежи объекта ещё не прочитаны. Загрузите КМ, КМД или АР в «ИИ-распознавание» и нажмите «Анализ» — узлы появятся здесь."}</p>`;return}
+  const at=q.get("n")&&all.find(x=>x.n.id===q.get("n"));if(at)return ownView(main,at,all);
+  if(tabs.some(t=>t.name===q.get("f")))own.tab=q.get("f");
+  const tab=tabs.find(t=>t.name===own.tab)||tabs[0],find=x=>said(norm(x.n.x+" "+x.h.name+" "+x.t.name),s)&&(!/^(узел|разрез) \S+$/.test(s)||norm(x.n.title)===s);
+  const rows=all.filter(x=>s?find(x):x.t===tab),by=new Map();for(const x of rows){if(!by.has(x.h))by.set(x.h,[]);by.get(x.h).push(x)}
+  main.className="hb-main";
+  main.innerHTML=`<div class="hb-chips">${tabs.map(t=>`<a class="${!s&&t===tab?"on":""}" href="${ownHref("f="+encodeURIComponent(t.name))}">${esc(t.name)} <em>${t.sheets.reduce((a,h)=>a+h.nodes.length,0)}</em></a>`).join("")}</div>`+(rows.length?[...by].map(([h,l])=>`<h2 class="hb-g">${s?esc(l[0].t.name)+" · ":""}${esc(sheetName(h))}</h2><div class="hb-grid">${l.map(x=>`<a class="hb-tile" href="${ownHref("n="+x.n.id)}"><span class="hb-pic sheet cut" data-cut="${x.n.id}"></span><b>${esc(x.n.title)}</b><small>${esc(x.n.note)}</small></a>`).join("")}</div>`).join(""):'<p class="hb-empty">Ничего не найдено</p>');
+  main.querySelectorAll(".hb-chips a").forEach(a=>a.onclick=()=>{own.search="";root.querySelector(".hb-search").value="";if(a.getAttribute("href")===location.hash)ownShow()});
+  const io=new IntersectionObserver(l=>{for(const e of l){const el=e.target;clearTimeout(el._w);if(!e.isIntersecting)continue;
+   // быстро пролистанная плитка лист не рисует
+   el._w=setTimeout(()=>{io.unobserve(el);cut(el.dataset.cut,{thumb:true}).then(u=>{el.innerHTML=`<img src="${u}" alt="">`}).catch(()=>{el.textContent="лист не открылся"})},150)}},{rootMargin:"200px"});
+  // назад — к той же плитке
+  if(own.back)main.querySelector(`[data-cut="${own.back}"]`)?.scrollIntoView({block:"center"});own.back="";
+  main.querySelectorAll("[data-cut]").forEach(x=>io.observe(x))}
+ function ownView(main,x,all){
+  own.back=x.n.id;
+  const list=all.filter(y=>y.t===x.t),i=list.indexOf(x),go=n=>()=>{const full=!!root.querySelector(".hb-cad.full");history.replaceState(null,"",ownHref("n="+list[n].n.id));ownView(main,list[n],all);if(full)now.full(true)};let now=null;
+  own.tab=x.t.name;main.className="hb-main one";
+  main.innerHTML=`<div class="hb-crumb"><a href="${ownHref("f="+encodeURIComponent(x.t.name))}">← ${esc(x.t.name)}</a><b>${esc(x.n.title)}</b><span>${esc(sheetName(x.h))}</span><button type="button" class="hb-whole">Весь лист</button></div>${x.n.note?`<p class="hb-note">${esc(x.n.note)}</p>`:""}<div class="hb-view"></div>`;
+  let box=main.querySelector(".hb-view");const b=main.querySelector(".hb-whole"),draw=whole=>{const el=document.createElement("div");box.replaceWith(el);box=el;now=cad(el,{image:cut(x.n.id,whole?{whole:true}:{}),prev:i>0?go(i-1):null,next:i<list.length-1?go(i+1):null});b.textContent=whole?"Только узел":"Весь лист";b.onclick=()=>draw(!whole)};
+  draw(false)}
+ window.addEventListener("hashchange",()=>{if(root?.classList.contains("own")&&root.isConnected&&own.data&&location.hash.split("?")[0]===ownHref(""))ownShow()});
+
+ window.irHandbookPage=async id=>{
+  if(id){if(root?.isConnected&&root.classList.contains("own")&&oid===id&&own.data)return;return ownPage(id)}
+  if(root&&root.isConnected&&!oid&&cache[""])return show(await load(""));return page()};
 })();

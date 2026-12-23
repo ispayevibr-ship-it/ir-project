@@ -1367,6 +1367,8 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
  // The set data reach the engineer's objects only with a placement: a pack that changes only the set data (Л4 КМ3 л.26
  // fastenings «а», К5 КМ1 л.8 turn) carries this file as well, so the program places the objects again by itself
  // (pack №594; the engineer, 20.12.2026 Л4 «в этот же пакет включи» — the fastenings were not on his scheme).
+ // So does pack №604: Л5 КМ3 л.28 at 03/К moved 120 mm along the wall, its fastenings on the girts Р1 (the engineer,
+ // 23.12.2026 «Вот так выведи, если надо чуть двигай, чтоб лег как положено», «И правый тоже»).
  function checkedResult(data){
   let r=data.ai?.result||null;
   if(data.ai?.source==="knowledge"&&base?.match)try{const docs=(data.source?.documents||[]).map(x=>({sha256:x.sha256,name:x.name})).filter(x=>x.sha256),known=docs.length?base.match(docs):[];if(known.length){const fresh=base.merged(known);if(fresh)r=fresh}}catch(_e){}

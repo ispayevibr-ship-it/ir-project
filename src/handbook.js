@@ -43,21 +43,12 @@ function metal(){
 }
 function joints(){const j=glob("joints"),fam={};for(const c of glob("connections").records)fam[c.id]=c;
  return{groups:(j.groups||[]).map(g=>({code:g.code,name:g.name,count:g.count})),records:j.records.map(r=>({code:r.code,group:r.group,name:r.name,method:r.method,behaviour:r.behaviour,family:r.family,status:r.status})),families:fam}}
-// Узлы чертежей объекта — подписи узлов проверенных комплектов («КМ1 л.31» → болты, сварка, пластины)
-function objectJoints(){const out=[];
- for(const d of dirs.dirs("sets")){let files=[];try{files=fs.readdirSync(d)}catch{continue}
-  for(const f of files.filter(x=>x.endsWith(".json"))){const s=json(path.join(d,f)),v=s?.result?.verified;if(!v?.joints)continue;
-   const list=Array.isArray(v.joints)?v.joints.map(x=>[x.sheet||"",x]):Object.entries(v.joints);
-   const rows=list.map(([k,x])=>({key:k,sheet:x.sheet||k,bolt:x.bolt||"",cls:x.cls||"",weld:Boolean(x.weld),gusset:x.gusset_mm||"",text:String(x.text||"")}));
-   if(rows.length&&!out.some(o=>o.file===f))out.push({file:f,title:String(s.project||s.title||f.slice(0,-5)).toUpperCase(),rows})}}
- return out}
 function rules(){return(json(dirs.file("hard-rules.json"))?.rules||[]).map(r=>({title:r.title,text:r.text,since:r.since,area:r.area,hard:Boolean(r.hard)}))}
 function data(part){
  if(part==="metal")return metal();
  if(part==="joints")return joints();
  if(part==="norms")return norms();
  if(part==="sheets")return json(dirs.file("global/handbook-sheets.json"))?.albums||{};
- if(part==="object")return objectJoints();
  if(part==="rules")return rules();
  if(part==="deck")return{gost:kzMark(glob("profiled-sheets-24045").records),market:glob("profiled-sheets-market").records};
  if(part==="ral")return glob("colors-ral").records.filter(r=>r.system==="classic").map(r=>({code:"RAL "+r.code,name:r.name_ru||r.name_en,group:r.group,hex:r.hex}));
