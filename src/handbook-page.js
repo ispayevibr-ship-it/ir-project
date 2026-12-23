@@ -280,13 +280,30 @@
   const app=document.getElementById("app");if(!app)return;root=document.createElement("div");root.className="hb-page own";app.replaceChildren(root);const me=root;
   me.innerHTML=`<header class="hb-head"><h1>Узлы объекта</h1><input type="search" class="hb-search" placeholder="Найти: узел 5, К1, М24…" value="${esc(own.search)}" aria-label="Поиск"></header><main class="hb-main"><p class="hb-empty">Загрузка…</p></main>`;
   let d;try{d=await ask("objectNodes",{objectId:Number(id)});if(!d)throw 0}catch{if(root===me)me.querySelector(".hb-main").innerHTML='<p class="hb-empty">Узлы не открылись. Перезапустите программу — обновление ещё не включилось.</p>';return}
-  if(root!==me)return;own.data=d;
+  if(root!==me)return;own.data=d;own.wait=false;
   me.querySelector(".hb-search").oninput=e=>{clearTimeout(timer);const was=location.hash;timer=setTimeout(()=>{own.search=e.target.value.trim();if(location.hash!==was||root!==me)return;if(query().get("n"))history.replaceState(null,"",ownHref(""));ownShow()},180)};
-  ownShow()}
+  ownShow();ownMore(me,id)}
+ // файлы, которых нет в анализе (у АР сняты листы), читаются здесь сами, по одному; открытый узел не сбивается
+ async function ownMore(me,id){
+  for(;;){
+   if(root!==me||!me.isConnected||!own.data.unread?.some(u=>!u.failed))return;
+   let r=null;try{r=await ask("objectMore",{objectId:Number(id)})}catch{}
+   if(root!==me||!me.isConnected||!r)return;
+   if(r.waiting){own.wait=true;ownLine();await new Promise(ok=>setTimeout(ok,15000));own.wait=false;continue}
+   let d=null;try{d=await ask("objectNodes",{objectId:Number(id)})}catch{}
+   if(root!==me||!d)return;own.data=d;
+   if(query().get("n")){ownLine();continue}
+   const y=window.scrollY;ownShow();window.scrollTo(0,y);if(r.done)return}}
+ function ownLine(){
+  const u=own.data.unread||[],now=u.filter(x=>!x.failed).map(x=>x.name),bad=u.filter(x=>x.failed).map(x=>x.name);
+  const t=[now.length?(own.wait?"После анализа чертежей прочитаю: ":"Читаю чертежи: ")+now.join(", "):"",bad.length?"Не прочитались: "+bad.join(", "):""].filter(Boolean).join(" · ");
+  let el=root.querySelector(".hb-reading");if(!t)return el?.remove();
+  if(!el){el=document.createElement("p");el.className="hb-reading";root.querySelector(".hb-head").after(el)}el.textContent=t}
  function ownShow(){
+  ownLine();
   const main=root.querySelector(".hb-main"),tabs=own.data.tabs,s=norm(own.search),q=query(),all=tabs.flatMap(t=>t.sheets.flatMap(h=>h.nodes.map(n=>({t,h,n}))));
   document.documentElement.classList.remove("hb-full");
-  if(!all.length){main.innerHTML=`<p class="hb-empty">${own.data.analysis?"В прочитанных чертежах узлов не найдено.":"Чертежи объекта ещё не прочитаны. Загрузите КМ, КМД или АР в «ИИ-распознавание» и нажмите «Анализ» — узлы появятся здесь."}</p>`;return}
+  if(!all.length){main.innerHTML=`<p class="hb-empty">${own.data.unread?.some(u=>!u.failed)?"Узлы появятся, когда чертежи прочитаются.":own.data.analysis?"В прочитанных чертежах узлов не найдено.":"Чертежи объекта ещё не прочитаны. Загрузите КМ, КМД или АР в «ИИ-распознавание» и нажмите «Анализ» — узлы появятся здесь."}</p>`;return}
   const at=q.get("n")&&all.find(x=>x.n.id===q.get("n"));if(at)return ownView(main,at,all);
   if(tabs.some(t=>t.name===q.get("f")))own.tab=q.get("f");
   const tab=tabs.find(t=>t.name===own.tab)||tabs[0],find=x=>said(norm(x.n.x+" "+x.h.name+" "+x.t.name),s)&&(!/^(узел|разрез) \S+$/.test(s)||norm(x.n.title)===s);

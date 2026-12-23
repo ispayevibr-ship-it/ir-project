@@ -122,8 +122,8 @@ function registerAll({ipcMain,getUserDataPath,safeStorage,netFetch,dialog:native
  // «Справочник» (инженер 23.12.2026): карточки, таблицы, листы альбомов — src/handbook.js, страница src/handbook-page.js
  const handbook=require("./handbook").createHandbook({getUserDataPath,fetch:netFetch});
  // В объекте — только узлы его чертежей (src/object-nodes.js), каналом справочника: установленный preload его пропускает
- const{createObjectNodes,nodeSource}=require("./object-nodes"),objectNodes=createObjectNodes({source:nodeSource({database,documents,draftIds}),renderer:raster,getUserDataPath});
- handle("ai-settings:handbook",(_e,{part,...more}={})=>part==="sheet"?handbook.sheet(more):part==="objectNodes"?objectNodes.list(more.objectId):part==="objectNode"?objectNodes.picture(more.objectId,more):handbook.data(part||""));
+ const{createObjectNodes,nodeSource}=require("./object-nodes"),objectNodes=createObjectNodes({source:nodeSource({database,documents,draftIds}),scan:(o,d)=>drafts.scan(o,d),busy:()=>Boolean(montage.busy?.()),renderer:raster,getUserDataPath});
+ handle("ai-settings:handbook",(_e,{part,...more}={})=>part==="sheet"?handbook.sheet(more):part==="objectNodes"?objectNodes.list(more.objectId):part==="objectMore"?objectNodes.more(more.objectId):part==="objectNode"?objectNodes.picture(more.objectId,more):handbook.data(part||""));
  handle("ai-documents:node-crop",(_e,{objectId,sheet,title})=>nodeCrops.crop(objectId,{sheet,title}));
  handle("ai-documents:purge-info",(_e,{objectId})=>({...documents.purgeInfo(objectId),admin:Boolean(account?.isAdmin?.())||!account?.info?.()?.signedIn}));
  handle("ai-documents:purge-object",(e,{objectId})=>{checkAdmin(e);return documents.purge(objectId)});

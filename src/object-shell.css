@@ -12,13 +12,7 @@ body.ir-object-route:not(.ir-object-overview) #app>.back:first-child{display:non
 @media(max-width:900px){body.ir-object-route #app{margin-left:150px!important;width:calc(100% - 150px)!important}.ir-object-sidebar-fixed{width:150px}.ir-object-nav button{font-size:9px;padding:0 7px}.ir-object-all,.ir-object-top{font-size:9px}body.ir-object-overview #app>.object-page-head{padding:14px!important;grid-template-columns:1fr!important}}
 
 /* 1.7.77 — Sidebar company logo navigates to the objects home page. */
-/* flex:none — a long menu in a low window squeezed the logo and cut its edges (the engineer, 23.12.2026: «сделай отступы»);
-   the menu itself scrolls instead. */
-.ir-object-brand{flex:none;padding:12px 14px;cursor:pointer;font-family:inherit}
-.ir-object-brand img{object-fit:contain}
-.ir-object-all,.ir-object-top{flex:none}
-.ir-object-all{margin-top:10px}
-.ir-object-nav{flex:0 1 auto;min-height:0}
+.ir-object-brand{padding:8px 0 9px;cursor:pointer;font-family:inherit}
 .ir-object-brand:hover{background:#f2f8ff}
 .ir-object-brand:focus-visible{outline:2px solid #4697eb;outline-offset:-3px}
 

@@ -19,6 +19,21 @@ function tabOf(name,kind){
  const part=/(?:^|[\s_-])ч(?:асть)?\.?\s?(\d{1,2})/iu.exec(n);
  return{set:k,name:k+(m?.[2]||"")+(part?" ч."+part[1]:"")}
 }
+// Файл КМД без номера в имени («Промежут. монт. схема (по КМ2).pdf») — в комплект по штампу: шифр «055-2026 КМД» или
+// буква монтажной схемы («Монтажная схема "У"»), которая стоит и на листах файлов с номером (инженер 23.12.2026).
+// название листа — в самом штампе, номер листа — в его блоке; OCR ставит пробел перед точкой и запятой
+const stampOf=p=>{const s=p.sheet?.stamp||{},b=s.block||{};return{code:flat(s.code||b.code),sheet:flat(b.sheet||s.sheet),name:flat(b.name||s.name).replace(/\s+([.,;)])/gu,"$1").replace(/\(\s+/gu,"(")}};
+const letterOf=p=>/Монтажная схема\s*["«“]\s*([А-Я])\s*["»”]/iu.exec(flat(stampOf(p).name))?.[1].toUpperCase()||"";
+function tabsOfFiles(pages,kinds){
+ const by=new Map(),letters=new Map(),coded=t=>t?.set==="КМД"&&t.name!=="КМД";
+ for(const p of pages){const t=tabOf(p.sourceName,kinds[p.documentId]),l=letterOf(p);if(coded(t)&&l)letters.set(l,(letters.get(l)||new Set()).add(t.name));if(!by.has(p.documentId))by.set(p.documentId,t)}
+ for(const p of pages){
+  if(coded(by.get(p.documentId)))continue;
+  const s=tabOf(stampOf(p).code),names=letters.get(letterOf(p));
+  if(coded(s))by.set(p.documentId,s);else if(names?.size===1)by.set(p.documentId,{set:"КМД",name:[...names][0]})
+ }
+ return by
+}
 const ORDER=["КМ","КМД","АР","АС","КЖ","ТХ","ОВ","ВК"];
 const cnt=v=>Array.isArray(v)?v.length:0;
 const share=(v,p)=>v.box?(v.box.x1-v.box.x0)*(v.box.y1-v.box.y0)/(p.widthPt*p.heightPt):0;
@@ -58,11 +73,11 @@ function region(v,p,set){
 }
 // узлы всех листов разбора: вкладки по томам, в них листы, на листе — узлы и разрезы сверху вниз
 function nodesOf(pages,kinds={}){
- const tabs=new Map(),files=new Map();
+ const tabs=new Map(),fileTab=tabsOfFiles((pages||[]).filter(p=>p?.documentId),kinds);
  for(const p of pages||[]){
   if(!p?.details?.views?.length||!(p.widthPt>0)||!(p.heightPt>0)||!p.documentId||p.turn)continue;
-  const tab=tabOf(p.sourceName,kinds[p.documentId]);if(!tab)continue;
-  const stamp=p.sheet?.stamp?.block||p.sheet?.stamp||{},name=flat(stamp.name).replace(/^.*?области\.?\s*/u,"").slice(0,140),best=new Map();
+  const tab=fileTab.get(p.documentId);if(!tab)continue;
+  const stamp=stampOf(p),name=flat(stamp.name).replace(/^.*?области\.?\s*/u,"").slice(0,140),best=new Map();
   if(/^Общие данные/u.test(name))continue;
   p.details.views.forEach((v,i)=>{
    const title=good(v,p,tab.set,name);if(!title)return;
@@ -79,24 +94,50 @@ function nodesOf(pages,kinds={}){
  for(const t of tabs.values())t.sheets.sort((a,b)=>num(a.file)-num(b.file)||a.file.localeCompare(b.file,"ru")||a.page-b.page);
  return[...tabs.values()].sort((a,b)=>ORDER.indexOf(a.set)-ORDER.indexOf(b.set)||a.name.localeCompare(b.name,"ru",{numeric:true}))
 }
+const READ=["КМ","КМД","КМД сборочные","КМД монтажные","АР","ТХ"],READ_VERSION=1;
 // листы последнего анализа объекта (номер разбора ищется без чтения остальных разборов)
 const nodeSource=({database,documents,draftIds})=>oid=>{
  const mine=r=>r?.record_type==="pdf_scheme_draft";let ids=null,row=null;
  try{ids=draftIds?draftIds(oid,"ai-scheme-draft","pdf_scheme_draft"):null}catch{}
  if(Array.isArray(ids)&&typeof database.getEntity==="function")for(const id of ids){const r=database.getEntity(oid,"ai-scheme-draft",id);if(mine(r)){row=r;break}}
  else row=database.listEntity(oid,"ai-scheme-draft").filter(mine).sort((a,b)=>b.id-a.id)[0]||null;
- if(!row)return null;
- const kinds={};try{for(const d of documents.list(oid))kinds[d.id]=d.kind}catch{}
- return{id:row.id,pages:row.data?.pages||[],kinds,sha:Object.fromEntries((row.data?.source?.documents||[]).map(s=>[s.documentId,String(s.sha256||"")]))}
+ let docs=[];try{docs=documents.list(oid)}catch{}
+ const kinds=Object.fromEntries(docs.map(d=>[d.id,d.kind])),pages=row?.data?.pages||[];
+ // файлы, которых в анализе нет (у АР сняты все листы — инженер 23.12.2026 снимок без АР): узлы читаются отдельно
+ const had=new Set([...pages,...(row?.data?.duplicates||[])].map(p=>String(p.documentId)));
+ const unread=docs.filter(d=>d.ext===".pdf"&&d.exists&&d.sha256&&READ.includes(d.kind)&&!had.has(String(d.id))).map(d=>({id:d.id,name:d.name,kind:d.kind,sha:d.sha256}));
+ if(!row&&!unread.length)return null;
+ return{id:row?.id??null,pages,kinds,unread,sha:Object.fromEntries([...(row?.data?.source?.documents||[]).map(s=>[s.documentId,String(s.sha256||"")]),...unread.map(d=>[d.id,d.sha])])}
 };
 // картинка узла: лист рисуется один раз и хранится в папке программы (не в базе); мелкая — для плиток
-function createObjectNodes({source,renderer,getUserDataPath,toJpeg=null,wait=ms=>new Promise(r=>setTimeout(r,ms))}){
+function createObjectNodes({source,scan=null,busy:analysing=()=>false,renderer,getUserDataPath,toJpeg=null,wait=ms=>new Promise(r=>setTimeout(r,ms))}){
  const lists=new Map(),line=[];let busy=false;
  // лист рисуется по одному; открытый узел — раньше плиток, из плиток раньше та, которую попросили последней
  const next=async()=>{if(busy)return;busy=true;try{while(line.length){const i=line.findIndex(j=>j.big),j=line.splice(i>=0?i:line.length-1,1)[0];try{j.ok(await j.job())}catch(e){j.no(e)}}}finally{busy=false}};
  const jpeg=toJpeg||((png,width,quality)=>{const{nativeImage}=require("electron");let i=nativeImage.createFromBuffer(png);if(i.getSize().width>width)i=i.resize({width,quality:"best"});return i.toJPEG(quality)});
- const read=oid=>{const a=source(oid);const v=a?{analysis:a.id,sha:a.sha,tabs:nodesOf(a.pages,a.kinds)}:{analysis:null,sha:{},tabs:[]};lists.set(oid,v);return v};
- function list(objectId){const v=read(Number(objectId));return{analysis:v.analysis,tabs:v.tabs.map(t=>({...t,sheets:t.sheets.map(s=>({...s,nodes:s.nodes.map(({region,...n})=>n)}))}))}}
+ const dirOf=()=>path.join(getUserDataPath(),"handbook","nodes"),keptFile=d=>path.join(dirOf(),"read-"+d.sha+".json");
+ // узлы файла не из анализа: прочитанное хранится в папке программы, анализ и схема не меняются
+ const kept=d=>{try{const k=JSON.parse(fs.readFileSync(keptFile(d),"utf8"));if(k.version===READ_VERSION)return k.pages.map(p=>({...p,documentId:d.id,sourceName:d.name}))}catch{}return null};
+ const failed=new Map(),reading=new Map();
+ const read=oid=>{const a=source(oid),pages=[...(a?.pages||[])],unread=[];
+  for(const d of a?.unread||[]){const p=kept(d);if(p)pages.push(...p);else if(scan)unread.push(d)}
+  const v=a?{analysis:a.id,sha:a.sha,tabs:nodesOf(pages,a.kinds),unread}:{analysis:null,sha:{},tabs:[],unread};lists.set(oid,v);return v};
+ // читает следующий такой файл (по одному); ответ — что ещё осталось
+ function more(objectId){
+  const oid=Number(objectId);if(reading.has(oid))return reading.get(oid);
+  const job=(async()=>{
+   if(analysing())return{waiting:true};
+   const d=read(oid).unread.find(x=>!failed.has(x.sha));if(!d)return{done:true};
+   try{
+    const r=await scan(oid,d.id),pages=(r.pages||[]).map(p=>({page:p.page,pdfPage:p.page,widthPt:p.widthPt,heightPt:p.heightPt,...(p.turn?{turn:p.turn}:{}),sheet:{stamp:p.sheet?.stamp||{}},details:{views:p.details?.views||[]}}));
+    if(!pages.length)throw Error("листов нет");
+    fs.mkdirSync(dirOf(),{recursive:true});const f=keptFile(d);fs.writeFileSync(f+".tmp",JSON.stringify({version:READ_VERSION,pages}));fs.renameSync(f+".tmp",f)
+   }catch(e){failed.set(d.sha,String(e?.message||e))}
+   return{read:d.name}
+  })().finally(()=>reading.delete(oid));
+  reading.set(oid,job);return job
+ }
+ function list(objectId){const v=read(Number(objectId));return{analysis:v.analysis,unread:v.unread.map(d=>({name:tabOf(d.name,d.kind)?.name||d.name,failed:failed.has(d.sha)})),tabs:v.tabs.map(t=>({...t,sheets:t.sheets.map(s=>({...s,nodes:s.nodes.map(({region,...n})=>n)}))}))}}
  function find(oid,id,whole){
   for(const again of[false,true]){
    const v=again?read(oid):lists.get(oid)||read(oid);
@@ -106,7 +147,7 @@ function createObjectNodes({source,renderer,getUserDataPath,toJpeg=null,wait=ms=
  }
  async function picture(objectId,{id="",thumb=false,whole=false}={}){
   const oid=Number(objectId),f=find(oid,String(id),whole);if(!f)throw Error("Узла нет в последнем анализе чертежей");
-  const dir=path.join(getUserDataPath(),"handbook","nodes"),key=crypto.createHash("sha1").update([f.sha||oid+"|"+f.s.doc,f.s.page,JSON.stringify(f.region)].join("|")).digest("hex");
+  const dir=dirOf(),key=crypto.createHash("sha1").update([f.sha||oid+"|"+f.s.doc,f.s.page,JSON.stringify(f.region)].join("|")).digest("hex");
   const big=path.join(dir,key+".jpg"),small=path.join(dir,key+"-s.jpg"),want=thumb?small:big;
   const out=()=>"data:image/jpeg;base64,"+fs.readFileSync(want).toString("base64");
   if(fs.existsSync(want))return out();
@@ -122,6 +163,6 @@ function createObjectNodes({source,renderer,getUserDataPath,toJpeg=null,wait=ms=
    }};
   return new Promise((ok,no)=>{line.push({big:!thumb,job,ok,no});next()})
  }
- return{list,picture}
+ return{list,picture,more}
 }
 module.exports={nodeSource,createObjectNodes,nodesOf,tabOf};
