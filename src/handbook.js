@@ -77,8 +77,24 @@ function forPrompt(limit=9000){
   if(n+s.length>limit)break;n+=s.length;lines.push(s)}
  return lines.length?"СПРАВОЧНИК УЗЛОВ (правила инженера, knowledge/global/handbook.json; размеры бери только с листа):\n"+lines.join("\n"):""
 }
-function createHandbook({getUserDataPath,fetch}){
+function createHandbook({getUserDataPath,fetch,retryMs=2000}){
  const wait=new Map();
+ // Не больше четырёх листов разом, открытый лист раньше миниатюр. Хранилище отказывает при частых запросах (429) —
+ // тогда все ждут и пробуют снова, а не показывают ошибку.
+ const line=[];let busy=0,holdTill=0;
+ const pause=ms=>new Promise(ok=>setTimeout(ok,ms));
+ const next=()=>{while(busy<4&&line.length){busy++;const j=line.shift();j.run().then(j.ok,j.no).finally(()=>{busy--;next()})}};
+ const queued=(run,first)=>new Promise((ok,no)=>{line[first?"unshift":"push"]({run,ok,no});next()});
+ async function take(url){
+  for(let n=0;;n++){
+   if(holdTill>Date.now())await pause(holdTill-Date.now());
+   const r=await fetch(url,{signal:AbortSignal.timeout(60000)});
+   if(r.ok)return r;
+   if(r.status!==429&&r.status<500)throw Error("Лист не загрузился — проверьте интернет");
+   if(n>=4)throw Error("Хранилище листов занято — откройте лист через минуту");
+   const sec=Number(r.headers?.get?.("retry-after"));
+   holdTill=Math.max(holdTill,Date.now()+(sec>0?Math.min(sec,60)*1000:retryMs*2**n))}
+ }
  // Лист альбома картинкой: с диска программы, иначе из хранилища; один и тот же лист разом не качается дважды.
  async function sheet({album,page,thumb}){
   const a=glob("handbook-albums"),rec=a.records.find(x=>x.id===String(album)),p=Number(page);
@@ -86,13 +102,12 @@ function createHandbook({getUserDataPath,fetch}){
   const name=(thumb?"t":"")+p+".webp",dir=path.join(getUserDataPath(),"handbook",rec.id),file=path.join(dir,name);
   const url=b=>"data:image/webp;base64,"+b.toString("base64");
   try{const b=fs.readFileSync(file);if(b.length)return url(b)}catch{}
-  if(!wait.has(file))wait.set(file,(async()=>{
-   const r=await fetch(MEDIA+a_media()+"/s/"+rec.id+"/"+name,{signal:AbortSignal.timeout(60000)});
-   if(!r.ok)throw Error("Лист не загрузился — проверьте интернет");
+  if(!wait.has(file))wait.set(file,queued(async()=>{
+   const r=await take(MEDIA+a_media()+"/s/"+rec.id+"/"+name);
    const b=Buffer.from(await r.arrayBuffer());
    if(b.toString("latin1",0,4)!=="RIFF")throw Error("Лист не загрузился — проверьте интернет");
    fs.mkdirSync(dir,{recursive:true});const tmp=file+"."+process.pid+".tmp";fs.writeFileSync(tmp,b);fs.renameSync(tmp,file);return b
-  })().finally(()=>wait.delete(file)));
+  },!thumb).finally(()=>wait.delete(file)));
   return url(await wait.get(file))
  }
  const a_media=()=>json(dirs.file("global/handbook-albums.json"))?.media||"handbook-media";
