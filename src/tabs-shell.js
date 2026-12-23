@@ -15,7 +15,7 @@
  const storeKey=isDetached?"ir-project-tabs-detached-"+params.get("detached"):"ir-project-tabs-v1";
  const frames=new Map(),objectsCache=new Map(),MAX_TABS=12;
  let order=[],activeId="",serial=0,restoring=false;
- const sections={"reports":"Ежедневные отчёты","marks":"Ведомость марок","fasteners":"Ведомость метизов","executive-docs":"Исполнительная документация","letters":"Исходящие письма","warehouse":"Склад (ТМЦ)","timesheet":"Табель","trash":"Корзина","work-types":"Виды работ","schedule":"График работ","deliveries":"Поставки","scheme":"Монтажная схема","ai-recognition":"ИИ-распознавание","extra-works":"Доп. работы","acted-days":"Актированные дни","penalties":"Штрафы","finance":"Финансы","photos":"Фотографии объекта","workers":"Работники","handbook":"Узлы объекта"};
+ const sections={"reports":"Ежедневные отчёты","marks":"Ведомость марок","fasteners":"Ведомость метизов","executive-docs":"Исполнительная документация","letters":"Исходящие письма","warehouse":"Склад (ТМЦ)","timesheet":"Табель","trash":"Корзина","work-types":"Виды работ","schedule":"График работ","deliveries":"Поставки","scheme":"Монтажная схема","ai-recognition":"ИИ-распознавание","extra-works":"Доп. работы","acted-days":"Актированные дни","penalties":"Штрафы","finance":"Финансы","photos":"Фотографии объекта","workers":"Работники","handbook":"Справочник"};
  // (a page's own state after «?» — the delivery being edited, a page of a list: «?mode=edit&id=…», «?page=2» — and
  // «/workers» are pages too; without them the address was taken as wrong and «Эту страницу в новом окне», «Дублировать
  // вкладку» opened «Все объекты» — the engineer 03.12.2026 «открываю страницу в новом окне ведомость марок, а меня кидает на все объекты»)

@@ -7068,7 +7068,7 @@ const updateBtn=document.getElementById("titlebarUpdate");if(updateBtn)updateBtn
 "use strict";
 (()=>{
 const root=document.getElementById("app");if(!root)return;
-const names={reports:"Ежедневные отчёты","extra-works":"Доп. работы","work-types":"Виды работ",marks:"Ведомость марок",fasteners:"Ведомость метизов","executive-docs":"Испол-я докум-я",letters:"Исходящие письма",trash:"Корзина",deliveries:"Поставки",schedule:"График работ",photos:"Фотографии объекта",scheme:"Монтажная схема","ai-recognition":"ИИ-распознавание","acted-days":"Актированные дни",penalties:"Штрафы",finance:"Финансы",workers:"Работники",warehouse:"Склад (ТМЦ)",timesheet:"Табель",handbook:"Узлы объекта"};
+const names={reports:"Ежедневные отчёты","extra-works":"Доп. работы","work-types":"Виды работ",marks:"Ведомость марок",fasteners:"Ведомость метизов","executive-docs":"Испол-я докум-я",letters:"Исходящие письма",trash:"Корзина",deliveries:"Поставки",schedule:"График работ",photos:"Фотографии объекта",scheme:"Монтажная схема","ai-recognition":"ИИ-распознавание","acted-days":"Актированные дни",penalties:"Штрафы",finance:"Финансы",workers:"Работники",warehouse:"Склад (ТМЦ)",timesheet:"Табель",handbook:"Справочник"};
 const iconPaths={
 overview:'<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9 21v-6h6v6"/>',
 reports:'<path d="M6 3h9l3 3v15H6z"/><path d="M15 3v4h4"/><path d="M9 11h6M9 15h6M9 19h4"/>',

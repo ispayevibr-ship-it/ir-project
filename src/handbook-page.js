@@ -278,7 +278,7 @@
  async function ownPage(id){
   if(oid!==id){own.search="";own.tab="";own.pics.clear()}oid=id;
   const app=document.getElementById("app");if(!app)return;root=document.createElement("div");root.className="hb-page own";app.replaceChildren(root);const me=root;
-  me.innerHTML=`<header class="hb-head"><h1>Узлы объекта</h1><input type="search" class="hb-search" placeholder="Найти: узел 5, К1, М24…" value="${esc(own.search)}" aria-label="Поиск"></header><main class="hb-main"><p class="hb-empty">Загрузка…</p></main>`;
+  me.innerHTML=`<header class="hb-head"><h1>Справочник</h1><input type="search" class="hb-search" placeholder="Найти: узел 5, К1, М24…" value="${esc(own.search)}" aria-label="Поиск"></header><main class="hb-main"><p class="hb-empty">Загрузка…</p></main>`;
   let d;try{d=await ask("objectNodes",{objectId:Number(id)});if(!d)throw 0}catch{if(root===me)me.querySelector(".hb-main").innerHTML='<p class="hb-empty">Узлы не открылись. Перезапустите программу — обновление ещё не включилось.</p>';return}
   if(root!==me)return;own.data=d;own.wait=false;
   me.querySelector(".hb-search").oninput=e=>{clearTimeout(timer);const was=location.hash;timer=setTimeout(()=>{own.search=e.target.value.trim();if(location.hash!==was||root!==me)return;if(query().get("n"))history.replaceState(null,"",ownHref(""));ownShow()},180)};
