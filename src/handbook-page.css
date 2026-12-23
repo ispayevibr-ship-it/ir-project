@@ -83,3 +83,8 @@
 .hb-pic.cut img{object-fit:contain;object-position:center}.hb-chips em{font-style:normal;font-weight:400;opacity:.7}
 .own .hb-main.one>.hb-cad{height:calc(100vh - 190px);min-height:420px}.own .hb-crumb{flex-wrap:wrap}.hb-page .hb-whole{margin-left:auto;height:34px;padding:0 12px;border:1px solid var(--ln);border-radius:8px;background:var(--b);font-weight:600}
 .hb-reading{margin:0 0 12px;font-size:13px;color:#5d6b7a}
+/* разделы справочника объекта: узлы, прокат, метизы, панели, цвета (инженер 23.12.2026) */
+.hb-secs{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:14px;border-bottom:1px solid var(--ln)}.hb-secs a{padding:9px 14px;border-bottom:3px solid transparent;margin-bottom:-1px;font-size:14px;font-weight:600;color:var(--mu)}.hb-secs a:hover{color:var(--tx)}.hb-secs .on{border-color:var(--ac);color:var(--ac)}
+.hb-g small{margin-left:10px;font-weight:400;color:var(--mu)}.hb-g small a{color:var(--ac)}
+.hb-ral.own{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}.hb-ral p{margin:0;padding:0 9px 9px;font-size:12px;line-height:1.45}
+.hb-ral span{align-content:start}.hb-tablebox+.hb-note{margin-top:12px}

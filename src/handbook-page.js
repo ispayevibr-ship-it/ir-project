@@ -14,7 +14,7 @@
  const base=()=>"/handbook";
  const href=q=>"#"+base()+(q?"?"+q:"");
  const query=()=>new URLSearchParams((location.hash.split("?")[1]||""));
- const TABLES=[["metal","Металлопрокат"],["deck","Профлист: размеры"],["fast","Болты, гайки, шайбы"],["steel","Марки стали"],["ral","Цвета RAL"]];
+ const TABLES=[["metal","Металлопрокат"],["steel","Марки стали"],["fast","Метизы: болты, гайки, шайбы"],["deck","Профлист"],["panels","Сэндвич-панели"],["ral","Цвета RAL"]];
  const LISTS=[["nodes","Узлы и листы серий"],["albums","Альбомы серий"],["norms","Нормы РК"],["joints","Перечень узлов"],["rules","Правила"]];
 
  // ---------- просмотр чертежа ----------
@@ -125,7 +125,7 @@
  const table=(head,rows,o={})=>`<div class="hb-tablebox${o.cls?" "+o.cls:""}"><table class="hb-table"><thead><tr>${head.map(h=>`<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map((r,i)=>`<tr${o.pick?` data-i="${i}" tabindex="0"`:""}>${r.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table>${rows.length?"":'<p class="hb-empty">Ничего не найдено</p>'}</div>`;
  const chips=(list,on,key)=>`<div class="hb-chips">${list.map((n,i)=>`<button type="button" data-chip="${key}" data-v="${esc(n)}" class="${n===on?"on":""}">${esc(n)}</button>`).join("")}</div>`;
  const std=r=>esc(r.standard)+(r.kz_note?`<small class="hb-now">${esc(r.kz_note)}</small>`:"");
- const pick={metal:"Двутавры",nodes:"Узлы",norms:"СН, СП, НТП РК",std:"",fast:"Болты",joints:"",weld:""};
+ const pick={metal:"Двутавры",nodes:"Узлы",norms:"СН, СП, НТП РК",std:"",fast:"Болты",panels:"Стеновые",joints:"",weld:""};
 
  async function page(){
   oid="";const app=document.getElementById("app");if(!app)return;
@@ -135,7 +135,7 @@
   if(root!==me)return;
   const count=k=>d.cards.filter(c=>c.section===k).length;
   const item=(k,n,c)=>`<a data-t="${k}" href="${href("t="+k)}"><span>${esc(n)}</span>${c?`<em>${c}</em>`:""}</a>`;
-  me.innerHTML=`<header class="hb-head"><button type="button" class="back" id="handbookBack">← Назад</button><h1>Справочник</h1><input type="search" class="hb-search" placeholder="Найти: фланец, катет, 20Б1…" value="${esc(search)}" aria-label="Поиск"></header><div class="hb-body"><nav class="hb-nav">${d.sections.map(s=>item(s.key,s.name,count(s.key))).join("")}<h2>Таблицы</h2>${TABLES.map(x=>item(...x)).join("")}<h2>Чертежи и перечни</h2>${LISTS.map(([k,n])=>item(k,n,k==="albums"?d.albums.length:k==="nodes"?d.sheetCount:0)).join("")}</nav><main class="hb-main"></main></div>`;
+  me.innerHTML=`<header class="hb-head"><button type="button" class="back" id="handbookBack">← Назад</button><h1>Справочник</h1><input type="search" class="hb-search" placeholder="Найти: фланец, катет, 20Б1…" value="${esc(search)}" aria-label="Поиск"></header><div class="hb-body"><nav class="hb-nav"><h2>Материалы</h2>${TABLES.map(x=>item(...x)).join("")}<h2>Узлы и работы</h2>${d.sections.map(s=>item(s.key,s.name,count(s.key))).join("")}<h2>Чертежи и перечни</h2>${LISTS.map(([k,n])=>item(k,n,k==="albums"?d.albums.length:k==="nodes"?d.sheetCount:0)).join("")}</nav><main class="hb-main"></main></div>`;
   const back=me.querySelector("#handbookBack");if(back)back.onclick=()=>history.length>1?history.back():location.hash="/objects";
   me.querySelector(".hb-search").oninput=e=>{clearTimeout(timer);const was=location.hash;timer=setTimeout(()=>{search=e.target.value.trim();if(location.hash!==was)return;if(query().get("c")||query().get("a"))history.replaceState(null,"",href("t="+(query().get("t")||"uzly")));show(d)},180)};
   await show(d)
@@ -149,7 +149,7 @@
    if(q.get("c"))return cardView(d,main,q.get("c"));
    if(t==="albums"&&q.get("a"))return albumView(d,main,q.get("a"),Number(q.get("p"))||0);
    if(t==="albums")return albums(d,main,s,q.get("g"));
-   if(t==="nodes")return await nodes(d,main,s);if(t==="norms")return await norms(main,s);if(t==="metal")return await metal(main,s);if(t==="deck")return await deck(main,s);if(t==="fast")return await fast(main,s);if(t==="steel")return await steel(main,s);if(t==="ral")return await ral(main,s);
+   if(t==="nodes")return await nodes(d,main,s);if(t==="norms")return await norms(main,s);if(t==="metal")return await metal(main,s);if(t==="deck")return await deck(main,s);if(t==="fast")return await fast(main,s);if(t==="steel")return await steel(main,s);if(t==="ral")return await ral(main,s);if(t==="panels")return await panels(main,s);
    if(t==="joints")return await joints(d,main,s);if(t==="rules")return await rules(main,s);
    if(s)await list(d);cards(d,main,t,s)
   }catch(e){main.innerHTML=`<p class="hb-empty">${esc(window.irErrText?irErrText(e):"Не удалось открыть")}</p>`}
@@ -258,9 +258,14 @@
  async function steel(main,s){
   const d=(await load("metal")).steel.filter(r=>!s||hit(norm(r.grade+" "+r.standard+" "+r.product_name),s));
   main.innerHTML=table(["Сталь","прокат","толщина, мм","текучесть, МПа","прочность, МПа","ГОСТ",""],d.map(r=>[`<b>${esc(r.grade)}</b>`,esc(r.product_name),(r.t_from==="свыше"?"свыше ":"")+num(r.t_from_mm,1)+"–"+num(r.t_to_mm,1),num(r.sigma_y_min_mpa,0),num(r.sigma_u_min_mpa,0),esc(r.standard),r.status==="confirmed"?"":"требует проверки"]))}
+ async function panels(main,s){
+  const d=await load("panels"),K={"Стеновые":"wall","Кровельные":"roof"},k=K[pick.panels]||"wall",l=d.rows.filter(r=>r.kind===k&&(!s||hit(norm(r.kind_name+" "+r.thickness_mm+" сэндвич панель"),s))),wall=k==="wall";
+  main.innerHTML=chips(Object.keys(K),pick.panels,"panels")+table(["Толщина, мм","ширина, мм","длина, мм","1 м², кг (вата 105)","1 м², кг (вата 95)","опора не меньше, мм",...(wall?["нагрузка, кгс/м², 1 класс","2 класс"]:["нагрузка, кгс/м²"])],l.map(r=>[`<b>${r.thickness_mm}</b>`,esc(r.width_mm),esc(r.length_mm),num(r.kg_m2_105),num(r.kg_m2_95),num(r.support_mm,0),num(r.load_kgf_m2,0),...(wall?[num(r.load2_kgf_m2,0)]:[])]))+`<h2 class="hb-g">Требования</h2>${table(["Показатель","требование"],d.facts.map(([a,b])=>[`<b>${esc(a)}</b>`,esc(b)]))}<p class="hb-note">${esc(d.note)}</p>`;
+  onChips(main,()=>panels(main,norm(search)))}
+ const ralGrid=l=>`<div class="hb-ral">${l.map(r=>`<span><i style="background:${esc(r.hex)}"></i><b>${esc(r.code)}</b><small>${esc(r.name)}</small></span>`).join("")}</div>`;
  async function ral(main,s){
   const d=(await load("ral")).filter(r=>!s||hit(norm(r.code+" "+r.name+" "+r.group),s));
-  main.innerHTML=`<div class="hb-ral">${d.map(r=>`<span><i style="background:${esc(r.hex)}"></i><b>${esc(r.code)}</b><small>${esc(r.name)}</small></span>`).join("")}</div>${d.length?"":'<p class="hb-empty">Ничего не найдено</p>'}`}
+  main.innerHTML=`${ralGrid(d)}${d.length?"":'<p class="hb-empty">Ничего не найдено</p>'}`}
  async function joints(d,main,s){
   const j=await load("joints"),g=j.groups.find(x=>x.name===pick.joints)||j.groups[0],rows=j.records.filter(r=>s?hit(norm(r.name+" "+r.code),s):r.group===g.code),M={bolted:"болты",welded:"сварка",anchor:"анкеры",flange:"фланец",temporary:"временное",milled:"фрезерованный торец",hsb:"высокопрочные болты",screws:"саморезы",pin:"палец",bearing:"опирание",threaded:"резьба",clamp:"зажим"},Bh={pinned:"шарнир",rigid:"жёсткий",sliding:"подвижный","semi-rigid":"полужёсткий",temporary:"на время монтажа"};
   main.innerHTML=`<select class="hb-sel" aria-label="Группа">${j.groups.map(x=>`<option${x===g?" selected":""} value="${esc(x.name)}">${esc(x.name)} (${x.count})</option>`).join("")}</select>`+table(["№","Узел","соединение","работа"],rows.slice(0,400).map(r=>[esc(r.code),esc(r.name),esc(M[r.method]||"—"),esc(Bh[r.behaviour]||"—")]),{cls:"wrap"});
@@ -280,7 +285,7 @@
   const app=document.getElementById("app");if(!app)return;root=document.createElement("div");root.className="hb-page own";app.replaceChildren(root);const me=root;
   me.innerHTML=`<header class="hb-head"><h1>Справочник</h1><input type="search" class="hb-search" placeholder="Найти: узел 5, К1, М24…" value="${esc(own.search)}" aria-label="Поиск"></header><main class="hb-main"><p class="hb-empty">Загрузка…</p></main>`;
   let d;try{d=await ask("objectNodes",{objectId:Number(id)});if(!d)throw 0}catch{if(root===me)me.querySelector(".hb-main").innerHTML='<p class="hb-empty">Узлы не открылись. Перезапустите программу — обновление ещё не включилось.</p>';return}
-  if(root!==me)return;own.data=d;own.wait=false;
+  if(root!==me)return;own.data=d;own.wait=false;own.fast=null;ownFast(me,id);
   me.querySelector(".hb-search").oninput=e=>{clearTimeout(timer);const was=location.hash;timer=setTimeout(()=>{own.search=e.target.value.trim();if(location.hash!==was||root!==me)return;if(query().get("n"))history.replaceState(null,"",ownHref(""));ownShow()},180)};
   ownShow();ownMore(me,id)}
  // файлы, которых нет в анализе (у АР сняты листы), читаются здесь сами, по одному; открытый узел не сбивается
@@ -294,6 +299,33 @@
    if(root!==me||!d)return;own.data=d;
    if(query().get("n")){ownLine();continue}
    const y=window.scrollY;ownShow();window.scrollTo(0,y);if(r.done)return}}
+ // метизы объекта — из его «Ведомости метизов»: КМД главнее КМ, как там
+ async function ownFast(me,id){
+  if(!window.irFasteners?.load||window.irAccess&&!irAccess.canView("fasteners"))return;
+  try{const a=irFasteners.account(await irFasteners.load(Number(id)));if(root!==me||!me.isConnected||!a?.rows?.length)return;own.fast=a;if(query().get("n"))return;const y=window.scrollY;ownShow();window.scrollTo(0,y)}catch{}}
+ const t3=v=>Number(v).toLocaleString("ru-RU",{minimumFractionDigits:3,maximumFractionDigits:3})+" т",mm=v=>v?num(v,0):"—",sum=(l,f)=>l.reduce((a,x)=>a+(Number(f(x))||0),0),plus=l=>l.filter(Boolean).join(" · ");
+ // разделы объекта: [ключ, название, есть ли данные, вывод]
+ const OWN=[["metal","Металлопрокат",m=>m.metal?.length,ownMetal],["bolts","Метизы",()=>own.fast,ownBolts],["panels","Сэндвич-панели",m=>m.panels,ownPanels],["trims","Фасонные элементы",m=>m.trims?.length,ownTrims],["fills","Окна, двери, ворота",m=>m.fills?.length,ownFills],["ral","Цвета RAL",m=>m.ral?.length,ownRal]];
+ const some=(l,f,s)=>s?l.filter(x=>hit(norm(f(x)),s)):l,none='<p class="hb-empty">Ничего не найдено</p>';
+ function ownMetal(main,s,m){
+  const html=m.metal.map(v=>{const g=v.groups.map(g=>({...g,rows:some(g.rows,r=>r.key+" "+r.steel+" "+g.name,s)})).filter(g=>g.rows.length);if(!g.length)return"";
+   return`<h2 class="hb-g">${esc(v.volume)} — ${t3(v.total_t)}<small>спецификация, ${esc(v.sheet)}</small></h2>${v.note?`<p class="hb-note">${esc(v.note)}</p>`:""}`+table(["Профиль","сталь","масса"],g.flatMap(x=>x.rows.map(r=>[`<b>${esc(r.key)}</b>`,esc(r.steel),t3(r.t)])))}).join("");main.innerHTML+=html||none}
+ function ownBolts(main,s){
+  const a=own.fast,l=some(a.rows,r=>r.text+" "+(r.standard||""),s);
+  main.innerHTML+=`<h2 class="hb-g">${num(a.totals.total,0)} шт. · ${num(a.totals.total_kg,1)} кг<small><a href="#/objects/object/${oid}/fasteners">Ведомость метизов →</a></small></h2>`+(l.length?table(["Метиз","ГОСТ","шт.","кг"],l.map(r=>[`<b>${esc(r.text)}</b>`,esc(r.standard),num(r.total,0),num(r.total_kg,1)])):none)}
+ function ownPanels(main,s,m){
+  const p=m.panels,l=some(p.rows,r=>[r.pos,r.name,r.thickness_mm,"ral "+r.ral,r.table].join(" "),s),by=new Map();for(const r of l){if(!by.has(r.table))by.set(r.table,[]);by.get(r.table).push(r)}
+  const t=p.totals;main.innerHTML+=(t.length?`<h2 class="hb-g">Всего ${num(sum(t,x=>x.m2),2)} м² · ${t3(sum(t,x=>x.kg)/1000)} · ${num(sum(t,x=>x.count),0)} шт.<small>по итогам спецификаций АР</small></h2>`:"")+([...by].map(([n,rows])=>{const x=t.filter(y=>y.table===n);
+   return`<h2 class="hb-g">${esc(n||"Сэндвич-панели")}${x.length===1?`<small>${num(x[0].m2)} м² · ${t3(x[0].kg/1000)} · ${num(x[0].count,0)} шт.</small>`:""}</h2>`+table(["Марка","панель","толщина","длина","ширина","цвет","шт.","1 шт., м²","1 шт., кг"],rows.map(r=>[`<b>${esc(r.pos)}</b>`,esc(r.name),mm(r.thickness_mm),mm(r.length_mm),mm(r.width_mm),r.ral?"RAL "+esc(r.ral):"—",num(r.count,0),num(r.area_m2),num(r.mass_kg)]))}).join("")||none)}
+ function ownTrims(main,s,m){
+  const l=some(m.trims,r=>[r.pos,r.name,r.sheet].join(" "),s),by=new Map();for(const r of l){const k=plus([r.tab,r.sheet]);if(!by.has(k))by.set(k,[]);by.get(k).push(r)}
+  main.innerHTML+=[...by].map(([k,rows])=>`<h2 class="hb-g">${esc(k)}</h2>`+table(["Поз.","элемент","лист","длина, мм","количество"],rows.map(r=>[`<b>${esc(r.pos)}</b>`,esc(r.name),r.sheet_t_mm?num(r.sheet_t_mm)+"×"+num(r.sheet_w_mm,0):"—",mm(r.length_mm),num(r.count)+" "+esc(r.unit==="м3"?"м³":r.unit==="шт"?"шт.":r.unit)]))).join("")||none}
+ function ownFills(main,s,m){
+  const K={window:"Окна и витражи",door:"Двери",gate:"Ворота"},l=some(m.fills,r=>[r.pos,r.name,r.title,K[r.kind]].join(" "),s);
+  main.innerHTML+=Object.keys(K).map(k=>{const rows=l.filter(r=>r.kind===k);return rows.length?`<h2 class="hb-g">${K[k]}</h2>`+table(["Марка","ширина × высота, мм","что это","шт."],rows.map(r=>[`<b>${esc(r.pos)}</b>`,num(r.width_mm,0)+" × "+num(r.height_mm,0),esc(r.title||(/[a-zа-я]{2}/i.test(r.name)?r.name:"размер проёма")),r.count?num(r.count,0):"—"])):""}).join("")||none}
+ async function ownRal(main,s,m){
+  const all=await load("ral").catch(()=>[]),l=some(m.ral.map(r=>({hex:"#ccc",name:"",...all.find(x=>x.code===r.code),...r})),r=>[r.code,r.name,...r.where].join(" "),s);
+  main.innerHTML+=l.length?`<div class="hb-ral own">${l.map(r=>`<span><i style="background:${esc(r.hex)}"></i><b>${esc(r.code)}</b><small>${esc(r.name)}</small><p>${r.where.map(esc).join("<br>")}</p></span>`).join("")}</div>`:none}
  function ownLine(){
   const u=own.data.unread||[],now=u.filter(x=>!x.failed).map(x=>x.name),bad=u.filter(x=>x.failed).map(x=>x.name);
   const t=[now.length?(own.wait?"После анализа чертежей прочитаю: ":"Читаю чертежи: ")+now.join(", "):"",bad.length?"Не прочитались: "+bad.join(", "):""].filter(Boolean).join(" · ");
@@ -303,13 +335,16 @@
   ownLine();
   const main=root.querySelector(".hb-main"),tabs=own.data.tabs,s=norm(own.search),q=query(),all=tabs.flatMap(t=>t.sheets.flatMap(h=>h.nodes.map(n=>({t,h,n}))));
   document.documentElement.classList.remove("hb-full");
-  if(!all.length){main.innerHTML=`<p class="hb-empty">${own.data.unread?.some(u=>!u.failed)?"Узлы появятся, когда чертежи прочитаются.":own.data.analysis?"В прочитанных чертежах узлов не найдено.":"Чертежи объекта ещё не прочитаны. Загрузите КМ, КМД или АР в «ИИ-распознавание» и нажмите «Анализ» — узлы появятся здесь."}</p>`;return}
+  const m=own.data.materials||{},secs=OWN.filter(x=>x[2](m)),sec=!q.get("n")&&secs.find(x=>x[0]===q.get("s"));
+  const top=secs.length?`<nav class="hb-secs"><a class="${sec?"":"on"}" href="${ownHref("")}">Узлы</a>${secs.map(x=>`<a class="${x===sec?"on":""}" href="${ownHref("s="+x[0])}">${x[1]}</a>`).join("")}</nav>`:"";
+  if(sec){main.className="hb-main";main.innerHTML=top;return sec[3](main,s,m)}
+  if(!all.length){main.innerHTML=top+`<p class="hb-empty">${own.data.unread?.some(u=>!u.failed)?"Узлы появятся, когда чертежи прочитаются.":own.data.analysis?"В прочитанных чертежах узлов не найдено.":"Чертежи объекта ещё не прочитаны. Загрузите КМ, КМД или АР в «ИИ-распознавание» и нажмите «Анализ» — узлы появятся здесь."}</p>`;return}
   const at=q.get("n")&&all.find(x=>x.n.id===q.get("n"));if(at)return ownView(main,at,all);
   if(tabs.some(t=>t.name===q.get("f")))own.tab=q.get("f");
   const tab=tabs.find(t=>t.name===own.tab)||tabs[0],find=x=>said(norm(x.n.x+" "+x.h.name+" "+x.t.name),s)&&(!/^(узел|разрез) \S+$/.test(s)||norm(x.n.title)===s);
   const rows=all.filter(x=>s?find(x):x.t===tab),by=new Map();for(const x of rows){if(!by.has(x.h))by.set(x.h,[]);by.get(x.h).push(x)}
   main.className="hb-main";
-  main.innerHTML=`<div class="hb-chips">${tabs.map(t=>`<a class="${!s&&t===tab?"on":""}" href="${ownHref("f="+encodeURIComponent(t.name))}">${esc(t.name)} <em>${t.sheets.reduce((a,h)=>a+h.nodes.length,0)}</em></a>`).join("")}</div>`+(rows.length?[...by].map(([h,l])=>`<h2 class="hb-g">${s?esc(l[0].t.name)+" · ":""}${esc(sheetName(h))}</h2><div class="hb-grid">${l.map(x=>`<a class="hb-tile" href="${ownHref("n="+x.n.id)}"><span class="hb-pic sheet cut" data-cut="${x.n.id}"></span><b>${esc(x.n.title)}</b><small>${esc(x.n.note)}</small></a>`).join("")}</div>`).join(""):'<p class="hb-empty">Ничего не найдено</p>');
+  main.innerHTML=top+`<div class="hb-chips">${tabs.map(t=>`<a class="${!s&&t===tab?"on":""}" href="${ownHref("f="+encodeURIComponent(t.name))}">${esc(t.name)} <em>${t.sheets.reduce((a,h)=>a+h.nodes.length,0)}</em></a>`).join("")}</div>`+(rows.length?[...by].map(([h,l])=>`<h2 class="hb-g">${s?esc(l[0].t.name)+" · ":""}${esc(sheetName(h))}</h2><div class="hb-grid">${l.map(x=>`<a class="hb-tile" href="${ownHref("n="+x.n.id)}"><span class="hb-pic sheet cut" data-cut="${x.n.id}"></span><b>${esc(x.n.title)}</b><small>${esc(x.n.note)}</small></a>`).join("")}</div>`).join(""):'<p class="hb-empty">Ничего не найдено</p>');
   main.querySelectorAll(".hb-chips a").forEach(a=>a.onclick=()=>{own.search="";root.querySelector(".hb-search").value="";if(a.getAttribute("href")===location.hash)ownShow()});
   const io=new IntersectionObserver(l=>{for(const e of l){const el=e.target;clearTimeout(el._w);if(!e.isIntersecting)continue;
    // быстро пролистанная плитка лист не рисует

@@ -10,6 +10,7 @@
  *  — «Узел» посреди фразы примечаний — не заголовок.
  */
 const fs=require("node:fs"),path=require("node:path"),crypto=require("node:crypto");
+const{pageMaterials,materialsOf}=require("./object-materials");
 const flat=v=>String(v??"").replace(/\s+/gu," ").trim();
 // вкладка по имени файла: «…-КМ3 100,89т.pdf» — КМ3, «053-2026 КМД л.1-6.pdf» — КМД 053, «…-АР ч.2.pdf» — АР ч.2
 function tabOf(name,kind){
@@ -94,7 +95,7 @@ function nodesOf(pages,kinds={}){
  for(const t of tabs.values())t.sheets.sort((a,b)=>num(a.file)-num(b.file)||a.file.localeCompare(b.file,"ru")||a.page-b.page);
  return[...tabs.values()].sort((a,b)=>ORDER.indexOf(a.set)-ORDER.indexOf(b.set)||a.name.localeCompare(b.name,"ru",{numeric:true}))
 }
-const READ=["КМ","КМД","КМД сборочные","КМД монтажные","АР","ТХ"],READ_VERSION=1;
+const READ=["КМ","КМД","КМД сборочные","КМД монтажные","АР","ТХ"],READ_VERSION=2;
 // листы последнего анализа объекта (номер разбора ищется без чтения остальных разборов)
 const nodeSource=({database,documents,draftIds})=>oid=>{
  const mine=r=>r?.record_type==="pdf_scheme_draft";let ids=null,row=null;
@@ -107,10 +108,10 @@ const nodeSource=({database,documents,draftIds})=>oid=>{
  const had=new Set([...pages,...(row?.data?.duplicates||[])].map(p=>String(p.documentId)));
  const unread=docs.filter(d=>d.ext===".pdf"&&d.exists&&d.sha256&&READ.includes(d.kind)&&!had.has(String(d.id))).map(d=>({id:d.id,name:d.name,kind:d.kind,sha:d.sha256}));
  if(!row&&!unread.length)return null;
- return{id:row?.id??null,pages,kinds,unread,sha:Object.fromEntries([...(row?.data?.source?.documents||[]).map(s=>[s.documentId,String(s.sha256||"")]),...unread.map(d=>[d.id,d.sha])])}
+ return{id:row?.id??null,pages,kinds,docs:docs.map(d=>({name:d.name,kind:d.kind})),unread,sha:Object.fromEntries([...(row?.data?.source?.documents||[]).map(s=>[s.documentId,String(s.sha256||"")]),...unread.map(d=>[d.id,d.sha])])}
 };
 // картинка узла: лист рисуется один раз и хранится в папке программы (не в базе); мелкая — для плиток
-function createObjectNodes({source,scan=null,busy:analysing=()=>false,renderer,getUserDataPath,toJpeg=null,wait=ms=>new Promise(r=>setTimeout(r,ms))}){
+function createObjectNodes({source,specs=()=>[],scan=null,busy:analysing=()=>false,renderer,getUserDataPath,toJpeg=null,wait=ms=>new Promise(r=>setTimeout(r,ms))}){
  const lists=new Map(),line=[];let busy=false;
  // лист рисуется по одному; открытый узел — раньше плиток, из плиток раньше та, которую попросили последней
  const next=async()=>{if(busy)return;busy=true;try{while(line.length){const i=line.findIndex(j=>j.big),j=line.splice(i>=0?i:line.length-1,1)[0];try{j.ok(await j.job())}catch(e){j.no(e)}}}finally{busy=false}};
@@ -119,9 +120,17 @@ function createObjectNodes({source,scan=null,busy:analysing=()=>false,renderer,g
  // узлы файла не из анализа: прочитанное хранится в папке программы, анализ и схема не меняются
  const kept=d=>{try{const k=JSON.parse(fs.readFileSync(keptFile(d),"utf8"));if(k.version===READ_VERSION)return k.pages.map(p=>({...p,documentId:d.id,sourceName:d.name}))}catch{}return null};
  const failed=new Map(),reading=new Map();
+ // панели, фасонные, окна и цвета — только с листов АР; листы анализа разбираются один раз
+ const done=new Map(),materials=(a,pages)=>{
+  const fileTab=tabsOfFiles(pages.filter(p=>p?.documentId),a.kinds),ar=[];
+  for(const p of pages){const t=fileTab.get(p?.documentId);if(t?.set!=="АР")continue;
+   let m=p.materials;if(m===undefined){const k=a.id+"|"+p.documentId+"|"+(p.pdfPage||p.page);if(!done.has(k))done.set(k,pageMaterials(p));m=done.get(k)}
+   if(m)ar.push({m,file:p.documentId,tab:t.name})}
+  let list=[];try{list=specs()||[]}catch{}
+  return materialsOf(ar,{docs:a.docs||[],specs:list})};
  const read=oid=>{const a=source(oid),pages=[...(a?.pages||[])],unread=[];
   for(const d of a?.unread||[]){const p=kept(d);if(p)pages.push(...p);else if(scan)unread.push(d)}
-  const v=a?{analysis:a.id,sha:a.sha,tabs:nodesOf(pages,a.kinds),unread}:{analysis:null,sha:{},tabs:[],unread};lists.set(oid,v);return v};
+  const v=a?{analysis:a.id,sha:a.sha,tabs:nodesOf(pages,a.kinds),materials:materials(a,pages),unread}:{analysis:null,sha:{},tabs:[],materials:null,unread};lists.set(oid,v);return v};
  // читает следующий такой файл (по одному); ответ — что ещё осталось
  function more(objectId){
   const oid=Number(objectId);if(reading.has(oid))return reading.get(oid);
@@ -129,7 +138,7 @@ function createObjectNodes({source,scan=null,busy:analysing=()=>false,renderer,g
    if(analysing())return{waiting:true};
    const d=read(oid).unread.find(x=>!failed.has(x.sha));if(!d)return{done:true};
    try{
-    const r=await scan(oid,d.id),pages=(r.pages||[]).map(p=>({page:p.page,pdfPage:p.page,widthPt:p.widthPt,heightPt:p.heightPt,...(p.turn?{turn:p.turn}:{}),sheet:{stamp:p.sheet?.stamp||{}},details:{views:p.details?.views||[]}}));
+    const r=await scan(oid,d.id),pages=(r.pages||[]).map(p=>({page:p.page,pdfPage:p.page,widthPt:p.widthPt,heightPt:p.heightPt,...(p.turn?{turn:p.turn}:{}),sheet:{stamp:p.sheet?.stamp||{}},details:{views:p.details?.views||[]},materials:pageMaterials(p)}));
     if(!pages.length)throw Error("листов нет");
     fs.mkdirSync(dirOf(),{recursive:true});const f=keptFile(d);fs.writeFileSync(f+".tmp",JSON.stringify({version:READ_VERSION,pages}));fs.renameSync(f+".tmp",f)
    }catch(e){failed.set(d.sha,String(e?.message||e))}
@@ -137,7 +146,7 @@ function createObjectNodes({source,scan=null,busy:analysing=()=>false,renderer,g
   })().finally(()=>reading.delete(oid));
   reading.set(oid,job);return job
  }
- function list(objectId){const v=read(Number(objectId));return{analysis:v.analysis,unread:v.unread.map(d=>({name:tabOf(d.name,d.kind)?.name||d.name,failed:failed.has(d.sha)})),tabs:v.tabs.map(t=>({...t,sheets:t.sheets.map(s=>({...s,nodes:s.nodes.map(({region,...n})=>n)}))}))}}
+ function list(objectId){const v=read(Number(objectId));return{analysis:v.analysis,materials:v.materials,unread:v.unread.map(d=>({name:tabOf(d.name,d.kind)?.name||d.name,failed:failed.has(d.sha)})),tabs:v.tabs.map(t=>({...t,sheets:t.sheets.map(s=>({...s,nodes:s.nodes.map(({region,...n})=>n)}))}))}}
  function find(oid,id,whole){
   for(const again of[false,true]){
    const v=again?read(oid):lists.get(oid)||read(oid);

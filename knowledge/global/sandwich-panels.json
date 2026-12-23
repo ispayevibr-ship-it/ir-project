@@ -1,0 +1,392 @@
+{
+ "catalog": "sandwich-panels",
+ "version": 1,
+ "note": "Панели с минеральной ватой. Размеры, ширина опоры и нагрузки — ГОСТ 32603-2021, действует в РК (таблицы 2, 8, 9): стена — пролёт 6 м, разрушающая нагрузка для 1 и 2 класса; кровля — два пролёта с шагом 3 м, 1 класс. Масса 1 м² — каталог «Металл Профиль», обшивки 0,5 мм, плотность ваты 105 и 95 кг/м³; у другого завода масса другая.",
+ "facts": [
+  [
+   "Крепление",
+   "Z — открытое, саморез сквозь панель; S — скрытое, саморез спрятан в замке (толщина 50…250 мм)"
+  ],
+  [
+   "Обшивка",
+   "сталь не тоньше 0,5 мм (1 класс), 0,45 мм (2 класс); цинк 140 и 100 г/м²"
+  ],
+  [
+   "Минеральная вата",
+   "не легче 105 кг/м³ (1 класс), 95 кг/м³ (2 класс)"
+  ],
+  [
+   "Допуски 1 / 2 класса",
+   "ширина ±2 / ±3 мм, толщина ±4 / ±5 мм"
+  ],
+  [
+   "Обозначение",
+   "МП ТСП-Z-120-1000-…-МВ: стеновая панель с открытым креплением, толщина 120, ширина 1000, сердечник — минеральная вата"
+  ]
+ ],
+ "records": [
+  {
+   "id": "wall-50",
+   "kind": "wall",
+   "kind_name": "Стеновая",
+   "thickness_mm": 50,
+   "width_mm": "600…1200",
+   "length_mm": "до 16 000",
+   "kg_m2_105": 13.53,
+   "kg_m2_95": 11.99,
+   "support_mm": 60,
+   "load_kgf_m2": 30,
+   "load2_kgf_m2": 25,
+   "sources": [
+    "gost-32603-2021",
+    "metallprofil-tsp"
+   ],
+   "status": "confirmed"
+  },
+  {
+   "id": "wall-60",
+   "kind": "wall",
+   "kind_name": "Стеновая",
+   "thickness_mm": 60,
+   "width_mm": "600…1200",
+   "length_mm": "до 16 000",
+   "kg_m2_105": 14.58,
+   "kg_m2_95": 12.94,
+   "sources": [
+    "metallprofil-tsp"
+   ],
+   "status": "confirmed"
+  },
+  {
+   "id": "wall-80",
+   "kind": "wall",
+   "kind_name": "Стеновая",
+   "thickness_mm": 80,
+   "width_mm": "600…1200",
+   "length_mm": "до 16 000",
+   "kg_m2_105": 16.68,
+   "kg_m2_95": 14.84,
+   "support_mm": 60,
+   "load_kgf_m2": 50,
+   "load2_kgf_m2": 45,
+   "sources": [
+    "gost-32603-2021",
+    "metallprofil-tsp"
+   ],
+   "status": "confirmed"
+  },
+  {
+   "id": "wall-100",
+   "kind": "wall",
+   "kind_name": "Стеновая",
+   "thickness_mm": 100,
+   "width_mm": "600…1200",
+   "length_mm": "до 16 000",
+   "kg_m2_105": 18.78,
+   "kg_m2_95": 16.74,
+   "support_mm": 60,
+   "load_kgf_m2": 80,
+   "load2_kgf_m2": 60,
+   "sources": [
+    "gost-32603-2021",
+    "metallprofil-tsp"
+   ],
+   "status": "confirmed"
+  },
+  {
+   "id": "wall-120",
+   "kind": "wall",
+   "kind_name": "Стеновая",
+   "thickness_mm": 120,
+   "width_mm": "600…1200",
+   "length_mm": "до 16 000",
+   "kg_m2_105": 20.88,
+   "kg_m2_95": 18.64,
+   "support_mm": 70,
+   "load_kgf_m2": 110,
+   "load2_kgf_m2": 85,
+   "sources": [
+    "gost-32603-2021",
+    "metallprofil-tsp"
+   ],
+   "status": "confirmed"
+  },
+  {
+   "id": "wall-150",
+   "kind": "wall",
+   "kind_name": "Стеновая",
+   "thickness_mm": 150,
+   "width_mm": "600…1200",
+   "length_mm": "до 16 000",
+   "kg_m2_105": 24.03,
+   "kg_m2_95": 21.49,
+   "support_mm": 80,
+   "load_kgf_m2": 140,
+   "load2_kgf_m2": 120,
+   "sources": [
+    "gost-32603-2021",
+    "metallprofil-tsp"
+   ],
+   "status": "confirmed"
+  },
+  {
+   "id": "wall-170",
+   "kind": "wall",
+   "kind_name": "Стеновая",
+   "thickness_mm": 170,
+   "width_mm": "600…1200",
+   "length_mm": "до 16 000",
+   "kg_m2_105": 26.13,
+   "kg_m2_95": 23.39,
+   "sources": [
+    "metallprofil-tsp"
+   ],
+   "status": "confirmed"
+  },
+  {
+   "id": "wall-180",
+   "kind": "wall",
+   "kind_name": "Стеновая",
+   "thickness_mm": 180,
+   "width_mm": "600…1200",
+   "length_mm": "до 16 000",
+   "kg_m2_105": 27.18,
+   "kg_m2_95": 24.34,
+   "sources": [
+    "metallprofil-tsp"
+   ],
+   "status": "confirmed"
+  },
+  {
+   "id": "wall-200",
+   "kind": "wall",
+   "kind_name": "Стеновая",
+   "thickness_mm": 200,
+   "width_mm": "600…1200",
+   "length_mm": "до 16 000",
+   "kg_m2_105": 29.28,
+   "kg_m2_95": 26.24,
+   "support_mm": 100,
+   "load_kgf_m2": 170,
+   "load2_kgf_m2": 140,
+   "sources": [
+    "gost-32603-2021",
+    "metallprofil-tsp"
+   ],
+   "status": "confirmed"
+  },
+  {
+   "id": "wall-250",
+   "kind": "wall",
+   "kind_name": "Стеновая",
+   "thickness_mm": 250,
+   "width_mm": "600…1200",
+   "length_mm": "до 16 000",
+   "kg_m2_105": 34.53,
+   "kg_m2_95": 30.99,
+   "support_mm": 100,
+   "load_kgf_m2": 200,
+   "load2_kgf_m2": 170,
+   "sources": [
+    "gost-32603-2021",
+    "metallprofil-tsp"
+   ],
+   "status": "confirmed"
+  },
+  {
+   "id": "wall-300",
+   "kind": "wall",
+   "kind_name": "Стеновая",
+   "thickness_mm": 300,
+   "width_mm": "600…1200",
+   "length_mm": "до 16 000",
+   "kg_m2_105": 39.78,
+   "kg_m2_95": 35.74,
+   "support_mm": 100,
+   "load_kgf_m2": 220,
+   "load2_kgf_m2": 180,
+   "sources": [
+    "gost-32603-2021",
+    "metallprofil-tsp"
+   ],
+   "status": "confirmed"
+  },
+  {
+   "id": "roof-50",
+   "kind": "roof",
+   "kind_name": "Кровельная",
+   "thickness_mm": 50,
+   "width_mm": "1000",
+   "length_mm": "до 16 000",
+   "kg_m2_105": 15.26,
+   "kg_m2_95": 13.53,
+   "sources": [
+    "metallprofil-tsp"
+   ],
+   "status": "confirmed"
+  },
+  {
+   "id": "roof-60",
+   "kind": "roof",
+   "kind_name": "Кровельная",
+   "thickness_mm": 60,
+   "width_mm": "1000",
+   "length_mm": "до 16 000",
+   "kg_m2_105": 16.31,
+   "kg_m2_95": 14.48,
+   "support_mm": 80,
+   "load_kgf_m2": 130,
+   "sources": [
+    "gost-32603-2021",
+    "metallprofil-tsp"
+   ],
+   "status": "confirmed"
+  },
+  {
+   "id": "roof-80",
+   "kind": "roof",
+   "kind_name": "Кровельная",
+   "thickness_mm": 80,
+   "width_mm": "1000",
+   "length_mm": "до 16 000",
+   "kg_m2_105": 18.41,
+   "kg_m2_95": 16.38,
+   "support_mm": 80,
+   "load_kgf_m2": 150,
+   "sources": [
+    "gost-32603-2021",
+    "metallprofil-tsp"
+   ],
+   "status": "confirmed"
+  },
+  {
+   "id": "roof-100",
+   "kind": "roof",
+   "kind_name": "Кровельная",
+   "thickness_mm": 100,
+   "width_mm": "1000",
+   "length_mm": "до 16 000",
+   "kg_m2_105": 20.51,
+   "kg_m2_95": 18.28,
+   "support_mm": 80,
+   "load_kgf_m2": 180,
+   "sources": [
+    "gost-32603-2021",
+    "metallprofil-tsp"
+   ],
+   "status": "confirmed"
+  },
+  {
+   "id": "roof-120",
+   "kind": "roof",
+   "kind_name": "Кровельная",
+   "thickness_mm": 120,
+   "width_mm": "1000",
+   "length_mm": "до 16 000",
+   "kg_m2_105": 22.61,
+   "kg_m2_95": 20.18,
+   "support_mm": 80,
+   "load_kgf_m2": 230,
+   "sources": [
+    "gost-32603-2021",
+    "metallprofil-tsp"
+   ],
+   "status": "confirmed"
+  },
+  {
+   "id": "roof-150",
+   "kind": "roof",
+   "kind_name": "Кровельная",
+   "thickness_mm": 150,
+   "width_mm": "1000",
+   "length_mm": "до 16 000",
+   "kg_m2_105": 25.76,
+   "kg_m2_95": 23.03,
+   "support_mm": 100,
+   "load_kgf_m2": 300,
+   "sources": [
+    "gost-32603-2021",
+    "metallprofil-tsp"
+   ],
+   "status": "confirmed"
+  },
+  {
+   "id": "roof-170",
+   "kind": "roof",
+   "kind_name": "Кровельная",
+   "thickness_mm": 170,
+   "width_mm": "1000",
+   "length_mm": "до 16 000",
+   "kg_m2_105": 27.86,
+   "kg_m2_95": 24.93,
+   "sources": [
+    "metallprofil-tsp"
+   ],
+   "status": "confirmed"
+  },
+  {
+   "id": "roof-180",
+   "kind": "roof",
+   "kind_name": "Кровельная",
+   "thickness_mm": 180,
+   "width_mm": "1000",
+   "length_mm": "до 16 000",
+   "kg_m2_105": 28.91,
+   "kg_m2_95": 25.88,
+   "sources": [
+    "metallprofil-tsp"
+   ],
+   "status": "confirmed"
+  },
+  {
+   "id": "roof-200",
+   "kind": "roof",
+   "kind_name": "Кровельная",
+   "thickness_mm": 200,
+   "width_mm": "1000",
+   "length_mm": "до 16 000",
+   "kg_m2_105": 31.01,
+   "kg_m2_95": 27.78,
+   "support_mm": 100,
+   "load_kgf_m2": 340,
+   "sources": [
+    "gost-32603-2021",
+    "metallprofil-tsp"
+   ],
+   "status": "confirmed"
+  },
+  {
+   "id": "roof-250",
+   "kind": "roof",
+   "kind_name": "Кровельная",
+   "thickness_mm": 250,
+   "width_mm": "1000",
+   "length_mm": "до 16 000",
+   "kg_m2_105": 36.26,
+   "kg_m2_95": 32.53,
+   "support_mm": 100,
+   "load_kgf_m2": 350,
+   "sources": [
+    "gost-32603-2021",
+    "metallprofil-tsp"
+   ],
+   "status": "confirmed"
+  },
+  {
+   "id": "roof-300",
+   "kind": "roof",
+   "kind_name": "Кровельная",
+   "thickness_mm": 300,
+   "width_mm": "1000",
+   "length_mm": "до 16 000",
+   "kg_m2_105": null,
+   "kg_m2_95": null,
+   "support_mm": 100,
+   "load_kgf_m2": 350,
+   "sources": [
+    "gost-32603-2021"
+   ],
+   "status": "confirmed"
+  }
+ ]
+}

@@ -116,13 +116,14 @@ function registerAll({ipcMain,getUserDataPath,safeStorage,netFetch,dialog:native
  handle("ai-documents:node-crops",(_e,{objectId})=>nodeCrops.list(objectId));
  // Спецификации металлопроката КМ для страницы «Ведомость металла» 3D (knowledge/specs-km.json — данные чертежей, приходят из
  // закрытого хранилища в userData/knowledge-data; инженер 15.11.2026 «из схемы и рядом из км ведомости», 1.12.166).
- handle("ai-documents:specs-km",()=>{try{const d=JSON.parse(require("node:fs").readFileSync(require("./ai-knowledge-dirs").file("specs-km.json"),"utf8"));return Array.isArray(d?.records)?d.records:[]}catch{return[]}});
+ const specsKm=()=>{try{const d=JSON.parse(require("node:fs").readFileSync(require("./ai-knowledge-dirs").file("specs-km.json"),"utf8"));return Array.isArray(d?.records)?d.records:[]}catch{return[]}};
+ handle("ai-documents:specs-km",specsKm);
  // Ведомости метизов листов КМД, прочитанные целиком (knowledge/fasteners-kmd.json — данные чертежей, из закрытого хранилища)
  handle("ai-documents:fasteners-kmd",()=>{try{return JSON.parse(require("node:fs").readFileSync(require("./ai-knowledge-dirs").file("fasteners-kmd.json"),"utf8"))}catch{return null}});
  // «Справочник» (инженер 23.12.2026): карточки, таблицы, листы альбомов — src/handbook.js, страница src/handbook-page.js
  const handbook=require("./handbook").createHandbook({getUserDataPath,fetch:netFetch});
  // В объекте — только узлы его чертежей (src/object-nodes.js), каналом справочника: установленный preload его пропускает
- const{createObjectNodes,nodeSource}=require("./object-nodes"),objectNodes=createObjectNodes({source:nodeSource({database,documents,draftIds}),scan:(o,d)=>drafts.scan(o,d),busy:()=>Boolean(montage.busy?.()),renderer:raster,getUserDataPath});
+ const{createObjectNodes,nodeSource}=require("./object-nodes"),objectNodes=createObjectNodes({source:nodeSource({database,documents,draftIds}),specs:specsKm,scan:(o,d)=>drafts.scan(o,d),busy:()=>Boolean(montage.busy?.()),renderer:raster,getUserDataPath});
  handle("ai-settings:handbook",(_e,{part,...more}={})=>part==="sheet"?handbook.sheet(more):part==="objectNodes"?objectNodes.list(more.objectId):part==="objectMore"?objectNodes.more(more.objectId):part==="objectNode"?objectNodes.picture(more.objectId,more):handbook.data(part||""));
  handle("ai-documents:node-crop",(_e,{objectId,sheet,title})=>nodeCrops.crop(objectId,{sheet,title}));
  handle("ai-documents:purge-info",(_e,{objectId})=>({...documents.purgeInfo(objectId),admin:Boolean(account?.isAdmin?.())||!account?.info?.()?.signedIn}));

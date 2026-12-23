@@ -51,6 +51,7 @@ function data(part){
  if(part==="sheets")return json(dirs.file("global/handbook-sheets.json"))?.albums||{};
  if(part==="rules")return rules();
  if(part==="deck")return{gost:kzMark(glob("profiled-sheets-24045").records),market:glob("profiled-sheets-market").records};
+ if(part==="panels"){const p=glob("sandwich-panels");return{note:p.note,facts:p.facts,rows:p.records}}
  if(part==="ral")return glob("colors-ral").records.filter(r=>r.system==="classic").map(r=>({code:"RAL "+r.code,name:r.name_ru||r.name_en,group:r.group,hex:r.hex}));
  if(part==="fasteners")return kzMark(glob("fasteners").records);
  const h=glob("handbook"),a=glob("handbook-albums"),src={};
