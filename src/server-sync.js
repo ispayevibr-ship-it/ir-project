@@ -326,8 +326,30 @@ function createServerSync({dbFile,account,getUserDataPath,DatabaseSync=require("
  }
 
  // ---- receiving ----
+ // Copy of a record deleted elsewhere (and of its nested records) into the trash tables of this base, one batch per object
+ // and section in one receive. Drawings, service and local-only sections are not kept (their files go to «gone»).
+ const TRASH_SKIP=new Set(["scheme-snapshots","trash",DOCS,...LOCAL_ONLY]);
+ const TRASH_COLS="id,object_id,section_key,record_type,parent_id,title,data_json,created_at,updated_at";
+ function remoteTrash(d,rid,batches){
+  try{
+   const old=d.prepare("SELECT * FROM object_records WHERE id=?").get(rid);
+   if(!old||TRASH_SKIP.has(old.section_key))return;
+   d.exec(`CREATE TABLE IF NOT EXISTS trash_batches(id INTEGER PRIMARY KEY AUTOINCREMENT,object_id INTEGER NOT NULL,object_name TEXT NOT NULL DEFAULT '',kind TEXT NOT NULL,section_key TEXT NOT NULL DEFAULT '',title TEXT NOT NULL DEFAULT '',count INTEGER NOT NULL DEFAULT 0,deleted_at TEXT NOT NULL,info_json TEXT NOT NULL DEFAULT '{}');
+    CREATE TABLE IF NOT EXISTS trash_records(batch_id INTEGER NOT NULL,id INTEGER NOT NULL,object_id INTEGER NOT NULL,section_key TEXT NOT NULL,record_type TEXT NOT NULL,parent_id INTEGER,title TEXT NOT NULL,data_json TEXT NOT NULL,created_at TEXT,updated_at TEXT);`);
+   const key=old.object_id+"|"+old.section_key;let b=batches.get(key);
+   if(!b){const name=String(d.prepare("SELECT name FROM objects WHERE id=?").get(old.object_id)?.name||""),t=now();
+    b=Number(d.prepare("INSERT INTO trash_batches(object_id,object_name,kind,section_key,title,count,deleted_at,info_json) VALUES(?,?,?,?,?,0,?,?)")
+     .run(old.object_id,name,"record",old.section_key,"Удалено на телефоне или другом компьютере",new Date(t).toISOString(),JSON.stringify({remote:true,last_at:t})).lastInsertRowid);
+    batches.set(key,b)}
+   const ids=[rid],kids=d.prepare("SELECT id FROM object_records WHERE parent_id=?");
+   for(let i=0;i<ids.length;i++)for(const k of kids.all(ids[i]))if(!ids.includes(k.id))ids.push(k.id);
+   const have=d.prepare("SELECT 1 FROM trash_records WHERE batch_id=? AND id=?"),ins=d.prepare(`INSERT INTO trash_records(batch_id,${TRASH_COLS}) SELECT ?,${TRASH_COLS} FROM object_records WHERE id=?`);
+   for(const id of ids)if(!have.get(b,id))ins.run(b,id);
+   d.prepare("UPDATE trash_batches SET count=(SELECT COUNT(*) FROM trash_records WHERE batch_id=?) WHERE id=?").run(b,b)
+  }catch(e){console.warn("IR Project sync trash:",e.message)}
+ }
  function applyRows(table,items){
-  const d=open(),cols=colsOf(table),gone=[];
+  const d=open(),cols=colsOf(table),gone=[],trashed=new Map();
   let n=0;
   d.exec("BEGIN");
   try{
@@ -340,6 +362,9 @@ function createServerSync({dbFile,account,getUserDataPath,DatabaseSync=require("
      if(table==="objects"){d.prepare("DELETE FROM object_records WHERE object_id=?").run(rid);d.prepare("DELETE FROM object_sections WHERE object_id=?").run(rid)}
      // a drawing removed on another computer: its file goes here too (the server keeps it 30 days for the trash there)
      if(table==="object_records"&&userBase()){const old=d.prepare("SELECT * FROM object_records WHERE id=?").get(rid);const rel=docRel(old);if(rel)gone.push(rel)}
+     // a record deleted on the phone or on another computer: a copy into this computer's trash first (7 days, «Корзина»
+     // of the object), as a deletion made here (engineer 25.12.2026 «удаление с телефона через корзину»)
+     if(table==="object_records")remoteTrash(d,rid,trashed)
      d.prepare(`DELETE FROM ${table} WHERE id=?`).run(rid)
     }else{
      const row=it.row&&typeof it.row==="object"?it.row:null;if(!row)continue;
