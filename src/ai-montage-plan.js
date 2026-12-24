@@ -1839,6 +1839,21 @@ let loose=0;
  const way=k=>{const s=roofs.map(r=>r[k].slice().sort((p,q)=>p.pt-q.pt)).filter(l=>l.length>=2).map(l=>Math.sign(axisOrder(l[l.length-1].name)-axisOrder(l[0].name))).reduce((t,v)=>t+v,0);
   return s?Math.sign(s):k==="xAxes"?1:-1};
  const ways={xAxes:way("xAxes"),yAxes:way("yAxes")};
+ // The lines «Линия примыкания стены (парапета) выше кровли» of the roof plans: the wall there rises over the roof — whatever
+ // it is built of (ИР-71535 л.21, the annex 01–01/1: walls of concrete by rows А, 01/1 and В, no panels over А and the
+ // part А–Б of 01/1, so row А had the trim of a free edge and no parapet). Each label — of the roof nearest to it, of its
+ // nearest edge that runs past the label; a label past the ends of its nearest edge — of the edge left without one.
+ const roofEdges=[];
+ {const box=r=>r.panels.reduce((b,q)=>[Math.min(b[0],q.x0),Math.min(b[1],q.y0),Math.max(b[2],q.x1),Math.max(b[3],q.y1)],[1/0,1/0,-1/0,-1/0]);
+  for(const p of ar){const list=roofs.filter(r=>r.sheet===(p.pdfPage||p.page)&&r.page===p.page&&r.panels.length).map(r=>({r,b:box(r),used:{}}));if(!list.length)continue;const late=[];
+   const edgeD=(b,k,x,y)=>k==="x0"?Math.abs(x-b[0]):k==="x1"?Math.abs(x-b[2]):k==="y0"?Math.abs(y-b[1]):Math.abs(y-b[3]);
+   for(const n of p.details?.notes||[]){const m=/примыкани\S*\s+(стен|парапет)\S*\s+(выше\s+кровл|снизу)/iu.exec(n.text||"");if(!m||!n.at)continue;const {x,y}=n.at;
+    const d=q=>Math.hypot(Math.max(q.b[0]-x,0,x-q.b[2]),Math.max(q.b[1]-y,0,y-q.b[3])),q=list.slice().sort((s,t)=>d(s)-d(t))[0];if(d(q)>110)continue;
+    const k=["x0","x1","y0","y1"].sort((s,t)=>edgeD(q.b,s,x,y)-edgeD(q.b,t,x,y)),v={over:/выше/iu.test(m[2])};
+    const inside=k=>k[0]==="x"?y>=q.b[1]&&y<=q.b[3]:x>=q.b[0]&&x<=q.b[2],e=k.find(k=>inside(k)&&edgeD(q.b,k,x,y)<=110);
+    if(e&&!q.used[e])q.used[e]=v;else late.push({q,k,v,x,y})}
+   for(const l of late){const e=l.k.find(k=>!l.q.used[k]&&edgeD(l.q.b,k,l.x,l.y)<=110);if(e)l.q.used[e]=l.v}
+   for(const q of list)for(const [k,v] of Object.entries(q.used))if(v.over)roofEdges.push({r:q.r,k,b:q.b,sheet:q.r.sheet})}}
  for(const r of roofs){
   const name="Кровля «"+(r.title||"схема раскладки кровельных панелей")+"» (лист "+r.sheet+")";
   if(!r.panels.length){if(r.unplaced)warnings.push(name+": оси плана не прочитаны — панелей не поставлено "+r.unplaced);continue}
@@ -1854,9 +1869,12 @@ let loose=0;
   if(r.mixed?.length&&fx&&fy)warnings.push(name+": в ряду цифровых осей буквенная "+r.mixed.join(", ")+" — по ней не ставится, место по оси "+r.xAxes.map(a=>a.name).join(", ")+" и масштабу листа, проверьте");
   if(!fx||!fy){warnings.push(name+": оси плана не совпадают с сеткой — панелей не поставлено "+r.panels.length);continue}
   const X=v=>fx.a+fx.b*v,Y=v=>fy.a+fy.b*v;
+  for(const e of roofEdges)if(e.r===r){const q=e.k[0]==="x",f=q?X:Y,g=q?Y:X,b=e.b,u=q?[g(b[1]),g(b[3])]:[g(b[0]),g(b[2])];
+   Object.assign(e,{x:!q,line:f(e.k==="x0"?b[0]:e.k==="x1"?b[2]:e.k==="y0"?b[1]:b[3]),a:Math.min(...u),b_:Math.max(...u),mid:f(q?(b[0]+b[2])/2:(b[1]+b[3])/2)})}
   const marks=r.levels.map(l=>({at:l.dir==="x"?X(l.at):Y(l.at),mm:l.mm})).sort((p,q)=>p.at-q.at).filter((m,i,l)=>!i||Math.abs(m.at-l[i-1].at)>50||Math.abs(m.mm-l[i-1].mm)>30);
   if(!marks.length||marks.some((m,i)=>i&&Math.abs(m.at-marks[i-1].at)<=50)){warnings.push(name+": "+(marks.length?"отметки ската противоречат друг другу":"отметки ската не прочитаны")+" — панелей не поставлено "+r.panels.length);continue}
   const zAt=v=>{if(marks.length===1)return marks[0].mm;let i=marks.findIndex(m=>m.at>=v);if(i<=0)i=i<0?marks.length-1:1;const a=marks[i-1],b=marks[i];return a.mm+(b.mm-a.mm)*(v-a.at)/(b.at-a.at)};
+  for(const e of roofEdges)if(e.r===r)e.top=Math.max(...marks.map(m=>m.mm))+(r.panels.map(p=>(spec.get(p.mark)||[])[0]?.thickness_mm).find(Boolean)||150);
   for(let p of r.panels){
    const q=(spec.get(p.mark)||[])[0];
    if(spec.size&&!q){warnings.push(p.mark+" (лист "+r.sheet+"): нет в спецификациях панелей — не поставлена");continue}
@@ -1898,7 +1916,7 @@ let loose=0;
  // (the sketches of the flashings «Схемы фасонных элементов поз. N» — their legs and bends by the outline and its dimensions,
  // src/ai-sheet-details.js — go with the trims of their positions)
  const sketches=new Map();for(const p of pages||[])for(const t of p.details?.trims||[])if(t.legs_mm&&!sketches.has(String(t.pos)))sketches.set(String(t.pos),{pos:String(t.pos),legs_mm:t.legs_mm,bends_deg:t.bends_deg,developed_mm:t.developed_mm,...(t.ral?{ral:t.ral}:{}),sheet:p.pdfPage||p.page});
- const tr=arTrims(placements,[...trimSpecs.values()].map(t=>({...t,name:trimNames.get(t.pos)||""})),trimNodes,sketches,opts.grid?.placements||[]);
+ const tr=arTrims(placements,[...trimSpecs.values()].map(t=>({...t,name:trimNames.get(t.pos)||""})),trimNodes,sketches,opts.grid?.placements||[],{list:roofEdges.filter(e=>e.line!=null),parapet:concreteCap(pages)});
  placements.push(...tr.placements);warnings.push(...tr.warnings);
  for(const p of placements){delete p.view;delete p.line;delete p.side}
  const cuts=all.filter(v=>v.section).map(v=>v.section);
@@ -1917,12 +1935,17 @@ let loose=0;
 // shelves (layout.legs: [dx, dy, dz, mm] from its line, scheme axes) on the faces it covers, 2 mm off them. The positions
 // of the specifications of the АР that fit its kind by name and their pieces of 2 m — in its notes; the length placed
 // against them — in the warnings (the nodes of the АР are not tied to the places on the views yet).
-function arTrims(placements,spec=[],nodes=[],sketches=new Map(),steel=[]){
+// The parapet of a concrete wall by its node (ИР-71535 АР ч.2 л.26 узел 18: «Накрывка из оцинкованной кровельной стали» поз.
+// 25, 26 over «Железобетонная стена», +8,300 the top of the concrete, +8,360 of the insulation on it): the level the
+// накрывка lies on, null where no such node is read.
+function concreteCap(pages){let z=null;for(const p of pages||[])for(const v of p.details?.views||[]){const t=(v.text||[]).join(" ");if(!/накрывк/iu.test(t)||!/железобетонн\S*\s+стен/iu.test(t))continue;
+  for(const l of v.levels||[]){const mm=Math.round(parseFloat(String(l).replace(",","."))*1000);if(mm>0&&(z===null||mm>z.mm))z={mm,pos:(/^поз\S*\s*\.?\s*(\d+)/iu.exec(v.title||"")||[])[1]||null}}}return z}
+function arTrims(placements,spec=[],nodes=[],sketches=new Map(),steel=[],over={list:[],parapet:null}){
  const out=[],warnings=[],R=Math.round,num=v=>Number(v)||0;
  const KIND={corner:["trim_corner","Нащельник угловой"],corner_in:["trim_corner","Угловой элемент внутренний"],plinth:["trim_plinth","Отлив цокольный"],reveal:["trim_opening","Откос проёма"],sill:["trim_sill","Отлив оконный"],
   foot:["trim_start","Уголок низа перегородки"],ridge:["trim_ridge","Коньковый элемент"],gable:["trim_gable","Торцевая планка кровли"],abutment:["trim_abutment","Примыкание кровли к стене"],
   tier:["trim_joint","Нащельник стыка ярусов стены"],eave:["trim_eaves","Карнизный стыковочный элемент"],cap:["trim_parapet","Накрывка парапета"],support:["trim_sill","Опорный элемент окна"],
-  existing:["trim_abutment","Примыкание к существующему зданию"],gutter:["trim_parapet","Накрывка парапета у внутреннего желоба"]};
+  existing:["trim_abutment","Примыкание к существующему зданию"],gutter:["trim_parapet","Накрывка парапета у внутреннего желоба"],stone:["trim_joint","Фасонный элемент железобетонной стены"]};
  // (the positions of the АР of a kind by their names: «Угловой элемент», «Отлив», «Откос», «Стыковочный элемент», «Нащельник»)
  const {trimKind}=require("./ai-ar-extract");
  const posOf=kinds=>spec.filter(t=>t.unit==="шт"&&kinds.includes(trimKind(t.name)));
@@ -1959,7 +1982,8 @@ function arTrims(placements,spec=[],nodes=[],sketches=new Map(),steel=[]){
   support:spec.filter(t=>trimKind(t.name)==="support"&&/окн/u.test(t.name)),
   // (the eave of the high roof behind the low parapet of its wall — узел 41 АР ч.1 л.7: накрывка парапета, отлив, the
   // inner gutter and its frame, поз. 58–61, of the sheet of the gutters)
-  gutter:(()=>{const g=spec.filter(t=>/^gutter/.test(trimKind(t.name)||"")),sh=new Set(g.map(t=>t.sheet));return[...spec.filter(t=>sh.has(t.sheet)&&["parapet","sill"].includes(trimKind(t.name))&&!g.includes(t)),...g]})()};
+  gutter:(()=>{const g=spec.filter(t=>/^gutter/.test(trimKind(t.name)||"")),sh=new Set(g.map(t=>t.sheet));return[...spec.filter(t=>sh.has(t.sheet)&&["parapet","sill"].includes(trimKind(t.name))&&!g.includes(t)),...g]})(),
+  stone:[]};// (the trims at the concrete walls — stoneTrims, each with its own positions)
  // (the node of roof and wall panels with the most pieces is the free edge of the roof — the others of them are the roof
  // against a wall going on up: ИР-71535 поз. 37, 83 шт., узел 29 and поз. 40, 21 шт., узел 30)
  if(tied.gable&&POS.gable.length>1){const top=[...POS.gable].sort((p,q)=>q.count-p.count)[0],rest=POS.gable.filter(t=>t!==top);POS.gable=[top];
@@ -1983,7 +2007,7 @@ function arTrims(placements,spec=[],nodes=[],sketches=new Map(),steel=[]){
  const shapeNote=k=>{const sk=shapeOf(k);return sk?["Эскиз поз. "+sk.pos+" (лист "+sk.sheet+"): полки "+sk.legs_mm.join(" / ")+" мм, гибы "+sk.bends_deg.map(d=>Math.abs(d)+"°").join(", ")+", развёртка "+sk.developed_mm+" мм"]:[]};
  const add=(kind,ral,a,b,legs,note,extra={})=>{const [type,name]=KIND[kind];const lng=Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]);if(lng<100)return;
   out.push({mark:"Нщ",name,type_key:type,scheme_group:"trims",geometry_type:"beam",fitting_type:"trim",diameter_mm:R(Math.max(...legs.map(l=>l[3]))),
-   layout:{trim:kind,legs:legs.map(l=>{const n=Math.hypot(l[0],l[1],l[2])||1;return[+(l[0]/n).toFixed(4),+(l[1]/n).toFixed(4),+(l[2]/n).toFixed(4),R(l[3])]}),...(ral?{ral}:{}),length_mm:R(lng)},
+   layout:{trim:kind,legs:legs.map(l=>{const n=Math.hypot(l[0],l[1],l[2])||1;return[+(l[0]/n).toFixed(4),+(l[1]/n).toFixed(4),+(l[2]/n).toFixed(4),R(l[3]),...(l.length>4?[R(l[4]),R(l[5]),R(l[6])]:[])]}),...(ral?{ral}:{}),length_mm:R(lng)},
    x_mm:R(a[0]),y_mm:R(a[1]),x2_mm:R(b[0]),y2_mm:R(b[1]),z0_mm:R(a[2]),z1_mm:R(b[2]),end_z_mm:R(b[2]),levels_from:"стыки сэндвич-панелей АР",confidence:"medium",section:"АР",
    notes:[note,posNote(kind),...shapeNote(kind)],...extra});
   // (the pieces of the position: «…х 2000» of the specification, laid with a lap of 100 — the 3D marks their joints)
@@ -2144,6 +2168,108 @@ function arTrims(placements,spec=[],nodes=[],sketches=new Map(),steel=[]){
  const roofs=placements.filter(p=>p.type_key==="sandwich_roof").map(p=>{const S=[num(p.x_mm),num(p.y_mm),num(p.z0_mm)],E=[num(p.x2_mm),num(p.y2_mm),num(p.z1_mm)];
   const [H,L]=E[2]>=S[2]?[E,S]:[S,E],hl=Math.hypot(L[0]-H[0],L[1]-H[1])||1,d=[(L[0]-H[0])/hl,(L[1]-H[1])/hl];
   return{p,H,L,d,u:[-d[1],d[0]],dz:(L[2]-H[2])/hl,w:num(p.layout?.width_mm)||num(p.diameter_mm)||1000,t:num(p.layout?.thickness_mm)||150,ral:p.layout?.ral||""}});
+ // (the edges of the roofs where the plan of the roof writes a wall over the roof — roofEdges of arScheme)
+ // (only an edge with a wall of the plan by it, brick or concrete, at least half its length: an edge at walls of panels is
+ // read by the panels themselves — walls above)
+ const stoneWalls=placements.filter(p=>p.fitting_type==="partition"&&p.layout?.partition).map(p=>{const x=Math.abs(num(p.y_mm)-num(p.y2_mm))<1;return{x,line:num(x?p.y_mm:p.x_mm),t:Math.max(80,num(p.layout.partition.thickness_mm)),a:Math.min(num(x?p.x_mm:p.y_mm),num(x?p.x2_mm:p.y2_mm)),b:Math.max(num(x?p.x_mm:p.y_mm),num(x?p.x2_mm:p.y2_mm))}});
+ const stoneBy=e=>{const s=Math.sign(e.line-e.mid)||1,l=stoneWalls.filter(w=>w.x===e.x&&(w.line-e.line)*s>-w.t/2&&Math.abs(w.line-e.line)<=700&&Math.min(w.b,e.b_)-Math.max(w.a,e.a)>500);
+  return l.some(w=>Math.min(w.b,e.b_)-Math.max(w.a,e.a)>=.5*(e.b_-e.a))||l.reduce((t,w)=>t+Math.min(w.b,e.b_)-Math.max(w.a,e.a),0)>=.8*(e.b_-e.a)?l:[]};
+ const labelled=(x,line,a,b)=>over.list.find(e=>e.x===x&&stoneBy(e).length&&Math.abs(e.line-line)<=200&&Math.min(b,e.b_)-Math.max(a,e.a)>=.5*(b-a));
+ const stoneOf=k=>spec.filter(t=>t.unit==="шт"&&NN.some(n=>n.pos.includes(t.pos)&&has(n,"concrete")&&(k==="cap"?n.pos.includes(over.parapet?.pos):has(n,"roof")&&none(n,"wall","eave"))&&trimKind(t.name)===(k==="cap"?"cap":"sill")));
+ // (a trim at a concrete wall: its positions and sketch — of the nodes of the concrete walls)
+ const stone=(k,extra)=>{const p=out[out.length-1],l=stoneOf(k);if(!l.length)return;const n=NN.filter(n=>n.pos.includes(l[0].pos)&&has(n,"concrete"))[0],sk=sketches.get(String(l[0].pos));
+  p.notes=[p.notes[0],"По узлу "+n.node+" АР"+(n.sheet?", лист "+n.sheet:"")+" — "+l.map(t=>"поз. "+t.pos+(t.name?" «"+t.name.replace(/\s+из\s+оцинкован\S*\s+кровельн\S*\s+стали\s*\.?/u,"")+"»":"")+" "+t.count+" шт. по "+R((t.length_mm||2000)/1000)+" м").join(", "),
+   ...(sk?["Эскиз поз. "+sk.pos+" (лист "+sk.sheet+"): полки "+sk.legs_mm.join(" / ")+" мм, развёртка "+sk.developed_mm+" мм"]:[]),...p.notes.filter(t=>/^Кусками/.test(t))];
+  p.layout.positions=l.map(t=>t.pos);const wr=walls.find(w=>w.ral)?.ral;if(wr)p.layout.ral=wr;if(sk)p.layout.shape={pos:sk.pos,legs_mm:sk.legs_mm,bends_deg:sk.bends_deg,developed_mm:sk.developed_mm};Object.assign(p.layout,extra||{})};
+ // The trims of the concrete walls clad with a profiled sheet — the annex 01–01/1 of ИР-71535, АР ч.2 л.25, 26 (the
+ // engineer, 24.12.2026 «км и ар добей тогда»; they were in the specification and not in the scheme): by their nodes,
+ // the positions of a node taken by the name and what stands at it
+ // (as written at the node — `nodes`: NN ties two positions of one count, поз. 10 and 11 are of two nodes).
+ //  узел 8 — поз. 10, an outer corner of the cladding; узел 15 — поз. 11, the cladding against another wall;
+ //  узлы 9, 10 — поз. 12 over the gate, поз. 13 up its sides; узел 11 — поз. 15, the drip under the cladding;
+ //  узел 16 — поз. 22 over the joint of the concrete and the panels on it, поз. 23 under it at the roof; узел 17 —
+ //  поз. 24, the roof along the wall; узел 19 — поз. 27, the eave; узлы 12, 13 — поз. 17, 18 up the sides and поз. 19
+ //  over a swing gate or a door in one wall with it.
+ // A leg of seven numbers — [dx, dy, dz, mm, ox, oy, oz] — starts off the line of the trim: a bent sheet leaf by leaf.
+ // layout.follow — the wall the trim lies on (its normal): the 3D moves it with that wall only; layout.follow_end — the
+ // end of the trim comes up to a wall of that normal.
+ const tidyName=t=>"поз. "+t.pos+(t.name?" «"+t.name.replace(/\s+из\s+оцинкован\S*\s+кровельн\S*\s+стали\s*\.?/u,"")+"»":"");
+ const byNode=(kinds,ok,bad,legs)=>spec.filter(t=>t.unit==="шт"&&kinds.includes(trimKind(t.name))&&nodes.some(n=>n.pos.includes(t.pos)&&ok(n))&&!(bad&&nodes.some(n=>n.pos.includes(t.pos)&&bad(n)))&&(!legs||legs((sketches.get(String(t.pos))||{}).legs_mm||[])));
+ const setPos=(p,l,note,name,extra={})=>{const t=l[0],n=nodes.find(n=>n.pos.includes(t.pos)),sk=sketches.get(String(t.pos)),pc=num(t.length_mm)||2000,lng=p.layout.length_mm,wr=walls.find(w=>w.ral)?.ral;
+  if(name)p.name=name;p.layout.positions=l.map(t=>t.pos);p.layout.piece_mm=pc;if(wr)p.layout.ral=wr;
+  p.notes=[note||p.notes[0],(n?"По узлу "+n.node+" АР"+(n.sheet?", лист "+n.sheet:""):"По спецификации АР")+" — "+l.map(t=>tidyName(t)+" "+t.count+" шт. по "+R(pc/1000)+" м").join(", "),
+   ...(sk?["Эскиз поз. "+sk.pos+" (лист "+sk.sheet+"): полки "+sk.legs_mm.join(" / ")+" мм, развёртка "+sk.developed_mm+" мм"]:[]),...(lng>pc?["Кусками по "+R(pc)+" мм с нахлёстом 100 мм — "+Math.ceil((lng-100)/(pc-100))+" шт."]:[])];
+  Object.assign(p.layout,extra);return p};
+ function stoneTrims(){let total=0;if(!over.parapet||!stoneSides.length)return 0;
+  const sx=stoneSides.find(q=>q.e.x),sy=stoneSides.find(q=>!q.e.x);if(!sx||!sy)return 0;
+  const box={x0:sx.e.a,x1:sx.e.b_,y0:sy.e.a,y1:sy.e.b_},zp=over.parapet.mm,foot=-80,top=zp-130;
+  const only=(...c)=>n=>has(n,...c)&&n.ctx.length===c.length,eq=l=>l.length===2&&l[0]===l[1];
+  const P={out:byNode(["corner"],only("concrete"),n=>n.ctx.length>1,eq),in:byNode(["corner"],only("concrete","existing"),null,eq),drip:byNode(["sill"],only("concrete"),n=>n.ctx.length>1),
+   gate:byNode(["corner"],only("concrete"),n=>n.ctx.length>1,l=>!eq(l)),joint:spec.filter(t=>t.unit==="шт"&&/нащельник/iu.test(t.name||"")&&nodes.some(n=>n.pos.includes(t.pos)&&only("concrete","roof","wall")(n))),
+   under:byNode(["sill"],only("concrete","roof","wall")),eave:byNode(["joint"],n=>has(n,"concrete","eave"))};
+  const put=(l,type,name,a,b,legs,note,extra)=>{if(!l.length)return;const n0=out.length,k=add("stone","",a,b,legs,note);if(out.length===n0)return;total+=k;const p=setPos(out[out.length-1],l,note,name,extra);p.type_key=type;p.layout.sketch_pos=l[0].pos;return p};
+  // the outer faces of the cladding: at the two parapets, and at the eave of the roof by the walls of the plan there
+  const fx=sx.o,sX=sx.s,fy=sy.o,sY=sy.s,near=fy>(box.x0+box.x1)/2?box.x0:box.x1,sE=-sY;
+  const ew=stoneWalls.filter(w=>!w.x&&Math.abs(w.line-near)<=700&&Math.min(w.b,box.y1)-Math.max(w.a,box.y0)>=.5*(box.y1-box.y0));
+  const fe=ew.length?(sE<0?Math.min(...ew.map(w=>w.line-w.t/2)):Math.max(...ew.map(w=>w.line+w.t/2))):null;
+  const up=[0,0,1],cx=v=>[v,0,0],cy=v=>[0,v,0];
+  // the outer corners
+  put(P.out,"trim_corner","Угловой элемент",[fy+2*sY,fx+2*sX,foot],[fy+2*sY,fx+2*sX,top],[[...cx(-sY),150],[...cy(-sX),150]],"Наружный угол облицовки железобетонных стен профлистом");
+  if(fe!=null)put(P.out,"trim_corner","Угловой элемент",[fe+2*sE,fx+2*sX,foot],[fe+2*sE,fx+2*sX,top],[[...cx(-sE),150],[...cy(-sX),150]],"Наружный угол облицовки железобетонных стен профлистом");
+  // the wall of panels of the main building the cladding runs up to, and the existing building
+  const pw=runs.find(q=>q.x&&q.side===sX&&Math.min(...q.panels.map(w=>w.z0))<1000&&q.line>box.y0&&q.line<box.y1&&(sY>0?q.b>fy+1000&&q.a<fy:q.a<fy-1000&&q.b>fy));
+  const yb=pw?face(pw):null;
+  if(yb!=null)put(P.in,"trim_corner","Угловой элемент примыкания",[fy+2*sY,yb,foot],[fy+2*sY,yb,top],[[...cy(sX),150],[...cx(sY),150]],"Облицовка железобетонной стены у стены из сэндвич-панелей",{follow:[0,1]});
+  const eb=placements.filter(p=>p.type_key==="existing_building"&&p.layout?.building?.along==="x").map(p=>{const c=p.layout.building.across.map(num),w=p.layout.building.parts.flatMap(q=>[num(q.a0),num(q.a1)]);return{y:sX<0?Math.min(...c):Math.max(...c),a:Math.min(...w),b:Math.max(...w)}}).find(q=>fe!=null&&q.a<fe&&q.b>fe-3000&&Math.abs(q.y-(sX<0?box.y1:box.y0))<=1500);
+  const low=roofs.filter(r=>r.p.mark&&r.L[0]>=box.x0-50&&r.L[0]<=box.x1+50&&r.L[1]>=box.y0-50&&r.L[1]<=box.y1+50&&Math.abs(r.L[0]-near)<=50);
+  const zl=low.length?Math.min(...low.map(r=>r.L[2])):null,ye=sX<0?box.y1-26:box.y0+26;
+  if(fe!=null&&eb&&zl!=null)put(P.in,"trim_corner","Угловой элемент примыкания",[fe+2*sE,ye-2*-sX,foot],[fe+2*sE,ye-2*-sX,zl-60],[[...cy(sX),150],[...cx(sE),150]],"Облицовка железобетонной стены у существующего здания");
+  // the gate of the plan in the clad wall: its head and sides
+  const g=placements.find(p=>p.type_key==="gate"&&p.layout?.plan&&Math.abs(num(p.y_mm)-num(p.y2_mm))<1&&Math.abs(num(p.y_mm)-fx)<=700&&num(p.x_mm)>box.x0&&num(p.x2_mm)<box.x1);
+  const g0=g?Math.min(num(g.x_mm),num(g.x2_mm)):0,g1=g?Math.max(num(g.x_mm),num(g.x2_mm)):0,Z=P.gate.filter(t=>(sketches.get(t.pos)?.legs_mm||[]).length===3),J=P.gate.filter(t=>(sketches.get(t.pos)?.legs_mm||[]).length===2);
+  if(g){const d=Math.max(40,Math.abs(fx-num(g.y_mm))-num(g.layout.thickness_mm)/2-4),zh=num(g.z0_mm)+4000-2,y=fx+2*sX,k=" (на чертеже 170 — до коробки ворот)";
+   put(Z,"trim_opening","Угловой элемент над воротами",[g0,y,zh],[g1,y,zh],[[...up,170],[...cy(-sX),d],[0,0,-1,100,0,-sX*d,0]],"Верх проёма ворот "+g.mark+" в облицованной стене"+(d<165?k:""));
+   for(const [x,o] of [[g0,-1],[g1,1]])put(J,"trim_opening","Угловой элемент у ворот",[x,y,foot],[x,y,zh],[[...cx(o),150],[...cy(-sX),d]],"Бок проёма ворот "+g.mark+" в облицованной стене, на костылях из полосы 40×60×80 через 500 мм")}
+  // the drip under the cladding, round its free sides
+  const dl=(n)=>{const v=(h,z)=>n[0]?[h*n[0],0,z]:[0,h*n[1],z];return[[...v(58,-15),60],[...v(3,-10),11,...v(58,-15)]]},drip=(a,b,n,e)=>put(P.drip,"trim_plinth","Отлив под облицовкой",a,b,dl(n),"Низ облицовки профлистом над отмосткой",e);
+  const xa=Math.min(fy,fe??box.x0),xb=Math.max(fy,fe??box.x0),yd=fx-46*sX;
+  for(const [a,b] of g?[[xa,g0],[g1,xb]]:[[xa,xb]])drip([a,yd,foot-2],[b,yd,foot-2],[0,sX]);
+  if(yb!=null)drip([fy-46*sY,fx,foot-2],[fy-46*sY,yb,foot-2],[sY,0],{follow_end:[0,1]});
+  if(fe!=null)drip([fe-46*sE,fx,foot-2],[fe-46*sE,ye,foot-2],[sE,0]);
+  // the panels standing on the concrete over the roof: the joint on their outer face
+  const on=runs.map(q=>{const l=q.panels.filter(w=>w.z0>zp-600&&w.z0<zp+300);return l.length?{x:q.x,line:q.line,side:q.side,t:q.t,panels:l,a:Math.min(...l.map(w=>w.a)),b:Math.max(...l.map(w=>w.b))}:null}).filter(q=>q&&(q.x?q.line>box.y0-1500&&q.line<box.y1+1500&&Math.min(q.b,box.x1)-Math.max(q.a,box.x0)>1000:q.line>box.x0-1500&&q.line<box.x1+1500&&Math.min(q.b,box.y1)-Math.max(q.a,box.y0)>1000));
+  for(const q of on){const f=face(q),c=on.find(w=>w.x!==q.x&&Math.min(Math.abs(w.line-q.a),Math.abs(w.line-q.b))<=1300),z=Math.min(...q.panels.map(w=>w.z0))-100;
+   let a=q.a,b=q.b,fe2;if(c){const e=face(c);if(Math.abs(c.line-q.b)<=Math.abs(c.line-q.a)){b=e;fe2=1}else{a=e;fe2=0}}
+   if(fe2!==0)a+=70;else b-=70;if(!q.x&&c==null)b=Math.min(b,box.y1);
+   const A=fe2===0?b:a,B=fe2===0?a:b;
+   put(P.joint,"trim_joint","Нащельник стыка панелей и железобетонной стены",q.x?[A,f,z]:[f,A,z],q.x?[B,f,z]:[f,B,z],[[...up,200]],"Стык сэндвич-панелей и облицовки железобетонной стены под ними",{follow:q.x?[0,1]:[1,0],...(c?{follow_end:q.x?[1,0]:[0,1]}:{})})}
+  // the roof against those walls: under the panels standing near its edge — узел 16, elsewhere — узел 17
+  for(const p of out){if(p.layout.trim!=="abutment")continue;const x=Math.abs(num(p.y_mm)-num(p.y2_mm))<1,l=x?num(p.y_mm):num(p.x_mm),m=[(num(p.x_mm)+num(p.x2_mm))/2,(num(p.y_mm)+num(p.y2_mm))/2];
+   if(m[0]<box.x0-50||m[0]>box.x1+50||m[1]<box.y0-50||m[1]>box.y1+50)continue;
+   const h=on.some(q=>q.x===x&&Math.abs(face(q)-l)<=700),L=h?P.under:stoneOf("abut");if(!L.length)continue;const sk=sketches.get(String(L[0].pos));
+   setPos(p,L,"Примыкание кровли к железобетонной стене"+(h?" под сэндвич-панелями":""),"",sk?{shape:{pos:sk.pos,legs_mm:sk.legs_mm,bends_deg:sk.bends_deg,developed_mm:sk.developed_mm}}:{})}
+  // the eave
+  if(low.length){const r=low[0],s=Math.hypot(1,r.dz),u=[-r.dz/s*sE,0,1/s],w=[sE/s,0,r.dz/s],T=r.t,x=near+3*sE;
+   put(P.eave,"trim_eaves","Стыковочный элемент карниза",[x,box.y0+2,zl],[x,box.y1-27,zl],[[u[0],0,u[2],T],[...w,70,u[0]*T,0,u[2]*T],[-w[0],0,-w[2],14]],"Карниз кровли на железобетонной стене")}
+  return total}
+ // A swing gate and a door in one wall with it (узлы 12, 13): the reveals of the plan by the positions of those nodes.
+ function swingReveals(){const jam=byNode(["corner"],n=>has(n,"gate","concrete")&&none(n,"wall")),sh=jam[0]?.sheet;if(!jam.length)return;
+  const q=spec.filter(t=>t.unit==="шт"&&t.sheet===sh&&trimKind(t.name)==="corner"&&!jam.includes(t)&&!nodes.some(n=>n.pos.includes(t.pos))),lg=t=>sketches.get(String(t.pos))?.legs_mm||[];
+  const head=q.find(t=>Math.max(...lg(t),0)>=200),side=q.find(t=>lg(t).length&&Math.max(...lg(t))<100);if(!head||!side)return;
+  const sw=placements.filter(p=>p.type_key==="gate"&&p.layout?.gate==="swing"&&!p.layout.plan);
+  for(const g of sw){const x=Math.abs(num(g.y_mm)-num(g.y2_mm))<1,l=num(x?g.y_mm:g.x_mm),o=g.layout.outside||[0,-1],th=num(g.layout.thickness_mm)||120;
+   for(const d of placements.filter(p=>(p===g||p.type_key==="door"&&!p.layout?.plan)&&Math.abs(num(p.y_mm)-num(p.y2_mm))<1===x&&Math.abs(num(x?p.y_mm:p.x_mm)-l)<=5)){
+    const a=Math.min(num(x?d.x_mm:d.y_mm),num(x?d.x2_mm:d.y2_mm)),b=Math.max(num(x?d.x_mm:d.y_mm),num(x?d.x2_mm:d.y2_mm)),z0=num(d.z0_mm),z1=z0+num(d.diameter_mm);
+    const mine=out.filter(p=>p.layout.trim==="reveal"&&p.opening===d.mark&&(x?Math.min(num(p.x_mm),num(p.x2_mm))>=a-20&&Math.max(num(p.x_mm),num(p.x2_mm))<=b+20:Math.min(num(p.y_mm),num(p.y2_mm))>=a-20&&Math.max(num(p.y_mm),num(p.y2_mm))<=b+20)&&Math.abs(num(x?p.y_mm:p.x_mm)-l)<=th);if(!mine.length)continue;
+    const n=[-o[0],-o[1]],sg=x?n[1]:n[0],v=(u,w,z=0)=>x?[u,w*sg,z]:[w*sg,u,z];
+    const f=l-sg*(th/2+2),pt=(u,z,w=0)=>x?[u,f+sg*w,z]:[f+sg*w,u,z];for(const p of mine)out.splice(out.indexOf(p),1);
+    const zt=Math.max(...mine.map(p=>num(p.z1_mm)));
+    const mk=(t,A,B,legs,note,name)=>{const n0=out.length;add("reveal","",A,B,legs,note,{opening:d.mark});if(out.length===n0)return;const p=setPos(out[out.length-1],[t],note,name);delete p.layout.shape;p.layout.sketch_pos=t.pos;if(!nodes.some(n=>n.pos.includes(t.pos))){const nn=nodes.find(n=>n.pos.includes(jam[0].pos));p.notes[1]="По узл"+(t===head?"у 13":"у "+nn.node)+" АР — "+tidyName(t)+" "+t.count+" шт. по 2 м"}};
+    const what=d.type_key==="gate"?"ворот ":"двери ";
+    mk(head,pt(a,zt),pt(b,zt),[[...v(0,1),th+4],[0,0,1,55],[...v(0,1),160,...v(0,th+4)],[0,0,1,40,...v(0,th+164)]],"Верх проёма "+what+d.mark+" — под панелью и ригелем","Угловой элемент над проёмом");
+    for(const [u,k] of [[a,-1],[b,1]]){
+     mk(side,pt(u,z0),pt(u,zt),[[...v(0,1),52],[...v(k,0),60]],"Бок проёма "+what+d.mark+" — наружный угол панели","Угловой элемент у проёма");
+     mk(jam[0],pt(u-k*50,z0,th+4),pt(u-k*50,zt,th+4),[[...v(k,0),50],[...v(0,-1),43,...v(k*50,0)],[...v(0,1),370],[...v(k,0),110,...v(0,370)]],"Бок проёма "+what+d.mark+" — по утеплителю железобетонной стены за стойкой","Угловой элемент у проёма")}}}}
  const merge=new Map();let ridge=0,gable=0,abut=0,exist=0;
  const keep=(kind,key,dir,from,to,z,legs,ral,note)=>{if(!merge.has(key))merge.set(key,{kind,dir,list:[],z,legs,ral,note});merge.get(key).list.push([from,to])};
  for(let i=0;i<roofs.length;i++){const p=roofs[i];
@@ -2170,18 +2296,19 @@ function arTrims(placements,spec=[],nodes=[],sketches=new Map(),steel=[]){
     const mid=Math.max(w.a,Math.min(w.b,u)),hc=w.x?p.H[0]:p.H[1],da=w.x?p.d[0]:p.d[1],at=Math.max(0,Math.min(hl,(((w.a+w.b)/2)-hc)*da)),zr=p.H[2]+p.dz*at+p.t;
     return mid!=null&&top>zr+200&&w.z0<zr+800});
    // (a wall over the roof only from its top up — the step at О3 over the annex: its panels stand on the roof)
-   const off=e[0]*p.u[0]+e[1]*p.u[1],kind=wall?(wall.existing&&POS.existing.length?"existing":"abutment"):"gable",key=kind+R(Math.atan2(Math.abs(p.d[1]),Math.abs(p.d[0]))*100)+":"+R(off/50)+":"+s;
-   const legs=wall?[[0,0,1,150],[-p.u[0]*s,-p.u[1]*s,0,120]]:[[0,0,-1,150],[-p.u[0]*s,-p.u[1]*s,0,120]];
+   const lx=Math.abs(p.d[0])>.98,lab=!wall&&(lx||Math.abs(p.d[1])>.98)&&labelled(lx,lx?e[1]:e[0],(lx?e[0]:e[1])-hl/2,(lx?e[0]:e[1])+hl/2);
+   const off=e[0]*p.u[0]+e[1]*p.u[1],kind=lab?"abutment":wall?(wall.existing&&POS.existing.length?"existing":"abutment"):"gable",key=kind+R(Math.atan2(Math.abs(p.d[1]),Math.abs(p.d[0]))*100)+":"+R(off/50)+":"+s;
+   const legs=wall||lab?[[0,0,1,150],[-p.u[0]*s,-p.u[1]*s,0,120]]:[[0,0,-1,150],[-p.u[0]*s,-p.u[1]*s,0,120]];
    const a0=p.H[0]*p.d[0]+p.H[1]*p.d[1],a1=p.L[0]*p.d[0]+p.L[1]*p.d[1];
-   keep(kind,key,p.d,Math.min(a0,a1),Math.max(a0,a1),null,legs,p.ral,kind==="existing"?"Край кровли у стены существующего здания — по раскладкам АР":wall?"Край кровли у стены, поднимающейся над ней — по раскладкам панелей АР":"Свободный край кровли — по раскладке кровельных панелей АР");
-   const m=merge.get(key);(m.ends||(m.ends=[])).push({p,s,e,off})}}
+   keep(kind,key,p.d,Math.min(a0,a1),Math.max(a0,a1),null,legs,p.ral,kind==="existing"?"Край кровли у стены существующего здания — по раскладкам АР":lab?"Край кровли у железобетонной стены выше неё — «Линия примыкания стены выше кровли», лист "+lab.sheet:wall?"Край кровли у стены, поднимающейся над ней — по раскладкам панелей АР":"Свободный край кровли — по раскладке кровельных панелей АР");
+   const m=merge.get(key);if(lab)m.lab=lab;(m.ends||(m.ends=[])).push({p,s,e,off})}}
  for(const m of merge.values()){m.list.sort((a,b)=>a[0]-b[0]);const segs=[];for(const [a,b] of m.list){const l=segs.at(-1);if(l&&a-l[1]<=100)l[1]=Math.max(l[1],b);else segs.push([a,b])}
   for(const [a,b] of segs){
    if(m.kind==="ridge"){const u=m.dir,c=[-u[1]*m.off,u[0]*m.off];
     ridge+=add("ridge",m.ral,[c[0]+u[0]*a,c[1]+u[1]*a,m.z],[c[0]+u[0]*b,c[1]+u[1]*b,m.z],m.legs,m.note)||0}
    else{const pe=m.ends.filter(x=>{const a0=x.p.H[0]*x.p.d[0]+x.p.H[1]*x.p.d[1],a1=x.p.L[0]*x.p.d[0]+x.p.L[1]*x.p.d[1];return Math.min(a0,a1)>=a-1&&Math.max(a0,a1)<=b+1});
     for(const x of pe){const p=x.p,lift=p.t+2,A=[p.H[0]+p.u[0]*x.s*p.w/2,p.H[1]+p.u[1]*x.s*p.w/2,p.H[2]+lift],B=[p.L[0]+p.u[0]*x.s*p.w/2,p.L[1]+p.u[1]*x.s*p.w/2,p.L[2]+lift];
-     const l=add(m.kind,m.ral,A,B,m.legs,m.note)||0;if(m.kind==="gable")gable+=l;else if(m.kind==="existing")exist+=l;else abut+=l}}}}
+     const l=add(m.kind,m.ral,A,B,m.legs,m.note)||0;if(l&&m.lab)stone("abutment");if(m.kind==="gable")gable+=l;else if(m.kind==="existing")exist+=l;else abut+=l}}}}
  // (the 2D extras of the walls and roofs: where a point of the plan lies on a roof and how high its top is there)
  const roofAt=(x,y,pad)=>{let z=null;for(const r of roofs){const v=[x-r.H[0],y-r.H[1]],a=v[0]*r.d[0]+v[1]*r.d[1],o=v[0]*r.u[0]+v[1]*r.u[1],hl=Math.hypot(r.L[0]-r.H[0],r.L[1]-r.H[1]);
   if(a<-pad||a>hl+pad||Math.abs(o)>r.w/2+pad)continue;const zz=r.H[2]+r.dz*Math.max(0,Math.min(hl,a))+r.t;if(z==null||zz>z)z=zz}return z};
@@ -2210,6 +2337,12 @@ function arTrims(placements,spec=[],nodes=[],sketches=new Map(),steel=[]){
      const C=c.w.x?E[0]:E[1];ends.get(key).list.push([C-r.w/2,C+r.w/2]);continue}
     const lift=kind==="eave"?0:r.t+2,dirIn=[-r.d[0]*sg,-r.d[1]*sg],uc=Math.abs(r.u[0])>.5?0:1,key=kind+":"+(c.w.x?"x":"y")+R(c.w.line/20)+":"+R((ez+lift)/40)+":"+sg;
     if(!ends.has(key))ends.set(key,{kind,z:ez+lift,E,r,sg,dirIn,list:[]});const C=E[uc];ends.get(key).list.push([C-r.w/2,C+r.w/2])}}
+  // (an end of the roof the plan writes a wall over, no panels there: the abutment runs on along it)
+  for(const r of roofs){if(Math.abs(r.d[0])>.2&&Math.abs(r.d[1])>.2)continue;for(const [E,sg] of [[r.H,-1],[r.L,1]]){const y=Math.abs(r.d[0])>.5,uc=y?1:0,C=E[uc];
+   if([...ends.values()].some(g=>!g.w&&g.sg===sg&&Math.abs(g.E[1-uc]-E[1-uc])<=60&&g.list.some(l=>C>l[0]&&C<l[1])))continue;
+   const lab=labelled(!y,E[1-uc],C-r.w/2,C+r.w/2);if(!lab)continue;const z=E[2]+r.t+2;
+   const g=[...ends.values()].find(g=>g.kind==="abutment"&&g.sg===sg&&Math.abs(g.E[1-uc]-E[1-uc])<=60&&Math.abs(g.z-z)<=60);
+   if(g)g.list.push([C-r.w/2,C+r.w/2]);else{const key="lab:"+y+R(E[1-uc]/60)+":"+sg;if(!ends.has(key))ends.set(key,{kind:"abutment",z,E,r,sg,dirIn:[-r.d[0]*sg,-r.d[1]*sg],list:[]});ends.get(key).list.push([C-r.w/2,C+r.w/2])}}}
   for(const g of ends.values()){g.list.sort((p,q)=>p[0]-q[0]);const m=[];for(const [a,b] of g.list){const l=m.at(-1);if(l&&a-l[1]<=150)l[1]=Math.max(l[1],b);else m.push([a,b])}
    const uc=g.w?(g.w.x?0:1):Math.abs(g.r.u[0])>.5?0:1,P=(v)=>uc===0?[v,g.E[1],g.z]:[g.E[0],v,g.z];
    if(g.kind==="gutter"){const w=g.w,lg=w.x?[[0,1,0,w.t/2+60],[0,-1,0,w.t/2+60]]:[[1,0,0,w.t/2+60],[-1,0,0,w.t/2+60]];
@@ -2233,8 +2366,33 @@ function arTrims(placements,spec=[],nodes=[],sketches=new Map(),steel=[]){
    const k=(w.x?"x":"y")+R(w.line/20)+":"+R(w.z1/40);if(!segs.has(k))segs.set(k,{w,list:[]});segs.get(k).list.push([w.a,w.b])}
   for(const g of segs.values()){g.list.sort((p,q)=>p[0]-q[0]);const m=[];for(const [a,b] of g.list){const l=m.at(-1);if(l&&a-l[1]<=80)l[1]=Math.max(l[1],b);else m.push([a,b])}
    const w=g.w,z=w.z1+2;for(const [a,b] of m)cap+=add("cap",w.ral,w.x?[a,w.line,z]:[w.line,a,z],w.x?[b,w.line,z]:[w.line,b,z],(w.x?[[0,1,0,w.t/2+40],[0,-1,0,w.t/2+40]]:[[1,0,0,w.t/2+40],[-1,0,0,w.t/2+40]]),"Верх стены над кровлей — накрывка парапета по узлу АР")||0}}
+ // The parapet of a concrete wall over a roof (узел 18): where the plan of the roof writes a wall over its edge and no panels
+ // stand on that wall — from the wall of the plan across at one end to the one at the other, level, over the whole
+ // thickness of the wall with its cladding (the walls of the plan by the edge, up to the edge). The 3D takes the masonry
+ // up to it — layout.parapet_mm (scheme-three-view.js masonryWalls).
+ // (the free sides of such walls — stoneTrims)
+ const stoneSides=[];
+ if(over.parapet&&over.list.length){const pw=stoneWalls,zp=over.parapet.mm;
+  const list=[];for(const e of over.list){const s=Math.sign(e.line-e.mid)||1,zr=num(e.top)||-1/0;
+   if(!isFinite(zr)||zp<zr-50||zp>zr+1000)continue;
+   const own=stoneBy(e);if(!own.length)continue;
+   const o=s>0?Math.max(...own.map(w=>w.line+w.t/2)):Math.min(...own.map(w=>w.line-w.t/2));
+   if(walls.filter(w=>w.x===e.x&&w.z1>zp+100&&w.z0<zp+300&&Math.abs(w.line-e.line)<=1300).reduce((t,w)=>t+Math.max(0,Math.min(w.b,e.b_)-Math.max(w.a,e.a)),0)<.8*(e.b_-e.a))stoneSides.push({e,s,o});
+   let a=Math.min(...own.map(w=>w.a)),b=Math.max(...own.map(w=>w.b));for(const w of pw)if(w.x!==e.x&&w.a<=e.line+300&&w.b>=e.line-300){if(Math.abs(w.line-a)<=300)a=Math.min(a,w.line-w.t/2);if(Math.abs(w.line-b)<=300)b=Math.max(b,w.line+w.t/2)}
+   a=Math.max(a,e.a-700);b=Math.min(b,e.b_+700);const free=[[a,b]];// (a wall of panels stands on the concrete there — узел 16, no cap; the stub left past its end is the wall of the next building)
+   for(const w of walls)if(w.x===e.x&&w.z1>zp+100&&w.z0<zp+300&&Math.min(Math.abs(w.line-e.line),Math.abs(w.line-o))<=1000)for(let i=free.length-1;i>=0;i--){const [p,q]=free[i];if(w.b<=p||w.a>=q)continue;free.splice(i,1,...[[p,w.a-5],[w.b+5,q]].filter(v=>v[1]-v[0]>2000))}
+   // (its side to the roof — the end of the roof itself where the line of the plan is within 10 mm of it)
+   const ed=out.filter(t=>t.layout&&t.layout.trim==="abutment"&&Math.abs(num(e.x?t.y0_mm:t.x0_mm)-num(e.x?t.y1_mm:t.x1_mm))<1).map(t=>num(e.x?t.y0_mm:t.x0_mm)).find(v=>Math.abs(v-e.line)<=10);
+   for(const [p,q] of free)list.push({e,s,in:ed==null?e.line:ed,o,a:p,b:q})}
+  // (two of them at a corner: the longer runs through, the other stops at its side)
+  list.sort((p,q)=>(q.b-q.a)-(p.b-p.a));list.forEach((g,i)=>{for(const h of list.slice(0,i))if(h.e.x!==g.e.x){const u0=Math.min(h.in,h.o)-24,u1=Math.max(h.in,h.o)+24,v=(g.in+g.o)/2;if(v<h.a-50||v>h.b+50)continue;if(g.a<u1&&g.b>u1&&g.a>u0-600)g.a=u1;else if(g.b>u0&&g.a<u0&&g.b<u1+600)g.b=u0}
+   if(g.b-g.a<300)return;const m=(g.in+g.o)/2,hw=Math.abs(g.o-g.in)/2+32,z=zp+2,x=g.e.x,ral=roofs.find(r=>r.ral)?.ral||"";
+   const wr=walls.find(w=>w.ral)?.ral||ral,l=add("cap",wr,x?[g.a,m,z]:[m,g.a,z],x?[g.b,m,z]:[m,g.b,z],x?[[0,1,0,hw],[0,-1,0,hw]]:[[1,0,0,hw],[-1,0,0,hw]],"Парапет железобетонной стены над кровлей на "+(zp/1000).toFixed(3).replace(".",",")+" — «Линия примыкания стены выше кровли», лист "+g.e.sheet)||0;
+   if(l){cap+=l;stone("cap",{parapet_mm:zp})}})}
+ const stoneLen=stoneTrims();
  // The strip under and over a window on the girt (поз. 29 — п.м).
  // (drawn as a note of the отлив of its window: a strip 5 mm in the wall under the frame, inside the girt — not apart in 3D)
+ swingReveals();
  let support=0;const supNote=POS.support.length?" и опорный элемент поз. "+POS.support[0].pos+" — полоса "+(/[−-]\s*\d+\s*[хx×]\s*\d+\s*[хx×]\s*\d+/u.exec(POS.support[0].name||"")||["−1000×230×5"])[0]+" по низу и верху окна, к ригелю":"";
  for(const p of out)if(p.layout.trim==="sill"&&p.opening&&supNote&&Math.abs(num(p.z0_mm)-num(p.z1_mm))<1){p.notes.push("По узлам 20, 21 АР"+supNote);support+=2*p.layout.length_mm}
  if(false)for(const o of placements.filter(p=>p.type_key==="window")){const x=o.y_mm===o.y2_mm,line=x?o.y_mm:o.x_mm,a=Math.min(x?o.x_mm:o.y_mm,x?o.x2_mm:o.y2_mm),b=Math.max(x?o.x_mm:o.y_mm,x?o.x2_mm:o.y2_mm);
@@ -2243,7 +2401,7 @@ function arTrims(placements,spec=[],nodes=[],sketches=new Map(),steel=[]){
   const at=(u,zz)=>x?[u,f,zz]:[f,u,zz];
   for(const zz of [z,z+h])support+=add("support","",at(a,zz),at(b,zz),[[...n,230],[0,0,zz>z?-1:1,5]],"Опорный элемент окна "+o.mark+" — полоса к ригелю, по узлам АР",{opening:o.mark})||0}
  const sum=(k,v)=>v?KIND[k][1]+" "+(v/1000).toFixed(1)+" м":"";
- const placed={corner:out.filter(p=>p.type_key==="trim_corner").reduce((t,p)=>t+p.layout.length_mm,0),plinth,foot,reveal,sill:sills,ridge,gable,abutment:abut,tier,eave,cap,existing:exist,support,gutter:gut};
+ const placed={corner:out.filter(p=>p.type_key==="trim_corner"&&p.layout.trim!=="stone").reduce((t,p)=>t+p.layout.length_mm,0),plinth,foot,reveal,sill:sills,ridge,gable,abutment:abut,tier,eave,cap,existing:exist,support,gutter:gut,stone:stoneLen};
  if(out.length){const specM=k=>POS[k].reduce((t,q)=>t+q.count*(q.length_mm||2000),0);
   warnings.push("Нащельники по стыкам панелей АР: "+Object.entries(placed).map(([k,v])=>sum(k,v)).filter(Boolean).join(", ")+
    (spec.length?"; по спецификациям АР угловых "+(specM("corner")/1000).toFixed(0)+" м, отливов "+(specM("sill")/1000).toFixed(0)+" м, откосов "+(POS.reveal.filter(t=>trimKind(t.name)==="reveal").reduce((t,q)=>t+q.count*(q.length_mm||2000),0)/1000).toFixed(0)+" м, стыковочных и нащельников "+(specM("ridge")/1000).toFixed(0)+" м (по 2 м с нахлёстом)":"")+(NN.length?" — позиции по узлам АР, где узел найден":" — узлы АР к местам на видах пока не привязаны, проверьте"))}

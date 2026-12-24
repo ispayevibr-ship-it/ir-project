@@ -498,7 +498,8 @@ html.ir-dark #rp .rp-actb{background:#2A2112;color:#FDE68A;border-left-color:#F5
     if(!p.mark_id&&!String(p.mark||"").trim()&&(FA.test(String(p.name||p.text||""))||/метиз/i.test(String(p.work_type||"")))){var u=String(p.unit||"").trim().toLowerCase(),q=N(p.qty!=null?p.qty:p.count!=null?p.count:p.quantity);fa+=/^(кг|kg)$/.test(u)?q:/^(т|тн|t)$/.test(u)?q*1000:0;return}
     var s=codeOf(p),v=p.volume!=null&&p.volume!==""?N(p.volume):p.total_volume!=null&&p.total_volume!==""?N(p.total_volume):N(p.qty!=null?p.qty:p.count!=null?p.count:p.quantity)*N(p.unit_volume),x=tOf(v,p.unit||(s&&s.unit)||"");if(x)t+=x});
    if(!its.length&&d.totals_by_unit)for(var u in d.totals_by_unit){var x=tOf(d.totals_by_unit[u],u);if(x)t+=x}
-   return[t,fa,dd&&C.today&&dd>C.today?1:0,its.length]}
+   var nd=new Date(Date.now()-432e5),dn=nd.getFullYear()+"-"+("0"+(nd.getMonth()+1)).slice(-2)+"-"+("0"+nd.getDate()).slice(-2);
+   return[t,fa,dd&&dd>dn?1:0,its.length]}
   var tTxt=function(el,v){if(el)el.textContent=T3(v)+" т"};
   function applyDlv(list){
    if(!list.length)return;var dT=0,dN=0,dP=0,changed=false,box=document.getElementById("rp-dlv-n");
@@ -524,6 +525,9 @@ html.ir-dark #rp .rp-actb{background:#2A2112;color:#FDE68A;border-left-color:#F5
   const H=ctx.H,esc=H.esc,array=H.array,num=H.exportNumber,fmt=H.exportFormat,dmy=H.exportDate;
   const keys=ctx.keys||[],rows=ctx.rows||{},works=ctx.workTypes||[],reports=ctx.reports||[],marks=ctx.marks||[],photos=ctx.photos||new Map();
   const today=ctx.today||(()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")})();
+  // накладная с датой D считается завезённой с 12:00 дня D, до того — план (инженер 25.12.2026 «если я ставлю накладной 25 числа,
+  // это не значит что 25 надо прям показывать после 12 ночи, делай после 12:00 дня»): день поставок = сейчас − 12 ч
+  const dlvDay=ctx.dlvDay||(()=>{const d=new Date(Date.now()-432e5),v=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");return ctx.today&&ctx.today<v?ctx.today:v})();
   const iso=v=>{const s=String(v||"").slice(0,10);return /^\d{4}-\d{2}-\d{2}$/.test(s)?s:""};
   const days=(a,b)=>Math.round((Date.parse(b+"T00:00:00Z")-Date.parse(a+"T00:00:00Z"))/864e5);
   const addDays=(a,n)=>new Date(Date.parse(a+"T00:00:00Z")+n*864e5).toISOString().slice(0,10);
@@ -589,7 +593,7 @@ html.ir-dark #rp .rp-actb{background:#2A2112;color:#FDE68A;border-left-color:#F5
   // накладная с датой позже сегодняшней — ещё не завезено, план: другим цветом, не в «завезено» (инженер 20.12.2026 «те которые
   // еще не завезены по дате … показывай как планируется другим цветом»)
   const planDays=new Map(),planFaDays=new Map();let planAll=0,planFa=0;
-  for(const d of dlvRows){let sum=0;d._fa=0;const day=iso(d.date||d.delivery_date),plan=!!(day&&day>today);d._plan=plan;
+  for(const d of dlvRows){let sum=0;d._fa=0;const day=iso(d.date||d.delivery_date),plan=!!(day&&day>dlvDay);d._plan=plan;
    for(const p of itemsOf(d)){if(p.accounting_type==="service"||p.is_service===true)continue;if(isFa(p)){const k=faKg(p);d._fa+=k;if(plan){planFa+=k;if(k)planFaDays.set(day,(planFaDays.get(day)||0)+k)}else{faAll+=k;if(day&&k)faDays.set(day,(faDays.get(day)||0)+k)}continue}const t=itemT(p);if(t==null)continue;sum+=t;const s=sOfItem(p);if(!plan&&s&&s.mass)s.dlv+=t}
    if(!itemsOf(d).length&&d.totals_by_unit)for(const [u,v] of Object.entries(d.totals_by_unit)){const t=tOf(v,u);if(t)sum+=t}
    d._t=sum;if(plan){planAll+=sum;planDays.set(day,(planDays.get(day)||0)+sum)}else{dlvAll+=sum;if(day)dlvDays.set(day,(dlvDays.get(day)||0)+sum)}}
@@ -817,7 +821,7 @@ html.ir-dark #rp .rp-actb{background:#2A2112;color:#FDE68A;border-left-color:#F5
    if(key==="deliveries"){
     if(!dlvRows.length&&!dlvAll){out.push(section(key,"Поставки","",legacyCard(key)||card('<div class="empty">Накладных пока нет</div>')));continue}
     for(const k of faDays.keys())if(!dlvDays.has(k))dlvDays.set(k,0);
-    const isPl=d=>d>today;
+    const isPl=d=>d>dlvDay;
     for(const [k,v] of planDays)dlvDays.set(k,(dlvDays.get(k)||0)+v);for(const [k,v] of planFaDays){if(!dlvDays.has(k))dlvDays.set(k,0);faDays.set(k,(faDays.get(k)||0)+v)}
     // монтаж зелёным рядом с поставками (инженер 21.12.2026 «сюда еще монтаж добавим зеленым»): каждый день монтажа по ежедневным
     // отчётам — своим столбцом в свой день (инженер 21.12.2026 «19 и 20 был монтаж» — весь монтаж вставал на «сегодня»), зелёная

@@ -228,7 +228,10 @@
   var inLay=function(c){var f=window.irSchemeSecOf;if(!f||!layOff.size)return true;var k=f(c);return!((k==="КМ"||k==="КМД"||k==="АР")&&layOff.has(k))};
   var layEls=function(){return layOff.size?D.elements.filter(inLay):D.elements};
   var shown=function(){return D.elements.filter(function(c){return!S.hidden.has(c.scheme_group)&&!S.sec.has(c.source_section||"")&&confOk(c)&&(S.work==="all"||String(c.work||"")===S.work)&&(S.status==="all"||c.status===S.status)&&levelOk(c)})};
-  var match=function(c){var q=S.q.trim().toLowerCase();return!q||[c.mark,c.mark_name,c.type_name,c.axisX,c.axisY].join(" ").toLowerCase().indexOf(q)>=0};
+  // (the name and the kind of the drawing when the marks list names another section — shownName of the card)
+  var EC0=window.irSchemeElementCard;if(EC0&&EC0.shownName)(D.elements||[]).forEach(function(c){if(!c||c.ft||!c.param_sources||!c.param_sources.name_other)return;var n=EC0.shownName(c);if(n&&n!==c.mark_name)c.shown_name=n,c.shown_kind=EC0.shownKind(c)});
+  var nameOf=function(c){return c.shown_name||c.mark_name||""},kindOf=function(c){return c.shown_kind||c.type_name||""};
+  var match=function(c){var q=S.q.trim().toLowerCase();return!q||[c.mark,c.mark_name,c.shown_name,c.type_name,c.shown_kind,c.axisX,c.axisY].join(" ").toLowerCase().indexOf(q)>=0};
   function draw3d(){
    var els=shown();
    window.irThreeSchemeView.render($("stage3d"),{objectId:"export:"+D.objectId,axesX:D.axesX,axesY:D.axesY,spanX:D.spanX,spanY:D.spanY,gridDirX:D.gridDirX,gridDirY:D.gridDirY,
@@ -387,10 +390,10 @@
     // (a КМД mark of several records at one place — the branches and the lattice of a two-branch column, П4-1 053 КМД
     // л.1-6 — is one piece of its kind: the list gave «П4-1 разные виды 33 шт.»; the engineer 10.12.2026, a picture)
     var pcs=pieces(g),lead=pcs.map(function(q){return q[0]});c=lead[0]||c;
-    var kinds=new Set(lead.map(function(o){return o.type_name||""})),profs=new Set(lead.map(function(o){return o.profile||""}));
-    var kind=kinds.size===1?c.type_name||c.mark_name||"":"разные виды",prof=profs.size===1?c.profile||"":"";
+    var kinds=new Set(lead.map(kindOf)),profs=new Set(lead.map(function(o){return o.profile||""}));
+    var kind=kinds.size===1?kindOf(c)||c.mark_name||"":"разные виды",prof=profs.size===1?c.profile||"":"";
     m=pcs.filter(function(q){return q.every(function(o){return o.status==="mounted"})}).length;var nPc=pcs.length;
-    return'<div class="mk'+(open?" open":"")+'"><button type="button" class="mk-h" data-mark="'+esc(k)+'" aria-expanded="'+open+'" title="'+esc((k||"Без марки")+" — "+(c.mark_name||kind))+'">'+
+    return'<div class="mk'+(open?" open":"")+'"><button type="button" class="mk-h" data-mark="'+esc(k)+'" aria-expanded="'+open+'" title="'+esc((k||"Без марки")+" — "+(nameOf(c)||kind))+'">'+
      '<i class="chev"></i><b class="chip">'+esc(k||"Без марки")+'</b><span class="mk-t">'+esc(kind)+(prof?'<small>'+esc(prof)+'</small>':"")+'</span>'+
      '<span class="mk-n" title="'+(m?"Смонтировано "+m+" из "+nPc:"Всего на схеме: "+nPc)+'">'+(m?'<i class="st mounted"></i>'+m+" из ":"")+nPc+" шт.</span></button>"+
      (open?'<div class="mk-l">'+lead.slice(0,200).map(function(o){var a=o.axisText||{};return'<button type="button" data-id="'+esc(o.id)+'" class="it'+(o.id===S.sel?" on":"")+'" title="'+esc((a.x||"")+" / "+(a.y||""))+'">'+
@@ -419,7 +422,7 @@
     $("uncard").onclick=function(){S.sel="";details();list();draw3d()};$("cardGrab").onclick=function(){box.classList.toggle("big")};return
    }
    box.innerHTML='<button type="button" class="grab" id="cardGrab" aria-label="Развернуть карточку"></button><button type="button" class="side-close" id="uncard" aria-label="Закрыть карточку">✕</button><h3>Выбранный элемент</h3>'+(c.draft?'<div class="warn">Черновое размещение из чертежей — координаты и отметки требуют проверки'+(c.draft_doc?" · "+esc(c.draft_doc):"")+'</div>':"")+
-    '<div class="det-title"><b>'+esc(c.mark||"—")+'</b>'+(c.mark_name?'<small>'+esc(c.mark_name)+'</small>':"")+'</div>'+
+    '<div class="det-title"><b>'+esc(c.mark||"—")+'</b>'+(nameOf(c)?'<small>'+esc(nameOf(c))+'</small>':"")+'</div>'+
     (instText[c.instance_status]?'<div class="'+(c.preliminary?"warn":"inst")+'">По чертежам: '+esc(instText[c.instance_status])+(c.preliminary?" · предварительно":"")+(c.source_section?" · раздел "+esc(c.source_section):"")+
      '</div>':"")+
     (c.param_sources?'<details class="from"><summary>Откуда данные</summary>'+[["Положение","position"],["Отметки","levels"],["Наименование","name"],["Наименование на чертеже","name_other"],["Профиль","profile"],["Габарит","size"],["Другой профиль","profile_other"]].filter(function(r){return c.param_sources[r[1]]}).map(function(r){return'<div>'+esc(r[0])+': '+esc(c.param_sources[r[1]])+'</div>'}).join("")+'</details>':"")+'<div class="grid">'+

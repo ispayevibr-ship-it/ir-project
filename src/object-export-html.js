@@ -1494,9 +1494,11 @@
     again=need.some(function(k){return!K.photos[k]});
     var out=null;try{out=X.liveBuild(K,j.sections)}catch(e){console.warn("отчёт по ссылке:",e)}
     if(out&&out.body){var b=out.body;var en=function(v){return String(v||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")},nm=K.names||{};b=b.split("\u2060IR_SUBCONTRACTOR_NAME\u2060").join(en(nm.sub)).split("\u2060IR_OWN_NAME\u2060").join(en(nm.own));if(K.redact&&X.redact)b=X.redact(b,decodeURIComponent(escape(atob(K.redact))));swap(b)}})}).catch(function(){busy=false})}
+  // в 12:00 накладные этого дня из плана переходят в завезённые — отчёт собирается заново и без новых записей
+  var noon=function(){var d=new Date(Date.now()-432e5);return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()},nd0=noon();
   function ask(){if(busy)return;fetch(location.pathname+"?live=stamp&keys="+keys,{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(j){if(!j||!j.stamp)return;var k=j.stamp+"|"+j.n;
    if(seen===null){seen=k;if(Date.parse(String(j.stamp).replace(" ","T"))>Date.parse(K.since)-60e3)all();return}
-   if(k!==seen||again){seen=k;all()}}).catch(function(){})}
+   var n1=noon();if(k!==seen||again||n1!==nd0){seen=k;nd0=n1;all()}}).catch(function(){})}
   ask();setInterval(function(){if(!document.hidden)ask()},120000);setInterval(function(){if(again&&!document.hidden)ask()},20000);document.addEventListener("visibilitychange",function(){if(!document.hidden)ask()})
  }
  async function reportDesign(o){

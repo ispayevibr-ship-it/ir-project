@@ -152,9 +152,22 @@
   return'<svg viewBox="0 0 '+W+' '+H+'" width="'+W+'" height="'+H+'" role="img" aria-label="Сечение фасонного элемента"><polyline fill="none" stroke="#2777c7" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" points="'+pts.map(function(p){return X(p[0]).toFixed(1)+","+Y(p[1]).toFixed(1)}).join(" ")+'"/>'+txt+'</svg>'}
  function trimSketchBox(e){if(!e||e.ft!=="trim"||!e.lay)return"";var sv=trimSketch(e.lay);if(!sv)return"";var s=e.lay.shape||{};
   return'<div class="ec-sketch" style="margin:2px 0;padding:6px 8px;border:1px solid rgba(120,140,160,.28);border-radius:8px"><b style="display:block;font-size:12px;margin-bottom:3px">Сечение'+(s.pos?" поз. "+esc(s.pos):"")+(s.developed_mm?" · развёртка "+esc(s.developed_mm)+" мм":"")+'</b>'+sv+'</div>'}
+ // The name shown (the engineer, 24.12.2026 «Добей км»): one mark of the marks list may stand for parts of several sheets —
+ // «Кр1» is a stringer of КМ3 л.49 and a bracket of КМ1 л.35, «Л4» a rung Ø18 and a bracket «а» L75×6 — and the name of the
+ // list of another section was shown on the part. When the list names a section the member has not, the name of the drawing.
+ function secsIn(s){var x=String(s||"").replace(/\s/g,"").replace(/[хx]/g,"×").replace(/∟/g,"L").replace(/-(?=\d)/g,"−");return(x.match(/(?:гн\.)?(?:\[|I|L|□|Ø|⌀|−)\d+(?:[.,]\d+)?(?:×\d+(?:[.,]\d+)?)*[КБШПУ]?\d*/g)||[]).map(function(v){return v.replace(/⌀/,"Ø")})}
+ function shownName(e){
+  var n=String(e&&(e.name||e.mark_name||e.title)||"").trim(),ps=e&&(e.sources||e.param_sources),o=ps&&ps.name_other;if(!o||ps.name_km||e.ft)return n;
+  var pf=String(e.profile||e.profile_name||"").replace(/\s/g,"").replace(/[хx]/g,"×").replace(/⌀/g,"Ø").replace(/-(?=\d)/g,"−");if(!pf)return n;
+  var has=function(l){return l.some(function(v){return pf.indexOf(v)>=0||v.indexOf(pf)>=0||v[0]==="−"&&pf[0]==="−"&&pf.slice(1).split("×").every(function(q){return v.slice(1).split("×").indexOf(q)>=0})})},sn=secsIn(n);if(!sn.length||has(sn))return n;
+  var d=String(o).replace(/\s*[—–-]\s*чертёж\s*$/,"").replace(/отм,\s*/g,"отм. ").trim(),so=secsIn(d);
+  return d&&(!so.length||has(so))?d:n
+ }
+ // …and its kind: a bracket is a bracket by the name of its drawing, not «Связь» or «Ригель» by the lie of the bar.
+ function shownKind(e){var t=String(e&&e.type_name||"").trim(),n=shownName(e);return/^Кронштейн\s/i.test(n)&&!/кронштейн/i.test(t)?"Кронштейн, столик":/крепление\s+«[а-я]»/i.test(n)&&/^Лестница$/i.test(t)?"Крепление лестницы":t}
  function head(e){
   var cls=e.status==="mounted"?"ec-ok":e.status==="partial"?"ec-partial":"ec-wait";
-  return'<div class="ec-head"><div><b class="ec-mark">'+esc(e.mark||"—")+'</b>'+(e.name?'<span class="ec-name">'+esc(e.name)+'</span>':"")+'</div></div>'+
+  return'<div class="ec-head"><div><b class="ec-mark">'+esc(e.mark||"—")+'</b>'+(shownName(e)?'<span class="ec-name">'+esc(shownName(e))+'</span>':"")+'</div></div>'+
    '<div class="ec-badge"><span class="ec-status '+cls+'"'+(e.status_title?' title="'+esc(e.status_title)+'"':"")+'>'+esc((e.status_label||"")+(e.status_date?" "+e.status_date:""))+'</span>'+
    (e.status_more?'<small>'+esc(e.status_more)+'</small>':"")+
    // (what came of its mark by the waybills — the engineer 08.12.2026 «выведи на схеме что по накладным пришло»)
@@ -269,10 +282,10 @@
  // (высота, низ, верх…)»): the kind, the section, the steel (of the record; else the mark card of the drawings fills it,
  // data-ec-steel), the fasteners, where it is; what a ring or a manhole is made of, by its sheet.
  function traits(e,g){
-  var rows=[],t=String(e.type_name||"").trim(),sec=section(e),f=fasteners(e),st=String(e.steel||"").trim();
+  var rows=[],t=shownKind(e),sec=section(e),f=fasteners(e),st=String(e.steel||"").trim();
   // (a brace the name calls horizontal or vertical is that one, whatever kind the placement gave it — Сгф2 «Связь
   // горизонтальная» showed «Связь вертикальная», the engineer 18.12.2026 снимок Сгф2 у 07/Б — `braceName`)
-  var nm=String(e.mark_name||e.title||"").trim(),hv=function(x){return /горизонт/i.test(x)?"h":/вертикал/i.test(x)?"v":""};if(/^Связь (горизонтальная|вертикальная)$/i.test(t)&&/связ/i.test(nm)&&hv(nm)&&hv(nm)!==hv(t))t=hv(nm)==="h"?"Связь горизонтальная":"Связь вертикальная";
+  var nm=shownName(e),hv=function(x){return /горизонт/i.test(x)?"h":/вертикал/i.test(x)?"v":""};if(/^Связь (горизонтальная|вертикальная)$/i.test(t)&&/связ/i.test(nm)&&hv(nm)&&hv(nm)!==hv(t))t=hv(nm)==="h"?"Связь горизонтальная":"Связь вертикальная";
   if(t)rows.push(["Вид",t]);if(sec)rows.push(["Сечение",e.section_cross?sec+" — крестовое, из двух":sec]);rows.push(["Сталь",st,"steel"]);if(f.length)rows.push(["Метизы",f]);var jt=e.joint&&typeof e.joint==="object"&&e.joint.text?String(e.joint.text):"";if(jt)rows.push(["Узел",jt]);
   position(e,g).forEach(function(r){rows.push(r)});made(e).forEach(function(x){rows.push(["Устройство",x])});
   return'<div class="ec-block ec-traits"><b>Характеристика</b><dl>'+rows.map(function(r){
@@ -321,7 +334,7 @@
  // letter О is not used for axes (ГОСТ 21.101), and on the АР and КМ of ИР-71535 the axes across are 01…010 — the
  // engineer, 17.11.2026: «03 и О3 разные вещи, ты читаешь с чертежа О3, хотя там 03». In any text: «О3/К», «О3 (−60 мм)».
  function axName(s){return String(s==null?"":s).replace(/(^|[^0-9A-Za-zА-Яа-яЁё])[ОO](?=\d)/g,"$10")}
- var api={trimSketch:trimSketch,axName:axName,drawingSheet:drawingSheet,made:made,FOUND:FOUND,esc:esc,fmt:fmt,level:level,axisOf:axisOf,position:position,fasteners:fasteners,traits:traits,section:section,head:head,facts:facts,nodes:nodes,tools:tools,parts:parts,bind:bind,kgs:kgs,sheetName:sheetName,drawings:drawings,coords:coords};
+ var api={trimSketch:trimSketch,shownName:shownName,shownKind:shownKind,axName:axName,drawingSheet:drawingSheet,made:made,FOUND:FOUND,esc:esc,fmt:fmt,level:level,axisOf:axisOf,position:position,fasteners:fasteners,traits:traits,section:section,head:head,facts:facts,nodes:nodes,tools:tools,parts:parts,bind:bind,kgs:kgs,sheetName:sheetName,drawings:drawings,coords:coords};
  root.irSchemeElementCard=api;
  if(typeof module==="object"&&module.exports)module.exports=api;
 })(typeof window!=="undefined"?window:globalThis);

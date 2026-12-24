@@ -1369,6 +1369,11 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
  // (pack №594; the engineer, 20.12.2026 Л4 «в этот же пакет включи» — the fastenings were not on his scheme).
  // So does pack №604: Л5 КМ3 л.28 at 03/К moved 120 mm along the wall, its fastenings on the girts Р1 (the engineer,
  // 23.12.2026 «Вот так выведи, если надо чуть двигай, чтоб лег как положено», «И правый тоже»).
+ // So does pack №607: the cage of Л4 by КМ3 л.26 (scripts/data-km3-l26-l4-cage.js), the platform posts of Л2, Л3 on the
+ // platform's frame by КМ3 л.17, л.18 (scripts/data-km3-l17-l18-posts.js), the tops of the corner К7 on axis 08 at +21,250 by
+ // КМ1 л.21 section 3-3 (scripts/data-km1-l21-k7-corner.js) — the engineer, 23.12.2026 «у лестницы л4 ограждение есть как у
+ // л1», «должен быть упор на что-то», «делай все как на чертежах»; Л4 itself at 250 mm off the flange of К2 with its
+ // fastenings «а», braces and gussets by section 2-2, Вид А and node 2 of КМ3 л.26 (scripts/data-km3-l26-l4-place.js).
  function checkedResult(data){
   let r=data.ai?.result||null;
   if(data.ai?.source==="knowledge"&&base?.match)try{const docs=(data.source?.documents||[]).map(x=>({sha256:x.sha256,name:x.name})).filter(x=>x.sha256),known=docs.length?base.match(docs):[];if(known.length){const fresh=base.merged(known);if(fresh)r=fresh}}catch(_e){}
@@ -2169,9 +2174,18 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   const askedBack=(o,at)=>restored.some(b=>normMark(b.mark)===normMark(o.mark)&&String(at||"")<String(b.after||"")&&Math.abs(Number(o.z0)-Number(b.z0))<=500&&
    Math.hypot(Number(o.x)-Number(b.x),Number(o.y)-Number(b.y))<=Number(b.r_mm||600));
   const goneEls=trainingRows.filter(r=>r.record_type==="element_removed"&&!inScheme.has(String(r.data?.id||""))).flatMap(r=>[r.data?.element,r.data?.placed].map(o=>o&&askedBack(o,r.data?.at)?null:o)).filter(o=>o&&o.mark!==undefined);
-  const goneMarks=new Set(trainingRows.filter(r=>r.record_type==="mark_removed").map(r=>normMark(r.data?.mark||r.title)).filter(Boolean));
+  // Deleted many at once by «Удалить все предварительные» (one moment for all of them — src/ai-training.js removedMany),
+  // not one by one: he took away what the drawings had not determined. The same element read for sure now — АР, КМ — is
+  // placed again (the engineer, 24.12.2026: the gate В-6 of the row А by 09 «не удалял»: one way it can go without him — a
+  // partial analysis calls it «нет в новом анализе», the button takes it with the others, no placement puts it back). The КМД stays by his word, and so do the trims: he deletes those he does not like (26.11.2026).
+  const goneAt=new Map();for(const r of trainingRows)if(r.record_type==="element_removed"){const t=String(r.data?.at||"");goneAt.set(t,(goneAt.get(t)||0)+1)}
+  const bulkGone=new Set(trainingRows.filter(r=>r.record_type==="element_removed"&&r.data?.at&&goneAt.get(String(r.data.at))>1).flatMap(r=>[r.data?.element,r.data?.placed]).filter(o=>o&&String(o.group||"")!=="trims"&&!/^trim/.test(String(o.type_key||""))&&!/^Нщ$/u.test(String(o.mark||"").trim())));
+  const bulkBack=[];
+  // (a mark of an element asked back is not held off by a removal of its row made before that date either)
+  const markBack=r=>restored.some(b=>normMark(b.mark)===normMark(r.data?.mark||r.title)&&String(r.data?.at||"")<String(b.after||""));
+  const goneMarks=new Set(trainingRows.filter(r=>r.record_type==="mark_removed"&&!markBack(r)).map(r=>normMark(r.data?.mark||r.title)).filter(Boolean));
   const within=(a,b,t)=>a===null||a===undefined||b===null||b===undefined||Math.abs(Number(a)-Number(b))<=t;
-  const deletedHere=p=>goneEls.some(o=>normMark(o.mark)===normMark(p.mark)&&(!o.geometry||o.geometry===p.geometry_type)&&within(o.z0,p.z0_mm,500)&&
+  const deletedHere=(p,sure)=>goneEls.some(o=>!(sure&&bulkGone.has(o))&&normMark(o.mark)===normMark(p.mark)&&(!o.geometry||o.geometry===p.geometry_type)&&within(o.z0,p.z0_mm,500)&&
    (within(o.x,p.x,300)&&within(o.y,p.y,300)&&within(o.x2,p.x2,300)&&within(o.y2,p.y2,300)||o.x2!==null&&o.x2!==undefined&&within(o.x2,p.x,300)&&within(o.y2,p.y,300)&&within(o.x,p.x2,300)&&within(o.y,p.y2,300)));
   const removedByHim=[];
   // The work type of each drawing (the engineer's choice in «Чертежи»): its elements link to the marks of that work
@@ -2253,7 +2267,11 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   const existingRow=mk=>{const words=String(mk||"").toUpperCase().split(/[\s.,]+/u).filter(w=>w.length>=2);
    for(const rows of byName.values())for(const m of rows)if(/существ/iu.test(String(m.name||""))&&words.includes(String(m.mark||"").toUpperCase().trim()))return m;return null};
   plan.elements.forEach(e00=>{
-   const e0=withNode(e00,nodeJoint);
+   let e0=withNode(e00,nodeJoint);
+   // A gate, door or window of the АР whose mark his register lacks: its row is made (the engineer, 15.11.2026 «Да меняй
+   // ведомость как надо»), the opening is not left out — the gate В-6 at 09–010/А, 24.12.2026. A mark he removed himself
+   // stays removed (addRows, goneMarks).
+   if(!e0.register_add&&e0.group==="openings"&&sectionOf(e0)==="АР")e0={...e0,register_add:"по чертежу АР, лист "+(e0.sheet||e0.page||"")};
    // (an end measured from a named axis of its view — a mounting scheme of КМД: from that axis of the scheme's grid)
    const tied=(map,v,name,own,ex)=>name&&ex&&own?.has(name)&&ex.has(name)&&Number.isFinite(Number(v))?Math.round(ex.get(name)+(Number(v)-own.get(name))):map(v);
    const T=e0.tie||{},EX=gridMode==="kept"?frame:null;
@@ -2263,7 +2281,9 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    // Everything read is placed, beyond the outer axes too (canopies, stairs, platforms): such an element is marked.
    if(e.levels!=="проверено инженером"&&(out(x)||outY(y)||x2!==undefined&&(out(x2)||outY(y2)))&&!/За крайними осями/u.test(e.note||""))e={...e,note:[e.note,"За крайними осями — проверьте"].filter(Boolean).join("; ")};
    if(manual.some(r=>near(r,{...e,x,y}))){skipped.push({mark:e.mark,page:e.page||Number(e.source_page)||0,reason:"Уже есть в монтажной схеме (добавлен вручную)"});return}
-   if(deletedHere({...e,x,y,x2,y2})){removedByHim.push(e.mark);skipped.push({mark:e.mark,page:e.page||Number(e.source_page)||0,reason:"Удалён вами с монтажной схемы — заново не ставится (нужен — добавьте вручную)",removed:true});return}
+   const sureNow=sectionOf(e0)!=="КМД"&&!e0.kmd_copy&&SURE.has(e.instance_status||"computed"),at0={...e,x,y,x2,y2},gone0=deletedHere(at0,sureNow);
+   if(sureNow&&!gone0&&bulkGone.size&&deletedHere(at0,false))bulkBack.push(e.mark);
+   if(gone0){removedByHim.push(e.mark);skipped.push({mark:e.mark,page:e.page||Number(e.source_page)||0,reason:"Удалён вами с монтажной схемы — заново не ставится (нужен — добавьте вручную)",removed:true});return}
    // A mark of one КМ volume of several (К1 of КМ1, К1 of КМ2) links only to the register row of its volume.
    // A member of the КМ carrying the sheet of a КМД shipping mark (its tier: П1-1, У102-1 — src/ai-montage-plan.js
    // kmdByPlace) is counted in the row of that mark where the register has one (the engineer, 02.12.2026: КМД first —
@@ -3037,6 +3057,8 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    if(!mounted(r)&&twinNow(before)){if(database.deleteEntity(oid,"scheme",r.id)){removed.push({id:r.id,record_type:r.record_type,title:r.title,data:before});twinGone.set(String(r.id),before)}return}
    // An element the plan could not place for want of another section (the АР switched off: «Нужен раздел АР»): kept as it is.
    if(needOther.has(normMark(before.mark))&&(before.source_section||"КМ")==="КМ")return;
+   // An opening of the АР read again and left out only because the register has no row of its mark: the reading has it.
+   if(before.source_section==="АР"&&notInRegister.some(m=>normMark(m)===normMark(before.mark)))return;
    if(before.missing_in_analysis){stillMissing.push(before.mark||r.title);
     if(before.engineer_edited){const next={...before};delete next.engineer_edited;database.updateEntity(oid,"scheme",r.id,{record_type:r.record_type||"scheme_column",title:r.title,data:next})}
     return}
@@ -3186,6 +3208,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    Object.entries(payloads.reduce((a,x)=>(a[x.data.scheme_group_label]=(a[x.data.scheme_group_label]||0)+1,a),{})).map(([k,v])=>k+" "+v).join(", ")+
    ", связано с ведомостью "+linked+(qtyDiffs.length?" (количество не как в ведомости программы: "+qtyDiffs.slice(0,6).map(d=>d.mark+" — в ведомости "+d.register+", на схемах "+d.placed).join("; ")+(qtyDiffs.length>6?"…":"")+")":"")+(createdMarks.length?", в ведомость добавлено марок "+createdMarks.length+(createdWork?" (вид работ «"+AUTO_WORK+"» создан)":""):"")+
    (notInRegister.length?", нет в вашей ведомости марок — не расставлено "+notInRegister.length+" ("+[...new Set(notInRegister)].slice(0,8).join(", ")+(new Set(notInRegister).size>8?"…":"")+"), ведомость не изменена":"")+
+   (bulkBack.length?", возвращено на схему (ушло кнопкой «Удалить все предварительные», на чертежах есть) "+bulkBack.length+" ("+[...new Set(bulkBack)].slice(0,8).join(", ")+(new Set(bulkBack).size>8?"…":"")+")":"")+
    (removedByHim.length?", удалено вами (со схемы или из ведомости) — заново не расставлено "+removedByHim.length+" ("+[...new Set(removedByHim)].slice(0,8).join(", ")+(new Set(removedByHim).size>8?"…":"")+")":"")+
    (registerMissing.length?", из вашей ведомости не найдено на чертежах "+registerMissing.length+" ("+registerMissing.slice(0,6).map(m=>m.mark+(m.qty?" — "+m.qty+" шт.":"")).join("; ")+(registerMissing.length>6?"…":"")+")":"")+
    (byWork.length>1||byWork[0]?.id&&String(byWork[0].id)!==String(createdWork)?" · по видам работ: "+byWork.map(w=>"«"+w.name+"» "+w.count).join(", "):"")+
@@ -3280,7 +3303,9 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   if(missing||asked||preliminary)grid=false;
   const what=preliminary?"Удалены предварительные":asked?"Убраны по просьбе в чате":missing?"Убраны «нет в новом анализе»":"Очистка схемы";
   let forgot=[];
-  if(preliminary)try{forgot=training?.removedMany?.(oid,targets)?.ids||[]}catch(error){console.warn("IR Project: training",error.message)}
+  // (what a new analysis merely lacked — «нет в новом анализе» — is taken away, not remembered as deleted by him: read
+  // again, it is placed again — the gate В-6, 24.12.2026)
+  if(preliminary)try{forgot=training?.removedMany?.(oid,targets.filter(r=>!r.data?.missing_in_analysis))?.ids||[]}catch(error){console.warn("IR Project: training",error.message)}
   // Корзина (src/trash.js) тоже хранит удалённое 7 дней; копия очистки и её запись в корзине знают друг о друге,
   // чтобы одно и то же не вернулось дважды.
   let trashBatch=null;
