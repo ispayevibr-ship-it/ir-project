@@ -583,6 +583,25 @@ window.irAccess=(()=>{
   }
   return [...map.values()];
  };
+ // Табель сам из отчёта (инженер 25.12.2026 «всех кого я отмечаю на объекте в отчете автоматически в табель по 10 часов смена»):
+ // рабочие поимённо (crew) и ИТР (responsible) — в табель той же даты «Работал, 10 ч», пометка «по отчёту»; строки, внесённые
+ // руками, не трогаются; человек ушёл из отчёта или отчёт удалён — его строка «по отчёту» уходит. Так же мобильный чат (tsFromReport).
+ const TS_AUTO="по отчёту",TS_SHIFT=10,tsKey=w=>String(w||"").toLowerCase().replace(/ё/g,"е").replace(/\s+/g," ").trim();
+ async function tsFromReport(root,data,gone){
+  const day=String(data?.date||data?.report_date||"").slice(0,10);if(!/^\d{4}-\d\d-\d\d$/.test(day))return;
+  if(window.irAccess?.canEdit&&!window.irAccess.canEdit("timesheet"))return;
+  const ppl=new Map();
+  if(!gone){for(const x of arr(data.crew))if(x&&String(x.name||"").trim())ppl.set(tsKey(x.name),{worker:String(x.name).trim(),position:x.position||""});
+   for(const x of arr(data.responsible))if(x&&String(x.name||"").trim()&&!ppl.has(tsKey(x.name)))ppl.set(tsKey(x.name),{worker:String(x.name).trim(),position:x.role||""})}
+  const ts=root.section("timesheet"),recs=(await ts.list().catch(()=>[])).filter(r=>r.data&&String(r.data.date||"").slice(0,10)===day&&Array.isArray(r.data.rows)).sort((a,b)=>Number(a.id)-Number(b.id));
+  const had=new Map();for(const r of recs)for(const x of r.data.rows)if(x&&String(x.worker||"").trim())had.set(tsKey(x.worker),{worker:String(x.worker).trim(),position:x.position||"",hours:num(x.hours),status:x.status||"work",note:x.note||""});
+  const rows=[...had.values()].filter(x=>x.note!==TS_AUTO||ppl.has(tsKey(x.worker))),keys=new Set(rows.map(x=>tsKey(x.worker)));
+  for(const[k,x]of ppl)if(!keys.has(k))rows.push({worker:x.worker,position:x.position,hours:TS_SHIFT,status:"work",note:TS_AUTO});
+  const sig=l=>JSON.stringify(l.map(x=>[tsKey(x.worker),x.hours,x.status,x.note]).sort());if(sig(rows)===sig([...had.values()]))return;
+  const [d,m,y]=[day.slice(8),day.slice(5,7),day.slice(0,4)],payload={record_type:"day",title:`Табель · ${d}.${m}.${y}`,data:{date:day,rows,by:window.irAccount?.name?.()||""}};
+  if(recs.length){await ts.update(recs[0].id,payload);for(const r of recs.slice(1))await ts.remove(r.id)}else if(rows.length)await ts.create(payload)
+ }
+ window.irReportTimesheet=tsFromReport;
  window.irReportsPage=async(oid,route={})=>{
   const app=document.getElementById("app"),root=irProject.data.forObject(oid),api=root.section("reports"),wtApi=root.section("work-types"),marksApi=root.section("marks"),object=await irProject.data.objects.get(oid);
   let reportRows=await window.irReportsUndouble(api,await api.list().catch(()=>[])),query="",workRows=null,markRows=null;try{const wtl=await wtApi.list();CODE2=new Map(wtl.map(r=>[String(r.id),String(r.data?.project_code_2||"").trim()]));window.irWorkNames?.setNoWork?.(oid,wtl)}catch{}try{CTRS=(await root.section("object-meta").list()).filter(r=>r.record_type==="contract")}catch{}
@@ -604,7 +623,7 @@ window.irAccess=(()=>{
    document.querySelectorAll("[data-report-id]").forEach(row=>{row.onclick=e=>{if(e.target.closest(".report-actions"))return;location.hash=`/objects/object/${oid}/reports/${row.dataset.reportId}`}});
    document.querySelectorAll("[data-report-edit]").forEach(b=>b.onclick=e=>{e.stopPropagation();location.hash=`/objects/object/${oid}/reports/${b.dataset.reportEdit}/edit`});
    document.querySelectorAll("[data-report-copy]").forEach(b=>b.onclick=e=>{e.stopPropagation();const r=all.find(x=>String(x.id)===String(b.dataset.reportCopy));if(!r)return;sessionStorage.setItem(`ir-report-copy-${window.name?.startsWith("ir-tab-")?window.name+"-":""}${oid}`,JSON.stringify(r));location.hash=`/objects/object/${oid}/reports/new`});
-   document.querySelectorAll("[data-report-delete]").forEach(b=>b.onclick=async e=>{e.stopPropagation();const id=b.dataset.reportDelete;if(!await irConfirm(`Удалить ежедневный отчёт #${id}?`))return;await api.remove(id);reportRows=await api.list().catch(()=>[]);await syncMarks();list()});
+   document.querySelectorAll("[data-report-delete]").forEach(b=>b.onclick=async e=>{e.stopPropagation();const id=b.dataset.reportDelete;if(!await irConfirm(`Удалить ежедневный отчёт #${id}?`))return;const was=reportRows.find(r=>String(r.id)===String(id));await api.remove(id);if(was)tsFromReport(root,was.data||{},true).catch(e=>console.warn("Табель по отчёту:",e));reportRows=await api.list().catch(()=>[]);await syncMarks();list()});
   }
   function card(r){
    const groups=groupedWorks(r),w=weatherText(r),wind=String(r.wind||"").trim(),people=peopleCount(r),equipment=equipmentCount(r);
@@ -673,6 +692,7 @@ window.irAccess=(()=>{
     const payload={record_type:"item",title:`Отчёт ${date(chosenDate)}`,data:{date:chosenDate,weather:fd.get("weather"),wind:fd.get("wind"),workers:workersNow,crew,responsible:responsibleNow,equipment:equipmentNow,items:worksNow,note:fd.get("note"),photos:arr(data.photos),daily_summary:arr(extra.daily_summary),additional_works:arr(extra.additional_works),signed_act:extra.signed_act||null}};
     try{
     let saved;if(editing){await api.update(editId,payload);saved={id:editId}}else saved=await api.create(payload);
+    try{await tsFromReport(root,payload.data);if(editing&&String(data.date||"").slice(0,10)&&String(data.date).slice(0,10)!==chosenDate)await tsFromReport(root,{date:data.date},true)}catch(e){console.warn("Табель по отчёту:",e)}
     if(extra.delete_act&&extra.delete_act!==extra.signed_act?.path){try{await irProject.reportDocuments?.remove?.(extra.delete_act)}catch(e){console.warn("Старый общий акт не удалён:",e)}}
     reportRows=await api.list().catch(()=>reportRows);await syncMarks();location.hash=`/objects/object/${oid}/reports/${saved.id}`;
     }catch(error){console.error("Report save failed",error);reportError("Не удалось сохранить отчёт: "+String(error?.message||error));}
