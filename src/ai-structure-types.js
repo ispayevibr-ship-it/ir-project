@@ -207,7 +207,9 @@ const learnedWords=[];
 function learn(list){
  learnedWords.length=0;
  for(const l of Array.isArray(list)?list:[]){const t=byKey.get(l?.key);const re=t&&wordRe((Array.isArray(l.words)?l.words:[]).filter(w=>String(w).trim().length>=4));
-  if(re)learnedWords.push({t,re:new RegExp(re,"iu")})}
+  // (one bare word of a lesson — «связь», «распорка» — names no kind against the words of the name itself: `bare`)
+  const ph=t&&wordRe((Array.isArray(l.words)?l.words:[]).filter(w=>String(w).trim().length>=4&&/[^\p{L}]/u.test(String(w).trim())));
+  if(re)learnedWords.push({t,re:new RegExp(re,"iu"),phrase:ph?new RegExp(ph,"iu"):null,many:(Array.isArray(l.words)?l.words:[]).filter(w=>String(w).trim().length>=4).length>1})}
  return learnedWords.length
 }
 // «Стойка «а» гн.[180×80×5 у ворот под ригелем Рн», «Ригель над окном»: the opening after «у», «над», «под», «возле»,
@@ -217,7 +219,24 @@ const AT_OPENING=/(^|[\s,(])(?:у|возле|около|над|под|для|р�
 function typeByWords(s){
  const away=String(s).replace(AT_OPENING,"$1 ");
  if(away!==s&&away.trim()&&!/нащельник|откос|обрамлени|отлив|доборн|фасонн/iu.test(s)){const t=typeByWords(away);if(t)return t}
- for(const l of learnedWords)if(l.re.test(s))return l.t;
+ // (a bare word of a lesson does not turn a kind the name's own words give into another kind of the same geometry, when
+ // the name says more than the word itself — «Связь горизонтальная» against «связь» — or the lesson lists several words
+ // under one kind, a sheet title of several things; a lesson of one word alone stands as before — «Настил» of the
+ // 054 КМД л.29 is the deck of a platform, not roof sheeting:
+ // Claude's lesson «связь», «распорка» → brace_vertical, from the title «Связь П45–П47, П56–П58, распорка П48–П55» of
+ // the 053 КМД л.30.1, made every «Связь горизонтальная» a vertical brace — on the scheme of ИР-71535 25.12.2026 all the
+ // horizontal braces of the КМ and their copies of the КМД, П68–П86, stood with their gussets upright through the
+ // chords; the engineer 25.12.2026 «там много косяков». A phrase of a lesson — as before, ahead of the built-in words,
+ // and ahead of a bare word of an earlier lesson: «Гор.связь В158-В160» of the 054 КМД л.25 was a plain «связь»)
+ for(const l of learnedWords)if(l.phrase&&l.phrase.test(s))return l.t;
+ const own=builtInByWords(s),bare=s.replace(/\([^()]*\)/gu," "),own2=bare!==s?builtInByWords(bare):null;
+ for(const l of learnedWords){const m=l.re.exec(s);if(!m)continue;
+  const w=l.many?null:builtInByWords(String(m[0]).trim());
+  for(const b of [own,own2])if(b&&b!==l.t&&b.geometry===l.t.geometry&&b!==w)return b;
+  return l.t}
+ return own
+}
+function builtInByWords(s){
  // "Ограждение площадки", "Ограждение лестницы" — a railing: the first word names the element.
  if(/^\s*(ограждени|перил|поручн)/iu.test(s))return byKey.get("railing");
  // The deck of a platform, a raised floor, a walkway, a landing («Площадка … — настил», «Фальшпол … — настил −Риф.5»,

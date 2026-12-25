@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=246;
+ var MODEL_BUILD=247;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -968,7 +968,27 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
     var uz=[[ud,zb],[ue,zb+row.W*cs*k],[ue,zb+row.W*cs*k+tz],[ud,zb+tz]];
     var o=Object.assign({},c,{base:Object.assign({},c.base,{step:Object.assign({},st,{plates:(st.plates||[]).concat([{n:"колпак −"+row.t+"×"+row.W+"×"+row.L+" по уклону кровли",t:row.t,uz:uz,w:[-row.L/2,row.L/2],of:String(c.id),pos:row.pos,sheet_cap:1}])})})});
     sheetCapN++;capSeen.set(c,o);return o})}
-  function kmdOwn(list){if(!Array.isArray(list))return list;kmdBranchSet=kmdBranches(list);var any=false,out=list.map(function(c){
+  // A column standing on the top of another column of its place — the upper tier «-2» of a column split by the КМД sheets
+  // of its tiers — carries the base of the КМ column it was copied from (П21-2…П35-2 053, У102-2…У105-2 055, В161-2…В166-2
+  // 054: the base Бк with its traverses, ribs, washers and anchors stood at +10,400…+12,430 on the joint of the tiers —
+  // the engineer 25.12.2026 «ты базы колонн как натыкал посмотри»): the joint of the tiers has no base — the record
+  // without it (onColumnTop then gives it no conditional one either). Counted — data-tier-base.
+  var tierSeen=new WeakMap(),tierBaseN=0;
+  function tierFeet(list){
+   var cols=null,any=false,n=0,out=list.map(function(c){
+    if(!c||typeof c!=="object"||c.geometryType!=="column"||!c.base||c.base.step||c.ft||!(number(c.z0)>300))return c;
+    if(!cols)cols=list.filter(function(k){return k&&typeof k==="object"&&k.geometryType==="column"&&!k.ft});
+    var z=number(c.z0),x=number(c.x),y=number(c.y),id=String(c.id);
+    var on=cols.some(function(k){return k!==c&&String(k.id)!==id&&Math.hypot(number(k.x)-x,number(k.y)-y)<=50&&Math.abs(number(k.z2!=null?k.z2:k.z1)-z)<=30&&number(k.z0)<z-300});
+    if(!on)return c;n++;var r=tierSeen.get(c);if(!r){r=Object.assign({},c);delete r.base;
+     // (and the cut of the sheet drawn by the view of another mark — «1 - 1», the base plate −1051×671 with the anchor
+     // holes of П22-1 on the sheet of П22-2 —: not its foot's, else that plate with anchors stood on the joint)
+     var mk=String(c.mark||"").replace(/\s+/g,""),cr=c.cuts&&Array.isArray(c.cuts.rows)?c.cuts.rows:null;
+     if(cr&&mk){var keep=cr.filter(function(q){var o=String(q&&q.on||"").replace(/\s+/g,"");return!o||o.split(/[,(;]/).some(function(t){return t.replace(/\)+$/,"")===mk})});
+      if(keep.length!==cr.length)r.cuts=Object.assign({},c.cuts,{rows:keep})}
+     tierSeen.set(c,r)}any=true;return r});
+   tierBaseN=n;return any?out:list}
+  function kmdOwn(list){if(!Array.isArray(list))return list;list=tierFeet(list);kmdBranchSet=kmdBranches(list);var any=false,out=list.map(function(c){
     if(!c||typeof c!=="object")return c;var r=kmdSeen.get(c);if(r){if(r!==c)any=true;return r}
     r=kmdPrune(c);kmdSeen.set(c,r);if(r!==c)any=true;return r});
    return kmdSheetCaps(kmdBases(kmdHeads(kmdConsoleTops(kmdPlateTwins(kmdPlaceTwins(any?out:list))),list)))}
@@ -14219,7 +14239,9 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
     if(c.geometryType==="column"&&segments.length===1){var bc=bodyCut(c),sg=segments[0],du=sg[1].clone().sub(sg[0]).normalize();
      if(bc.top>0||bc.foot>0){segments=[[sg[0].clone().add(du.clone().multiplyScalar(bc.foot)),sg[1].clone().sub(du.clone().multiplyScalar(bc.top))]];
       var topCut=bc.beside?endCuts(c).filter(function(q){return q.end===1})[0]:null;if(topCut)cutTop=segments[0][1].clone().add(du.clone().multiplyScalar(topCut.t/1000));
-      [[bc.top,segments[0][1],-1],[bc.foot,segments[0][0],1]].forEach(function(e){if(!(e[0]>0)||e[2]<0&&(bc.beside||bc.capT)||bc.mid)return;var hs=halfSection(c),jp=new T.Mesh(shared("plate:box",function(){return new T.BoxGeometry(1,1,1)}),baseMaterial(c));
+      // (no conventional joint plate at a foot that has the base plate of its sheet — bc.footT: the columns В1–В3, В56–В67
+      // of the 054 stood with a 10 mm plate in their own base plates, 32 clashes of a mark with itself, 25.12.2026)
+      [[bc.top,segments[0][1],-1],[bc.foot,segments[0][0],1]].forEach(function(e){if(!(e[0]>0)||e[2]<0&&(bc.beside||bc.capT)||e[2]>0&&bc.footT||bc.mid)return;var hs=halfSection(c),jp=new T.Mesh(shared("plate:box",function(){return new T.BoxGeometry(1,1,1)}),baseMaterial(c));
        jp.quaternion.copy(bodyQuat(c,du));jp.scale.set(2*hs.b+.04,2*hs.h+.04,.01);jp.position.copy(e[1]).add(du.clone().multiplyScalar(-e[2]*.005));jp.userData.plate=true;extra.push(partTag(jp,"плита стыка (условно)"))})}}
     // (a member with its joints' plates past the ends of its body: the body cut to its length, ends already cut counted)
     if(c.geometryType!=="column"&&segments.length===1&&c.place){var bk=bodyCut(c);
@@ -17479,7 +17501,7 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
    var spanOut=0;boxes.forEach(function(q){if(gone.indexOf(q.m)>=0)return;var c=dataById.get(String(q.m.userData.memberId));if(!c)return;
     var sp=[c.plates,c.place].map(function(v){return v&&v.span_mm}).filter(function(v){return Array.isArray(v)&&v.length===2})[0];if(!sp)return;
     var ylo=fromWorld(q.b.min).z,yhi=fromWorld(q.b.max).z,y=(ylo+yhi)/2;if(Math.max(ylo,yhi)<Number(sp[0])-50||Math.min(ylo,yhi)>Number(sp[1])+50){gone.push(q.m);spanOut++;}});
-   root.setAttribute("data-kmd-span-out",String(spanOut));root.setAttribute("data-kmd-base-t",String(kmdBaseTN));
+   root.setAttribute("data-kmd-span-out",String(spanOut));root.setAttribute("data-kmd-base-t",String(kmdBaseTN));root.setAttribute("data-tier-base",String(tierBaseN));
    // (a plate of one sheet across both branches of a column — the cross plates of «053-2026 КМД л.1-6» лист 7, П7-1/П8-1,
    // at +11,950 on 04/Л and 07/Л — comes with the sheet to each branch and was drawn twice, 12 mm one in the other, two
    // clashes on the engineer's link 30.11.2026 after «Привязка по МС»: of two КМД plates of one sheet of different members

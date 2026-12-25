@@ -37,7 +37,10 @@ const withoutBatch=d=>{const o={...(d||{})};delete o.import_batch;if(o.pdf_new&&
 const sameElement=(a,b)=>stableJson(withoutBatch(a))===stableJson(withoutBatch(b));
 function sameElementKey(mark,geometry,fitting){
  const g=String(geometry||"column");
- return normMark(mark).replace(/(\p{L})[-‐‑–—](?=\d)/gu,"$1")+"|"+(fitting==="ladder"?"ladder":g==="bent"?"beam":g)
+ // (a brace and a beam — one line member: a brace whose kind the name now gives as horizontal has the geometry of a beam,
+ // and the horizontal braces В17, В18, В158 of the 054 КМД М1.3–М1.5 placed as vertical ones by an earlier reading were
+ // not found again — 8 stood pale «нет в новом анализе» with the new ones on them, 25.12.2026)
+ return normMark(mark).replace(/(\p{L})[-‐‑–—](?=\d)/gu,"$1")+"|"+(fitting==="ladder"?"ladder":g==="bent"||g==="brace"?"beam":g)
 }
 // The new elements against those placed before (matchPlaced: payloads {mark, geometry, data}, imported records, the
 // engineer's changes by id): the same mark and kind, the same part of the drawing first, nearest by start, end and levels.
@@ -1105,12 +1108,15 @@ function matchPlaced(payloads,imported,edited=new Map()){
  const gap=(a,b)=>{const end=a.x2!==null&&b.x2!==null&&Number.isFinite(a.x2)&&Number.isFinite(b.x2)?Math.hypot(a.x2-b.x2,a.y2-b.y2):0;
   return Math.hypot(a.x-b.x,a.y-b.y)+end+(a.z0!==null&&b.z0!==null?Math.abs(a.z0-b.z0):0)+(a.z1!==null&&b.z1!==null?Math.abs(a.z1-b.z1):0)};
  const stateOf=d=>({x:num(d.absolute_x_mm),y:num(d.absolute_y_mm),x2:num(d.absolute_x2_mm),y2:num(d.absolute_y2_mm),z0:num(d.z0_mm),z1:num(d.end_z_mm??d.z1_mm)});
+ // (a line member read from its other end is the same member: the diagonals В17 of the platforms М1.3)
+ const turned=a=>a.x2!==null&&Number.isFinite(a.x2)&&Number.isFinite(a.y2)?{x:a.x2,y:a.y2,x2:a.x,y2:a.y,z0:a.z1??a.z0,z1:a.z0}:a;
+ const gap2=(a,b)=>Math.min(gap(a,b),gap(turned(a),b)+1);
  const partName=d=>normMark(String(d?.param_sources?.name_other||"").replace(/\s+—\s+чертёж$/u,"")||d?.mark_name||"");
  // (a member whose mark was corrected by its sheet — the set's was_mark: «Св1» L75×6 of the platforms КМ3 л.12 is Вс1 2L140×10
  // by л.13 —: also the element placed under the former mark, else that one stayed pale «нет в новом анализе»)
  payloads.forEach((p,i)=>[...(sameKey.get(sameElementKey(p.mark,p.geometry,p.data.fitting_type))||[]),...(p.was?sameKey.get(sameElementKey(p.was,p.geometry,p.data.fitting_type))||[]:[])].forEach(j=>{
   const r=imported[j],was=edited.get(String(r.id))?.before,now=stateOf(p.data);
-  const d=Math.min(gap(stateOf(r.data),now),was?gap({x:num(was.x),y:num(was.y),x2:num(was.x2),y2:num(was.y2),z0:num(was.z0),z1:num(was.z1)},now):Infinity);
+  const d=Math.min(gap2(stateOf(r.data),now),was?gap({x:num(was.x),y:num(was.y),x2:num(was.x2),y2:num(was.y2),z0:num(was.z0),z1:num(was.z1)},now):Infinity);
   // (a member of another sheet 3 m and more away is another member of the same mark, not this one moved: the Б1 of the
   // conditioner platform КМ3 л.30, not placed without the АР, went 78 m off to the tank platform Пл1 КМ2 л.17 and 5 m to
   // the frame О1–О3 КМ3 л.27, 12.12.2026)
@@ -2656,13 +2662,22 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    // (but not a vertical brace by the name over a horizontal one of the КМ, or back: the place and the plane are the КМ
    // member's — В135/В136 of 054 КМД М1.5 «Вертикальная связь» on the р2 L75×6 of the platform +16,100 КМ3 л.22 drew
    // its gussets upright through the beams Б1, Б3: 87 clashes, 32 bolts on the tower — `braceTurn`)
+   // (the КМ member's record is the one of the placement before this one: its kind of brace may lag behind its name by one
+   // placement — the horizontal braces Сгф2 of the КМ1 л.11 turned horizontal by their name, their 212 copies П68–П86 of
+   // the 053 КМД stayed vertical until the second placement, 25.12.2026 — the kind its name gives now, `kmNameKind`)
+   {const kn=ST.typeByName(String(src.mark_name||""))||ST.typeByName(String(src.param_sources?.name_other||"").replace(/\s+—\s+чертёж$/u,""));
+    if(kn&&/^brace(_horizontal|_vertical)?$/u.test(kn.key)&&/^brace(_horizontal|_vertical)?$/u.test(String(d.type_key||""))&&kn.key!==d.type_key){d.type_key=kn.key;if(d.type_name)d.type_name=kn.name}}
    {const nt=ST.typeByName(String(d.mark_name||"")),braceTurn=nt&&/^brace_(horizontal|vertical)$/u.test(nt.key)&&/^brace_(horizontal|vertical)$/u.test(String(d.type_key||""));if(nt&&!braceTurn&&!(k.from?.flight_part&&src.fitting_type==="deck")&&nt.key!==d.type_key&&(src.geometry_type==="column")===(nt.geometry==="column")){d.km_type_key=d.type_key;d.type_key=nt.key;if(d.type_name)d.type_name=nt.name;if(nt.group)d.scheme_group=nt.group}}
    // (the second half of a «V» of one piece — not another piece of the mark, kmdChainFill v_half)
    // (nor the other parts of one piece — the posts and rails of a railing, the second stringer and the steps of a flight)
    if(k.from?.v_half){d.split_from=k.from.split_from;d.v_half=true}else if(k.from?.split_from&&(k.from.rail_of_km||k.from.flight_part)){d.split_from=k.from.split_from;delete d.v_half}else{delete d.split_from;delete d.v_half}
    // (the section of its own sheet when it is another kind of profile than the member of the КМ under it — П43, П44 □180×5
    // of the 053 л.29 stood as the welded К5 −25×670; the engineer 08.12.2026 «все колонны просмотри»)
-   {const own=kmdOwnSection(k.from?.profile_name||k.from?.profile,src.profile_name||src.profile);if(own){d.profile_name=own;d.section_type=sectionType(own);if(d.profile)d.profile=own;if(d.section)d.section=own;delete d.section_cross;delete d.profile_standard;
+   // (a part of a railing or of a flight laid by the parts of the КМ — the post, the handrail, the rail, the toe board, the
+   // step — keeps the section of that part: the mark of the sheet names one section, the first tube of its table, and
+   // the toe board «−150×4» of the Ог1 stood as «Трубаq32×2,8» under 28 railings of the 054 — В34–В37, В111, В185–В187,
+   // В191–В195, a tube through the posts and the deck; the engineer 25.12.2026 «там много косяков»)
+   {const own=k.from?.rail_of_km||k.from?.flight_part?null:kmdOwnSection(k.from?.profile_name||k.from?.profile,src.profile_name||src.profile);if(own){d.profile_name=own;d.section_type=sectionType(own);if(d.profile)d.profile=own;if(d.section)d.section=own;delete d.section_cross;delete d.profile_standard;
      d.param_sources={...(d.param_sources||{}),profile:"КМД · сечение по сборочному листу"}}}
    // (the plates of the step of the column of the КМ — the traverse at +12,5, the cap under the roof — only on the tier
    // nearest to them: each tier drew all of them, П9-2/П9-3, П1-2/П1-3 … 34–50 clashes each on the link 08.12.2026)
@@ -2936,6 +2951,9 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   const bare=m=>normMark(m).replace(/[\s\-‐‑–—]/gu,""),kmMarks=new Set(imported.filter(r=>(r.data?.source_section||"КМ")==="КМ").map(r=>bare(r.data?.mark)));
   const byKmN=new Set(byKm.map(x=>normMark(x.mark)));
   // (the guess placed by an earlier reading of a mark now by the КМ: taken off — not kept as «нет в новом анализе»)
+  const staleBrace=d=>{const nt=ST.typeByName(String(d.param_sources?.name_other||"").replace(/\s+—\s+чертёж$/u,"")||String(d.mark_name||"")),flat=Math.abs(Number(d.z0_mm)-Number(d.end_z_mm??d.z1_mm))<=Math.hypot(Number(d.absolute_x2_mm)-Number(d.absolute_x_mm),Number(d.absolute_y2_mm)-Number(d.absolute_y_mm))*0.05;
+   if(!(nt&&nt.key==="brace_horizontal"&&d.type_key==="brace_vertical"&&flat&&d.source_section==="КМД"))return false;
+   d.type_key=nt.key;d.type_name=nt.name;if(nt.geometry&&nt.geometry!=="column")d.geometry_type=nt.geometry;return true};
   const guessGone=r=>{const d=r?.data||{};return d.source_section==="КМД"&&d.preliminary===true&&!d.kmd_by_km&&!edited.get(String(r.id))&&!d.engineer_confirmed&&!mounted(r)&&(byKmN.has(normMark(d.mark))||byKmN.has(normMark(d.km_mark||"")))};
   // (a mark the program read from the sheets and set on members of the КМ: Claude's guesses of the same mark beside them
   // not placed — the other diagonals П150 of the 053 by Claude at +22,709…+23,965 made crosses through the zigzag of
@@ -2983,8 +3001,11 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    // КМД: В145 a beam I-section at +16,100 for a brace of 10 kg, В90 a post with no section at 03/К, В92 a railing at
    // +4,050, У122, У138 (the engineer 11.12.2026 «вообщем все предварительные перепроверь и убери»); its earlier record
    // (not changed, confirmed or mounted by the engineer) taken off; counted in the result with its marks.
+   // (not a record left «нет в новом анализе» by an earlier, fuller answer: it is not this estimate placed before — the 30
+   // braces В19 of the platforms 054 КМД М1.3, 32 by the register, lost four with every placement to the 8 strips «полоса
+   // у края» of the new answer, 25.12.2026)
    if(p.data.preliminary&&p.data.source_section==="КМД"&&!kmdOf.has(i)&&!prelimHeld.has(i)&&!/^existing_/u.test(String(p.data.type_key||""))){kmdPrelimOff.push(p.data.mark);
-    if(matchOf.has(i)){const r=imported[matchOf.get(i)],d0=r.data||{};if(d0.source_section==="КМД"&&!edited.get(String(r.id))&&!d0.engineer_confirmed&&!mounted(r)&&database.deleteEntity(oid,"scheme",r.id))removed.push({id:r.id,record_type:r.record_type,title:r.title,data:d0})}return}
+    if(matchOf.has(i)){const r=imported[matchOf.get(i)],d0=r.data||{};if(d0.missing_in_analysis&&staleBrace(d0))database.updateEntity(oid,"scheme",r.id,{record_type:r.record_type||"scheme_column",title:r.title,data:d0});if(d0.source_section==="КМД"&&!d0.missing_in_analysis&&!edited.get(String(r.id))&&!d0.engineer_confirmed&&!mounted(r)&&database.deleteEntity(oid,"scheme",r.id))removed.push({id:r.id,record_type:r.record_type,title:r.title,data:d0})}return}
    // With the КМ on the scheme, a tie rod of the КМД not found at a tie rod of the КМ, and a brace of the КМД given as a point (a vertical): their place
    // is Claude's estimate from the montage sheet — the rods У120, У121 of the 055 lay level across the sloping roof in the
    // air, the braces П105 a post at a point —, not drawn; counted the same (ИР-71535, 04.12.2026).
@@ -3075,6 +3096,14 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
     [[a[0],a[1],a[3],a[4]],[a[3],a[4],a[0],a[1]]].some(s=>near([s[0],s[1]],[Number(b.x),Number(b.y)])&&near([s[2],s[3]],[Number(b.x2),Number(b.y2)])))};
   const twinGone=new Map();
   const needOther=new Set((plan.skipped||[]).filter(x=>/^Нужен раздел/u.test(String(x.reason||""))).map(x=>normMark(x.mark)));
+  // (a member of the КМД left «нет в новом анализе» with a member of the same mark of this reading on its very line, from
+  // either end: the same member placed twice — the braces В17, В18, В158 of the platforms 054 КМД М1.3, М1.5 stood two on
+  // a line, 12 of 8, 10 of 8 and 4 of 2 by the register, 25.12.2026 — taken off, `kmdTwinGone`)
+  const liveSeg=new Map();let kmdTwinGone=0;
+  imported.forEach((r,j)=>{const d=r.data||{};if(!taken.has(j)||d.source_section!=="КМД"||d.kmd_of||d.missing_in_analysis)return;const v=[d.absolute_x_mm,d.absolute_y_mm,d.absolute_x2_mm,d.absolute_y2_mm,d.z0_mm,d.end_z_mm??d.z1_mm??d.z0_mm].map(Number);if(!v.every(Number.isFinite))return;const k=normMark(d.mark);if(!liveSeg.has(k))liveSeg.set(k,[]);liveSeg.get(k).push(v)});
+  const kmdTwinNow=d=>{if(d.source_section!=="КМД"||!d.missing_in_analysis)return false;const v=[d.absolute_x_mm,d.absolute_y_mm,d.absolute_x2_mm,d.absolute_y2_mm,d.z0_mm,d.end_z_mm??d.z1_mm??d.z0_mm].map(Number);if(!v.every(Number.isFinite))return false;
+   const near=(a,b,c,e,f,g)=>Math.hypot(a-e,b-f)<=100&&Math.abs(c-g)<=100;
+   return(liveSeg.get(normMark(d.mark))||[]).some(w=>near(v[0],v[1],v[4],w[0],w[1],w[4])&&near(v[2],v[3],v[5],w[2],w[3],w[5])||near(v[0],v[1],v[4],w[2],w[3],w[5])&&near(v[2],v[3],v[5],w[0],w[1],w[4]))};
   // Not in the new reading: kept and marked (mounted or not), to be removed by hand if it is really gone.
   imported.forEach((r,j)=>{
    if(taken.has(j)||r.data?.kmd_of)return;
@@ -3089,6 +3118,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    // off — the struts Рп1 across the gates О4/1–О4/2, О6/1–О6/2 of КМ1 л.15)
    if(withdrawnNow(before)){if(!mounted(r)&&database.deleteEntity(oid,"scheme",r.id))removed.push({id:r.id,record_type:r.record_type,title:r.title,data:before});return}
    if(kmdKept(r))return;
+   if(!mounted(r)&&kmdTwinNow(before)){if(database.deleteEntity(oid,"scheme",r.id)){removed.push({id:r.id,record_type:r.record_type,title:r.title,data:before});kmdTwinGone++}return}
    if(guessGone(r)){if(database.deleteEntity(oid,"scheme",r.id))removed.push({id:r.id,record_type:r.record_type,title:r.title,data:before});return}
    // A second record of an element this reading placed (the same kind, ends and levels within 60 mm), not mounted, not his:
    // it goes — the 89 purlins П1 of the КМ1 renamed «П1-3» by an old reading of the КМД lay on the П1 of the checked scheme.
@@ -3097,6 +3127,10 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    if(needOther.has(normMark(before.mark))&&(before.source_section||"КМ")==="КМ")return;
    // An opening of the АР read again and left out only because the register has no row of its mark: the reading has it.
    if(before.source_section==="АР"&&notInRegister.some(m=>normMark(m)===normMark(before.mark)))return;
+   // (a brace left from an earlier reading takes the kind its name says, not the one that reading gave it — the horizontal
+   // braces В17–В19 of the 054 КМД М1.3, placed as vertical ones while the lesson «связь» stood ahead of the words of the
+   // name, drew their gussets upright through the beams of the platforms — `braceName`, flat members only)
+   if(staleBrace(before))database.updateEntity(oid,"scheme",r.id,{record_type:r.record_type||"scheme_column",title:r.title,data:before});
    if(before.missing_in_analysis){stillMissing.push(before.mark||r.title);
     if(before.engineer_edited){const next={...before};delete next.engineer_edited;database.updateEntity(oid,"scheme",r.id,{record_type:r.record_type||"scheme_column",title:r.title,data:next})}
     return}
