@@ -41,6 +41,7 @@
    if(f.length===1&&!day.rows.has(f[0][0])){day.rows.delete(k);day.rows.set(f[0][0],{...x,worker:f[0][1].worker,position:x.position||f[0][1].position})}}
   return map
  }
+ const allH=()=>{const v=Number(localStorage.getItem("ir-ts-allh"));return v>0&&v<=24?v:8};
  const cellOf=x=>!x?"":x.status==="work"?(x.hours?fmt(x.hours):ST.work.t):ST[x.status].t;
  // итоги работника за список дней
  function totals(days,key){let d=0,h=0,s={};for(const day of days){const x=day.rows.get(key);if(!x)continue;if(x.status==="work"){d++;h+=x.hours}else s[x.status]=(s[x.status]||0)+1}return{d,h,s}}
@@ -88,15 +89,15 @@
   const stOpts=v=>Object.entries(ST).map(([k,s])=>`<option value="${k}"${k===v?" selected":""}>${s.n}</option>`).join("");
   function dialogHtml(){return`<dialog id="tsDialog" class="ts-dialog"><form id="tsForm" novalidate autocomplete="off"><div class="ts-form-head"><h2 id="tsTitle">Табель</h2><button type="button" class="ts-x" id="tsX">×</button></div>
    <label class="ts-date">Дата<input type="date" name="date" required></label><div class="ts-rows" id="tsRows"></div>
-   <div class="ts-add"><input id="tsNew" list="tsWorkers" placeholder="Добавить работника (ФИО)"><button type="button" id="tsAdd">Добавить</button><span></span><button type="button" id="tsAll8">Всем 8 ч</button></div>
+   <div class="ts-add"><input id="tsNew" list="tsWorkers" placeholder="Добавить работника (ФИО)"><button type="button" id="tsAdd">Добавить</button><span></span><span class="ts-allh">Всем<input id="tsAllH" inputmode="decimal" value="${fmt(allH())}" aria-label="Часов всем">ч<button type="button" id="tsAll8">Поставить</button></span></div>
    <datalist id="tsWorkers">${staff.map(w=>`<option value="${esc(w.worker)}">`).join("")}</datalist>
    <div class="ts-err" id="tsErr" hidden></div><div class="actions"><button type="button" id="tsCancel">Отмена</button><button type="submit" class="primary">Сохранить</button></div></form></dialog>`}
   function wire(dayMap){
    const dlg=document.getElementById("tsDialog"),f=document.getElementById("tsForm"),box=document.getElementById("tsRows"),err=document.getElementById("tsErr");
-   const rowHtml=x=>`<div class="ts-row" data-k="${esc(norm(x.worker))}"><span class="ts-rn"><b>${esc(x.worker)}</b>${x.position?`<em>${esc(x.position)}</em>`:""}</span><select data-f="status">${stOpts(x.status||"work")}</select><input data-f="hours" inputmode="decimal" value="${x.status&&x.status!=="work"?"":fmt(x.hours??8)}" placeholder="ч"><input data-f="note" value="${esc(x.note||"")}" placeholder="Примечание"><button type="button" class="ts-rm" title="Убрать из дня">×</button><input type="hidden" data-f="worker" value="${esc(x.worker)}"><input type="hidden" data-f="position" value="${esc(x.position||"")}"></div>`;
-   const bindRow=el=>{const st=el.querySelector('[data-f="status"]'),h=el.querySelector('[data-f="hours"]');st.onchange=()=>{h.disabled=st.value!=="work";if(st.value==="work"&&!h.value)h.value="8";if(st.value!=="work")h.value=""};h.disabled=st.value!=="work";el.querySelector(".ts-rm").onclick=()=>el.remove()};
+   const rowHtml=x=>`<div class="ts-row" data-k="${esc(norm(x.worker))}"><span class="ts-rn"><b>${esc(x.worker)}</b>${x.position?`<em>${esc(x.position)}</em>`:""}</span><select data-f="status">${stOpts(x.status||"work")}</select><input data-f="hours" inputmode="decimal" value="${x.status&&x.status!=="work"?"":fmt(x.hours??allH())}" placeholder="ч"><input data-f="note" value="${esc(x.note||"")}" placeholder="Примечание"><button type="button" class="ts-rm" title="Убрать из дня">×</button><input type="hidden" data-f="worker" value="${esc(x.worker)}"><input type="hidden" data-f="position" value="${esc(x.position||"")}"></div>`;
+   const bindRow=el=>{const st=el.querySelector('[data-f="status"]'),h=el.querySelector('[data-f="hours"]');st.onchange=()=>{h.disabled=st.value!=="work";if(st.value==="work"&&!h.value)h.value=fmt(allH());if(st.value!=="work")h.value=""};h.disabled=st.value!=="work";el.querySelector(".ts-rm").onclick=()=>el.remove()};
    const fill=(date,focus)=>{err.hidden=true;f.elements.date.value=date;document.getElementById("tsTitle").textContent=`Табель на ${dmy(date)}`;const day=dayMap.get(date),list=people(dayMap);
-    const rowsNow=list.map(p=>day?.rows.get(p.key)||(day?null:{worker:p.worker,position:p.position,status:"work",hours:8})).filter(Boolean);
+    const rowsNow=list.map(p=>day?.rows.get(p.key)||(day?null:{worker:p.worker,position:p.position,status:"work",hours:allH()})).filter(Boolean);
     if(day)for(const [k,x] of day.rows)if(!list.some(p=>p.key===k))rowsNow.push(x);
     box.innerHTML=rowsNow.length?rowsNow.map(rowHtml).join(""):`<div class="ts-none">Работников нет — добавьте ниже</div>`;box.querySelectorAll(".ts-row").forEach(bindRow);
     if(focus){const r=box.querySelector(`.ts-row[data-k="${CSS.escape(focus)}"]`);if(r){r.classList.add("hl");r.querySelector('[data-f="status"]').focus()}}};
@@ -104,9 +105,11 @@
    f.elements.date.onchange=()=>{if(f.elements.date.value)fill(f.elements.date.value)};
    app.querySelectorAll("[data-day]").forEach(b=>b.onclick=()=>open(b.dataset.day));
    app.querySelectorAll("[data-cell]").forEach(c=>c.onclick=()=>{const d=c.dataset.cell,k=c.dataset.w,day=dayMap.get(d);open(d,k);
-    if(day&&!day.rows.get(k)){const p=people(dayMap).find(x=>x.key===k);if(p){box.querySelector(".ts-none")?.remove();box.insertAdjacentHTML("beforeend",rowHtml({...p,status:"work",hours:8}));const r=box.lastElementChild;bindRow(r);r.classList.add("hl")}}});
-   document.getElementById("tsAdd").onclick=()=>{const v=String(document.getElementById("tsNew").value||"").trim();if(!v)return;if(box.querySelector(`.ts-row[data-k="${CSS.escape(norm(v))}"]`))return;const p=staff.find(w=>norm(w.worker)===norm(v));box.querySelector(".ts-none")?.remove();box.insertAdjacentHTML("beforeend",rowHtml({worker:p?.worker||v,position:p?.position||"",status:"work",hours:8}));bindRow(box.lastElementChild);document.getElementById("tsNew").value=""};
-   document.getElementById("tsAll8").onclick=()=>box.querySelectorAll(".ts-row").forEach(r=>{const st=r.querySelector('[data-f="status"]'),h=r.querySelector('[data-f="hours"]');st.value="work";h.disabled=false;h.value="8"});
+    if(day&&!day.rows.get(k)){const p=people(dayMap).find(x=>x.key===k);if(p){box.querySelector(".ts-none")?.remove();box.insertAdjacentHTML("beforeend",rowHtml({...p,status:"work",hours:allH()}));const r=box.lastElementChild;bindRow(r);r.classList.add("hl")}}});
+   document.getElementById("tsAdd").onclick=()=>{const v=String(document.getElementById("tsNew").value||"").trim();if(!v)return;if(box.querySelector(`.ts-row[data-k="${CSS.escape(norm(v))}"]`))return;const p=staff.find(w=>norm(w.worker)===norm(v));box.querySelector(".ts-none")?.remove();box.insertAdjacentHTML("beforeend",rowHtml({worker:p?.worker||v,position:p?.position||"",status:"work",hours:allH()}));bindRow(box.lastElementChild);document.getElementById("tsNew").value=""};
+   // «сколько всем ставить часы, не просто 8» (инженер 25.12.2026): своё число, запоминается на этом компьютере
+   document.getElementById("tsAll8").onclick=()=>{const inp=document.getElementById("tsAllH"),v=num(inp.value);if(!(v>0&&v<=24)){err.textContent="Часы всем — от 0 до 24.";err.hidden=false;inp.focus();return}err.hidden=true;localStorage.setItem("ir-ts-allh",String(v));
+    box.querySelectorAll(".ts-row").forEach(r=>{const st=r.querySelector('[data-f="status"]'),h=r.querySelector('[data-f="hours"]');if(st.value!=="work"&&st.value!=="off")return;st.value="work";h.disabled=false;h.value=fmt(v)})};
    document.getElementById("tsX").onclick=document.getElementById("tsCancel").onclick=()=>dlg.close();
    f.onsubmit=async e=>{e.preventDefault();err.hidden=true;const date=f.elements.date.value;if(!date){err.textContent="Укажите дату.";err.hidden=false;return}
     const list=[...box.querySelectorAll(".ts-row")].map(r=>{const v=k=>r.querySelector(`[data-f="${k}"]`).value;return{worker:v("worker"),position:v("position"),status:v("status"),hours:num(v("hours")),note:String(v("note")||"").trim()}});
