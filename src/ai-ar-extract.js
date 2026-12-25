@@ -1039,6 +1039,25 @@ function openingRects(panels,vert,horiz,scale,u,z,numbers=[],texts=[],ticks=[],s
  res.bumpers=bumps.map(o=>{const a=u(o.l),b=u(o.r);return{u0:Math.min(a,b),u1:Math.max(a,b),z0:z(o.bottom),z1:z(o.top),at:{l:o.l,r:o.r,top:o.top,bottom:o.bottom}}});
  return res
 }
+// A lower corner of a panel cut off, drawn by the foot of a niche or a passage beside it — ИР-71535 АР ч.2 л.8, л.9, the gate
+// В-1: its niche is 480 wider each side up to +2,020 («480», «245» under Пс-141), and Пс-115 of ряд Л at О8 has 730×2100 off
+// at the passage: a line down to the foot inside the panel, a line across from its top to the side of the panel (or to
+// the edge of the opening the panel is cut by). [u0, u1, height over the foot] in the panel from its u0, mm: a candidate —
+// the plan takes it when the area of the panel's specification says so (arScheme).
+function footCut(p,openings,vert,horiz,scale,numbers,at_){
+ const r=p.rect;if(!r||r.r-r.l<1)return null;const foot=r.bottom,mm=(p.u1-p.u0)/(r.r-r.l),flip=at_(r.l)>at_(r.r);
+ // (the sides of the panel free at its foot: its own, or of the opening it is cut by)
+ const own=openings.filter(o=>o.base&&o.z0<=p.z0+30&&o.z1>p.z0+3500);
+ const X=v=>flip?r.r-(v-p.u0)/mm:r.l+(v-p.u0)/mm;
+ let l=r.l,rr=r.r;for(const o of own){const a=Math.min(X(o.u0),X(o.u1)),b=Math.max(X(o.u0),X(o.u1));if(a<=l+1&&b>l+1&&b<rr-1)l=b;if(b>=rr-1&&a<rr-1&&a>l+1)rr=a}
+ let best=null;
+ for(const v of vert){if(v.x<l+80/scale||v.x>rr-80/scale||Math.abs(v.y1-foot)>1.5)continue;const h=(foot-v.y0)*scale;if(h<1000||h>3500||(foot-r.top)*scale<h+500)continue;
+  for(const d of [-1,1]){const a=d<0?l:v.x,b=d<0?v.x:rr,list=horiz.filter(q=>Math.abs(q.y-v.y0)<=.8&&q.x1>a&&q.x0<b&&!dimensionLine(q,numbers)).map(q=>[Math.max(a,q.x0),Math.min(b,q.x1)]).sort((p,q)=>p[0]-q[0]);
+   let t=0,need=a;for(const [c,e] of list){if(e>need){t+=e-Math.max(need,c);need=e}}if(t<(b-a)*.9)continue;
+   const e0=d<0?r.l:v.x,e1=d<0?v.x:r.r,u=x=>flip?(r.r-x)*mm:(x-r.l)*mm,c=[u(e0),u(e1)].sort((p,q)=>p-q).map(Math.round);
+   if(!best||h>best[2])best=[...c,Math.round(h)]}}
+ return best
+}
 // The note of an opening with its leader to it — «Отверстие ОВ 1050 х 1050(h).» and «отм .низа +19,070» under it (ИР-71535
 // АР ч.2 л.8 ряд Б: drawn with its bottom at +17,300 beside the two «ОВ 900 х 900» at +17,300) —: an opening of the note's
 // size goes to the level the note writes; the level it was drawn at is kept for the warning. A level mark at its bottom
@@ -1437,6 +1456,7 @@ function panelViews({segments=[],texts=[],paint=[]}={},spec=[]){
     const notches=openings.filter(o=>{if(o.base)return false;const own=panels.filter(p=>Math.min(p.u1,o.u1)-Math.max(p.u0,o.u0)>10&&p.z0<o.z1-10&&p.z1>o.z0+10);
      return own.length>0&&own.every(p=>Math.abs(p.z1-o.z1)<=30&&(Math.abs(p.u1-o.u1)<=5||Math.abs(p.u0-o.u0)<=5))&&!panels.some(p=>Math.min(p.u1,o.u1)-Math.max(p.u0,o.u0)>10&&p.z0>=o.z1-30&&p.z0<=o.z1+60)});
     if(notches.length)openings=openings.filter(o=>!notches.includes(o));
+    for(const p of panels){const cut=footCut(p,openings,vert,horiz,scale,numbers,u);if(cut)p.foot_cut=cut}
     return{panels:holesOf(panels.map(({rect,...p})=>p),[...openings,...besides,...notches.map(o=>({...o,notch:true})),...bumpers.map(b=>({...b,step:true}))]),openings,...(bumpers.length?{bumpers}:{})}})(),unplaced:own.length-panels.filter(p=>!p.byJoints).length})
  }
  // A piece of a wall drawn on beyond its view (row 010: «М», «Н» a little lower than «А»…«Л», ИР-71535 АР ч.2 л.4) is
@@ -2134,7 +2154,10 @@ function trimSpec(texts){
   if(/ППС|утеплител|минеральн|вата/iu.test(rest)||/^\(/u.test(rest))continue;
   if(/[а-яё]{3}/iu.test(rest)&&trimKind(rest))names.push({pos,name:rest.replace(/\s+/g," ").replace(/\s*,\s*$/,"").slice(0,120)})}
  const out=[],title=flat.find(t=>/Спецификация\s+к\s+схемам\s+расположения\s+элементов/iu.test(String(t.str)));
- if(title){const T=flat.filter(t=>t.x>title.x-300&&t.x<title.x+700&&t.y>title.y&&t.y<title.y+700).sort((p,q)=>p.y-q.y||p.x-q.x);
+ if(title){// (from its first column «Марка, поз.» — the notes of a node beside the table on the line of a row, «Металлическая кровельная»
+  // · «58», hid its position: ИР-71535 АР ч.1 л.7 поз. 58, л.8 поз. 63)
+  const first=flat.filter(t=>/^Марка/u.test(String(t.str).trim())&&t.x>title.x-300&&t.x<title.x+60&&t.y>title.y&&t.y<title.y+80).sort((p,q)=>p.y-q.y)[0];
+  const T=flat.filter(t=>t.x>(first?first.x-8:title.x-300)&&t.x<title.x+700&&t.y>title.y&&t.y<title.y+700).sort((p,q)=>p.y-q.y||p.x-q.x);
   const rows=[];for(const t of T){let r=rows.find(r=>Math.abs(r.y-t.y)<3.5);if(!r)rows.push(r={y:t.y,c:[]});r.c.push(t)}
   rows.forEach(r=>r.c.sort((p,q)=>p.x-q.x));
   const kol=T.find(t=>/^Кол\.?$/u.test(String(t.str).trim()));

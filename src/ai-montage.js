@@ -1121,6 +1121,9 @@ function matchPlaced(payloads,imported,edited=new Map()){
   // conditioner platform КМ3 л.30, not placed without the АР, went 78 m off to the tank platform Пл1 КМ2 л.17 and 5 m to
   // the frame О1–О3 КМ3 л.27, 12.12.2026)
   const sa=String(r.data?.source_sheet||""),sb=String(p.data?.source_sheet||"");if(d>=3000&&sa&&sb&&sa!==sb)return;
+  // (a trim, a reveal, a panel of the АР 3 m and more away is another one, not this one moved: they have no mark of their
+  // own, a reveal of one gate went to another, and with it the pulls the engineer made on it by hand, 25.12.2026)
+  if(d>=3000&&r.data?.source_section==="АР"&&p.data?.source_section==="АР")return;
   pairs.push({i,j,d,other:partName(r.data)===partName(p.data)?0:1,gone:r.data?.missing_in_analysis?1:0})
  }));
  // (a column of the existing building is written under the mark of its row in the register — «Колонна ММА» of 055 КМД
@@ -1414,6 +1417,29 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   const framed=a=>{try{return claudeFrames(a,data.pages||[],a&&a===r&&data.ai?.result===r?Object.values(data.ai?.partial||{}):[])}catch(_e){return a}};
   r=framed(r);
   try{return base?.withChecked?base.withChecked(r,data.source?.documents||[]):r}catch{return r}
+ }
+ // The sheets of the АР read before (knowledge/sets/ar/, made by scripts/data-ar-pages.js), for a placement whose own
+ // analysis has none: the engineer unticked the АР after its analysis, the analyses since were of the КМД and the КМ, and
+ // the corrections of the placement of the АР of the packs №608–№615 never reached his scheme — 25.12.2026 «обновил ссылку
+ // на схему в 3д, изучай, там много косяков. км, кмд, ар». Taken only beside the checked КМ they were read with, where the
+ // object has these very drawings; an analysis with a sheet of the АР of its own goes before them. `arBase` — `withAr`.
+ function withAr(oid,data,ai0){
+  if(!ai0?.verified||(data.pages||[]).some(p=>String(p.docType||"")==="АР"))return data;
+  try{
+   const fs=require("node:fs"),path=require("node:path"),seen=new Set(),sets=[];
+   for(const d of require("./ai-knowledge-dirs").dirs("sets/ar")){let l=[];try{l=fs.readdirSync(d).filter(f=>f.endsWith(".json"))}catch{}
+    for(const f of l){if(seen.has(f))continue;try{const v=JSON.parse(fs.readFileSync(path.join(d,f),"utf8"));if(Array.isArray(v?.pages)&&v.pages.length&&v.files?.length){sets.push(v);seen.add(f)}}catch{}}}
+   if(!sets.length)return data;
+   const km=new Set([...(ai0.verified.files||[]),...(data.source?.documents||[]).map(x=>x.sha256)].map(String)),nm=t=>String(t||"").replace(/\.pdf$/iu,"").replace(/[\s\-‐‑–—._]/gu,"").toUpperCase();
+   const docs=documents.list(oid,{all:true}),docOf=f=>docs.find(d=>f.sha256&&String(d.sha256||"")===f.sha256)||docs.find(d=>nm(d.name)===nm(f.name));
+   for(const s of sets){
+    if((s.with||[]).some(h=>!km.has(String(h))))continue;
+    const doc=new Map(s.files.map(f=>[f.sha256,docOf(f)]));if([...doc.values()].some(d=>!d))continue;
+    const last=(data.pages||[]).reduce((a,p)=>Math.max(a,Number(p.page)||0),0);
+    return{...data,arBase:String(s.id||"АР"),pages:[...(data.pages||[]),...s.pages.map(({file_sha,...p})=>({...p,page:last+Number(p.page),documentId:doc.get(file_sha).id}))]}
+   }
+  }catch(error){console.error("IR Project: АР sheets of the base",error)}
+  return data
  }
  // Everything the screen and the journal need, in one serialisable object.
  function view(oid,row,heights){
@@ -2142,8 +2168,8 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
  const fromPdf=r=>Boolean(r.data?.import_batch);
  const mounted=r=>{const st=String(r.data?.status||"planned");return st!=="planned"&&st!==""};
  function place(id,draftId,heights){
-  const oid=assertUnlocked(id),row=draftRow(oid,draftId),data=row.data||{};
-  let ai0;const plan=buildPlan(data,(ai0=checkedResult(data)),heights||data.heights||{},{...learned(data),kmFrames:kmFrames(oid,ai0)});
+  const oid=assertUnlocked(id),row=draftRow(oid,draftId),ai0=checkedResult(row.data||{}),data=withAr(oid,row.data||{},ai0);
+  const plan=buildPlan(data,ai0,heights||data.heights||{},{...learned(data),kmFrames:kmFrames(oid,ai0)});
   if(!plan.ready)throw Error(plan.problems.join("; ")||"Нет элементов для расстановки");
   const scheme=database.listEntity(oid,"scheme");
   const gridRow=scheme.find(isGrid);
@@ -2263,7 +2289,11 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   const pageType=new Map((data.pages||[]).map(p=>[Number(p.page),String(p.docType||"")]));
   const sectionOf=e=>{const t=e.page>0?pageType.get(Number(e.page)):"";return/^(АР|ТХ)$/u.test(t)?t:e.section||(t==="КМ"||!t&&/^КМ(?!Д)/u.test(e.doc||"")?"КМ":"КМД")};
   const volumeOfName=n=>{const m=/КМ\s*(\d{1,2})(?![\dД])/u.exec(String(n||""));return m?"КМ"+m[1]:""};
+  // (the АР of the base beside an analysis without it, a drawing with no work type chosen: the work type its elements stand in)
+  const arWork=(()=>{if(!data.arBase)return"";const n=new Map();for(const r of imported){const w=String(r.data?.work_type_id||"");if(r.data?.source_section==="АР"&&works.has(w))n.set(w,(n.get(w)||0)+1)}
+   return[...n].sort((a,b)=>b[1]-a[1])[0]?.[0]||""})();
   const workOf=e=>{
+   if(arWork&&sectionOf(e)==="АР"&&!(data.pages||[]).some(p=>String(p.docType||"")==="АР"&&docWork.get(String(p.documentId||""))?.length))return arWork;
    const doc=e.page>0?pageDoc.get(Number(e.page)):"";if(doc)return pick(e,docWork.get(doc)||[]);
    const vol=/^КМ\d/u.test(e.doc||"")?e.doc:volumeOfName(e.source_sheet);
    // (a volume of the КМ — «КМ2 л.14» of the checked КМ set — goes by the files of that volume, not a КМД file named
@@ -2360,6 +2390,9 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
     // (a mark the engineer allowed to add to his register — the set's register_add, his words: КМ1 «б», Бл2, the
     // engineer 15.11.2026 «Да меняй ведомость как надо»: a row is made under the work type of its drawing)
     if(!named.length&&e0.register_add)named=addRows(e0,work);
+    // (the АР placed again from the sheets read before, `withAr`: a mark of it already has the program's own row under this
+    // work type — the row stays its row, nothing is added; else every panel of it went out of the scheme)
+    if(!named.length&&data.arBase&&sectionOf(e0)==="АР")named=addRows(e0,work);
     // A mark of another work type of his register (Бкр1, Фс1 of the КМ drawn on a КМД montage scheme for reference): that
     // element stands on the scheme by its own drawing — not «нет в вашей ведомости».
     if(!named.length&&!e0.register_add&&!ownVol){const other=[...new Set((all.length?all:inGiven(givenAll,e).rows).map(m=>String(m.work_type_id||"")).filter(w=>w&&w!==work))];
@@ -2384,7 +2417,11 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    // One mark in one volume may be two things on two sheets (Кс1 — косоур марша Лм1 and подкос площадки +9,500 in КМ3):
    // of several rows the one of the same name.
    const inVolume=vol&&named.some(m=>m.volume)?named.filter(m=>m.volume===vol):named,sameName=inVolume.filter(m=>e.name&&m.name===e.name);
-   const candidates=inVolume.length>1&&sameName.length?sameName:inVolume,mark=candidates.length===1||(his||locked)&&candidates.length?candidates[0]:null;
+   const candidates=inVolume.length>1&&sameName.length?sameName:inVolume,
+    // (a trim of the АР — every one is «Нщ», a row for each name — whose name has no row among the program's own ones: a row
+    // of its name, not the first «Нщ» of the register: a corner element was «Нащельник стыка ярусов стены»)
+    ownName=data.arBase&&e.name&&sectionOf(e0)==="АР"&&String(e.group||e0.group||"")==="trims"&&candidates.length&&!sameName.length&&candidates.every(m=>m.ai_created===true),
+    mark=ownName?null:candidates.length===1||(his||locked)&&candidates.length?candidates[0]:null;
    if(mark)linked++;
    // A section written by its kind only («Уголок», «Швеллер» — Claude's answer for a plan with no sizes, 054 КМД М1.5 В158):
    // its size by the mass of one piece in his register over the length of the element — the nearest of the table, ±15 %.
@@ -2970,6 +3007,21 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   const sheetAlong=new Set(),clN=new Map(),clOn=new Map();for(const [i] of [...alongOf,...kmdOf])if(payloads[i]&&!payloads[i].claude)sheetAlong.add(normMark(payloads[i].data.mark));
   payloads.forEach((p,i)=>{if(!p.claude||p.data.source_section!=="КМД")return;const m=normMark(p.data.mark);clN.set(m,(clN.get(m)||0)+1);if(alongOf.has(i)||kmdOf.has(i))clOn.set(m,(clOn.get(m)||0)+1)});
   for(const [m,n] of clN)if((clOn.get(m)||0)>=n/2&&clOn.get(m))sheetAlong.add(m);
+  let trimsByHand=0;
+  // The trims the engineer pulled or cut by hand (scheme_trim_fix), and the lines he drew them along: the abutment 11900 he
+  // pulled along 08 from Л to Н, where the program had none, — a new abutment of the plan on the same line was a second one
+  // through it (ИР-71535, 25.12.2026). A new trim of the АР of the same kind, on the line of his trim (120 mm aside,
+  // 700 mm up or down) and covered by it by 60 % or more, is not placed: `handCovered`.
+  const trimFixesNow=scheme.filter(r=>r.record_type==="scheme_trim_fix"&&!r.data?.undone).map(r=>r.data||{});
+  const handTrims=new Set(data.arBase?trimFixesNow.map(f=>String(f.member_id||"")):[]);
+  const handLines=[];{const kindOf=new Map(scheme.filter(r=>/^trim_/u.test(String(r.data?.type_key||""))).map(r=>[String(r.id),String(r.data.layout?.trim||"")]));
+   const last=new Map();for(const f of trimFixesNow)if(f.action==="ends"&&/^[xy]$/.test(String(f.ax))&&kindOf.get(String(f.member_id)))last.set(String(f.member_id)+f.ax+Math.round((f.ax==="x"?f.y:f.x)/40),f);
+   for(const f of last.values())handLines.push({kind:kindOf.get(String(f.member_id)),ax:f.ax,c:Number(f.ax==="x"?f.y:f.x),z:Number(f.z),lo:Math.min(f.lo,f.hi),hi:Math.max(f.lo,f.hi)})}
+  const handCovered=d=>{const k=String(d.layout?.trim||"");if(!k||d.source_section!=="АР"||!/^trim_/u.test(String(d.type_key||"")))return false;
+   const x=Number(d.absolute_x_mm),y=Number(d.absolute_y_mm),x2=Number(d.absolute_x2_mm),y2=Number(d.absolute_y2_mm),ax=Math.abs(x2-x)>=Math.abs(y2-y)?"x":"y";
+   const c=ax==="x"?y:x,a=ax==="x"?Math.min(x,x2):Math.min(y,y2),b=ax==="x"?Math.max(x,x2):Math.max(y,y2),z0=Number(d.z0_mm),z1=Number(d.end_z_mm??d.z0_mm);
+   if(!(b-a>300)||Math.abs(ax==="x"?y2-y:x2-x)>60)return false;
+   return handLines.some(h=>h.kind===k&&h.ax===ax&&Math.abs(h.c-c)<=120&&h.z>=Math.min(z0,z1)-700&&h.z<=Math.max(z0,z1)+700&&Math.min(b,h.hi)-Math.max(a,h.lo)>=.6*(b-a))};
   payloads.forEach((p,i)=>{
    if(alongOf.has(i))return;
    if(clDup.has(i)||p.claude&&!kmdOf.has(i)&&p.data.source_section==="КМД"&&p.data.geometry_type!=="column"&&sheetAlong.has(normMark(p.data.mark))){kmdGuessDropped++;
@@ -3025,7 +3077,13 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
     if((before.source_section||"КМ")==="КМ"&&p.data.source_section==="КМД"){kmdCopy(old,{from:p.data,mark:p.data.mark,file:p.data.source_file,sheet:p.data.source_sheet,doc:p.data.source_import_doc,details:detailsOf(p.data),mark_id:p.data.mark_id,work:p.data.work_type_id,mark_name:p.data.mark_name});return}
     // Changed by the engineer, or confirmed by him as it stands (a button of the card, 31.10.2026): his element stays as
     // it is, the new reading beside it (shown in its card).
-    if(change||before.engineer_confirmed){
+    // (a confirmed estimate of the АР — «проём на плане не найден, проверьте», «узел АР … не найден — проверьте» — found on
+    // the sheet by a newer reading goes to its place on the sheet, confirmed as it was: the holes and the reveals of the
+    // panels are cut there, and the door left at the estimate stood in the panel — ИР-71535 Д-3 у 08/Л, 25.12.2026)
+    // It keeps to the sheet from then on (engineer_confirmed.place "sheet").
+    const unsure=d=>/проверьте/u.test(String(d.check_note||"").replace(/За крайними осями[^;]*/gu,"")),both=before.source_section==="АР"&&p.data.source_section==="АР";
+    const found=!change&&both&&before.engineer_confirmed&&!unsure(p.data)&&(unsure(before)||before.engineer_confirmed.place==="sheet");
+    if(change||before.engineer_confirmed&&!found){
      // The details of the drawings (the node, the lattice, the parts of the mark) are not what the engineer changes or
      // confirms — his position, mark and levels stay; the details come from the new reading (the engineer, 09.11.2026,
      // chat: «Прогон П1 так и висит в воздухе» — a confirmed П1 kept the joint of an older reading without its seat on Ф-1).
@@ -3056,12 +3114,14 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
     // (not changed by him: no mark of his change stays — src/ai-training.js corrections, a move by a placement of other
     // files is not his — else «Убрать «нет в анализе»» and the card would keep treating it as his)
     const next={...before,...p.data,engineer_edited:undefined,status:before.status||"planned",position:before.position||old.title,
-     mark_id:p.data.mark_id||before.mark_id||"",work_type_id:p.data.work_type_id||before.work_type_id||"",pdf_new:undefined};
+     mark_id:p.data.mark_id||before.mark_id||"",work_type_id:p.data.work_type_id||before.work_type_id||"",pdf_new:undefined,
+     ...(found?{engineer_confirmed:{...before.engineer_confirmed,place:"sheet"},instance_status:"confirmed",preliminary:false,instance_reasons:undefined}:{})};
     for(const k of Object.keys(next))if(next[k]===undefined)delete next[k];
     if(sameElement(before,next)){same++;return}
     if(database.updateEntity(oid,"scheme",old.id,{record_type:old.record_type||"scheme_column",title:old.title,data:next}))updated.push({id:old.id,record_type:old.record_type,title:old.title,data:before});
     return
    }
+   if(handCovered(p.data)){trimsByHand++;return}
    const position="PDF-"+batch.slice(4)+"-"+String(created+1).padStart(4,"0");
    if(database.createEntity(oid,"scheme",{record_type:"scheme_column",title:position,data:{...p.data,position,status:"planned"}}))created++
   });
@@ -3121,6 +3181,12 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    if(change){carried.push({id:String(r.id),origin:change.before});return}
    if(!mounted(r)&&containedNow(before)){if(database.deleteEntity(oid,"scheme",r.id))removed.push({id:r.id,record_type:r.record_type,title:r.title,data:before});return}
    if(before.engineer_confirmed)return;
+   // (the АР placed by the sheets of the base, `withAr`: what the corrected rules give no more is taken off, as the КМ of a
+   // checked set, not left pale «нет в новом анализе» — the sheets are the same ones, read once. One he pulled or cut by
+   // hand stays as it is)
+   if(data.arBase&&before.source_section==="АР"&&before.import_batch&&!mounted(r)){
+    if(handTrims.has(String(r.id)))return;
+    if(database.deleteEntity(oid,"scheme",r.id))removed.push({id:r.id,record_type:r.record_type,title:r.title,data:before});return}
    // (an element the sheets do not have, placed by an earlier reading and named in the set's `withdrawn` with its sheet: taken
    // off — the struts Рп1 across the gates О4/1–О4/2, О6/1–О6/2 of КМ1 л.15)
    if(withdrawnNow(before)){if(!mounted(r)&&database.deleteEntity(oid,"scheme",r.id))removed.push({id:r.id,record_type:r.record_type,title:r.title,data:before});return}

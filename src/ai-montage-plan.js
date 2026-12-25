@@ -1091,6 +1091,18 @@ function fromDrawing(c,pl){
 // The hatched wall of the plan (src/ai-ar-extract.js planWalls) an inner door, gate of the plan stands in, when the line
 // next to its label is not that wall's (a dimension line, the leaf of a sliding gate drawn beside it): an end of the wall
 // within 450 mm of an end of the opening [a, b], its line within 1 m of the one taken — the nearest; null if none.
+// What the size of a panel on its layout says beside the one of its specification: smaller — a panel cut on the site (the
+// table gives the whole one: Пс-90 270 wide of 1000); up to 300 longer — the two sheets differ, the layout with its levels is
+// what stands (Пс-97 of row А −0,080…+4,535 = 4615, the table 4460); of the length of another mark — the slip is in one of
+// the two and the place by the levels is right (Пс-99 4615 at the gate, the table 2950). None of these is a doubt of the
+// place: 41 panels stood pale for it. Longer than that — the 3D shows the one of the table from the same top (Пс-144 read to the foot of the niche)
+function sizeTail(w,h,q){
+ const W=q.width_mm,L=q.length_mm,[a,b]=Math.abs(w-W)<=Math.abs(w-L)?[w,h]:[h,w];
+ if(a<=W+40&&b<=L+40)return" — обрезать по месту";
+ if(a<=W+40&&b-L<=2000)return" — длина по отметкам раскладки, в спецификации короче на "+Math.round(b-L)+" мм: расхождение листов, уточнить до заказа";
+ if(a<=W+40)return" — показана по спецификации, верх на месте";
+ return" — проверьте";
+}
 function snapBand(bands,alongX,fa,fc,line,a,b){
  let best=null;
  for(const w of bands||[]){if((w.along==="x")!==alongX||!Array.isArray(w.wall)||!Array.isArray(w.run))continue;
@@ -1154,6 +1166,16 @@ function arScheme(pages,opts={}){
  const sizeOf=(mark,w,h)=>{const list=spec.get(mark)||[];
   return list.find(q=>Math.abs(q.width_mm-w)<=40&&Math.abs(q.length_mm-h)<=40||Math.abs(q.length_mm-w)<=40&&Math.abs(q.width_mm-h)<=40)||list[0]||null};
  const placements=[],warnings=[],named=views.some(v=>v.row),grownSet=new WeakSet();
+ for(const v of views){
+  // One place of a layout labelled twice (ИР-71535 АР ч.2 л.9 ряд Л, the jamb of the gate В-1: «Пс-141» at the top of the
+  // panel, 11580 long by its table, «Пс-151» in its lower part — a panel of 7850 with a cut 900×525 of the upper row): the
+  // label whose table gives the size drawn there is the panel, the other a slip of the sheet — not a second panel in it.
+  const fits=p=>{const q=(spec.get(p.mark)||[]).find(q=>Math.abs(q.length_mm-(p.z1-p.z0))<=60);return Boolean(q)},size=p=>(p.u1-p.u0)*(p.z1-p.z0);
+  for(let i=v.panels.length-1;i>=0;i--){const p=v.panels[i];if(!spec.has(p.mark)||fits(p))continue;
+   const o=v.panels.find(o=>o!==p&&o.mark!==p.mark&&fits(o)&&Math.max(0,Math.min(o.u1,p.u1)-Math.max(o.u0,p.u0))*Math.max(0,Math.min(o.z1,p.z1)-Math.max(o.z0,p.z0))>=size(p)*.8);if(!o)continue;
+   v.panels.splice(i,1);warnings.push(p.mark+" (лист "+v.sheet+"): подпись на месте панели "+o.mark+" ("+Math.round(o.z1-o.z0)+" мм по спецификации) — описка листа, вторая панель не ставится")}
+ }
+ const footCuts=new Map();
  // Axes of a building beside the new one on the plans of the АР that show both (ИР-71535 АР ч.1 л.10: the shop ММА, its
  // «1»…«3» in a column at the left edge, «А»…«К/1» in the row of our «01»…«010» — src/ai-ar-extract.js planAxes): their
  // places on the grid from the axes of the grid on the same plan (a line fitted through them, the bubbles off it by more
@@ -1289,8 +1311,9 @@ function arScheme(pages,opts={}){
      ...(movedUp?["Подпись столбца на виде — ниже панели; панель по длине спецификации "+q.length_mm+" мм — под верхом соседнего столбца, над бетонной стенкой"]:[]),
      ...(movedDown?["Подпись столбца на виде — у верха проёма рядом; панель по длине спецификации "+q.length_mm+" мм — на высоте соседнего столбца"]:[]),
      ...(grownDown?["Низ столбца на виде — по линии над дверью; панель на всю длину спецификации "+q.length_mm+", до низа соседней, проём вырезается"]:[]),
-     ...(p.cut?["Низ панели по скату кровли: "+p.cut.join(" → ")]:[]),...(p.top?["Верх по скату кровли (обрезать по месту): "+p.top.join(" → ")]:[]),...(differs?["Размер по чертежу "+Math.round(w)+"×"+Math.round(h)+", по спецификации "+q.width_mm+"×"+q.length_mm+" — проверьте"]:[])]})
+     ...(p.cut?["Низ панели по скату кровли: "+p.cut.join(" → ")]:[]),...(p.top?["Верх по скату кровли (обрезать по месту): "+p.top.join(" → ")]:[]),...(differs?["Размер по чертежу "+Math.round(w)+"×"+Math.round(h)+", по спецификации "+q.width_mm+"×"+q.length_mm+sizeTail(w,h,q)]:[])]})
    if(grown)grownSet.add(placements[placements.length-1]);
+   if(p.foot_cut)footCuts.set(placements[placements.length-1],{a:a+p.foot_cut[0],b:a+p.foot_cut[1],h:p.foot_cut[2],mark:p.mark});
   }
   // Wheel bumpers beside a gate in two steps (ИР-71535 АР ч.2 л.14 ряд 010, М–Н, gate В-2: «Колесоотбойники —
   // сэндвич-панель RAL 5012, см. ТХ» of the facade, поз. 11 — the lower part of the opening 5000×2100 beside the gate
@@ -1339,7 +1362,7 @@ function arScheme(pages,opts={}){
     notes:["Раскладка панелей АР, лист "+v.sheet+(q?" · "+q.name+(q.ral?" · RAL "+q.ral+(q.ral_inside?"/"+q.ral_inside:""):""):" · позиции нет в спецификации панелей"),
      "На стене существующего здания рядом: "+where+"; оси "+v.axes.map(a=>a.name).join(", ")+" — по плану АР, лист "+foreign.sheet[k+a1.name]+(ends.length?"; наружная грань — где к ней примыкают наши стены":"; по оси здания — примыкания наших стен не найдено, проверьте"),
      "Ригели здания рядом, на которых держится панель, в КМ комплекта не показаны",
-     ...(differs?["Размер по чертежу "+Math.round(w)+"×"+Math.round(h)+", по спецификации "+q.width_mm+"×"+q.length_mm+" — проверьте"]:[])]})
+     ...(differs?["Размер по чертежу "+Math.round(w)+"×"+Math.round(h)+", по спецификации "+q.width_mm+"×"+q.length_mm+sizeTail(w,h,q)]:[])]})
   }
  }
  // The building beside itself (ИР-71535 АР ч.1 л.5 «План кровли»: «Существующее здание цеха ММА» west of «01» — the
@@ -1687,8 +1710,10 @@ let loose=0;
      const alongX=o.along==="x",fa=alongX?fit.fx:fit.fy,fc=alongX?fit.fy:fit.fx,sc=Math.abs(fa.b);
      if(had&&!partDoors.has(o)){const pu=fa.a+fa.b*(alongX?o.x:o.y),pl=fc.a+fc.b*o.wall[0],pt=alongX?[pu,pl]:[pl,pu];if(there.some(q=>Math.hypot(q[0]-pt[0],q[1]-pt[1])<=2500))continue;there.push(pt)}
      const mid=o.wall.length>1?(o.wall[0]+o.wall[1])/2:o.wall[0];let t=o.wall.length>1?Math.max(80,Math.round(Math.abs(o.wall[0]-o.wall[1])*Math.abs(fc.b))):120;
+     // (a window of the plan: its foot from its scheme on the sheet of windows — ОК-3 +0,800…+2,000, АР ч.1 л.12)
+     const lv=f.levels,sill=f.kind==="window"&&lv?.bottom_mm?.length===1&&lv.top_mm?.length===1&&Math.abs(lv.top_mm[0]-lv.bottom_mm[0]-f.height_mm)<=20?lv.bottom_mm[0]:null;
      const c=alongX?o.x:o.y,gap=(o.gaps||[]).map(g=>({g,w:(g[1]-g[0])*sc})).filter(q=>q.w>=f.width_mm-150&&q.w<=f.width_mm+400).sort((p,q)=>Math.abs((p.g[0]+p.g[1])/2-c)-Math.abs((q.g[0]+q.g[1])/2-c))[0];
-     const pd=partDoors.get(o),uc=pd?pd.uc:fa.a+fa.b*(gap?(gap.g[0]+gap.g[1])/2:c);let a=Math.round(uc-f.width_mm/2),line=pd?pd.line:Math.round(fc.a+fc.b*mid),z=pd?(pd.top!==null?Math.min(pd.top-f.height_mm,pd.floor+60):pd.floor):f.kind==="window"&&!/^Вт/u.test(f.pos||"")?900:0;
+     const pd=partDoors.get(o),uc=pd?pd.uc:fa.a+fa.b*(gap?(gap.g[0]+gap.g[1])/2:c);let placed="",a=Math.round(uc-f.width_mm/2),line=pd?pd.line:Math.round(fc.a+fc.b*mid),z=pd?(pd.top!==null?Math.min(pd.top-f.height_mm,pd.floor+60):pd.floor):f.kind==="window"&&!/^Вт/u.test(f.pos||"")?sill??900:0;
      // (its head at the foot of the wall panels over it starting a little under it — ВтА-1 of 2980 under Пс-97 from +2,900,
      // the floor there −0,080: its head reveal went 80 mm into them)
      {const hd=placements.filter(q=>q.type_key==="sandwich_wall"&&(alongX?q.y_mm===q.y2_mm:q.x_mm===q.x2_mm)&&Math.abs((alongX?q.y_mm:q.x_mm)-line)<=200&&
@@ -1698,6 +1723,12 @@ let loose=0;
       if(hd.length){const span=q=>{const u=alongX?[q.x_mm,q.x2_mm]:[q.y_mm,q.y2_mm];return[Math.min(...u),Math.max(...u)]};
        const whole=placements.filter(q=>q.type_key==="sandwich_wall"&&(alongX?q.y_mm===q.y2_mm:q.x_mm===q.x2_mm)&&Math.abs((alongX?q.y_mm:q.x_mm)-line)<=200&&q.z0_mm<=z+100&&q.z0_mm+q.diameter_mm>=z+f.height_mm-100).map(span);
        for(const [lo,hi] of whole){const b=a+f.width_mm;if(lo<b&&hi>b&&lo>a&&b-lo<=1000)a=lo-f.width_mm;else if(hi>a&&lo<a&&hi<b&&hi-a<=1000)a=hi}
+       // (between the panels cut for it on their layout — footCuts: Пс-95 and Пс-96 of О9, 48699…53995, the plan writes
+       // 5300 there: ВтА-1 of 5260 in the middle of it, not 110 aside with a slit of its size beside it)
+       {const cuts=[...footCuts].filter(([q,c])=>(alongX?q.y_mm===q.y2_mm:q.x_mm===q.x2_mm)&&Math.abs((alongX?q.y_mm:q.x_mm)-line)<=200&&Math.abs(q.z0_mm+c.h-z-f.height_mm)<=100).map(([q,c])=>({s:span(q),a:Math.min(c.a,c.b),b:Math.max(c.a,c.b)}));
+        for(const l of cuts)for(const r of cuts){if(l.s[1]-l.b>5||r.a-r.s[0]>5||l===r)continue;const w=r.b-l.a;
+         if(w>=f.width_mm-20&&w<=f.width_mm+150&&Math.abs((l.a+r.b)/2-a-f.width_mm/2)<=500){a=Math.round((l.a+r.b)/2-f.width_mm/2);placed="по проёму раскладки панелей";
+          cutHoles(alongX,Math.round(l.a),Math.round(r.b),z,z+f.height_mm,placements.filter(q=>q.type_key==="sandwich_wall"&&(alongX?q.y_mm===q.y2_mm:q.x_mm===q.x2_mm)&&Math.abs((alongX?q.y_mm:q.x_mm)-line)<=200&&Math.min(span(q)[1],r.b)-Math.max(span(q)[0],l.a)>=5&&q.z0_mm<z+f.height_mm))}}}
        // (the panels of that wall over the opening and beside it — their holes for it, as in a wall of a facade)
        const mine=placements.filter(q=>q.type_key==="sandwich_wall"&&(alongX?q.y_mm===q.y2_mm:q.x_mm===q.x2_mm)&&Math.abs((alongX?q.y_mm:q.x_mm)-line)<=200&&(()=>{const [lo,hi]=span(q);return Math.min(hi,a+f.width_mm)-Math.max(lo,a)>=5})()&&q.z0_mm<z+f.height_mm);
        if(mine.length)cutHoles(alongX,a,a+f.width_mm,z,z+f.height_mm,mine)}}
@@ -1707,6 +1738,19 @@ let loose=0;
      // line of that wall, its thickness, when an end of the wall comes within 450 mm of an end of the opening and its line
      // within 1 m — the nearest such; `snapBand`)
      if(!pd){const sb=snapBand(p.ar.planWalls,alongX,fa,fc,line,a,a+f.width_mm);if(sb){line=sb.line;t=sb.t}}
+     // (between the ends of the hatched walls of the plan on that line — Д-7 1200 from К, ОК-3 1200 from the axis: the
+     // place is the sheet's own, to the millimetre — ОК-3 stood 52 mm aside, both pale «проём на плане не найден»)
+     if(!pd&&!gap&&!placed){const at=q=>{const u=[fa.a+fa.b*q.run[0],fa.a+fa.b*q.run[1]];return[Math.min(...u),Math.max(...u)]},pos=q=>fc.a+fc.b*q.wall.reduce((m,v)=>m+v,0)/q.wall.length,near=(p.ar.planWalls||[]).filter(q=>q.wall?.length&&q.along===o.along&&Math.abs(pos(q)-line)<=t/2+300);
+      // the walls across that end the opening — a pier of the wall drawn by its other hatch
+      const jambs=(p.ar.planWalls||[]).filter(q=>q.wall?.length>1&&q.along!==o.along).filter(q=>{const u=[fc.a+fc.b*q.run[0],fc.a+fc.b*q.run[1]];return Math.min(...u)<=line+t/2+60&&Math.max(...u)>=line-t/2-60}).map(q=>{const u=q.wall.map(v=>fa.a+fa.b*v);return[Math.min(...u),Math.max(...u),1]});
+      let best=null;for(const base of near){const on=near.filter(q=>Math.abs(pos(q)-pos(base))<=70).map(at).concat(jambs).sort((u,v)=>u[0]-v[0]);let hi=null,hx=0;
+       for(const [u0,u1,x] of on){const w=u0-hi,c=(u0+hi)/2;
+        if(hi!==null&&w>=f.width_mm-60&&w<=f.width_mm+400&&Math.abs(c-a-f.width_mm/2)<=500){
+         // (a pier of 200…350 at the wall across, not read as a wall, leaves the opening at the other end of the gap — В-7, Д-2)
+         const d=Math.abs(c-a-f.width_mm/2)+Math.abs(w-f.width_mm),wide=w>f.width_mm+150&&!!hx!==!!x;
+         if(!best||d<best.d)best={d,c:!wide?c:hx?u0-f.width_mm/2:hi+f.width_mm/2}}
+        if(hi===null||u1>hi){hi=u1;hx=x||0}}}
+      if(best){a=Math.round(best.c-f.width_mm/2);placed="по проёму стены на плане"}}
      // (a door of the plan in a wall of panels the facades do not show — ИР-71535 Д-3, Д-1 in the wall on О8 between the
      // shop and the extension, panels Пс-70, Пс-1: on the line of those panels, its hole cut in them — it stood through them)
      let inWall=null,levelOf=null;
@@ -1733,12 +1777,12 @@ let loose=0;
        // (and in that wall: on the line of those panels, along in the run they leave open under them — ИР-71535 В-4 of
        // 3600 under Пс-113 from +3,585 in the wall of panels on О1: it stood 0,6 m off that wall, 1,4 m along, at its label,
        // alone on the floor; the engineer, 13.11.2026 «ворота явно не в той позиции»)
-       const on=overRun(over,placements,alongX,a,a+f.width_mm,f.width_mm);if(on){line=on.line;a=on.a;t=Math.max(80,on.t)}}}
+       const on=overRun(over,placements,alongX,a,a+f.width_mm,f.width_mm);if(on){line=on.line;a=on.a;t=Math.max(80,on.t);placed="между панелями под их нижним краем"}}}
      // (the door of a partition put by its view: in the wall of panels like a door of a facade — not «plan»)
      fillOf(f,alongX,false,a,a+f.width_mm,z,{line,layout:{thickness_mm:pd?120:inWall?(inWall[0].layout.thickness_mm||120):t},axis_x:"",axis_y:"",...(pd||inWall?{}:{plan:true})},{sheet:p.pdfPage||p.page,page:p.page,file:p.sourceName||""},
-      ["План АР, лист "+(p.pdfPage||p.page)+": "+f.pos+" "+f.width_mm+"×"+f.height_mm+" ("+f.name+") — внутренний, в перегородке"+(gap?", по проёму стены":", у надписи — проём на плане не найден, проверьте"),
+      ["План АР, лист "+(p.pdfPage||p.page)+": "+f.pos+" "+f.width_mm+"×"+f.height_mm+" ("+f.name+") — внутренний, в перегородке"+(pd?", по развёртке перегородки":gap?", по проёму стены":placed?", "+placed:", у надписи — проём на плане не найден, проверьте"),
        ...(levelOf?["Уровень "+(levelOf.z0_mm/1000).toFixed(3).replace("-","−").replace(".",",")+" — по двери "+f.pos+" на том же крыльце с фасада"]:[]),
-       ...(f.kind==="window"&&!/^Вт/u.test(f.pos||"")?["Низ окна на +0,900 — на плане отметки нет, проверьте"]:/^Вт/u.test(f.pos||"")?["Витраж с дверью — от пола (ведомость заполнения проёмов АР)"]:[])],false);
+       ...(f.kind==="window"&&!/^Вт/u.test(f.pos||"")?[sill!==null?"Низ окна по схеме окна на листе заполнения проёмов":"Низ окна на +0,900 — на плане отметки нет, проверьте"]:/^Вт/u.test(f.pos||"")?["Витраж с дверью — от пола (ведомость заполнения проёмов АР)"]:[])],false);
      // (the wall of the plan it stands in — planOpenings `run` —, where no panels of ours stand on that line)
      if(!pd&&!inWall&&o.run){const r0=fa.a+fa.b*o.run[0],r1=fa.a+fa.b*o.run[1];
       planWalls.push({alongX,line,a:Math.round(Math.min(r0,r1,a)),b:Math.round(Math.max(r0,r1,a+f.width_mm)),t:Math.min(400,Math.max(100,t)),hole:[a,a+f.width_mm,z,z+f.height_mm],mark:f.pos,sheet:p.pdfPage||p.page,page:p.page,file:p.sourceName||""})}
@@ -1908,6 +1952,16 @@ let loose=0;
     return!m||!(Math.abs(p.layout.width_mm-m[3])<=40&&Math.abs(m[2]-m[4])<=40||Math.abs(p.layout.width_mm-m[4])<=40&&Math.abs(m[2]-m[3])<=40)});
   }
  }
+ // A lower corner of a panel cut off (footCut of src/ai-ar-extract.js: the niche of the gate В-1 is 480 wider each side up
+ // to +2,020 — Пс-119, Пс-120, Пс-140, Пс-141; Пс-115 at О8) — taken when the area of the panel in its table is the one
+ // with that corner off, the gate's own hole in it counted.
+ {const net=(p,extra)=>{const w=Math.abs(p.x2_mm-p.x_mm)+Math.abs(p.y2_mm-p.y_mm),n=200,hs=[...(p.layout.holes||[]),...extra];let t=0;
+   for(let i=0;i<n;i++){const u=(i+.5)*w/n;let g=[[0,p.diameter_mm]];for(const o of hs)if(u>o[0]&&u<o[1])g=g.flatMap(([a,b])=>[[a,Math.min(b,o[2])],[Math.max(a,o[3]),b]].filter(r=>r[1]>r[0]));t+=g.reduce((q,r)=>q+r[1]-r[0],0)}
+   return t*w/n/1e6};
+  for(const [p,c] of footCuts){const along=p.y_mm===p.y2_mm,lo=along?Math.min(p.x_mm,p.x2_mm):Math.min(p.y_mm,p.y2_mm),w=Math.abs(p.x2_mm-p.x_mm)+Math.abs(p.y2_mm-p.y_mm);
+   const cut=[Math.round(Math.max(0,c.a-lo)),Math.round(Math.min(w,c.b-lo)),0,Math.round(c.h)];if(cut[1]-cut[0]<50)continue;
+   const was=net(p,[]),now=net(p,[cut]),q=(spec.get(c.mark)||[]).map(q=>q.area_m2).filter(a=>a>0&&Math.abs(now-a)<=a*.08&&Math.abs(now-a)<Math.abs(was-a)-.15);if(!q.length)continue;
+   p.layout.holes=[...(p.layout.holes||[]),cut];p.notes.push("Нижний угол "+(cut[1]-cut[0])+"×"+cut[3]+" вырезан — по раскладке и площади спецификации "+String(q[0]).replace(".",",")+" м²")}}
  // The gates in niches (src/ai-ar-extract.js nicheSpec, «Ниши ворот В 1 по рядам Б , Л»): of those marks, in the wall of
  // those rows — layout.niche; the 3D sets the gate in the depth of the niche at the face of the steel over it, the sides and
  // the «потолок» of the niche lined with panels (scheme-three-view.js gateNiches).
@@ -1959,7 +2013,10 @@ let loose=0;
   const X=v=>fx.a+fx.b*v,Y=v=>fy.a+fy.b*v;
   for(const e of roofEdges)if(e.r===r){const q=e.k[0]==="x",f=q?X:Y,g=q?Y:X,b=e.b,u=q?[g(b[1]),g(b[3])]:[g(b[0]),g(b[2])];
    Object.assign(e,{x:!q,line:f(e.k==="x0"?b[0]:e.k==="x1"?b[2]:e.k==="y0"?b[1]:b[3]),a:Math.min(...u),b_:Math.max(...u),mid:f(q?(b[0]+b[2])/2:(b[1]+b[3])/2)})}
-  const marks=r.levels.map(l=>({at:l.dir==="x"?X(l.at):Y(l.at),mm:l.mm})).sort((p,q)=>p.at-q.at).filter((m,i,l)=>!i||Math.abs(m.at-l[i-1].at)>50||Math.abs(m.mm-l[i-1].mm)>30);
+  // (a level at the edge of the plan, off the lines of its tiers, is the top of the wall there — «8,700» at О8 by Н, АР ч.2
+  // л.12: the slope goes by the levels of the tiers when they give it)
+  const onTier=r.levels.filter(l=>!l.edge);
+  const marks=(onTier.length>=2?onTier:r.levels).map(l=>({at:l.dir==="x"?X(l.at):Y(l.at),mm:l.mm})).sort((p,q)=>p.at-q.at).filter((m,i,l)=>!i||Math.abs(m.at-l[i-1].at)>50||Math.abs(m.mm-l[i-1].mm)>30);
   if(!marks.length||marks.some((m,i)=>i&&Math.abs(m.at-marks[i-1].at)<=50)){warnings.push(name+": "+(marks.length?"отметки ската противоречат друг другу":"отметки ската не прочитаны")+" — панелей не поставлено "+r.panels.length);continue}
   const zAt=v=>{if(marks.length===1)return marks[0].mm;let i=marks.findIndex(m=>m.at>=v);if(i<=0)i=i<0?marks.length-1:1;const a=marks[i-1],b=marks[i];return a.mm+(b.mm-a.mm)*(v-a.at)/(b.at-a.at)};
   for(const e of roofEdges)if(e.r===r)e.top=Math.max(...marks.map(m=>m.mm))+(r.panels.map(p=>(spec.get(p.mark)||[])[0]?.thickness_mm).find(Boolean)||150);
@@ -1999,7 +2056,7 @@ let loose=0;
  }
  // The trims where the panels meet (нащельники — arTrims), named by the positions of the АР that fit their kind.
  const trimSpecs=new Map(),trimNames=new Map(),trimNodes=[];
- for(const p of ar){for(const t of p.ar.trims||[])if(!t.insulation&&!trimSpecs.has(t.pos))trimSpecs.set(t.pos,{...t,sheet:p.pdfPage||p.page});for(const n of p.ar.trimNames||[])if(!trimNames.has(n.pos))trimNames.set(n.pos,n.name);
+ for(const p of ar){for(const t of p.ar.trims||[])if(!t.insulation&&!trimSpecs.has(t.pos))trimSpecs.set(t.pos,{...t,sheet:p.pdfPage||p.page,file:p.sourceName||p.documentId||""});for(const n of p.ar.trimNames||[])if(!trimNames.has(n.pos))trimNames.set(n.pos,n.name);
   for(const n of p.ar.trimNodes||[])trimNodes.push({...n,sheet:p.sheet?.block?.sheet||null,page:p.pdfPage||p.page})}
  // (the sketches of the flashings «Схемы фасонных элементов поз. N» — their legs and bends by the outline and its dimensions,
  // src/ai-sheet-details.js — go with the trims of their positions)
@@ -2026,8 +2083,14 @@ let loose=0;
 // The parapet of a concrete wall by its node (ИР-71535 АР ч.2 л.26 узел 18: «Накрывка из оцинкованной кровельной стали» поз.
 // 25, 26 over «Железобетонная стена», +8,300 the top of the concrete, +8,360 of the insulation on it): the level the
 // накрывка lies on, null where no such node is read.
-function concreteCap(pages){let z=null;for(const p of pages||[])for(const v of p.details?.views||[]){const t=(v.text||[]).join(" ");if(!/накрывк/iu.test(t)||!/железобетонн\S*\s+стен/iu.test(t))continue;
-  for(const l of v.levels||[]){const mm=Math.round(parseFloat(String(l).replace(",","."))*1000);if(mm>0&&(z===null||mm>z.mm))z={mm,pos:(/^поз\S*\s*\.?\s*(\d+)/iu.exec(v.title||"")||[])[1]||null}}}return z}
+// (2026-12-25: the notes of the node are read with the sketch «Поз 25» beside it — its text counts for the node 18 that names
+// the position.)
+function concreteCap(pages){let z=null;const posOf=v=>(/^поз\S*\s*\.?\s*(\d+)/iu.exec(v.title||"")||[])[1]||null;
+ for(const p of pages||[]){const vs=p.details?.views||[];for(const v of vs){const own=posOf(v),pos=(v.positions||[]).map(String),
+   t=[v,...(own?[]:vs.filter(o=>posOf(o)&&pos.includes(posOf(o))))].map(o=>(o.text||[]).join(" ")).join(" ");
+  if(!/накрывк/iu.test((v.text||[]).join(" "))||!/железобетонн\S*\s+стен/iu.test(t))continue;
+  for(const l of v.levels||[]){const mm=Math.round(parseFloat(String(l).replace(",","."))*1000);if(mm>0&&(z===null||mm>z.mm))z={mm,pos:own||pos.slice().sort((a,b)=>a-b)[0]||null}}}}
+ return z}
 function arTrims(placements,spec=[],nodes=[],sketches=new Map(),steel=[],over={list:[],parapet:null}){
  const out=[],warnings=[],R=Math.round,num=v=>Number(v)||0;
  const KIND={corner:["trim_corner","Нащельник угловой"],corner_in:["trim_corner","Угловой элемент внутренний"],plinth:["trim_plinth","Отлив цокольный"],reveal:["trim_opening","Откос проёма"],sill:["trim_sill","Отлив оконный"],
@@ -2070,7 +2133,12 @@ function arTrims(placements,spec=[],nodes=[],sketches=new Map(),steel=[],over={l
   support:spec.filter(t=>trimKind(t.name)==="support"&&/окн/u.test(t.name)),
   // (the eave of the high roof behind the low parapet of its wall — узел 41 АР ч.1 л.7: накрывка парапета, отлив, the
   // inner gutter and its frame, поз. 58–61, of the sheet of the gutters)
-  gutter:(()=>{const g=spec.filter(t=>/^gutter/.test(trimKind(t.name)||"")),sh=new Set(g.map(t=>t.sheet));return[...spec.filter(t=>sh.has(t.sheet)&&["parapet","sill"].includes(trimKind(t.name))&&!g.includes(t)),...g]})(),
+// (of the sheet of that node alone — the one with the most of them: ИР-71535 узел 41 лист 7 поз. 58–61, 54 шт. each; the
+  // gutter under a wall going on up, узел 40 лист 8 поз. 62–64, is another; the cap of the parapet first — its sketch is
+  // the shape, поз. 58, not поз. 59 «Отлив» with its drip into the gutter)
+  gutter:(()=>{const g=spec.filter(t=>/^gutter/.test(trimKind(t.name)||"")&&t.unit==="шт"),key=t=>(t.file||"")+"|"+t.sheet,n=new Map();for(const t of g)n.set(key(t),(n.get(key(t))||0)+t.count);
+   const best=[...n].sort((p,q)=>q[1]-p[1])[0]?.[0];if(!best)return[];const on=spec.filter(t=>key(t)===best),cap=on.filter(t=>trimKind(t.name)==="parapet");if(cap.length)tied.gutter=true;
+   return[...cap,...on.filter(t=>trimKind(t.name)==="sill"),...g.filter(t=>key(t)===best)]})(),
   stone:[]};// (the trims at the concrete walls — stoneTrims, each with its own positions)
  // (the node of roof and wall panels with the most pieces is the free edge of the roof — the others of them are the roof
  // against a wall going on up: ИР-71535 поз. 37, 83 шт., узел 29 and поз. 40, 21 шт., узел 30)
@@ -2142,11 +2210,18 @@ function arTrims(placements,spec=[],nodes=[],sketches=new Map(),steel=[],over={l
     for(const w of row){if(cur&&w.a-cur.b<=80){cur.b=Math.max(cur.b,w.b);if(!w.fill&&!cur.wall)Object.assign(cur,{wall:true,side:w.side,t:w.t,ral:w.ral})}
      else all.push(cur={x:L0.x,line:L0.line,side:w.side,t:w.t,a:w.a,b:w.b,ral:w.ral,wall:!w.fill})}}
    rb.push(...all.filter(o=>o.wall));
-   for(const A of rb)if(A.x)for(const B of rb)if(!B.x)for(const [ea,dA] of [[A.a,1],[A.b,-1]])for(const [eb,dB] of [[B.a,1],[B.b,-1]]){
-    const oA=(B.line-ea)*dA,oB=(A.line-eb)*dB;if(oA<-600||oA>1200||oB<-600||oB>1200)continue;
+   for(const A0 of rb)if(A0.x)for(const B0 of rb)if(!B0.x)for(const [ea,dA] of [[A0.a,1],[A0.b,-1]])for(const [eb,dB] of [[B0.a,1],[B0.b,-1]]){
+    let A=A0,B=B0;const oA=(B.line-ea)*dA,oB=(A.line-eb)*dB;if(oA<-600||oA>1350||oB<-600||oB>1350)continue;
+    // (the layout of a wall over a lower roof drawn from inside: its side is the other one. The wall across goes on past it
+    // only below — under that lower roof —, its face is the outer face of the building: the corner is an outer one. ИР-71535
+    // row Ж by 010, +6,85…+14,48 over the roof of Ж–Н, had no corner trim; the engineer, 25.12.2026 «на всю высоту угловой
+    // нащельник поставь»)
+    const under=(W,e,d)=>walls.some(w=>w.x===W.x&&Math.abs(w.line-W.line)<=200&&w.z1<=lo+200&&(d>0?w.a<e-1000:w.b>e+1000));
+    if(A.side===dB&&B.side===-dA&&under(B,eb,dB)&&!under(A,ea,dA))A={...A,side:-dB,of:A0};
+    else if(B.side===dA&&A.side===-dB&&under(A,ea,dA)&&!under(B,eb,dB))B={...B,side:-dA,of:B0};
     const outer=A.side===-dB&&B.side===-dA,inner=A.side===dB&&B.side===dA;if(!outer&&!inner)continue;
     // (the wall going on 1,5 m and less past that end — a hole in it, a panel not read, not its end)
-    const on=(W,e,d)=>all.some(o=>o!==W&&o.x===W.x&&Math.abs(o.line-W.line)<=200&&(d>0?o.b<=e&&e-o.b<=1500:o.a>=e&&o.a-e<=1500));if(on(A,ea,dA)||on(B,eb,dB))continue;
+    const on=(W,e,d)=>all.some(o=>o!==(W.of||W)&&o.x===W.x&&Math.abs(o.line-W.line)<=200&&(d>0?o.b<=e&&e-o.b<=1500:o.a>=e&&o.a-e<=1500));if(on(A,ea,dA)||on(B,eb,dB))continue;
     const P=[face(B),face(A)],key=R(P[0]/50)+":"+R(P[1]/50)+":"+dA+":"+dB;let l=found.get(key);if(!l)found.set(key,l=[]);
     const last=l[l.length-1];if(last&&lo-last.hi<=150)last.hi=hi;else l.push({lo,hi,P,dA,dB,outer,tA:A.t,tB:B.t,ral:A.ral||B.ral})}}
   for(const l of found.values())for(const c of l){if(c.hi-c.lo<300)continue;
@@ -2293,7 +2368,9 @@ function arTrims(placements,spec=[],nodes=[],sketches=new Map(),steel=[],over={l
  function stoneTrims(){let total=0;if(!over.parapet||!stoneSides.length)return 0;
   const sx=stoneSides.find(q=>q.e.x),sy=stoneSides.find(q=>!q.e.x);if(!sx||!sy)return 0;
   const box={x0:sx.e.a,x1:sx.e.b_,y0:sy.e.a,y1:sy.e.b_},zp=over.parapet.mm,foot=-80,top=zp-130;
-  const only=(...c)=>n=>has(n,...c)&&n.ctx.length===c.length,eq=l=>l.length===2&&l[0]===l[1];
+  // (the shelves of a sketch without the hems of 5…15 mm at its edges — поз. 10 «150, 150, 10», ИР-71535 АР ч.2 л.25)
+  const shelves=l=>(l||[]).map(num).filter(v=>v>15);
+  const only=(...c)=>n=>has(n,...c)&&n.ctx.length===c.length,eq=q=>{const l=shelves(q);return l.length===2&&l[0]===l[1]};
   const P={out:byNode(["corner"],only("concrete"),n=>n.ctx.length>1,eq),in:byNode(["corner"],only("concrete","existing"),null,eq),drip:byNode(["sill"],only("concrete"),n=>n.ctx.length>1),
    gate:byNode(["corner"],only("concrete"),n=>n.ctx.length>1,l=>!eq(l)),joint:spec.filter(t=>t.unit==="шт"&&/нащельник/iu.test(t.name||"")&&nodes.some(n=>n.pos.includes(t.pos)&&only("concrete","roof","wall")(n))),
    under:byNode(["sill"],only("concrete","roof","wall")),eave:byNode(["joint"],n=>has(n,"concrete","eave"))};
@@ -2316,7 +2393,7 @@ function arTrims(placements,spec=[],nodes=[],sketches=new Map(),steel=[],over={l
   if(fe!=null&&eb&&zl!=null)put(P.in,"trim_corner","Угловой элемент примыкания",[fe+2*sE,ye-2*-sX,foot],[fe+2*sE,ye-2*-sX,zl-60],[[...cy(sX),150],[...cx(sE),150]],"Облицовка железобетонной стены у существующего здания");
   // the gate of the plan in the clad wall: its head and sides
   const g=placements.find(p=>p.type_key==="gate"&&p.layout?.plan&&Math.abs(num(p.y_mm)-num(p.y2_mm))<1&&Math.abs(num(p.y_mm)-fx)<=700&&num(p.x_mm)>box.x0&&num(p.x2_mm)<box.x1);
-  const g0=g?Math.min(num(g.x_mm),num(g.x2_mm)):0,g1=g?Math.max(num(g.x_mm),num(g.x2_mm)):0,Z=P.gate.filter(t=>(sketches.get(t.pos)?.legs_mm||[]).length===3),J=P.gate.filter(t=>(sketches.get(t.pos)?.legs_mm||[]).length===2);
+  const g0=g?Math.min(num(g.x_mm),num(g.x2_mm)):0,g1=g?Math.max(num(g.x_mm),num(g.x2_mm)):0,Z=P.gate.filter(t=>shelves(sketches.get(t.pos)?.legs_mm).length===3),J=P.gate.filter(t=>shelves(sketches.get(t.pos)?.legs_mm).length===2);
   if(g){const d=Math.max(40,Math.abs(fx-num(g.y_mm))-num(g.layout.thickness_mm)/2-4),zh=num(g.z0_mm)+4000-2,y=fx+2*sX,k=" (на чертеже 170 — до коробки ворот)";
    put(Z,"trim_opening","Угловой элемент над воротами",[g0,y,zh],[g1,y,zh],[[...up,170],[...cy(-sX),d],[0,0,-1,100,0,-sX*d,0]],"Верх проёма ворот "+g.mark+" в облицованной стене"+(d<165?k:""));
    for(const [x,o] of [[g0,-1],[g1,1]])put(J,"trim_opening","Угловой элемент у ворот",[x,y,foot],[x,y,zh],[[...cx(o),150],[...cy(-sX),d]],"Бок проёма ворот "+g.mark+" в облицованной стене, на костылях из полосы 40×60×80 через 500 мм",{at:"10"});
@@ -2386,7 +2463,7 @@ function arTrims(placements,spec=[],nodes=[],sketches=new Map(),steel=[],over={l
   // two rooms are panels 120 alone, no concrete behind them)
   const low=w=>num(w.p.z0_mm)<1000&&num(w.p.z0_mm)>-600,rooms=(r,m)=>runs.some(q=>q!==r&&q.x===r.x&&q.side===r.side&&(q.line-r.line)*r.side>500&&q.a<=m&&q.b>=m&&q.panels.some(low));
   for(const r of runs){if(!r.side||r.panels.some(w=>w.p.partition))continue;
-   for(const w of r.panels)if(low(w)&&w.p.layout?.panel==="wall"&&!rooms(r,(w.a+w.b)/2))w.p.layout={...w.p.layout,backing:{...BACKING,outside:r.x?[0,r.side]:[r.side,0]}}}}
+   for(const w of r.panels)if(low(w)&&!w.p.layout?.bumper&&w.p.layout?.panel==="wall"&&!rooms(r,(w.a+w.b)/2))w.p.layout={...w.p.layout,backing:{...BACKING,outside:r.x?[0,r.side]:[r.side,0]}}}}
  function blockReveals(){const wide=t=>Math.max(...((sketches.get(String(t.pos))||{}).legs_mm||[0]))>=250,at=(t,ok)=>nodes.some(n=>n.pos.includes(t.pos)&&ok(n));
   const L=spec.filter(t=>t.unit==="шт"&&trimKind(t.name)==="sill"&&wide(t)&&at(t,n=>has(n,"window","concrete")&&none(n,"roof","gate")));
   const side=L.find(t=>at(t,n=>has(n,"window","wall")))||null,sill=L.find(t=>t!==side&&!at(t,n=>has(n,"window","wall")));if(!side)return;backing();
@@ -3083,6 +3160,8 @@ function buildPlan(draft,ai=null,heights={},opts={}){
    // A size taken from the view where several numbers could be it: the element is «неоднозначно».
    const vague=cat?.length_mm>300&&cat.length_ambiguous?" (размер вида неоднозначен: "+cat.length_ambiguous.join(" или ")+")":"";
    // (a trim of the АР standing up a corner or the side of an opening — arTrims: plumb, its ends one over the other)
+   // (nor a funnel of the plan of the roof: a point of it — eleven stood pale «Концы совпали — поставлен условно»)
+   if(!point&&pl.fitting_type==="funnel"&&Math.hypot(x2-x,y2-y)<1)x2=x+Math.max(100,Number(pl.diameter_mm)||150);
    if(!point&&Math.hypot(x2-x,y2-y)<1&&!(pl.fitting_type==="trim"&&Math.abs(z1-z0)>=100)){x2=x+(cat?.length_mm>300?cat.length_mm:1000);guess.push("Концы совпали — поставлен условно"+vague+", проверьте")}
    if(point&&z1<=z0){z1=z0+(cat?.length_mm>300?cat.length_mm:3000);guess.push("Верх не выше низа — высота условная"+vague+", проверьте")}
    const type=typeFor(pl,geometry,opts.typeOfMark);
