@@ -21,12 +21,24 @@
  const daysIn=(y,m)=>new Date(y,m+1,0).getDate();
  const title=date=>`Табель · ${dmy(date)}`;
  const rowOk=r=>r&&String(r.worker||"").trim();
+ // «Садыков С.У.» и «Садыков Сейлхан Уайсович» — один человек (ответственный в отчёте пишется коротко): короткое имя уходит,
+ // остаётся полное (инженер 25.12.2026 «в программе тоже дублируется», как в мобильном чате tsSameMan)
+ const nameKey=w=>norm(w).replace(/ё/g,"е");
+ const shortOf=w=>{const t=nameKey(w).replace(/\./g,". ").split(/\s+/).filter(Boolean);return t.length>=2&&t.slice(1).every(x=>/^[a-zа-яәіңғүұқөһ]\.?$/i.test(x))?t[0]+"|"+t.slice(1).map(x=>x[0]).join(""):""};
+ const fullOf=w=>{const t=nameKey(w).split(/\s+/).filter(Boolean);return t.length>=2&&!shortOf(w)?t[0]+"|"+t.slice(1).map(x=>x[0]).join(""):""};
+ const sameMan=(a,b)=>{const x=shortOf(a),f=fullOf(b);return!!x&&!!f&&(f===x||f.startsWith(x)||x.startsWith(f))};
+ function dropShort(map,nameOf){for(const [k,v] of [...map])if([...map.values()].some(y=>y!==v&&sameMan(nameOf(v),nameOf(y))))map.delete(k);return map}
  // одна запись на дату: если их несколько (с телефона и программы разом) — строки сливаются, последняя правка главнее
  function byDate(records){
   const map=new Map();
   for(const r of records.filter(r=>(r.record_type===TYPE||Array.isArray(r.data?.rows))&&r.data?.date).sort((a,b)=>Number(a.id)-Number(b.id))){
    const d=String(r.data.date).slice(0,10);if(!map.has(d))map.set(d,{date:d,ids:[],rows:new Map()});const day=map.get(d);day.ids.push(r.id);
    for(const x of r.data.rows||[])if(rowOk(x))day.rows.set(norm(x.worker),{worker:String(x.worker).trim(),position:x.position||"",hours:num(x.hours),status:ST[x.status]?x.status:"work",note:x.note||""})}
+  for(const day of map.values())dropShort(day.rows,x=>x.worker);
+  // короткое имя в дне без полного — к полному из других дней, если он один
+  const fulls=new Map();for(const day of map.values())for(const [k,x] of day.rows)if(fullOf(x.worker))fulls.set(k,x);
+  for(const day of map.values())for(const [k,x] of [...day.rows]){if(!shortOf(x.worker))continue;const f=[...fulls].filter(([,y])=>sameMan(x.worker,y.worker));
+   if(f.length===1&&!day.rows.has(f[0][0])){day.rows.delete(k);day.rows.set(f[0][0],{...x,worker:f[0][1].worker,position:x.position||f[0][1].position})}}
   return map
  }
  const cellOf=x=>!x?"":x.status==="work"?(x.hours?fmt(x.hours):ST.work.t):ST[x.status].t;
@@ -53,6 +65,7 @@
   function people(dayMap){
    const all=new Map();for(const w of staff)all.set(norm(w.worker),{...w});
    for(const day of dayMap.values())for(const [k,x] of day.rows)if(!all.has(k))all.set(k,{worker:x.worker,position:x.position||""});else if(!all.get(k).position&&x.position)all.get(k).position=x.position;
+   dropShort(all,w=>w.worker);
    return[...all.entries()].map(([key,w])=>({key,...w})).sort((a,b)=>a.worker.localeCompare(b.worker,"ru"))
   }
   function draw(){
