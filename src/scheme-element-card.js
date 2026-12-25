@@ -257,7 +257,7 @@
    var pos=r.pos===null||r.pos===undefined?"":String(r.pos),n=num(r.count),L=num(r.length_mm),all=num(r.all_kg),one=num(r.mass_kg),per=one>0||all>0?0:kgm(r.section),kg=all>0?all:n>0?one>0?one*n:per>0&&L>0?per*L/1000*n:0:0,c=colors[pos];
    if(kg>0)sumKg+=all>0?all:kg;else allKg=false;
    return'<tr'+(pos?' data-ec-pos="'+esc(pos)+'"'+(lit===pos?' class="on"':""):"")+'><td><span class="ec-sw"'+(c?' style="background:'+esc(c)+'"':"")+'></span>'+esc(pos||"—")+'</td>'+
-    '<td>'+esc(r.section||"сечение не прочитано")+(noteOf(r)?'<div class="ec-note">'+esc(noteOf(r))+'</div>':"")+'</td><td class="ec-n">'+(L>0?esc(fmt(L)):"")+'</td><td class="ec-n">'+(n>0?esc(fmt(n)):"")+'</td>'+
+    '<td>'+esc(r.section||r.name||"сечение не прочитано")+(noteOf(r)?'<div class="ec-note">'+esc(noteOf(r))+'</div>':"")+'</td><td class="ec-n">'+(L>0?esc(fmt(L)):"")+'</td><td class="ec-n">'+(n>0?esc(fmt(n)):"")+'</td>'+
     '<td class="ec-n'+(kg&&!(one>0)&&!(all>0)?' ec-calc" title="По сортаменту: '+esc(kgs(per))+' кг/м':"")+'">'+(kg?esc(all>0?wr(all):kgs(kg)):"")+'</td></tr>'}).join("");
   // (the row «1 % на сварку» of the sheet's specification — the engineer 11.12.2026 «кстати почему не показываешь процент на сварку»)
   // (read before the row was read — an analysis before 11.12.2026: the mass of the mark less its parts, when that is the

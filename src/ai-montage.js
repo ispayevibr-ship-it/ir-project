@@ -2510,7 +2510,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   // makes one from the drawings. They go under a work type of their own ("из PDF"), so that a register the engineer
   // loaded is never mixed with them; quantity is the larger of "Требуется" and the number placed, mass from the sheets.
   // Everything below is written in one transaction (src/ai-db-batch.js): all of it or nothing.
-  const createdMarks=[],createdNames=[],enabled=[],movedMarks=[];let createdWork=null,previousGrid=null,created=0,same=0,outOfScope=0,kmdRefN=0,kmdRefOf=new Map(),kmdMerged=0,kmdPlaced=0,kmdCleared=0,kmdByKm=0,kmdGuessDropped=0;const kmdByKmMarks=new Set();const updated=[],removed=[],kept=[],keptEdited=[],missingNow=[],stillMissing=[],carried=[],kmdNoSection=[],kmdOff=[],kmdRailOff=[],kmdPrelimOff=[];
+  const createdMarks=[],createdNames=[],enabled=[],movedMarks=[];let createdWork=null,previousGrid=null,created=0,same=0,outOfScope=0,kmdRefN=0,kmdRefOf=new Map(),kmdMerged=0,kmdPlaced=0,kmdCleared=0,kmdByKm=0,kmdGuessDropped=0,kmdBranchFill=0;const kmdByKmMarks=new Set();const updated=[],removed=[],kept=[],keptEdited=[],missingNow=[],stillMissing=[],carried=[],kmdNoSection=[],kmdOff=[],kmdRailOff=[],kmdPrelimOff=[];
   writes(database=>{
   const missing=payloads.filter(p=>!p.data.mark_id);
   if(missing.length){
@@ -2695,7 +2695,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
     // (not the «не найдено» of the КМ member from the last placement: it is found again in this one — 668 copies of the КМД
     // stood «не найдено» after the placement of 12.12.2026 that had lost the КМ1; and not pale «предварительно» by it either —
     // 677 copies, the trusses П87–П92 on their columns drew their bolts through the ribs)
-    instance_status:src.instance_status==="not_found"?"computed":src.instance_status,instance_reasons:src.instance_status==="not_found"?undefined:src.instance_reasons,preliminary:src.instance_status==="not_found"||src.missing_in_analysis?false:src.preliminary,split_of:undefined,km_work_type_id:undefined,kmd_by_km:k.byKm?true:undefined,kmd_note:k.wait?"по КМ, ждёт сборочный лист":k.byKm?"по КМ, ждёт монтажную схему":undefined,import_batch:batch,
+    instance_status:src.instance_status==="not_found"?"computed":src.instance_status,instance_reasons:src.instance_status==="not_found"?undefined:src.instance_reasons,preliminary:src.instance_status==="not_found"||src.missing_in_analysis?false:src.preliminary,split_of:undefined,km_work_type_id:undefined,kmd_by_km:k.byKm?true:undefined,kmd_branch:k.branch?true:undefined,kmd_note:k.wait?"по КМ, ждёт сборочный лист":k.byKm?"по КМ, ждёт монтажную схему":undefined,import_batch:batch,
     // its own drawing and sheet — of the КМД (the engineer 07.12.2026 «почему листы км, если это кмд», «там все элементы
     // будто км»: the copies showed «КМ1–КМ3, КМ1 л.11»); those of the КМ kept beside, the place by the КМ said in its sources
     ...(k.file||k.sheet||k.doc?{source_file:k.file||undefined,source_sheet:k.sheet||undefined,source_import_doc:k.doc||undefined,km_file:src.source_file,km_sheet:src.source_sheet,km_doc:src.source_import_doc,
@@ -3254,15 +3254,40 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    // struts and the L100×7 braces between them up to +13,240, pos 8, 10 of the parts table) — the members of the КМ of
    // the same mark between the two branches come into the КМД with the branches' mark; the КМД layer had the two
    // branches only (the engineer 07.12.2026 «по кмд сборочный п8-1 такая колонна, в схеме по другому, почему?»)
+   const copyOn=new Map();
    {const byId=new Map(km.map(r=>[String(r.id),r])),seen=new Set(branches.map(x=>String(x.r.id)+"|"+normMark(x.mark)));
     for(const o of database.listEntity(oid,"scheme")){const d=o.data||{};if(!d.kmd_copy||d.source_section!=="КМД"||d.geometry_type!=="column")continue;
      const r=byId.get(String(d.kmd_of||""));if(!r||(r.data||{}).geometry_type!=="column")continue;
      // (the posts of a railing are not branches of a column: the strip, the rail and the handrail of the Ог1 between two
      // posts of В185 came in a second time as its «lattice», each a piece of its own)
      if(d.split_from||/railing|stair|guard/iu.test(String((r.data||{}).type_key||""))||/^Ог/iu.test(String((r.data||{}).mark||"")))continue;
+     // (the copy `kmdBranchFill` made the last time is made again below — not a piece of its own)
+     if(d.kmd_branch&&!given.has(String(r.id)))continue;
+     (copyOn.get(String(r.id))||copyOn.set(String(r.id),[]).get(String(r.id))).push(d);
      const k=String(r.id)+"|"+normMark(d.kmd_mark||d.mark);if(seen.has(k))continue;seen.add(k);
      branches.push({r,mark:d.kmd_mark||d.mark,doc:d.kmd_doc,z:[Number(d.z0_mm),Number(d.end_z_mm??d.z1_mm)]})}}
-   kmdPlaced+=kmdLattice(branches,database.listEntity(oid,"scheme").filter(r=>(r.data?.source_section||"КМ")==="КМ"&&!r.data?.kmd_copy));
+   const kmNow=database.listEntity(oid,"scheme").filter(r=>(r.data?.source_section||"КМ")==="КМ"&&!r.data?.kmd_copy);
+   // A piece of the КМД on one branch of a two-branch column of the КМ and nothing of the КМД on the other branch — the
+   // other branch is of that piece too: the mounting scheme 053 МС М1.1 was read without the label «7-1» at 04/Л, Claude
+   // put П7-1 onto the crane branch К1 alone, the second branch stood in the КМ only and `kmdLattice`, with one branch,
+   // brought no lattice — П7-1 one record against 33 of each of П1-1…П12-1 (the scheme by the link 25.12.2026). A branch
+   // is the column of the same mark of the КМ, of the same levels, 0,2…1,6 m beside, with the lattice of the КМ between
+   // the two (`kmdBranchFill`)
+   {const lat=(A,B,zlo,zhi)=>{const ax=Number(A.absolute_x_mm),ay=Number(A.absolute_y_mm),bx=Number(B.absolute_x_mm),by=Number(B.absolute_y_mm),x0=Math.min(ax,bx)-250,x1=Math.max(ax,bx)+250,y0=Math.min(ay,by)-250,y1=Math.max(ay,by)+250,inB=(x,y)=>x>=x0&&x<=x1&&y>=y0&&y<=y1;
+     return kmNow.some(m=>{const d=m.data||{};if(!/^(beam|brace)$/u.test(String(d.geometry_type||""))||normMark(d.mark)!==normMark(A.mark))return false;
+      const x=Number(d.absolute_x_mm),y=Number(d.absolute_y_mm),x2=Number.isFinite(Number(d.absolute_x2_mm))?Number(d.absolute_x2_mm):x,y2=Number.isFinite(Number(d.absolute_y2_mm))?Number(d.absolute_y2_mm):y,z0=Number(d.z0_mm),z1=Number(d.end_z_mm??d.z1_mm??d.z0_mm);
+      return[x,y,z0].every(Number.isFinite)&&inB(x,y)&&inB(x2,y2)&&Math.min(z0,z1)>=zlo-100&&Math.max(z0,z1)<=zhi+100})};
+    for(const b of branches.slice()){const A=(fresh(b.r).data)||{};if(A.geometry_type!=="column")continue;
+     const az=[Number(A.z0_mm),Number(A.end_z_mm??A.z1_mm)],zlo=Math.min(...az),zhi=Math.max(...az),ax=Number(A.absolute_x_mm),ay=Number(A.absolute_y_mm);
+     if(![ax,ay,zlo,zhi].every(Number.isFinite)||b.z&&b.z.every(Number.isFinite)&&(Math.abs(Math.min(...b.z)-zlo)>200||Math.abs(Math.max(...b.z)-zhi)>200))continue;
+     const own=(copyOn.get(String(b.r.id))||[]).find(d=>normMark(d.kmd_mark||d.mark)===normMark(b.mark));if(!own)continue;
+     for(const s of kmNow){const B=s.data||{};if(String(s.id)===String(b.r.id)||B.geometry_type!=="column"||normMark(B.mark)!==normMark(A.mark)||copyOn.has(String(s.id)))continue;
+      const bx=Number(B.absolute_x_mm),by=Number(B.absolute_y_mm),bz=[Number(B.z0_mm),Number(B.end_z_mm??B.z1_mm)],h=Math.hypot(ax-bx,ay-by);
+      if(!(h>=200&&h<=1600)||Math.abs(Math.min(...bz)-zlo)>200||Math.abs(Math.max(...bz)-zhi)>200||!lat(A,B,zlo,zhi))continue;
+      const det={};for(const x of KK)if(own[x])det[x]=own[x];
+      kmdCopy(s,{mark:b.mark,doc:own.kmd_doc||b.doc,file:own.kmd_file,sheet:own.kmd_sheet,details:det,branch:true});kmdPlaced++;kmdBranchFill++;
+      copyOn.set(String(s.id),[own]);branches.push({r:s,mark:b.mark,doc:own.kmd_doc||b.doc,z:null})}}}
+   kmdPlaced+=kmdLattice(branches,kmNow);
    const OLD_MERGE=false;if(OLD_MERGE){
    for(const r of km){const before=r.data||{},g=given.get(String(r.id));
     if(edited.get(String(r.id))||before.engineer_confirmed)continue;
