@@ -883,6 +883,48 @@ function planeMembers(pages,W,H,pts,have){
  return out
 }
 const LOCAL_AX=/^▯/u;
+// Elements Claude gave on a conventional grid of its own, not on the axes of the building: a plan drawn without axes
+// (054 КМД М1.3–М1.5 of ИР-71535: the stair tower «Т1»/«ТА», the platforms «П1»/«ПА», the sections of the tower on a
+// grid «1, 2, 3»/«А, Б» of another answer — 25.12.2026; an earlier run named them «▯1»/«▯А» after the frame of the sheet,
+// and only that name was taken: 114 marks, 368 pieces of the 054 «ждут монтажную схему» with their places in the answer).
+// Such an element — both names of its one pair of axes unknown to the building, or its axes of the grid of its own
+// answer that shares no name with the building in a direction — is rewritten into the mm of that frame from «▯1»/«▯А»
+// (`claudeLocal` then puts the frame on the columns of the КМ of the same size). `parts` — the answers of the batches
+// (each with its own grid), `pages` — the sheets with the schemes the program read (their axes are the building's).
+function claudeFrames(ai,pages=[],parts=[]){
+ const els=ai?.elements;if(!Array.isArray(els)||!els.length)return ai;
+ const nm=n=>String(n??"").trim().replace(/\s+/gu,"").replace(/^[0OoО](?=\d)/u,"О");
+ const known=new Set([...(ai.grid?.axes_x||[]),...(ai.grid?.axes_y||[])].map(nm));
+ for(const p of pages||[])for(const sc of p?.schemes||[])if(sc&&sc.kind!=="claude")for(const n of [...(sc.axesX||[]),...(sc.axesY||[])])if(!LOCAL_AX.test(String(n)))known.add(nm(n));
+ known.delete("");
+ const key=e=>[e.mark,e.type,e.axis_x,e.axis_y,e.dx_mm,e.dy_mm,e.axis_x2,e.axis_y2,e.z0_mm,e.z1_mm].join("|")+(e.mark?"":"|"+e.name);
+ const ok=(sp,n)=>(sp||[]).length===n-1&&sp.every(v=>Number(v)>0),gridOf=new Map();
+ (parts||[]).forEach((p,i)=>{const g=p?.grid;let f=null;
+  if(g&&(g.axes_x||[]).length>=2&&(g.axes_y||[]).length>=2&&ok(g.spans_x_mm,g.axes_x.length)&&ok(g.spans_y_mm,g.axes_y.length)){
+   const ax=g.axes_x.map(nm),ay=g.axes_y.map(nm);
+   if(!ax.some(n=>known.has(n))||!ay.some(n=>known.has(n))){const cx=cumulative(g.spans_x_mm.map(Number)),cy=cumulative(g.spans_y_mm.map(Number));
+    f={id:"g"+(i+1),px:new Map(ax.map((n,j)=>[n,cx[j]])),py:new Map(ay.map((n,j)=>[n,cy[j]]))}}}
+  for(const e of p?.elements||[]){const k=key(e);if(!gridOf.has(k))gridOf.set(k,f)}});
+ let count=0;
+ const out=els.map(e=>{
+  // (the КМД only: the same tower written off the КМ3 on a grid «1у»/«Ау» is the КМ — the checked scheme of the КМ holds
+  // it, and it never goes into the layer of the КМД)
+  if(!e||!/КМД/u.test(String(e.doc||""))||!["column","beam","brace"].includes(e.geometry_type)||LOCAL_AX.test(String(e.axis_x||""))||LOCAL_AX.test(String(e.axis_y||"")))return e;
+  const col=e.geometry_type==="column",a=[nm(e.axis_x),nm(e.axis_y),col?nm(e.axis_x):nm(e.axis_x2||e.axis_x),col?nm(e.axis_y):nm(e.axis_y2||e.axis_y)];
+  if(!a[0]||!a[1])return e;
+  const d=[Number(e.dx_mm)||0,Number(e.dy_mm)||0,col?Number(e.dx_mm)||0:Number(e.dx2_mm)||0,col?Number(e.dy_mm)||0:Number(e.dy2_mm)||0];
+  const f=gridOf.get(key(e));let at=null,frame="";
+  if(f&&f.px.has(a[0])&&f.py.has(a[1])&&f.px.has(a[2])&&f.py.has(a[3])){at=[f.px.get(a[0])+d[0],f.py.get(a[1])+d[1],f.px.get(a[2])+d[2],f.py.get(a[3])+d[3]];frame=f.id}
+  // (a letter axis given as X and a digit one as Y: swapped, as `claudeScheme` reads them)
+  else if(f&&f.py.has(a[0])&&f.px.has(a[1])&&f.py.has(a[2])&&f.px.has(a[3])){at=[f.px.get(a[1])+d[1],f.py.get(a[0])+d[0],f.px.get(a[3])+d[3],f.py.get(a[2])+d[2]];frame=f.id}
+  else if(a[0]===a[2]&&a[1]===a[3]&&!known.has(a[0])&&!known.has(a[1])){at=d;frame="o"+a[0]+"/"+a[1]}
+  if(!at)return e;
+  count++;
+  return{...e,axis_x:"▯1",axis_y:"▯А",axis_x2:"▯1",axis_y2:"▯А",dx_mm:Math.round(at[0]),dy_mm:Math.round(at[1]),dx2_mm:Math.round(at[2]),dy2_mm:Math.round(at[3]),frame,
+   note:[e.note,"условная сетка Claude «"+String(e.axis_x).trim()+"»/«"+String(e.axis_y).trim()+"»"].filter(Boolean).join("; ")}
+ });
+ return count?{...ai,elements:out,claudeFrames:count}:ai
+}
 function claudeLocal(ai,pages=[]){
  const at=n=>/^▯[1АA]$/u.test(String(n||"").trim())?0:null;
  // (a column Claude gave without its mark — «Колонна лестничной башни» of М1.4 — frames the structure, it is not placed)
@@ -895,15 +937,18 @@ function claudeLocal(ai,pages=[]){
   const x=Math.round(Number(e.dx_mm)||0),y=Math.round(Number(e.dy_mm)||0),x2=column?x:Math.round(Number(e.dx2_mm)||0),y2=column?y:Math.round(Number(e.dy2_mm)||0);
   const own=ST.typeByName(e.name),type=own?.user||braceName(own,e.type)?own:ST.byKey.get(e.type);
   const stair=type?.key==="stair_flight"?{fitting_type:"flight",diameter_mm:e.width_mm>=400?Math.round(e.width_mm):800}:type?.key==="ladder"?{fitting_type:"ladder",diameter_mm:e.width_mm>=400?Math.round(e.width_mm):600}:{};
-  const k=String(e.sheet||"");(bySheet.get(k)||bySheet.set(k,[]).get(k)).push({...stair,mark:String(e.mark).trim(),name:e.name||type?.name||"",type_key:type?.key||"",
+  // (the elements of one conventional grid of Claude — `claudeFrames` — are one structure, whatever sheets and nodes
+  // of it they are written from)
+  const k=e.frame?"\u0001"+e.frame:String(e.sheet||"");(bySheet.get(k)||bySheet.set(k,[]).get(k)).push({...stair,mark:String(e.mark).trim(),name:e.name||type?.name||"",type_key:type?.key||"",
    ...(type&&!["shell","plate","fitting"].includes(type.geometry)?{scheme_group:type.group}:{}),geometry_type:e.geometry_type,x_mm:x,y_mm:y,...(column?{}:{x2_mm:x2,y2_mm:y2}),
    z0_mm:column?Math.min(z0,z1):z0,z1_mm:column?Math.max(z0,z1):z1,levels_from:"Claude",confidence:"low",axis_x:"▯1",axis_y:"▯А",...(e.sheet?{sheet:String(e.sheet)}:{}),
    notes:["Определено Claude"+(e.sheet?" · "+e.sheet:"")+" · план без осей здания — по колоннам КМ того же размера"+(e.note?" · "+e.note:"")]})
  }
  const boxOf=pls=>{const xs=pls.flatMap(p=>[p.x_mm,p.x2_mm??p.x_mm]),ys=pls.flatMap(p=>[p.y_mm,p.y2_mm??p.y_mm]);return{x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys)}};
  const groups=[];
- for(const [sheet,pls] of bySheet){const cols=pls.filter(p=>p.geometry_type==="column"&&p.z1_mm-p.z0_mm>=1500);
-  groups.push({sheets:[sheet],pls,cols:cols.length>=3?boxOf(cols):null,pts:cols.map(p=>[p.x_mm,p.y_mm])})}
+ for(const [k,pls] of bySheet){const cols=pls.filter(p=>p.geometry_type==="column"&&p.z1_mm-p.z0_mm>=1500);
+  const sheets=k.startsWith("\u0001")?[...new Set(pls.map(p=>String(p.sheet||"").split(/\s+(?=разрез|узел|узлы|уч\.|вид)/iu)[0].replace(/,$/u,"")).filter(Boolean))]:[k];
+  groups.push({sheets,pls,cols:cols.length>=3?boxOf(cols):null,pts:cols.map(p=>[p.x_mm,p.y_mm])})}
  // A sheet with no columns (the beams of the landings, М1.5) goes with the structure whose columns frame it.
  for(const g of groups.filter(g=>!g.cols)){const e=boxOf(g.pls);
   const host=groups.find(h=>h.cols&&e.x0>=h.cols.x0-300&&e.x1<=h.cols.x1+300&&e.y0>=h.cols.y0-300&&e.y1<=h.cols.y1+300);
@@ -934,9 +979,21 @@ function claudeScheme(ai,candidates,{wallPanels=true}={}){
  // elements of the КМД 053/055 — did not fit the main grid and was not placed (04.12.2026, «почему только 12?»).
  const sheetAxes=candidates.flatMap(c=>[...(c.scheme.axesX||[]),...(c.scheme.axesY||[])].map(String)),oForm=sheetAxes.some(n=>/^О\d/u.test(n));
  const axName=n=>{const t=String(n??"").trim().replace(/\s+/gu,"");return oForm?t.replace(/^[0OoО](?=\d)/u,"О"):t};
- const ax=g.axes_x.map(axName),ay=g.axes_y.map(axName);
- const sx=(g.spans_x_mm||[]).length===ax.length-1&&g.spans_x_mm.every(v=>v>0)?g.spans_x_mm.map(Number):null;
- const sy=(g.spans_y_mm||[]).length===ay.length-1&&g.spans_y_mm.every(v=>v>0)?g.spans_y_mm.map(Number):null;
+ let ax=g.axes_x.map(axName),ay=g.axes_y.map(axName);
+ let sx=(g.spans_x_mm||[]).length===ax.length-1&&g.spans_x_mm.every(v=>v>0)?g.spans_x_mm.map(Number):null;
+ let sy=(g.spans_y_mm||[]).length===ay.length-1&&g.spans_y_mm.every(v=>v>0)?g.spans_y_mm.map(Number):null;
+ // A grid of Claude with spans it did not read (ИР-71535, 25.12.2026: one answer of 63 gave the axes 01…010 with the
+ // spans 1950, 0, 0…; the merged grid was that one, and all 2162 elements of Claude — 1562 of the КМД — were dropped,
+ // «новых 93» after a whole run): the axes of that direction and their spans from the scheme of the sheets that shares
+ // the most axis names with Claude's grid and elements (`gridBySheets`).
+ const bySheets=(names,keys,key,spanKey)=>{const want=new Set([...names,...list.flatMap(e=>keys.map(k=>axName(e[k])))].filter(Boolean));let best=null;
+  for(const c of candidates){if(c.scheme.kind==="claude"||c.scheme.framed)continue;const n=(c.scheme[key]||[]).map(axName),sp=(c.scheme[spanKey]||[]).map(Number);
+   if(n.length<2||sp.length!==n.length-1||!sp.every(v=>v>0))continue;const hit=n.filter(a=>want.has(a)).length;
+   if(hit>=2&&(!best||hit>best.hit||hit===best.hit&&n.length>best.n.length))best={n,sp,hit}}
+  return best};
+ let gridBySheets=0;
+ if(!sx){const b=bySheets(ax,["axis_x","axis_x2","axis_y","axis_y2"],"axesX","spansX");if(b){ax=b.n;sx=b.sp;gridBySheets++}}
+ if(!sy){const b=bySheets(ay,["axis_x","axis_x2","axis_y","axis_y2"],"axesY","spansY");if(b){ay=b.n;sy=b.sp;gridBySheets++}}
  if(!sx||!sy)return null;
  const px=new Map(ax.map((n,i)=>[n,cumulative(sx)[i]])),py=new Map(ay.map((n,i)=>[n,cumulative(sy)[i]]));
  // An axis of an element that Claude's grid lacks (О1, О2 of the КМД 055 beside the grid О3…О8 of the 053): its place by a
@@ -1010,7 +1067,7 @@ function claudeScheme(ai,candidates,{wallPanels=true}={}){
  if(!placements.length)return null;
  const doc=Object.entries(docs).sort((a,b)=>b[1]-a[1])[0]?.[0]||"КМД";
  return{kind:"claude",title:"Элементы по данным Claude",docType:doc==="КМ"?"КМ":"КМД монтажные",axesX:ax,axesY:ay,spansX:sx,spansY:sy,
-  sizeX:cumulative(sx).at(-1),sizeY:cumulative(sy).at(-1),placements,warnings:[]}
+  sizeX:cumulative(sx).at(-1),sizeY:cumulative(sy).at(-1),placements,warnings:[],...(gridBySheets?{gridBySheets}:{})}
 }
 
 // АР read from its sheets (src/ai-ar-extract.js), without Claude: every panel of the facade layouts on its wall, of
@@ -4203,4 +4260,4 @@ function borrowParts(spec){
    const sec=String(m1.section).replace(/^Тр(?:уба)?\.?\s*квадратн[а-яё]*\s*/iu,"□").replace(/(\d)\s*[хx]\s*(\d)/gu,"$1×$2");
    return{...r,profile:sec,length_mm:m1.length_mm||r.length_mm,parts:[],parts_by:o.mark,borrowed:true,borrowed_parts:[...best.set.map(x=>x.pos),...own.map(x=>x.pos)]}}
   return r})}
-module.exports={msMirror,stampSlip,viewSlip,sheetTwins,borrowParts,onTopFit,claudeLocal,seatOnKm,sheetNums,msSchemes,symbolTurn,kmdApart,bareMarkOf,bareLetters,withBareMarks,kmdByPlace,tierParts,stampMarks,arScheme,snapBand,overRun,arTrims,frameProfiles,depthOf,instanceStatus,sheetNodes,jointNote,platesBySpec,gussetsBySpec,gussetHoles,typeFor,deckFrames,sectionHeight,seatFramed,seatColumnLattices,seatWallRails,buildPlan,buildCatalog,markKey,scopeOf,volumeOf,mergeGrids,groupFor,normMark,GROUPS,cumulative,seatBases,seatOnChords,raiseVerticalBraces,trimGuardPosts,sectionOutliers,roofProfiles,roofLine,roofOnColumns,purlinsOnBeams,hangTracks,relevelNeighbours,oneLadder};
+module.exports={claudeFrames,claudeScheme,msMirror,stampSlip,viewSlip,sheetTwins,borrowParts,onTopFit,claudeLocal,seatOnKm,sheetNums,msSchemes,symbolTurn,kmdApart,bareMarkOf,bareLetters,withBareMarks,kmdByPlace,tierParts,stampMarks,arScheme,snapBand,overRun,arTrims,frameProfiles,depthOf,instanceStatus,sheetNodes,jointNote,platesBySpec,gussetsBySpec,gussetHoles,typeFor,deckFrames,sectionHeight,seatFramed,seatColumnLattices,seatWallRails,buildPlan,buildCatalog,markKey,scopeOf,volumeOf,mergeGrids,groupFor,normMark,GROUPS,cumulative,seatBases,seatOnChords,raiseVerticalBraces,trimGuardPosts,sectionOutliers,roofProfiles,roofLine,roofOnColumns,purlinsOnBeams,hangTracks,relevelNeighbours,oneLadder};

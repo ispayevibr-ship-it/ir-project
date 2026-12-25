@@ -7,7 +7,7 @@
  */
 const {sheetTitleKind,isKmd,kmdFileTypes,kmdSetTypes,KMD_ASSEMBLY,KMD_BY}=require("./ai-kmd-rules");
 const ST=require("./ai-structure-types");
-const {claudeLocal,buildPlan,buildCatalog,markKey,normMark,cumulative,volumeOf,kmdByPlace,tierParts}=require("./ai-montage-plan");
+const {claudeLocal,claudeFrames,buildPlan,buildCatalog,markKey,normMark,cumulative,volumeOf,kmdByPlace,tierParts}=require("./ai-montage-plan");
 const {createProjectKnowledge,cardsFromPages,gradeOf}=require("./ai-project-kb");
 const AUDIT=require("./ai-sheet-audit");
 const DETAILS=require("./ai-sheet-details");
@@ -336,6 +336,10 @@ function kmdAlongKm(payloads,imported,kmdOf,qtyOf){
  // МС put it on, and П31-1 was cut to +10,400…+12,050 under it)
  const sheetCols=payloads.filter(q=>q.data.source_section==="КМД"&&!q.claude&&q.data.geometry_type==="column"),kmdCols=payloads.filter(q=>q.data.source_section==="КМД"&&q.data.geometry_type==="column");
  payloads.forEach((pl,i)=>{const d=pl.data;if(d.source_section!=="КМД"||kmdOf.has(i)||out.has(i)||d.geometry_type!=="column")return;
+  // (a detail of a node — the shim packs У79 «Регулировочный пакет» 80×80 of the 055 Claude gives as a point at 09/Г, 09/К,
+  // 09/Л — is no column: with the answers of Claude placed again, 25.12.2026, they took the columns К5, Ст1 of the КМ there
+  // and stood as 3 m columns I25Ш1 — `detailNoColumn`)
+  if(d.type_key==="node_detail")return;
   let x=Number(d.absolute_x_mm),y=Number(d.absolute_y_mm);const z0=Number(d.z0_mm),z1=Number(d.z1_mm);if(![x,y,z0,z1].every(Number.isFinite))return;
   if(pl.claude){let nb=null;for(const q of sheetCols){if(normMark(q.data.mark)!==normMark(d.mark))continue;const dd=Math.hypot(Number(q.data.absolute_x_mm)-x,Number(q.data.absolute_y_mm)-y);if(dd>0&&dd<=1500&&(!nb||dd<nb.d))nb={d:dd,q}}
    if(nb){x=Number(nb.q.data.absolute_x_mm);y=Number(nb.q.data.absolute_y_mm)}}
@@ -1262,7 +1266,11 @@ function withNode(e,nodes){
 function mergeParts(parts){
  const conflicts=[];
  const grids=parts.map(p=>p.grid).filter(g=>g&&(g.axes_x||[]).length>=2&&(g.axes_y||[]).length>=2);
- const grid=grids.sort((a,b)=>(b.axes_x.length+b.axes_y.length)-(a.axes_x.length+a.axes_y.length))[0]||null;
+ // (a grid whose spans are all there and positive first: of the 63 answers of ИР-71535, 25.12.2026, one gave the axes
+  // 01…010 with the spans «1950, 0, 0, …» — as many axes as the true grids, it was taken, `claudeScheme` found no spans in
+  // it and every element of Claude was dropped: КМД 919 → 961 instead of → 2065 — `gridSpans`)
+  const spansOk=g=>[[g.axes_x,g.spans_x_mm],[g.axes_y,g.spans_y_mm]].every(([a,sp])=>(sp||[]).length===a.length-1&&sp.every(v=>Number(v)>0));
+  const grid=grids.sort((a,b)=>(spansOk(b)-spansOk(a))||(b.axes_x.length+b.axes_y.length)-(a.axes_x.length+a.axes_y.length))[0]||null;
  const tanks=parts.map(p=>p.tank).filter(t=>t?.is_tank);
  let tank=null;
  if(tanks.length){
@@ -1388,6 +1396,10 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   // continued without him, and В1…В195 054, the trusses П62–П67, П87–П92, П109 were gone — `noClaudeBase`)
   if(!r&&base?.match)try{const docs=(data.source?.documents||[]).map(x=>({sha256:x.sha256,name:x.name})).filter(x=>x.sha256),known=docs.length?base.match(docs):[];if(known.length){const old=base.merged(known);if(old)r={...old,noClaudeBase:known.map(e=>e.id)}}}catch(_e){}
   if(!r&&base?.withChecked)try{const w=base.withChecked({},data.source?.documents||[]);if(w?.verified)return{summary:"",schemes:[],marks:[],verified:w.verified,noClaude:true}}catch(_e){}
+  // (elements Claude gave on a conventional grid of its own — a plan without the building's axes — into the mm of that
+  // frame, `claudeFrames`; the grids of the answers of the batches are in `ai.partial`)
+  const framed=a=>{try{return claudeFrames(a,data.pages||[],a&&a===r&&data.ai?.result===r?Object.values(data.ai?.partial||{}):[])}catch(_e){return a}};
+  r=framed(r);
   try{return base?.withChecked?base.withChecked(r,data.source?.documents||[]):r}catch{return r}
  }
  // Everything the screen and the journal need, in one serialisable object.
