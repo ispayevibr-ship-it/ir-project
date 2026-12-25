@@ -155,6 +155,8 @@ function registerAll({ipcMain,getUserDataPath,safeStorage,netFetch,dialog:native
   return trash.captureItems(oid,String(x.section||""),[{name:String(x.name||""),restore:{target:"record",record_id:Number(x.recordId),path:String(x.path||""),value:x.value,...(x.field?{field:String(x.field),match_id:String(x.matchId??"")}:{})}}],{title:String(x.title||"")})});
  // «График работ» в Excel без диаграмм (src/schedule-excel.js)
  handle("ai-settings:schedule-excel",(e,m)=>require("./schedule-excel").save(dialog,senderWindow(e),m||{}));
+ // «Табель» объекта в Excel (src/timesheet-excel.js)
+ handle("ai-settings:timesheet-excel",(e,m)=>require("./timesheet-excel").save(dialog,senderWindow(e),m||{}));
  // The strip under the buttons of the window in the colour of the shade of an open window (src/ir-dialog-guard.js).
  handle("ai-settings:window-overlay",(e,{color,symbolColor,reset}={})=>{
   const w=require("electron").BrowserWindow.fromWebContents(e.sender);if(!w||w.isDestroyed()||typeof w.setTitleBarOverlay!=="function")return false;

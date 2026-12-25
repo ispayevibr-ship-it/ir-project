@@ -160,4 +160,4 @@ async function save(dialog,win,m){
  try{require("node:fs").writeFileSync(r.filePath,build(m))}catch(err){if(["EBUSY","EPERM","EACCES"].includes(err?.code))throw new Error("Файл с таким именем уже открыт. Закройте его или выберите другое имя.");throw err}
  return r.filePath
 }
-module.exports={build,save,sheetXml};
+module.exports={build,save,sheetXml,zip};
