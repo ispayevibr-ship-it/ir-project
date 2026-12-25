@@ -67,6 +67,7 @@ body.ir-object-route:not(.ir-object-overview) #app>.ir-ms{box-sizing:border-box;
 .ir-ms-tabs button.active{border-color:#176dc1;box-shadow:0 0 0 3px #176dc11f}
 .ir-ms-tabs button.active .ir-ms-num{background:#176dc1;color:#fff}
 .ir-ms-tabs button.done .ir-ms-num{background:#2c9b5c;color:#fff}
+.ir-ms-tabs button.warn .ir-ms-num{background:#e39a1c;color:#fff}
 .ir-ms-content{background:#fff;border:1px solid #dce7ef;border-radius:12px;padding:16px 18px;min-height:420px}
 .ir-ms-page>p{font-size:12px;line-height:1.6;margin:0 0 10px}
 .ir-ms-card{border:1px solid #dce7ef;border-radius:10px;padding:12px 14px;margin:12px 0;font-size:12px;background:#f8fbfd}

@@ -206,6 +206,8 @@ handle("ai-settings:clipboard-write",(_e,p)=>{try{const t=String(p&&p.text||""),
  // сколько секунд за компьютером не трогали мышь и клавиатуру — ссылка на отчёт по объекту обновляется сама, когда он свободен
  // (src/report-autolink.js, инженер 20.12.2026)
  handle("ai-settings:system-idle",()=>{try{return require("electron").powerMonitor.getSystemIdleTime()}catch(_e){return 0}});
+ // (an analysis or a run of Claude going on: the restart for an update cuts it — the shell asks first)
+ handle("ai-settings:working",()=>montage.busyWith?.()||"");
  handle("ai-settings:refocus",(e,{force}={})=>refocus(require("electron").BrowserWindow.fromWebContents(e.sender),e.sender,force===true));
  handle("ai-engine:status",()=>engine.status());
  handle("ai-engine:start",()=>engine.start());

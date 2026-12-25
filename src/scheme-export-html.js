@@ -245,6 +245,14 @@
   // The model built by steps (the 3D module, onProgress): the bar from 12 % to 98 %; any of them a sign of life.
   var lastStep=performance.now();
   function building(v,what){lastStep=performance.now();if(window.__irLoad)window.__irLoad(.12+.86*Math.max(0,Math.min(1,v)),what||"Построение модели")}
+  function markFromHash(){
+   var m=/[#&]m=([^&]+)/.exec(location.hash||"");if(!m)return;var k="";try{k=decodeURIComponent(m[1])}catch(e){k=m[1]}
+   var nk=function(t){return String(t||"").toUpperCase().replace(/\s+/g,"").replace(/Ё/g,"Е")},want=nk(k);if(!want)return;
+   var g=D.elements.filter(function(c){return nk(c.mark)===want});
+   S.q=k;if($("q"))$("q").value=k;
+   if(g.length){var c=g.find(function(o){return o.status!=="mounted"})||g[0];S.sel=c.id;S.open.add(String(c.mark||""));draw3d();window.irThreeSchemeView.focus&&window.irThreeSchemeView.focus(S.sel);details()}
+   list()
+  }
   function firstPaint(){
    if(window.__irLoad)window.__irLoad(1);
    paintSum();
@@ -256,6 +264,9 @@
    var host=$("stage3d"),err=host.querySelector(".ir-three-error");
    if(err){window.__irFail([].slice.call(err.querySelectorAll("strong,span")).map(function(x){return x.textContent}).join(": "));return}
    window.__irOk=true;
+   // (a link with «#m=<марка>» — from the phone chat, the engineer 25.12.2026 «показать марку на схеме» — opens on that mark:
+   // found in the list, its first element selected, the camera onto it)
+   setTimeout(markFromHash,300);
    // (inside the object report the frame may get its size a moment later — wait for it, 10 s, before the pictures)
    var h=host.getBoundingClientRect().height;
    // (in the report a field without height is a section not shown now — the 3D waits for it, as long as it takes)

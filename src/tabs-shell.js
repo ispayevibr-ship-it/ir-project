@@ -559,8 +559,16 @@
   updateButtons([["Позже",false,closeUpdate],["Перезапустить сейчас",true,installUpdate]]);
   showUpdateReady()
  }
- async function installUpdate(){
+ async function installUpdate(sure){
   if(updateBusy)return;
+  // (Claude reads the sheets for an hour and more: a restart in the middle cuts the requests on the way — asked first,
+  // «ну так сделай чтобы такого не было», the engineer 25.12.2026)
+  let working="";try{working=sure===true?"":await api.ai?.invoke?.("ai-settings:working")||""}catch{}
+  if(working){
+   updateText.textContent=(working==="ai"?"Сейчас Claude обрабатывает листы.":"Сейчас идёт анализ чертежей.")+" Перезапуск прервёт работу. Обновление применится само при следующем запуске.";
+   updateButtons([["Всё равно перезапустить",false,()=>installUpdate(true)],["Позже",true,closeUpdate]]);
+   return
+  }
   if([...frames.values()].some(tab=>tab.dirty)){
    updateText.textContent="Есть вкладки с несохранёнными изменениями. Программа сохранит их и перезапустится.";
    updateButtons([["Позже",false,closeUpdate],["Сохранить и перезапустить",true,saveAndInstall]]);

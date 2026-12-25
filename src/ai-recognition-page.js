@@ -70,6 +70,8 @@ window.irAiRecognitionPage=async function(objectId){
   heights=next
  }
  const aiDone=()=>["done","skipped"].includes(view?.ai?.status);
+ // A run of Claude cut short: an error or the limit, stopped by the engineer, or the program closed in the middle.
+ const aiCut=()=>["failed","stopped","running"].includes(view?.ai?.status)&&!running("ai");
  async function run(step,job){
   if(busy)return;busy=step;error="";render();
   try{await job()}catch(e){error=(typeof irErrText==="function"?irErrText(e):String(e.message||e))}
@@ -310,9 +312,12 @@ window.irAiRecognitionPage=async function(objectId){
  // drafts to confirm. What the program is unsure of is placed too, with a note «проверьте» on the element.
  async function autoPlace(){
   if(!canEdit||!view||error)return;
-  if(!aiDone()&&engine?.installed&&view.ai?.status!=="failed"&&view.ai?.status!=="stopped")await processAI(false);
-  // (Claude stopped by the engineer: nothing goes on by itself)
-  if(view?.ai?.status==="stopped")return;
+  if(!aiDone()&&engine?.installed&&!aiCut())await processAI(false);
+  // (Claude stopped by the engineer, by the limit of the subscription or by an error: nothing goes on by itself, the
+  // answers got are kept, the page shows the reason and «Продолжить». Until 25.12.2026 an error here went on «без Claude»
+  // at once: the limit of 24.12, 18:08, after 21 requests, and the placement 13 seconds later took 1333 members of the
+  // КМД off — the engineer «ну так сделай чтобы такого не было». Without him by itself — only when he is not connected)
+  if(!aiDone()&&(!engine||engine.installed||aiCut())){go("claude");return}
   if(!aiDone())await run("skip",async()=>{view=await montage.skipAI(id,view.draftId);syncHeights()});
   if(!aiDone()||!view?.plan?.ready)return;
   await run("place",async()=>{view=await montage.place(id,view.draftId,heights)});
@@ -447,18 +452,19 @@ window.irAiRecognitionPage=async function(objectId){
     '<li><b>'+sheetLabel(s)+' · '+esc(s.title)+'</b> — '+(s.place?'ставим, отметки '+mm(s.z0_mm)+' … '+mm(s.z1_mm)+' мм':'не ставим')+(s.reason?'<small>'+esc(s.reason)+'</small>':'')+'</li>').join("")+'</ul>'+noteBox()+
     (ai.source==="knowledge"?(loadPending(),pend&&pend.fresh.length?pendingBox()+'<div class="ir-ms-row"><button class="primary" data-ms-ai '+(busy||!canEdit?'disabled':'')+'>Обработать новые листы ('+pend.fresh.length+')</button></div>':''):'')+
     '<div class="ir-ms-next"><button class="link" data-ms-ai-restart '+(busy?'disabled':'')+'>Обработать заново</button><button class="primary" data-ms-go="place">Далее: монтажная схема →</button></div>'
-  }else if(ai?.status==="skipped")body='<p>Продолжено без ИИ: отметки укажите на странице «Монтажная схема».</p><div class="ir-ms-row">'+(engine?.installed?'<button data-ms-ai '+(busy?'disabled':'')+'>Обработать через Claude</button>':'')+'<button class="primary" data-ms-go="place">Далее: монтажная схема →</button></div>';
+  }else if(ai?.status==="skipped")body='<div class="ir-ms-card warn"><b>Листы через Claude не обработаны</b><p>'+(ai.error?esc(ai.error)+' ':'')+'Расставлено без ИИ.'+(ai.partial?' Готовые ответы сохранены (запросов: '+ai.partial+') — «Продолжить» отправит только остальные листы.':'')+'</p></div><div class="ir-ms-row">'+(engine?.installed?'<button class="primary" data-ms-ai '+(busy||!canEdit?'disabled':'')+'>'+(ai.partial?'Продолжить (готово запросов: '+ai.partial+')':'Обработать через Claude')+'</button>':'')+'<button '+(engine?.installed?'':'class="primary" ')+'data-ms-go="place">Далее: монтажная схема →</button></div>';
   else{
    const noKey=!engine?.installed;
    body=(ai?.status==="stopped"?'<div class="ir-ms-card warn"><b>Обработка остановлена</b><p>Готовые ответы Claude сохранены (запросов: '+(ai.partial||0)+'). «Продолжить» отправит только остальные листы, кроме не изменившихся с прошлого анализа — их ответы берутся оттуда. «Расставить по готовым ответам» — без запросов к Claude.</p></div>':
-    ai?.status==="failed"?'<p class="ir-ms-error">'+esc(ai.error)+'</p>':
+    ai?.status==="failed"?(error?'':'<p class="ir-ms-error">'+esc(ai.error)+'</p>')+'<p>'+(ai.partial?'Готовые ответы Claude сохранены (запросов: '+ai.partial+'). «Продолжить» отправит только остальные листы.':'')+' Схема не изменена.</p>':
+    ai?.status==="running"?'<div class="ir-ms-card warn"><b>Обработка прервана</b><p>Программа была закрыта во время обработки. Готовые ответы сохранены (запросов: '+(ai.partial||0)+') — «Продолжить» отправит только остальные листы.</p></div>':
     noKey?'<p>Claude не подключён. Укажите API-ключ в настройках или войдите в программу (профиль → «Войти») — тогда листы обработает Claude администратора. Можно продолжить без ИИ.</p>':(engine?.provider==="admin"?'<p class="ir-ms-note">На этом компьютере Claude не подключён: листы уйдут администратору, его программа обработает их своим Claude и вернёт ответ. Если программа администратора закрыта, обработка подождёт.</p>':'')+'<p>Claude посмотрит монтажные схемы, сборочные чертежи и таблицы: решит, какие схемы ставить, уточнит типы элементов и отметки, прочитает профили, длины и количество марок. Запускается только по кнопке.</p>')+
-    (noKey?'':(loadPending(),pendingBox())+noteBox())+'<div class="ir-ms-row">'+(noKey?'<button data-ms-settings>Настроить Claude</button>':pend&&pend.answered?(pend.fresh.length?'<button class="primary" data-ms-ai '+(busy||!canEdit?'disabled':'')+'>Обработать новые листы ('+pend.fresh.length+')</button>':'')+
-     '<button '+(pend.fresh.length?'':'class="primary" ')+'data-ms-ai-finish '+(busy||!canEdit?'disabled':'')+'>Расставить по готовым ответам</button>':'<button class="primary" data-ms-ai '+(busy||!canEdit?'disabled':'')+'>'+((ai?.status==="failed"||ai?.status==="stopped")&&ai.partial?'Продолжить (готово запросов: '+ai.partial+')':ai?.status==="stopped"?'Продолжить':ai?.status==="failed"?'Повторить':engine?.provider==="claude-code"?'Обработать через Claude Code (подписка)':'Обработать через Claude')+'</button>')+
+    (noKey?'':(loadPending(),pendingBox())+noteBox())+'<div class="ir-ms-row">'+(noKey?'<button data-ms-settings>Настроить Claude</button>':pend&&pend.answered?(pend.fresh.length?'<button class="primary" data-ms-ai '+(busy||!canEdit?'disabled':'')+'>'+(aiCut()?'Продолжить (осталось листов: ':'Обработать новые листы (')+pend.fresh.length+')</button>':'')+
+     '<button '+(pend.fresh.length?'':'class="primary" ')+'data-ms-ai-finish '+(busy||!canEdit?'disabled':'')+'>Расставить по готовым ответам</button>':'<button class="primary" data-ms-ai '+(busy||!canEdit?'disabled':'')+'>'+(aiCut()&&ai.partial?'Продолжить (готово запросов: '+ai.partial+')':ai?.status==="stopped"?'Продолжить':ai?.status==="failed"?'Повторить':engine?.provider==="claude-code"?'Обработать через Claude Code (подписка)':'Обработать через Claude')+'</button>')+
     // (готовые ответы — сразу в расстановку, без запросов: инженер 08.12.2026 «не дает к расстановке пройти?», «все токены сожрет»)
-    (!(pend&&pend.answered)&&(ai?.status==="failed"||ai?.status==="stopped")&&ai.partial?'<button data-ms-ai-finish '+(busy||!canEdit?'disabled':'')+'>Расставить по готовым ответам</button>':'')+
+    (!(pend&&pend.answered)&&aiCut()&&ai.partial?'<button data-ms-ai-finish '+(busy||!canEdit?'disabled':'')+'>Расставить по готовым ответам</button>':'')+
     '<button data-ms-skip '+(busy||!canEdit?'disabled':'')+'>Продолжить без ИИ</button>'+
-    (!noKey&&pend&&pend.answered?'<button class="link" data-ms-ai-restart '+(busy||!canEdit?'disabled':'')+'>Обработать все заново ('+pend.total+')</button>':(ai?.status==="failed"||ai?.status==="stopped")&&ai.partial&&!noKey?'<button class="link" data-ms-ai-restart '+(busy||!canEdit?'disabled':'')+'>Начать заново</button>':'')+'</div>'
+    (!noKey&&pend&&pend.answered?'<button class="link" data-ms-ai-restart '+(busy||!canEdit?'disabled':'')+'>Обработать все заново ('+pend.total+')</button>':aiCut()&&ai.partial&&!noKey?'<button class="link" data-ms-ai-restart '+(busy||!canEdit?'disabled':'')+'>Начать заново</button>':'')+'</div>'
   }
   return'<div class="ir-ms-page">'+body+'</div>'
  }
@@ -606,7 +612,7 @@ window.irAiRecognitionPage=async function(objectId){
   const big=C.find(c=>c.key===resTab),rest=C.filter(c=>c!==big);
   const card=c=>'<button class="ir-rc-card '+c.tone+'" data-res-tab="'+esc(c.key)+'"><b>'+c.n+'</b><span class="t">'+esc(c.title)+'</span><span class="h">'+esc(c.hint)+'</span><span class="a">Все '+c.n+' ▸</span></button>';
   return'<div class="ir-res"><div class="ir-res-sum"><span><b>'+onScheme+'</b> на схеме</span>'+(check?'<span class="warn"><b>'+check+'</b> проверить</span>':'')+
-   '<small>новых '+placed.created+' · обновлено '+(placed.updated||0)+(placed.same!=null?' · без изменений '+placed.same:'')+(placed.keptEdited?' · ваших правок сохранено '+placed.keptEdited:'')+(placed.removed?' · удалено прежних '+placed.removed:'')+'</small></div>'+
+   '<small>новых '+placed.created+' · обновлено '+(placed.updated||0)+(placed.same!=null?' · без изменений '+placed.same:'')+(placed.keptEdited?' · ваших правок сохранено '+placed.keptEdited:'')+(placed.removed?' · удалено прежних '+placed.removed:'')+(placed.noAnswer?' · КМД оставлено как было '+placed.kmdKept+' — Claude листы не прочитал':'')+'</small></div>'+
    '<div class="ir-rc-grid">'+(big?'<div class="ir-rc-big '+big.tone+'"><div class="ir-rc-top"><span class="t">'+esc(big.title)+'</span><b>'+big.n+'</b></div><p>'+esc(big.hint)+'</p><div class="ir-rc-chips">'+chipsOf(big)+'</div></div>':'')+rest.map(card).join("")+'</div>'+
    (C.length?'':'<p class="muted">Замечаний нет — всё по ведомости на схеме.</p>')+
    '<div class="ir-rc-links"><button class="ir-res-tab'+(resTab==="a"?' on':'')+'" data-res-tab="a">Вся ведомость · '+ra.length+'</button><button class="ir-res-tab'+(resTab==="w"?' on':'')+'" data-res-tab="w">Виды работ · '+works.length+'</button>'+(hidN?'<span class="muted">скрытые виды работ ('+hidN+' '+(hidN%10===1&&hidN%100!==11?'позиция':hidN%10>=2&&hidN%10<=4&&(hidN%100<12||hidN%100>14)?'позиции':'позиций')+') свёрнуты — в карточках их нет</span>':'')+'</div>'+
@@ -752,7 +758,7 @@ window.irAiRecognitionPage=async function(objectId){
    block("runs","Журнал обработки объекта",(j.projectLog||[]).length,table(["Когда","Файл","Тип","Листов","Марок","Размещений","Время","Ошибки и неопределённости"],runs))+
    block("elements","Элементы к расстановке",elements.length,table(["Марка","Вид конструкции","X, мм","Y, мм","Низ","Верх","Отметки из","Профиль","Лист"],elementRows))+
    (ai?block("ai","Claude",null,'<p>'+(ai.status==="done"?esc(ai.summary||"")+'<br><small>'+esc(ai.model)+' · запросов '+ai.batches+' · марок прочитано '+ai.marks+' · токенов: вход '+mm(ai.usage.input)+', из кэша '+mm(ai.usage.cacheRead)+', запись в кэш '+mm(ai.usage.cacheWrite)+', ответ '+mm(ai.usage.output)+'</small>':
-    ai.status==="failed"?'Ошибка: '+esc(ai.error):'Не использовался')+'</p>'):'')+
+    ai.status==="failed"?'Ошибка: '+esc(ai.error):ai.partial?'Не закончено, готово запросов: '+ai.partial:'Не использовался')+'</p>'):'')+
    (j.quality?block("quality","Качество способов чтения",j.quality.weak.length,'<p class="muted">По перепроверке проверенных комплектов'+(j.quality.at?' от '+esc(new Date(j.quality.at).toLocaleDateString("ru-RU")):'')+(j.quality.version?' (версия '+esc(j.quality.version)+')':'')+': способов '+j.quality.methods+'; ниже — где верно меньше 90%. Чем ниже, тем внимательнее проверяйте такие элементы.</p>'+
     table(["Способ (вид элементов: поле)","Верно, %","Верно","Неверно","Не найдено","Лишнее","Комплектов"],j.quality.weak.map(r=>'<tr><td>'+esc(r.name)+'</td><td><b>'+r.pct+'</b></td><td>'+r.ok+'</td><td>'+r.bad+'</td><td>'+r.missing+'</td><td>'+r.extra+'</td><td>'+r.sets+'</td></tr>'))+
     (j.quality.errors.length?'<details><summary>Исправленные ошибки распознавания ('+j.quality.errors.length+')</summary><ul class="ir-ms-events">'+j.quality.errors.map(r=>'<li><b>'+esc(r.release)+'</b> '+esc(r.where)+': было — '+esc(r.was)+'; стало — '+esc(r.now)+'</li>').join("")+'</ul></details>':'')):'')+
@@ -766,7 +772,7 @@ window.irAiRecognitionPage=async function(objectId){
   const missing=pdfs.filter(d=>!typed(d)).length;
   if(key==="drawings")return{done:pdfs.length>0&&!missing,note:pdfs.length?(missing?"без типа: "+missing:pdfs.length+" файлов"):"нет файлов"};
   if(key==="analyze")return{done:!!view&&!view.outdated&&!view.stopped,note:running("analyze")?(ctl.state==="pause"?"пауза":"идёт…"):view?.stopped?"остановлен — можно продолжить":view?.outdated?"устарел — повторите":view?"схем "+view.schemesFound+(view.tank?" · резервуар":""):"не выполнен"};
-  if(key==="claude")return{done:aiDone(),note:running("ai")?(ctl.state==="pause"?"пауза":"идёт…"):view?.ai?.source==="knowledge"?"из базы знаний":{done:"готово",skipped:"без ИИ",failed:"ошибка",running:"прервано",stopped:"остановлено — можно продолжить"}[view?.ai?.status]||"не запускался"};
+  if(key==="claude")return{done:view?.ai?.status==="done"&&!running("ai"),warn:!running("ai")&&(aiCut()||view?.ai?.status==="skipped"),note:running("ai")?(ctl.state==="pause"?"пауза":"идёт…"):view?.ai?.source==="knowledge"?"из базы знаний":{done:"готово",skipped:"без ИИ — листы не обработаны",failed:"не закончено — нажмите «Продолжить»",running:"прервано — нажмите «Продолжить»",stopped:"остановлено — можно продолжить"}[view?.ai?.status]||"не запускался"};
   if(key==="place")return{done:!!view?.placed,note:view?.placed?"расставлено "+view.placed.created:view?.plan?"к расстановке "+view.plan.elements:"—"};
   return{done:false,note:view?.journal?(view.journal.log.length+" событий"):"—"}
  }
@@ -780,7 +786,7 @@ window.irAiRecognitionPage=async function(objectId){
   app.innerHTML='<div class="ir-ms"><header class="ir-ms-hero"><div><button type="button" class="back ir-ms-back" data-ms-back>← Монтажная схема</button><small>IR PROJECT AI</small><h1>Монтажная схема из PDF</h1><p>'+esc(object.name)+'</p></div>'+
    '<button class="ir-ms-claude '+(engine?.installed?'on':'')+'" data-ms-settings>'+(engine?.provider==="admin"?'Claude администратора':engine?.installed?'Claude подключён':'Claude не подключён')+'</button></header>'+
    '<nav class="ir-ms-tabs">'+TABS.map(([key,title],i)=>{const st=tabState(key);
-    return'<button type="button" data-ms-tab="'+key+'" class="'+(tab===key?'active ':'')+(st.done?'done':'')+'"><span class="ir-ms-num">'+(key==="journal"?"≡":st.done?"✓":i+1)+'</span><span><b>'+esc(title)+'</b><small>'+esc(st.note)+'</small></span></button>'}).join("")+'</nav>'+
+    return'<button type="button" data-ms-tab="'+key+'" class="'+(tab===key?'active ':'')+(st.done?'done':st.warn?'warn':'')+'"><span class="ir-ms-num">'+(key==="journal"?"≡":st.done?"✓":st.warn?"!":i+1)+'</span><span><b>'+esc(title)+'</b><small>'+esc(st.note)+'</small></span></button>'}).join("")+'</nav>'+
    (error?'<div class="ir-ms-error" role="alert">'+esc(error)+'</div>':'')+
    '<section class="ir-ms-content">'+page+'</section></div>';
   app.querySelectorAll(".ir-ms-scroll").forEach((el,i)=>{if(keep[i]){el.scrollTop=keep[i][0];el.scrollLeft=keep[i][1]}});
