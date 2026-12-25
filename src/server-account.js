@@ -72,36 +72,48 @@ const ROLE_ACTIONS=[
 // добавления отчетов, фото к объекту (если правами разрешено). Функции выгрузки отчета по объекту»): что роль делает в чате.
 // Что чат показывает — по разделам вкладки «Программа»; записать в раздел — ещё и право «изменяет» там и в «Доступ».
 // группы (инженер 14.12.2026 «раздели права в мобильном также, на загрузить, выгрузить, посмотреть»): как вкладки меню чата
-const MOBILE_GROUPS=[["view","Посмотреть"],["add","Загрузить"],["out","Выгрузить"],["base","Общее"]];
+// галочки «Мобильный чат» — те же группы и пункты, что в меню чата, в том же порядке (инженер 25.12.2026 «просмотри и тд, в мобильной
+// подбей в ролях в программе»); новый пункт у роли, сохранённой раньше, берёт значение прежней общей галочки — MOBILE_FALLBACK
+const MOBILE_GROUPS=[["view","Посмотреть"],["add","Добавить"],["out","Выгрузить"],["base","Общее"]];
 const MOBILE_ACTIONS=[
+ {key:"mview",group:"view",name:"Утренние доклады — просмотр"},
+ {key:"vtoday",group:"view",name:"Смонтировано сегодня"},
+ {key:"vreports",group:"view",name:"Отчёт за день"},
+ {key:"ready",group:"view",name:"Готовность"},
+ {key:"vdeliv",group:"view",name:"Поставки"},
+ {key:"docs",group:"view",name:"Чертежи"},
+ {key:"scheme",group:"view",name:"Монтажная схема"},
+ {key:"vsched",group:"view",name:"График работ"},
+ {key:"vleft",group:"view",name:"Осталось завезти"},
+ {key:"vfeed",group:"view",name:"Фотолента по дням"},
+ {key:"vppl",group:"view",name:"Люди и техника"},
+ {key:"vcerts",group:"view",name:"Квал. удостоверения"},
+ {key:"vmarks",group:"view",name:"Ведомость марок"},
+ {key:"vfast",group:"view",name:"Ведомость метизов"},
+ {key:"vwh",group:"view",name:"Склад (ТМЦ)"},
+ {key:"vts",group:"view",name:"Табель"},
+ {key:"vacted",group:"view",name:"Актированные дни"},
+ {key:"vpen",group:"view",name:"Штрафы"},
+ {key:"timesheet",group:"add",name:"Табель — заполнить за день"},
+ {key:"aact",group:"add",name:"Актированный день — добавить"},
+ {key:"photos",group:"add",name:"Фото к объекту"},
+ {key:"delivery",group:"add",name:"Накладная поставки"},
+ {key:"expense",group:"add",name:"Расход: чек, накладная, счёт, акт"},
+ {key:"rphoto",group:"add",name:"Фото к отчёту за день"},
+ {key:"report",group:"add",name:"Отчёт за день — текстом, фото рукописного и вручную"},
+ {key:"voice",group:"add",name:"Голосовой ввод отчёта"},
+ {key:"certs",group:"add",name:"Квал. удостоверение и работник"},
+ {key:"morning",group:"out",name:"Утренний доклад"},
+ {key:"objreport",group:"out",name:"Отчёт по объекту"},
+ {key:"tsx",group:"out",name:"Табель за месяц — файлом"},
+ {key:"share",group:"out",name:"Отправка в WhatsApp"},
  {key:"chat",group:"base",name:"Вход в мобильный чат"},
  {key:"ask",group:"base",name:"Вопросы Claude администратора"},
  {key:"push",group:"base",name:"Уведомления на телефон"},
  {key:"clear",group:"base",name:"Очищать свой чат объекта"},
- {key:"ready",group:"view",name:"Готовность, смонтировано за день и за период"},
- {key:"vreports",group:"view",name:"Отчёты за день, люди и техника"},
- {key:"vdeliv",group:"view",name:"Поставки (накладные)"},
- {key:"vmarks",group:"view",name:"Ведомость марок и метизов"},
- {key:"vwh",group:"view",name:"Склад (ТМЦ)"},
- {key:"vsched",group:"view",name:"График работ, актированные дни, штрафы"},
- {key:"vcerts",group:"view",name:"Квал. удостоверения работников"},
- {key:"vts",group:"view",name:"Табель"},
- {key:"docs",group:"view",name:"Чертежи и чертёж по марке"},
- {key:"scheme",group:"view",name:"Монтажная схема по ссылке"},
- {key:"report",group:"add",name:"Отчёт за день (текстом и фото рукописного)"},
- {key:"rphoto",group:"add",name:"Фото к отчёту за день"},
- {key:"voice",group:"add",name:"Голосовой ввод отчёта"},
- {key:"photos",group:"add",name:"Фото к объекту (в «Фотографии объекта»)"},
- {key:"delivery",group:"add",name:"Накладные поставки"},
- {key:"expense",group:"add",name:"Расходы: чек, накладная, акт, вручную"},
- {key:"certs",group:"add",name:"Квал. удостоверения и работники"},
- {key:"timesheet",group:"add",name:"Табель — заполнить за день"},
- {key:"objreport",group:"out",name:"Отчёт по объекту: ссылка и сводка файлом"},
- {key:"morning",group:"out",name:"Утренний доклад"},
- {key:"tsx",group:"out",name:"Табель за месяц файлом (Excel, JPG, PDF)"},
- {key:"share",group:"out",name:"Отправка в WhatsApp"},
 ];
-const MOBILE_GUEST=["chat","push","clear","ready","vreports","vdeliv","vmarks","vwh","vsched","vcerts","objreport","scheme","docs","share"];
+const MOBILE_FALLBACK={vacted:"vsched",vpen:"vsched",vtoday:"ready",vleft:"vdeliv",vfeed:"vreports",vppl:"vreports",vfast:"vmarks",mview:"morning",aact:"report"};
+const MOBILE_GUEST=["chat","push","clear","ready","vreports","vdeliv","vmarks","vwh","vsched","vacted","vtoday","vleft","vfeed","vppl","vfast","vcerts","objreport","scheme","docs","share"];
 const mobileAll=v=>Object.fromEntries(MOBILE_ACTIONS.map(a=>[a.key,typeof v==="function"?v(a.key):v]));
 const ROLE_LEVELS=["edit","view","none"];
 const ROLES_KEY="roles_config",ROLES_RID=2,ROLES_MAX=20;
@@ -125,7 +137,7 @@ function normalizeRoles(cfg){
   for(const s of SECTIONS){const v=r?.sections?.[s.key],pv=s.parent?r?.sections?.[s.parent]:"";let lv=ROLE_LEVELS.includes(v)?v:ROLE_LEVELS.includes(pv)?pv:(base?.sections?.[s.key]||"view");if(s.levels&&!s.levels.includes(lv))lv=s.levels[0];sections[s.key]=lv}
   for(const a of ROLE_ACTIONS){const v=r?.actions?.[a.key];actions[a.key]=typeof v==="boolean"?v:Boolean(base?.actions?.[a.key])}
   const mobile={};
-  for(const a of MOBILE_ACTIONS){const v=r?.mobile?.[a.key];mobile[a.key]=typeof v==="boolean"?v:base?.mobile?typeof base.mobile[a.key]==="boolean"?base.mobile[a.key]:true:true}
+    for(const a of MOBILE_ACTIONS){const f=MOBILE_FALLBACK[a.key],v=typeof r?.mobile?.[a.key]==="boolean"?r.mobile[a.key]:f&&typeof r?.mobile?.[f]==="boolean"?r.mobile[f]:undefined;mobile[a.key]=typeof v==="boolean"?v:base?.mobile?typeof base.mobile[a.key]==="boolean"?base.mobile[a.key]:true:true}
   return{name,sections,actions,mobile}
  };
  const roles=defaultRoles().map(d=>{const r=saved.find(x=>x&&x.id===d.id);const c=clean(r,d);
