@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=247;
+ var MODEL_BUILD=248;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -2345,10 +2345,18 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
     var A=p.a,B=p.b,pa=toWorld(A.x,A.y,0),pb=toWorld(B.x,B.y,0),v=pb.clone().sub(pa);v.y=0;var D=v.length();if(D<.2)return;v.divideScalar(D);
     // (the cage: the hoops and strips of the mark beside the pair, more than 200 mm off its line)
     var w=new T.Vector3(v.z,0,-v.x),mid=pa.clone().add(pb).multiplyScalar(.5),side=0;
-    list.forEach(function(m){var t=nameOf(m);
-     if(m===A||m===B||String(m.mark||"")!==String(A.mark||"")||!slight(m)||!/огражд|полос|дуг/i.test(t)||/ступен/i.test(t))return;
+    list.forEach(function(m){var ps=m.param_sources,t=String(ps&&ps.name_other||nameOf(m));
+     // (by the name of the drawing where the marks list gives its one name to every part — «ступень Ø18» on the hoops of
+     // Л4: the cage was not seen, one stringer stood with its leg toward the climber; the guard of the platform is no cage)
+     if(m===A||m===B||String(m.mark||"")!==String(A.mark||"")||!slight(m)||!/огражд|полос|дуг/i.test(t)||/ступен|площад|тетив/i.test(t))return;
      var q=memberPoints(m),c=q[0].clone().add(q[q.length-1]).multiplyScalar(.5).sub(mid);c.y=0;if(c.length()>1.5)return;
      var o=c.dot(w);if(Math.abs(o)>.2)side+=o>0?1:-1});
+    // (no cage — Л3, КМ3 л.18 разрез 3-3 —: the legs toward the wall, the side its brackets «а» run to)
+    if(!side)list.forEach(function(m){var ps=m.param_sources;
+     if(m===A||m===B||m.geometryType!=="beam"||String(m.mark||"")!==String(A.mark||"")||!/креплени/i.test(String(ps&&ps.name_other||nameOf(m))))return;
+     var q=memberPoints(m);if(q.length!==2||Math.abs(q[1].y-q[0].y)>.05)return;
+     [pa,pb].some(function(h){var i=[0,1].find(function(i){return Math.hypot(q[i].x-h.x,q[i].z-h.z)<=.15});if(i==null)return false;
+      var o=q[1-i].clone().sub(q[i]).dot(w);if(Math.abs(o)>.2)side-=o>0?1:-1;return true})});
     if(!side)return;
     // (the legs of an angle upright: L and L a quarter turn on about +Y, (x, z) → (z, −x); L by the turn a — (cos a, 0,
     // −sin a); s — away from the cage)
@@ -2820,7 +2828,9 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
      // its end (a truss cut short at a column) —, out of it at t by the face n, outward)
      var tin=-Infinity,t=Infinity,n=null,miss=false,side=-1;
      [[r.x,d.dot(h.X),h.x0,h.x1,h.X,.02],[r.y,d.dot(h.Y),h.y0,h.y1,h.Y,.02],[r.s,du,h.s0,h.s1,h.U,.1]].forEach(function(q,i){
-      if(Math.abs(q[1])<1e-6){if(q[0]<q[2]-q[5]||q[0]>q[3]+q[5])miss=true;return}
+      // (0.01 mm over the reach: Б1 [16П of the tank platform Пл1 is exactly 20 mm off the side of its post Ст1, and by the
+      // rounding of the platform's place it stopped at the post or went on to a web joint through the stringer, 25.12.2026)
+      if(Math.abs(q[1])<1e-6){if(q[0]<q[2]-q[5]-1e-5||q[0]>q[3]+q[5]+1e-5)miss=true;return}
       var a=(q[2]-q[0])/q[1],b=(q[3]-q[0])/q[1];if(a>b){var w=a;a=b;b=w}
       if(a>tin)tin=a;if(b<t){t=b;n=q[4].clone().multiplyScalar(q[1]>0?1:-1);side=i}});
      if(miss||!(t>0)||t===Infinity||tin>=t||tin>(Math.abs(du)>.3?.1/Math.abs(du):.02))return;
@@ -15264,10 +15274,32 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
   // over a wall girt of that level: on through the panel to the outer face of the girt, its foot on the top of the girt
   // (up to 30 mm up, 40 mm down) — the bracket is fixed to the steel through the sandwich, not hanging in the air with the АР
   // off (ИР-71535 010/Е +8,480, +11,680; the engineer 20.12.2026 «в воздухе висит»). A level without a girt — left as drawn.
+  // A bracket of a ladder at its stringer: not butted to the edge of the stringer's leg but on along the leg to its far edge,
+  // lying back-on on it and welded round the lap — КМ3 л.16, л.17 разрез 1-1, л.28 разрез 1-1 («а» L125×9 of Л1, L75×6 of Л5
+  // ended 75 mm short, at the edge of the leg; the engineer 25.12.2026 «нельзя сделать сварку не в ребро? … вытянуть вперед»,
+  // «вообщем это всех лестниц касается»). Every ladder: an upright angle over 2 m and a level angle of the same ladder
+  // on the line of its outer face — `stringerLaps`; counted on the drawn bodies by `stringerLapCheck`, data-stringer-lap.
+  var stringerLapN=0,stringerPairs=[];
+  function stringerLaps(list){stringerLapN=0;stringerPairs=[];
+   var isL=function(c){return c&&!c.ft&&c.id&&c.x2!=null&&/^\s*L/.test(String(c.profile||c.profile_name||""))};
+   var st=list.filter(function(c){return isL(c)&&Math.hypot(number(c.x2)-number(c.x),number(c.y2)-number(c.y))<2&&Math.abs(number(c.z2)-number(c.z0))>2000&&/тетив/i.test(String(c.title||c.name||c.mark_name||""))});
+   if(!st.length)return list;
+   // (only the brackets, «крепление»: the frame of the ladder's platform lies inside the stringer, on its other face)
+   return list.map(function(c){if(!isL(c)||!/креплени/i.test(String(c.title||c.name||c.mark_name||"")+" "+String((c.joint&&c.joint.node)||"")))return c;var z=number(c.z0),dx=number(c.x2)-number(c.x),dy=number(c.y2)-number(c.y);if(Math.abs(number(c.z2!=null?c.z2:z)-z)>5||Math.hypot(dx,dy)<100||(Math.abs(dx)>=1&&Math.abs(dy)>=1))return c;
+    var ax=Math.abs(dx)>=1?"x":"y",lx=ax==="x"?"y":"x",out=c;
+    st.forEach(function(v){if(String(v.mark||"")!==String(c.mark||"")||z<Math.min(number(v.z0),number(v.z2))||z>Math.max(number(v.z0),number(v.z2))||Math.abs(number(v[lx])-number(c[lx]))>3)return;
+     var b=halfSection(v).b*2000,V=number(v[ax]);
+     [[ax+"2",ax],[ax,ax+"2"]].forEach(function(k){var E=number(out[k[0]]),d=(V-E)*(E>number(out[k[1]])?1:-1);if(d<-b-5||d>b+30)return;stringerPairs.push([String(c.id),String(v.id),ax]);
+      if(d>1){out=Object.assign({},out);out[k[0]]=V;stringerLapN++}})});
+    return out})}
+  function stringerLapCheck(){var ok=0,bad=[],box=function(id){var b=null;(meshesById.get(id)||[]).forEach(function(m){if(m.isMesh&&m.userData&&m.userData.body){m.updateMatrixWorld(true);var q=new T.Box3().setFromObject(m);b=b?b.union(q):q}});return b};
+   stringerPairs.forEach(function(p){var a=box(p[0]),v=box(p[1]);if(!a||!v)return;var k=p[2]==="x"?"x":"z",over=Math.min(a.max[k],v.max[k])-Math.max(a.min[k],v.min[k]);if(over>=(v.max[k]-v.min[k])-.003)ok++;else bad.push(p[0])});
+   try{root.setAttribute("data-stringer-lap",ok+"/"+bad.length+(bad.length?" "+bad.slice(0,20).join(","):""))}catch(e){}}
   var wallBracketN=0,wallBracketColN=0;
   function wallBrackets(list){
    var wbCols=list.filter(function(k){if(!k||k.ft||k.geometryType!=="column")return false;var hs=halfSection(k);return Math.max(hs.b,hs.h)>=.1&&Math.abs(number(k.z2)-number(k.z0))>1500});
    var gs=list.filter(function(c){if(!c||c.ft||!c.id||c.truss||c.geometryType!=="beam")return false;if(Math.abs(number(c.z2!=null?c.z2:c.z0)-number(c.z0))>30)return false;if(!/^Р/.test(String(c.mark||"")))return false;var dx=number(c.x2)-number(c.x),dy=number(c.y2)-number(c.y);return(Math.abs(dx)<1||Math.abs(dy)<1)&&Math.hypot(dx,dy)>500});
+   list=stringerLaps(list);
    return list.map(function(c){if(!c||c.ft||!c.id||!/крепление/i.test(String(c.title||c.name||c.mark_name||""))||!/^\s*L/.test(String(c.profile||c.profile_name||"")))return c;
     var z=number(c.z0);if(Math.abs(number(c.z2!=null?c.z2:z)-z)>5)return c;var dx=number(c.x2)-number(c.x),dy=number(c.y2)-number(c.y);
     var alongX=Math.abs(dx)>=1&&Math.abs(dy)<1,alongY=Math.abs(dy)>=1&&Math.abs(dx)<1;if(!alongX&&!alongY)return c;
@@ -30057,6 +30089,7 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
     // angles turned back to back (angleBacksAll), cut at their ends (braceEnds) — before, the «V» of р2 КМ3 л.22 touched
     // at its apex and stood held, after the turn the halves stood 13 mm apart, both hanging; `endTies`)
     function(){try{wallPostDraw()}catch(e){if(window.console)console.warn("wallPostDraw",e&&e.stack||e)}},
+    function(){try{stringerLapCheck()}catch(e){if(window.console)console.warn("stringerLapCheck",e&&e.stack||e)}},
     function(){try{sgfToGus()}catch(e){if(window.console)console.warn("sgfToGus",e&&e.stack||e)}},
     function(){try{sgfNode55()}catch(e){if(window.console)console.warn("sgfNode55",e&&e.stack||e)}},
     function(){try{purlinFill()}catch(e){if(window.console)console.warn("purlinFill",e&&e.stack||e)}},

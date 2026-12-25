@@ -40,6 +40,8 @@ const TYPES=[
  T("beam","Балка","beams","beam","ibeam",["Б","БН","Бл","Бн"],/балк/iu),
  T("crane_girder","Балка подкрановая","crane","beam","ibeam",["БК","Бкр"],/подкранов|крановая\s+балк/iu),
  // A crane rail (Р43, КР70) lies on its crane girder: «Р» of its mark is not a girder (ригель).
+ // «Подвеска пути Б4 — листы t20 крестом, болты М24×160» КМ2 л.16: a hanger of the runway, not its bolts.
+ T("runway_hanger","Подвеска кранового пути","crane","column","box",[],/^\s*подвеск\S*\s+(?:\S+\s+)?(?:пут|монорельс|кран)/iu),
  T("crane_rail","Рельс крановый","crane","beam","ibeam",[],/(?:^|[^о]|(?:^|[^н])о|(?:^|[^о])но|(?:^|[^м])оно)рельс/iu),
  T("crane_runway","Кран-балка, монорельс","crane","beam","ibeam",["БМ","Мр"],/кран[\s-]*балк|монорельс|подвесн\S*\s+(?:кран|пут)|пут[ьи]\s+подвесн/iu),
  T("brake_beam","Балка тормозная","crane","beam","ibeam",["БТ","Тб"],/тормозн/iu),
@@ -195,7 +197,7 @@ const byKey=new Map(TYPES.map(t=>[t.key,t]));
 const groupByKey=new Map(GROUPS.map(g=>[g.key,g]));
 // Specific names first: "колонна фахверка" before "колонна", "балка подкрановая" before "балка",
 // "люк-лаз" before "патрубок", "связь вертикальная" before "связь".
-const NAME_ORDER=["trim_corner","trim_joint","trim_plinth","trim_start","trim_ridge","trim_eaves","trim_gable","trim_parapet","trim_abutment","trim_sill","trim_opening","trim_drain","trim","sandwich_wall","sandwich_roof","crane_column","column_fahwerk","girder_fahwerk","plate_hinge","crane_rail","crane_girder","crane_runway","brake_beam","platform_beam","sub_beam","opening_beam",
+const NAME_ORDER=["trim_corner","trim_joint","trim_plinth","trim_start","trim_ridge","trim_eaves","trim_gable","trim_parapet","trim_abutment","trim_sill","trim_opening","trim_drain","trim","sandwich_wall","sandwich_roof","crane_column","column_fahwerk","girder_fahwerk","plate_hinge","runway_hanger","crane_rail","crane_girder","crane_runway","brake_beam","platform_beam","sub_beam","opening_beam",
  "sub_truss","brace_vertical","brace_horizontal","vessel_detail","tie_rod","fahwerk","weld_fillet","weld_lap","weld_butt","weld","rung_ladder","reinforcing_plate","montage_ring",
  "vessel_weir","vessel_detail","vessel_strut","strut","vessel_support","vessel_cone","vessel_shell","roll_frame","shipping","tank_bottom_beam","crane_stop","tank_stop","tank_annular","tank_wall","tank_bottom","roof_central_ring","roof_support_ring","roof_shield","roof_rafter","roof_deck","tank_ring","pontoon","tank_roof","manhole","roof_hatch","valve","foam",
  "instrument","lightning","heater","mixer","flange","nozzle","grounding","bolt","vessel","pump","pipe_support","gallery","support","bunker","mast","conveyor","pipe","sheeting","sandwich","gate","door","window","bracket","base","embed",
@@ -216,9 +218,24 @@ function learn(list){
 // «около», «для» is where the member stands, not what it is — the post had the kind «Ворота», another «Окно, витраж»
 // (the engineer, 18.11.2026, «и вид почему-то ворота»)
 const AT_OPENING=/(^|[\s,(])(?:у|возле|около|над|под|для|рядом\s+с)\s+(?:[^\s,()]+\s+)?(?:ворот|окн|окон|двер|витраж|про[её]м)[^\s,()]*/giu;
-function typeByWords(s){
- const away=String(s).replace(AT_OPENING,"$1 ");
- if(away!==s&&away.trim()&&!/нащельник|откос|обрамлени|отлив|доборн|фасонн/iu.test(s)){const t=typeByWords(away);if(t)return t}
+// The same with a column, a gutter, a girt: «ветвь от низа колонны», «— к колонне», «балка … до колонны К1», «Распорка по
+// колоннам», «… за желобом», «крепление на стеновом ригеле», «балка между маршами» — where the member goes, not what it is:
+// 24 braces of the portals and 20 struts of ИР-71535 had the kind «Колонна» in the card and its colour (сверка 25.12.2026).
+// («Связь по колоннам» is a kind of its own — the vertical brace.)
+const AT_MEMBER=/(?<!связ[ьи])(^|[\s,(—–-])(?:у|возле|около|от|до|к|ко|за|по|на|между)\s+(?:(?:верху|низу|низа|верха|стеновом|крайней|консоли)\s+)?(?:колонн|ж[её]лоб|ригел|распорк|марш)[^\s,()]*/giu;
+// A post, a girt, a column named first is that member, whatever opening it frames: «Стойка Ст ворот», «Стойка двери Ст1»,
+// «Ригель Ро проёма ворот», «Колонна К3 (стойка ворот)».
+const OF_OPENING=/^\s*(?:(?:стенов|надпро[её]мн|обвязочн|нижн|верхн)\S*\s+)*(?:стойк|ригел|колонн)/iu,OPENING_WORD=/(?:ворот|двер|окн|окон|витраж)[^\s,()]*/giu;
+// A part of a railing: «стойка ограждения марша», «поручень (переход через площадку)», «перекладина Ø20×2», «бортовая полоса».
+const OF_RAILING=/^\s*(?:(?:углов|крайн|средн)\S*\s+)?(?:стойк\S*\s+(?:\S+\s+)?огражд|поручен|перил|перекладин|бортов\S*\s+полос)/iu;
+function typeByWords(s,own){
+ if(OF_RAILING.test(s))return byKey.get("railing");
+ let away=String(s).replace(AT_OPENING,"$1 ").replace(AT_MEMBER,"$1 ");
+ if(OF_OPENING.test(away))away=away.replace(OPENING_WORD," ");
+ if(own&&away!==s&&!away.trim())return null;
+ if(away!==s&&away.trim()&&!/нащельник|откос|обрамлени|отлив|доборн|фасонн/iu.test(s)){const t=typeByWords(away);if(t)return t;
+  // (the words after the dash name only where it goes, «— ветвь от низа колонны», «— к распорке»: no kind of their own)
+  if(own)return null}
  // (a bare word of a lesson does not turn a kind the name's own words give into another kind of the same geometry, when
  // the name says more than the word itself — «Связь горизонтальная» against «связь» — or the lesson lists several words
  // under one kind, a sheet title of several things; a lesson of one word alone stands as before — «Настил» of the
@@ -229,12 +246,12 @@ function typeByWords(s){
  // chords; the engineer 25.12.2026 «там много косяков». A phrase of a lesson — as before, ahead of the built-in words,
  // and ahead of a bare word of an earlier lesson: «Гор.связь В158-В160» of the 054 КМД л.25 was a plain «связь»)
  for(const l of learnedWords)if(l.phrase&&l.phrase.test(s))return l.t;
- const own=builtInByWords(s),bare=s.replace(/\([^()]*\)/gu," "),own2=bare!==s?builtInByWords(bare):null;
+ const named=builtInByWords(s),bare=s.replace(/\([^()]*\)/gu," "),own2=bare!==s?builtInByWords(bare):null;
  for(const l of learnedWords){const m=l.re.exec(s);if(!m)continue;
   const w=l.many?null:builtInByWords(String(m[0]).trim());
-  for(const b of [own,own2])if(b&&b!==l.t&&b.geometry===l.t.geometry&&b!==w)return b;
+  for(const b of [named,own2])if(b&&b!==l.t&&b.geometry===l.t.geometry&&b!==w)return b;
   return l.t}
- return own
+ return named
 }
 function builtInByWords(s){
  // "Ограждение площадки", "Ограждение лестницы" — a railing: the first word names the element.
@@ -258,7 +275,14 @@ function typeByName(name){
  const bare=s.replace(/\([^()]*\)/gu," ");
  if(bare!==s&&whole){const own=typeByWords(bare);if(own&&own.geometry!==whole.geometry)return typeByName(bare)}
  if(parts.length<2||whole?.key==="railing")return whole;
- const tail=parts[parts.length-1],part=typeByWords(tail);
+ const tail=parts[parts.length-1],part=/^\s*консоль\s+Б\s?\d/iu.test(tail)?byKey.get("beam"):typeByWords(tail,true);
+ if(part&&part.key==="railing"&&OF_RAILING.test(tail))return part;
+ // «Колонна К1 — подкрановая ветвь» — a branch of the column, not a crane girder.
+ if(/^\s*колонн/iu.test(s)&&/ветв/iu.test(tail))return byKey.get("column");
+ // «Лестница Лм1 — раскос р1», «— связь Св1»: a brace of the stair's frame, not the stair.
+ if(part&&whole?.group==="stairs"&&part.group==="ties"&&/^\s*(?:\S+\s+)?(?:раскос|связ|подкос)/iu.test(tail))return part;
+ // «Лестница — консоль Б3 [16П от колонны К2»: a beam of the frame.
+ if(part?.key==="beam"&&/^\s*консоль/iu.test(tail))return part;
  if(!part||whole&&whole.geometry===part.geometry)return whole;
  // The member's word with the structure's name: "балка" + "Площадка …" — a beam of a platform.
  const both=typeByWords(tail.split(/[\s,]+/u)[0]+" "+parts.slice(0,-1).join(" "));

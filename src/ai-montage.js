@@ -1263,9 +1263,16 @@ function nodeJoints(nodes){
  }
  return out
 }
-function withNode(e,nodes){
+function withNode(e,nodes,section){
  const j=nodes.get(normMark(e.mark));if(!j)return e;const own=e.joint&&typeof e.joint==="object"?e.joint:{};
- if(e.levels==="проверено инженером"&&Object.keys(own).length>1)return e;
+ // (an element of the checked scheme has the nodes of its sheets already; one without a node of its own is drawn by the
+ // steel at its ends. The mark alone says nothing of the place: «Рр … к К1» of КМ1 л.29 узел 2 came to all 188 Рр, also at
+ // К5 and in КМ2, «низ косоура» of КМ2 л.17 to 57 steps — 1 300 elements of the engineer's scheme, 25.12.2026. For the same
+ // reason a node of one volume does not go to a mark of another, nor a node of the КМ to an element of the КМД)
+ if(e.levels==="проверено инженером")return e;
+ const volOf=t=>{t=String(t||"");if(/КМД/u.test(t))return["КМД",""];const m=/(?:^|[^А-Яа-я])КМ\s*-?\s*(\d*)/u.exec(t);return m?["КМ",m[1]]:null};
+ const nv=volOf(j.sheet),ev=section==="КМД"?["КМД",""]:volOf(e.doc)||volOf(e.sheet)||(section==="КМ"?["КМ",""]:null);
+ if(nv&&ev&&(nv[0]!==ev[0]||nv[1]&&ev[1]&&nv[1]!==ev[1]))return e;
  const next={...own};for(const [k,v] of Object.entries(j))if(next[k]===undefined||k==="sheet"&&/общие данные|^$/iu.test(String(next.sheet||""))||k==="node")next[k]=v;
  return{...e,joint:next}
 }
@@ -2302,7 +2309,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   const existingRow=mk=>{const words=String(mk||"").toUpperCase().split(/[\s.,]+/u).filter(w=>w.length>=2);
    for(const rows of byName.values())for(const m of rows)if(/существ/iu.test(String(m.name||""))&&words.includes(String(m.mark||"").toUpperCase().trim()))return m;return null};
   plan.elements.forEach(e00=>{
-   let e0=withNode(e00,nodeJoint);
+   let e0=withNode(e00,nodeJoint,e00.section||pageType.get(Number(e00.page)));
    // A gate, door or window of the АР whose mark his register lacks: its row is made (the engineer, 15.11.2026 «Да меняй
    // ведомость как надо»), the opening is not left out — the gate В-6 at 09–010/А, 24.12.2026. A mark he removed himself
    // stays removed (addRows, goneMarks).
@@ -3671,4 +3678,4 @@ function sheetGirtOf(det){if(!det)return null;const n=v=>Number.isFinite(Number(
  const hs=v.holes.filter(h=>Array.isArray(h)&&Number.isFinite(Number(h[0]))&&!Number(h[3])).map(h=>Number(h[0])).sort((a,b)=>a-b),gs=[];
  for(const h of hs){const last=gs[gs.length-1];if(last&&h-last.hi<=400){last.hi=h;last.n++}else gs.push({lo:h,hi:h,n:1})}
  return{Ls,groups:gs.map(q=>(q.lo+q.hi)/2)}}
-module.exports={kmdMarkFill,kmdGapFill,kmdOwnSection,kmdTieLevels,kmdDeck,kmdRailFill,railKgm,sheetTiersOf,tierRoomOf,stepForTier,sheetSpanFit,sheetGirtOf,tierCutsOf,sameElement,markParts,createMontage,SCHEMA,SYSTEM,mergeParts,mergeMarks,sameElementKey,matchPlaced,kmdOverKm,kmdAlongKm,kmdOnKmLine,kmdOffFrame,kmdPartsInWhole,kmdByKmSpec,capPreliminary,sameKindOfSection,kmdBetweenAxes,kmdLatticeFill};
+module.exports={withNode,nodeJoints,kmdMarkFill,kmdGapFill,kmdOwnSection,kmdTieLevels,kmdDeck,kmdRailFill,railKgm,sheetTiersOf,tierRoomOf,stepForTier,sheetSpanFit,sheetGirtOf,tierCutsOf,sameElement,markParts,createMontage,SCHEMA,SYSTEM,mergeParts,mergeMarks,sameElementKey,matchPlaced,kmdOverKm,kmdAlongKm,kmdOnKmLine,kmdOffFrame,kmdPartsInWhole,kmdByKmSpec,capPreliminary,sameKindOfSection,kmdBetweenAxes,kmdLatticeFill};
