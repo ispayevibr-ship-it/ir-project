@@ -221,8 +221,21 @@
  const head=(title,text)=>`<div class="ir-acc-head"><div><small>IR PROJECT · СЕРВЕР КОМПАНИИ</small><h2>${esc(title)}</h2>${text?`<p>${esc(text)}</p>`:""}</div><button type="button" class="ir-acc-x" data-close aria-label="Закрыть">✕</button></div>`;
 
  // The role of the window follows the server; the profile badge shows the name.
+ // доступ роли к программе закрыт администратором (инженер 25.12.2026 «доступ к программе закрыть полностью»): окно закрыто
+ // экраном с причиной, работать нельзя; войти можно другой учётной записью — открытый доступ снимает экран
+ function closedScreen(text){
+  const doc=host().document;let el=doc.getElementById("ir-closed");
+  if(!text){el?.remove();return}
+  if(el)return;
+  el=doc.createElement("div");el.id="ir-closed";
+  el.style.cssText="position:fixed;inset:0;z-index:2147483000;background:rgba(15,23,42,.94);display:flex;align-items:center;justify-content:center;font:15px Inter,system-ui,sans-serif;color:#fff";
+  el.innerHTML=`<div style="max-width:440px;padding:28px;text-align:center"><svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="#f97316" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><h2 style="margin:12px 0 8px;font-size:20px">Доступ к программе закрыт</h2><p style="margin:0 0 18px;color:#cbd5e1;line-height:1.45">${esc(text)}</p><button type="button" class="ir-acc-btn main" data-other>Войти другой учётной записью</button></div>`;
+  el.querySelector("[data-other]").onclick=async()=>{if(await login(doc))closedScreen("")};
+  doc.body.appendChild(el)
+ }
  function apply(info){
   state=info||state;
+  closedScreen(state?.closed||"");
   const u=state?.signedIn?state.user:null;
   if(u&&window.irAccess?.setRole){const want=LOCAL_ROLE[u.role]||"guest";if(irAccess.role()!==want)irAccess.setRole(want)}
   // права роли (Панель администратора → «Роли и права»): разделы и действия в окнах программы
@@ -389,10 +402,11 @@
      const r={id:"new"+(++seq),name:"Новая роль",sections:{...base.sections},actions:{...base.actions},mobile:{...(base.mobile||{})}};roles.push(r);cur=r.id;paint();edit.querySelector("[data-name]").select()}};
    const paintEdit=()=>{const r=role(),admin=r.id==="admin";
     edit.innerHTML=`<label class="n">Название роли<input data-name maxlength="60" value="${esc(r.name)}"></label>
+     ${admin?"":`<div class="ir-roles-gates" style="display:grid;gap:8px;margin:12px 0 4px">${[["program","Доступ к программе",r.program!==false],...(MOB.length?[["chat","Доступ к мобильному чату",r.mobile?.chat!==false]]:[])].map(([k,t,on])=>`<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><b style="min-width:210px;font-weight:600">${t}</b><span class="ir-seg" data-gate="${k}"><button type="button" data-v="1" class="${on?"on":""}">Открыт</button><button type="button" data-v="0" class="${on?"":"on"}"${on?"":' style="background:#fee2e2;color:#b91c1c"'}>Закрыт полностью</button></span></div>`).join("")}</div>`}
      ${MOB.length?`<div class="ir-acc-tabs" style="margin:10px 0 6px"><button type="button" class="ir-acc-btn small${tab==="prog"?" main":""}" data-tab="prog">Программа</button><button type="button" class="ir-acc-btn small${tab==="mob"?" main":""}" data-tab="mob">Мобильный чат</button></div>`:""}
      ${admin?'<div class="ir-acc-help">У администратора все права: все объекты и разделы, люди и доступы, роли, сайт'+(MOB.length?", в мобильном чате — всё":"")+'. Здесь меняется только название.</div>':tab==="mob"?`
      <div class="ir-acc-help">Что эта роль делает в мобильном чате a-ts.kz/m. Какие разделы чат показывает — по вкладке «Программа». Записать в раздел (отчёт, фото, накладную) можно, только если там «Изменяет» и объект отмечен в «Доступ» с правом изменять.</div>
-     ${MOBG.map(([g,t])=>{const l=MOB.filter(a=>(a.group||"base")===g);return l.length?`<div class="ir-roles-sub">${esc(t)}</div><div class="ir-roles-acts">${l.map(a=>`<label class="ir-acc-check"><input type="checkbox" data-mob="${esc(a.key)}" ${r.mobile?.[a.key]!==false?"checked":""}><span>${esc(a.name)}</span></label>`).join("")}</div>`:""}).join("")}
+     ${MOBG.map(([g,t])=>{const l=MOB.filter(a=>(a.group||"base")===g&&a.key!=="chat");return l.length?`<div class="ir-roles-sub">${esc(t)}</div><div class="ir-roles-acts">${l.map(a=>`<label class="ir-acc-check"><input type="checkbox" data-mob="${esc(a.key)}" ${r.mobile?.[a.key]!==false?"checked":""}><span>${esc(a.name)}</span></label>`).join("")}</div>`:""}).join("")}
      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button type="button" class="ir-acc-btn small" data-moball="1">Всё включить</button><button type="button" class="ir-acc-btn small" data-moball="0">Всё выключить</button></div>`:`
      <table class="ir-roles-tbl"><thead><tr><th>Раздел объекта</th><th>Право</th></tr></thead><tbody>${data.sections.map(s=>`<tr><td>${esc(s.name)}</td><td><span class="ir-seg" data-sec="${esc(s.key)}">${LV.filter(([v])=>!s.levels||s.levels.includes(v)).map(([v,t])=>`<button type="button" data-v="${v}" class="${r.sections[s.key]===v?"on":""}">${t}</button>`).join("")}</span></td></tr>`).join("")}</tbody></table>
      <div class="ir-roles-sub">Действия</div><div class="ir-roles-acts">${data.actions.map(a=>`<label class="ir-acc-check"><input type="checkbox" data-act="${esc(a.key)}" ${r.actions[a.key]?"checked":""}><span>${esc(a.name)}</span></label>`).join("")}</div>
@@ -402,7 +416,9 @@
     edit.querySelectorAll("[data-act]").forEach(c=>c.onchange=()=>{r.actions[c.dataset.act]=c.checked});
     edit.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;paintEdit()});
     edit.querySelectorAll("[data-mob]").forEach(c=>c.onchange=()=>{r.mobile={...(r.mobile||{}),[c.dataset.mob]:c.checked}});
-    edit.querySelectorAll("[data-moball]").forEach(b=>b.onclick=()=>{r.mobile=Object.fromEntries(MOB.map(a=>[a.key,b.dataset.moball==="1"]));paintEdit()});
+    edit.querySelectorAll("[data-moball]").forEach(b=>b.onclick=()=>{r.mobile={...Object.fromEntries(MOB.map(a=>[a.key,b.dataset.moball==="1"])),chat:r.mobile?.chat!==false};paintEdit()});
+    // «Доступ к программе / к мобильному чату — закрыт полностью» (инженер 25.12.2026)
+    edit.querySelectorAll("[data-gate]").forEach(seg=>seg.querySelectorAll("button").forEach(b=>b.onclick=()=>{const on=b.dataset.v==="1";if(seg.dataset.gate==="program")r.program=on;else r.mobile={...(r.mobile||{}),chat:on};paintEdit()}));
     edit.querySelectorAll("[data-all]").forEach(b=>b.onclick=()=>{for(const s of data.sections)r.sections[s.key]=b.dataset.all;paintEdit()});
     edit.querySelector("[data-del]")?.addEventListener("click",async()=>{if(!await irConfirm("Удалить роль «"+r.name+"»?"))return;roles.splice(roles.indexOf(r),1);cur=roles.find(x=>x.id!=="admin").id;paint()})};
    const paint=()=>{paintList();paintEdit()};

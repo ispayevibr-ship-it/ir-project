@@ -138,7 +138,9 @@ function normalizeRoles(cfg){
   for(const a of ROLE_ACTIONS){const v=r?.actions?.[a.key];actions[a.key]=typeof v==="boolean"?v:Boolean(base?.actions?.[a.key])}
   const mobile={};
     for(const a of MOBILE_ACTIONS){const f=MOBILE_FALLBACK[a.key],v=typeof r?.mobile?.[a.key]==="boolean"?r.mobile[a.key]:f&&typeof r?.mobile?.[f]==="boolean"?r.mobile[f]:undefined;mobile[a.key]=typeof v==="boolean"?v:base?.mobile?typeof base.mobile[a.key]==="boolean"?base.mobile[a.key]:true:true}
-  return{name,sections,actions,mobile}
+  // «Доступ к программе — закрыт полностью» (инженер 25.12.2026): false — вход в программу закрыт, сервер не отдаёт ей данные
+  const program=typeof r?.program==="boolean"?r.program:typeof base?.program==="boolean"?base.program:true;
+  return{name,sections,actions,mobile,program}
  };
  const roles=defaultRoles().map(d=>{const r=saved.find(x=>x&&x.id===d.id);const c=clean(r,d);
   return d.fixed?{...d,name:c.name}:{id:d.id,builtin:true,...c}});
@@ -333,14 +335,19 @@ function createServerAccount({getUserDataPath,safeStorage,fetch,mail,objects,app
  function info(){
   const d=load();
   return{server:server(),signedIn:Boolean(d.token&&d.user),user:d.user||null,lastEmail:d.lastEmail||d.user?.email||d.user?.phone||"",
-   checkedAt:d.checkedAt||"",adminTrusted:isAdmin(),roles:Object.fromEntries(roleConfig().roles.map(r=>[r.id,r.name])),roleList:roleConfig().roles.map(r=>({id:r.id,name:r.name,level:r.level})),sections:SECTIONS.map(({key,name,levels})=>({key,name,levels})),mailReady:Boolean(mail?.info?.().ready)}
+   checkedAt:d.checkedAt||"",closed:d.closed?CLOSED_TEXT:"",adminTrusted:isAdmin(),roles:Object.fromEntries(roleConfig().roles.map(r=>[r.id,r.name])),roleList:roleConfig().roles.map(r=>({id:r.id,name:r.name,level:r.level})),sections:SECTIONS.map(({key,name,levels})=>({key,name,levels})),mailReady:Boolean(mail?.info?.().ready)}
  }
+ // роль человека закрыта для программы — вход не держится, окно показывает «Доступ к программе закрыт администратором»
+ const CLOSED_TEXT="Доступ к программе для вашей роли закрыт администратором. Его открывает администратор: «Роли и права» → роль → «Программа».";
+ function programClosed(){const d=load(),u=d.user;if(!u||u.role==="admin")return false;const cfg=roleConfig(),r=cfg.roles.find(x=>x.id===(cfg.people[u.id]||u.role));return Boolean(r&&r.program===false)}
  async function login({email,password}={}){
   const raw=String(email||"").trim(),identity=EMAIL.test(raw)?raw.toLowerCase():phoneOf(raw);
   if(!identity)throw Error(/@/.test(raw)||!raw?"Введите почту или номер телефона":"Неверный номер телефона: +7 и 10 цифр");if(!password)throw Error("Введите пароль");
   const r=await api("/api/collections/users/auth-with-password",{method:"POST",auth:false,body:{identity,password:String(password)}});
   store({...load(),server:server(),token:secret(r.token),user:person(r.record),lastEmail:identity,checkedAt:new Date().toISOString()});
   await pullRoles().catch(()=>{});store({...load(),user:person(r.record)});
+  if(programClosed()){const d=load();delete d.token;delete d.user;d.closed=true;store(d);throw Error(CLOSED_TEXT)}
+  {const d=load();if(d.closed){delete d.closed;store(d)}}
   void heartbeat();
   return info()
  }
@@ -350,7 +357,9 @@ function createServerAccount({getUserDataPath,safeStorage,fetch,mail,objects,app
   if(!load().token)return info();
   try{const r=await api("/api/collections/users/auth-refresh",{method:"POST"});
    store({...load(),token:secret(r.token)});await pullRoles().catch(()=>{});
-   store({...load(),user:person(r.record),checkedAt:new Date().toISOString()})}
+   store({...load(),user:person(r.record),checkedAt:new Date().toISOString()});
+   if(programClosed()){const d=load();delete d.token;delete d.user;d.closed=true;store(d);return{...info(),closed:CLOSED_TEXT}}
+   {const d=load();if(d.closed){delete d.closed;store(d)}}}
   catch(e){if(e.status===401||e.status===404){const d=load();delete d.token;delete d.user;store(d)}else return{...info(),offline:e.message}}
   return info()
  }
@@ -413,7 +422,7 @@ function createServerAccount({getUserDataPath,safeStorage,fetch,mail,objects,app
  // своя запись (имя роли и права) — по новым ролям
  function restamp(){const d=load(),u=d.user;if(!u)return;store({...d,user:person({id:u.id,email:u.email,phone:u.phone,full_name:u.name,role:u.role,verified:u.verified,created:u.created})})}
  async function pushRoles(cfg){
-  const row={roles:cfg.roles.map(r=>r.id==="admin"?{id:r.id,name:r.name}:{id:r.id,name:r.name,sections:r.sections,actions:r.actions,mobile:r.mobile}),people:cfg.people,at:new Date().toISOString()};
+  const row={roles:cfg.roles.map(r=>r.id==="admin"?{id:r.id,name:r.name}:{id:r.id,name:r.name,sections:r.sections,actions:r.actions,mobile:r.mobile,program:r.program!==false}),people:cfg.people,at:new Date().toISOString()};
   const it=await rolesRecord();
   if(it)await api(`/api/collections/meta/records/${it.id}`,{method:"PATCH",body:{row,deleted:false}});
   else await api("/api/collections/meta/records",{method:"POST",body:{rid:ROLES_RID,key:ROLES_KEY,row,device:0}});
