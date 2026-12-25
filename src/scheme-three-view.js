@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=250;
+ var MODEL_BUILD=251;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -5480,6 +5480,9 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
   // across, 1.5 mm off that steel, welded to it; only where a strip 80 mm wide and more reaches steel and gains 10 mm
   // and more; `sgfToGus`, `data-sgf-to-gus`.
   var sgfToGusN=0,sgfFillN=0;
+  // (the gussets put beside a plate by sgfToGus: a plate taken away later — fieldClear — takes them with it, as when they
+  // were inside it; the model the same)
+  var sgfKids=new WeakMap();
   // The triangles of a mesh by squares across the one ray of the «point inside» tests — the answer the same as over every
   // triangle, only those whose shadow along the ray holds the point are asked: sgfToGus and endTies asked every triangle for
   // every point, 75 s and 38 s in one step on the scheme of ИР-71535, the page stood at 84 % and 88 % — the engineer
@@ -5593,7 +5596,12 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
     var sh=new T.Shape();R.forEach(function(p,i){i?sh.lineTo(p[0],p[1]):sh.moveTo(p[0],p[1])});sh.closePath();
     var eg=new T.ExtrudeGeometry(sh,{depth:2*top,bevelEnabled:false,curveSegments:1});eg.translate(0,0,zc-top);
     var em=new T.Mesh(eg,own.material);
-    em.userData=Object.assign({},own.userData,{gusset:true,sgfToGus:true});own.add(em);em.updateMatrixWorld(true);allMeshes.push(em);pool.push({o:em,b:lbox(eg).applyMatrix4(em.matrixWorld),tri:null});
+    em.userData=Object.assign({},own.userData,{gusset:true,sgfToGus:true});
+    // (beside its plate, not inside it: a piece with a piece inside cannot be kept on the disk, so with the КМ on the whole
+    // model was built anew at every opening and every turn of a section since pack №600 — the engineer 25.12.2026 «при
+    // включение км не грузится», «раньше норм грузилась»; the same place in the world)
+    if(own.matrixAutoUpdate){em.position.copy(own.position);em.quaternion.copy(own.quaternion);em.scale.copy(own.scale)}else{em.matrixAutoUpdate=false;em.matrix.copy(own.matrix)}
+    (own.parent||steel).add(em);em.updateMatrixWorld(true);if(!sgfKids.has(own))sgfKids.set(own,[]);sgfKids.get(own).push(em);allMeshes.push(em);pool.push({o:em,b:lbox(eg).applyMatrix4(em.matrixWorld),tri:null});
     var id=String(own.userData.memberId||"");if(id){if(!meshesById.has(id))meshesById.set(id,[]);meshesById.get(id).push(em)}sgfToGusN++;},function(){
    try{root.setAttribute("data-sgf-to-gus",String(sgfToGusN));root.setAttribute("data-sgf-fill",String(sgfFillN))}catch(e){}},"Обрезка сэндвича и фасонок",more)
   }
@@ -18652,7 +18660,7 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
    box.hidden=keys.length<2;if(keys.length<2){box.innerHTML="";return}
    box.innerHTML=keys.map(function(k){var off=secOff.has(k);return'<button type="button" data-sec="'+escapeHtml(k)+'" class="'+(off?"off":"on")+'" aria-pressed="'+(!off)+'" title="'+(off?"Показать":"Скрыть")+" раздел "+escapeHtml(k)+'">'+escapeHtml(k)+'<small>'+m[k]+'</small></button>'}).join("");
    [].forEach.call(box.querySelectorAll("[data-sec]"),function(b){b.onclick=function(e){e.stopPropagation();var k=b.getAttribute("data-sec");if(secOff.has(k))secOff.delete(k);else secOff.add(k);secKeep(P.objectId,secOff);
-    if(k==="КМ"||k==="КМД"||k==="АР"){paintSecs();update(Object.assign({},P,{elements:rawElems}));paintSum();return}
+    if(k==="КМ"||k==="КМД"||k==="АР"){paintSecs();secTurn=true;update(Object.assign({},P,{elements:rawElems}));secTurn=false;paintSum();return}
     secFilter();paintSecs();rebatch();lit=null;paintHighlight();paintSum();invalidate()}})
   }
   (function(){if(document.getElementById("irThreeSecsCss"))return;var st=document.createElement("style");st.id="irThreeSecsCss";
@@ -24838,6 +24846,7 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
   function update(next){
    // (the model still being built by steps: the new members and settings wait for it — buildSteps)
    if(building){building.next=next;return}
+   var prevBuilt=built;
    var keepPlace=P.lastTopZ,keepLevel=P.lastLevel,mode=colorMode;
    P=next;P.lastTopZ=keepPlace;P.lastLevel=keepLevel;
    // (the button «＋ Элемент» with the right of editing as it is now — the scheme opened for viewing had none, and after
@@ -24894,7 +24903,14 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    // (where the page shows how far the building is — the exported scheme —, a rebuild after a filter goes by steps too,
    // with its bar: at once it held the page as long as the opening)
    if(sig!==built)lastFull=true;
-   if(sig!==built&&typeof P.onProgress==="function"){built=sig;mcBase=null;buildSteps(byCreation(P.elements),function(){drew=false;slow=0;rebuiltAt=performance.now();updated()},mcEnabled()?null:undefined);return}
+   if(sig!==built&&typeof P.onProgress==="function"){built=sig;mcBase=null;var after=function(){drew=false;slow=0;rebuiltAt=performance.now();updated()};
+    // (a section switched on or off — the model of that set of sections looked for on the disk first, as at the opening)
+    // (the members of a click of a section are the same members as opened — their text differs by what the opening
+    // wrote into them, so the model is kept and looked for under the text of the members as opened: mcOpenSig)
+    if(mcEnabled()&&secTurn&&mcOpenSig&&prevBuilt===mcOpenFor){secTurn=false;mcOpenFor=built;building={next:null};try{P.onProgress(.02,"Модель с диска")}catch(e){}mcSigFor=mcOpenSig;
+     mcLoad(mcOpenSig).then(function(entry){if(alive)buildSteps(byCreation(P.elements),after,entry||null)})}
+    else{if(!secTurn){mcOpenSig=sig;mcOpenFor=sig}else mcOpenSig=null;secTurn=false;mcSigFor=null;buildSteps(byCreation(P.elements),after,mcEnabled()?null:undefined)}
+    return}
    if(sig!==built){built=sig;buildMembers(byCreation(P.elements));buildCranes();buildTankDims();buildLevels();buildNodes();deriveParts();strutLap();lowerGround();refreshMaterials();weldsLater();drew=false;slow=0;rebuiltAt=performance.now()}
    else if(mode!==colorMode)refreshMaterials();
    else paintHighlight();
@@ -24938,7 +24954,7 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
   function mc2Set(o){if("abutStoneN" in o)abutStoneN=o.abutStoneN;if("plateClip" in o)plateClip=o.plateClip;if("holeFillN" in o)holeFillN=o.holeFillN;if("scrapN" in o)scrapN=o.scrapN;if("roofCrossN" in o)roofCrossN=o.roofCrossN;if("roofAlong" in o)roofAlong=o.roofAlong;if("angleBackN" in o)angleBackN=o.angleBackN;if("boltY" in o)boltY=o.boltY;if("hangLevelN" in o)hangLevelN=o.hangLevelN;if("stepList" in o)stepList=o.stepList;if("stepFor" in o)stepFor=o.stepFor;if("stepN" in o)stepN=o.stepN;if("endCells" in o)endCells=o.endCells;if("endFor" in o)endFor=o.endFor;if("endN" in o)endN=o.endN;if("bpFor" in o)bpFor=o.bpFor;if("masonryCapN" in o)masonryCapN=o.masonryCapN;if("facingN" in o)facingN=o.facingN;if("nicheWingN" in o)nicheWingN=o.nicheWingN;if("ductN" in o)ductN=o.ductN;if("shaftN" in o)shaftN=o.shaftN;if("porchN" in o)porchN=o.porchN;if("porchAbutN" in o)porchAbutN=o.porchAbutN;if("porchClipN" in o)porchClipN=o.porchClipN;if("planJambN" in o)planJambN=o.planJambN;if("lapLifted" in o)lapLifted=o.lapLifted;if("tierLiftN" in o)tierLiftN=o.tierLiftN;if("tierSteel" in o)tierSteel=o.tierSteel;if("tierBoxes" in o)tierBoxes=o.tierBoxes;if("gutterN" in o)gutterN=o.gutterN;if("gutterUp" in o)gutterUp=o.gutterUp;if("gutterThru" in o)gutterThru=o.gutterThru;if("gutterMid" in o)gutterMid=o.gutterMid;if("gutterWide" in o)gutterWide=o.gutterWide;if("gutterCornerClip" in o)gutterCornerClip=o.gutterCornerClip;if("capPostN" in o)capPostN=o.capPostN;if("capUnderTrim" in o)capUnderTrim=o.capUnderTrim;if("overflowN" in o)overflowN=o.overflowN;if("overflowTrim" in o)overflowTrim=o.overflowTrim;if("onTrimN" in o)onTrimN=o.onTrimN;if("gableBackN" in o)gableBackN=o.gableBackN;if("trimSteelN" in o)trimSteelN=o.trimSteelN;if("trimEndSteelN" in o)trimEndSteelN=o.trimEndSteelN;if("gateLowN" in o)gateLowN=o.gateLowN;if("gussetJoinN" in o)gussetJoinN=o.gussetJoinN;if("roofUnderN" in o)roofUnderN=o.roofUnderN;if("roofUpN" in o)roofUpN=o.roofUpN;if("roofUpBadN" in o)roofUpBadN=o.roofUpBadN;if("postPlateN" in o)postPlateN=o.postPlateN;if("cleatClearN" in o)cleatClearN=o.cleatClearN;if("braceEndsN" in o)braceEndsN=o.braceEndsN;if("postShiftN" in o)postShiftN=o.postShiftN;if("cornerSteelN" in o)cornerSteelN=o.cornerSteelN;if("boltsAirN" in o)boltsAirN=o.boltsAirN;if("frameClearN" in o)frameClearN=o.frameClearN;if("railWallN" in o)railWallN=o.railWallN;if("plinthKeepN" in o)plinthKeepN=o.plinthKeepN;if("gutterOutlets" in o)gutterOutlets=o.gutterOutlets;if("eaveJoinN" in o)eaveJoinN=o.eaveJoinN;if("foamHoleN" in o)foamHoleN=o.foamHoleN;if("wallCrossN" in o)wallCrossN=o.wallCrossN;if("crossOnN" in o)crossOnN=o.crossOnN;if("gapHoleN" in o)gapHoleN=o.gapHoleN;if("topLineN" in o)topLineN=o.topLineN;if("capNextN" in o)capNextN=o.capNextN;if("drainN" in o)drainN=o.drainN;if("gutterTrimEnds" in o)gutterTrimEnds=o.gutterTrimEnds;if("seatHost" in o)seatHost=o.seatHost;if("girFor" in o)girFor=o.girFor;if("deckTouch" in o)deckTouch=o.deckTouch;if("roofEdgeCutN" in o)roofEdgeCutN=o.roofEdgeCutN;if("shoulderN" in o)shoulderN=o.shoulderN;if("shoulderTrim" in o)shoulderTrim=o.shoulderTrim;if("overhangN" in o)overhangN=o.overhangN;if("stepCapN" in o)stepCapN=o.stepCapN;if("stepSeatN" in o)stepSeatN=o.stepSeatN;if("faceFillUp" in o)faceFillUp=o.faceFillUp;if("faceSeamN" in o)faceSeamN=o.faceSeamN;if("gableToWall" in o)gableToWall=o.gableToWall;if("porchMovedN" in o)porchMovedN=o.porchMovedN;if("porchInWallN" in o)porchInWallN=o.porchInWallN;if("headN" in o)headN=o.headN;if("bracketed" in o)bracketed=o.bracketed;if("specDeepN" in o)specDeepN=o.specDeepN;if("planHeadN" in o)planHeadN=o.planHeadN;if("planInWallN" in o)planInWallN=o.planInWallN;if("weldedTopN" in o)weldedTopN=o.weldedTopN;if("memberRoles" in o)memberRoles=o.memberRoles;if("spaceBox" in o)spaceBox=o.spaceBox;if("spaceRoles" in o)spaceRoles=o.spaceRoles;if("roofs" in o)roofs=o.roofs;if("walls" in o)walls=o.walls;if("guardN" in o)guardN=o.guardN;if("signFar" in o)signFar=o.signFar;if("openingGapN" in o)openingGapN=o.openingGapN;if("screwList" in o)screwList=o.screwList;if("cladMap" in o)cladMap=o.cladMap;if("cladN" in o)cladN=o.cladN;if("looseN" in o)looseN=o.looseN;if("capSkirtCut" in o)capSkirtCut=o.capSkirtCut;if("gableLiftN" in o)gableLiftN=o.gableLiftN;if("gableSeatN" in o)gableSeatN=o.gableSeatN;if("gableDrainN" in o)gableDrainN=o.gableDrainN;if("profileClearRun" in o)profileClearRun=o.profileClearRun;if("profKeptN" in o)profKeptN=o.profKeptN;if("capEndN" in o)capEndN=o.capEndN;if("stubOutN" in o)stubOutN=o.stubOutN;if("capWrap" in o)capWrap=o.capWrap;if("stepFootN" in o)stepFootN=o.stepFootN;if("footJoinN" in o)footJoinN=o.footJoinN;if("cornerSplitN" in o)cornerSplitN=o.cornerSplitN;if("flushN" in o)flushN=o.flushN;if("outGutN" in o)outGutN=o.outGutN;if("gutUnderN" in o)gutUnderN=o.gutUnderN;if("stubTrimN" in o)stubTrimN=o.stubTrimN;if("stubSlope" in o)stubSlope=o.stubSlope;if("scrapsN" in o)scrapsN=o.scrapsN;if("capsDownN" in o)capsDownN=o.capsDownN;if("capFaceN" in o)capFaceN=o.capFaceN;if("trimStubN" in o)trimStubN=o.trimStubN;if("gutterRoofN" in o)gutterRoofN=o.gutterRoofN;if("eaveOverN" in o)eaveOverN=o.eaveOverN;if("cornerOverLowN" in o)cornerOverLowN=o.cornerOverLowN;if("tierAtWindowN" in o)tierAtWindowN=o.tierAtWindowN;if("parapetFaceN" in o)parapetFaceN=o.parapetFaceN;if("cornerToRoofN" in o)cornerToRoofN=o.cornerToRoofN;if("cornerTopsN" in o)cornerTopsN=o.cornerTopsN;if("cornerTopsT" in o)cornerTopsT=o.cornerTopsT;if("cornerTopsDown" in o)cornerTopsDown=o.cornerTopsDown;if("trimMitreN" in o)trimMitreN=o.trimMitreN;if("trimMitreJ" in o)trimMitreJ=o.trimMitreJ;if("cornerUnderRoofN" in o)cornerUnderRoofN=o.cornerUnderRoofN;if("stepInnerN" in o)stepInnerN=o.stepInnerN;if("capCornerN" in o)capCornerN=o.capCornerN;if("stepTopN" in o)stepTopN=o.stepTopN;if("wallTopUpN" in o)wallTopUpN=o.wallTopUpN;if("gableRetN" in o)gableRetN=o.gableRetN;if("stepCornerN" in o)stepCornerN=o.stepCornerN;if("stepParapetN" in o)stepParapetN=o.stepParapetN;if("stepSeamN" in o)stepSeamN=o.stepSeamN;if("stepCutN" in o)stepCutN=o.stepCutN;if("gapCloseN" in o)gapCloseN=o.gapCloseN;if("gapFillN" in o)gapFillN=o.gapFillN;if("wallOverlapN" in o)wallOverlapN=o.wallOverlapN;if("steelGapN" in o)steelGapN=o.steelGapN;if("steelPartN" in o)steelPartN=o.steelPartN;if("densePartN" in o)densePartN=o.densePartN;if("ownHitN" in o)ownHitN=o.ownHitN;if("revealBottomN" in o)revealBottomN=o.revealBottomN;if("shaftOpenN" in o)shaftOpenN=o.shaftOpenN;if("cutRectN" in o)cutRectN=o.cutRectN;if("cutFillN" in o)cutFillN=o.cutFillN;if("cutBackN" in o)cutBackN=o.cutBackN;if("cutThroughN" in o)cutThroughN=o.cutThroughN;if("seamTrimN" in o)seamTrimN=o.seamTrimN;if("seamSlopeN" in o)seamSlopeN=o.seamSlopeN;if("registerN" in o)registerN=o.registerN;if("clipRestN" in o)clipRestN=o.clipRestN;if("masonryCutN" in o)masonryCutN=o.masonryCutN;if("cornerGapN" in o)cornerGapN=o.cornerGapN;if("plateDownN" in o)plateDownN=o.plateDownN;if("angleFlipN" in o)angleFlipN=o.angleFlipN;if("angleFlipIds" in o)angleFlipIds=o.angleFlipIds;if("edSnap" in o)edSnap=o.edSnap;if("edN" in o)edN=o.edN;if("fixN" in o)fixN=o.fixN;if("panelCutN" in o)panelCutN=o.panelCutN}
   function mcNamed(){return{axisMaterial:axisMaterial,boltMat:boltMat,boltPickMat:boltPickMat,concreteMat:concreteMat,craneMat:craneMat,darkFloorMaterial:darkFloorMaterial,deckMat:deckMat,dimMaterial:dimMaterial,ductMat:ductMat,edgeMat:edgeMat,floorMaterial:floorMaterial,glassMat:glassMat,gratingMat:gratingMat,guardMat:guardMat,hardwareMat:hardwareMat,hoistMat:hoistMat,holeMat:holeMat,hoverMat:hoverMat,jointMat:jointMat,markerMat:markerMat,openingGlass:openingGlass,plateMat:plateMat,pointMat:pointMat,previewMat:previewMat,railMat:railMat,selectedMat:selectedMat,sheetMat:sheetMat,silverMat:silverMat,stripeMat:stripeMat,tankMaterial:tankMaterial,weldMat:weldMat,wheelMat:wheelMat,yellowMat:yellowMat}}
   var MC_KEYED={mats:mats,shellMats:shellMats,roofMats:roofMats,fixedMats:fixedMats,partMats:partMats};
-  var MC_DB="ir-scheme-models",MC_STORE="m",MC_KEEP=4,mcCode=null;
+  var MC_DB="ir-scheme-models",MC_STORE="m",MC_KEEP=6,mcCode=null,secTurn=false,mcOpenSig=null,mcOpenFor=null,mcSigFor=null;
   function mcHash(s,h){h=h||2166136261;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
   function mcCodeKey(){
    if(mcCode!==null)return mcCode;
@@ -24954,7 +24970,12 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
   function mcOpen(){
    return new Promise(function(ok,no){var r=indexedDB.open(MC_DB,1);r.onupgradeneeded=function(){r.result.createObjectStore(MC_STORE)};r.onsuccess=function(){ok(r.result)};r.onerror=function(){no(r.error)};r.onblocked=function(){no(new Error("blocked"))}})
   }
-  function mcEntryKey(sig){return mcHash(sig).toString(36)+"."+mcHash(sig,5381).toString(36)+"."+sig.length+"|"+mcCodeKey()+"|"+JSON.stringify([key,P.maxZ||0,Boolean(P.report)])}
+  // (the sections shown — КМ, КМД, АР — are part of the key: the model of each set of sections is its own, and a section
+  // switched on finds the model of that set on the disk instead of building the whole scheme again — the engineer,
+  // 25.12.2026 «вообще схемы медленно грузятся», «я включал км и ничего не происходит»: each click of a section rebuilt
+  // the scheme for minutes; without the sections in the key the model of one set was taken for another)
+  function mcSecKey(){try{return Array.from(secOff).filter(function(k){return k==="КМ"||k==="КМД"||k==="АР"}).sort().join(",")}catch(e){return"?"}}
+  function mcEntryKey(sig,sec){return mcHash(sig).toString(36)+"."+mcHash(sig,5381).toString(36)+"."+sig.length+"|"+mcCodeKey()+"|"+JSON.stringify([key,P.maxZ||0,Boolean(P.report),sec==null?mcSecKey():sec])}
   function mcLoad(sig){
    if(!mcEnabled())return Promise.resolve(null);
    var k=mcEntryKey(sig);
@@ -24962,9 +24983,9 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    var late=new Promise(function(ok){setTimeout(function(){ok(null)},5000)});
    return Promise.race([late,mcOpen().then(function(db){return new Promise(function(ok){var t=db.transaction(MC_STORE,"readonly"),r=t.objectStore(MC_STORE).get(k);r.onsuccess=function(){ok(r.result||null)};r.onerror=function(){ok(null)};t.oncomplete=function(){db.close()}})}).catch(function(){return null})])
   }
-  function mcSave(sig,entry){
+  function mcSave(sig,entry,sec){
    if(!mcEnabled())return Promise.resolve(false);
-   var k=mcEntryKey(sig);entry.at=Date.now();
+   var k=mcEntryKey(sig,sec);entry.at=Date.now();
    // (the outlines of the pieces, found by the first picture — EdgesGeometry, 0.6 s of ИР-71535 —, kept with them)
    if(entry.geoObjs){entry.edges=entry.geoObjs.map(function(g){var x=edgeCache.get(g);return x?x.slice(0):null});delete entry.geoObjs}
    return mcOpen().then(function(db){return new Promise(function(ok){
@@ -25171,10 +25192,10 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    if(x)mcSave(sig,x).then(function(ok){if(alive)root.setAttribute("data-model",mcFrom+(ok?"+kept-again":"+not-kept"))})
   },2000);
   function buildSteps(list,done,cached){
-   var total=0,did=0,k,sigNow=built,zpot=BUILD_W.cut,zfill=function(ms){var a=zpot*(1-Math.exp(-Math.max(0,ms)/22000));zpot-=a;return a};for(k in BUILD_W)total+=BUILD_W[k];
+   var total=0,did=0,k,sigNow=mcSigFor||built,secNow=mcSecKey(),zpot=BUILD_W.cut,zfill=function(ms){var a=zpot*(1-Math.exp(-Math.max(0,ms)/22000));zpot-=a;return a};for(k in BUILD_W)total+=BUILD_W[k];
    var queue=[{w:BUILD_W.prepare,text:cached?"Модель с диска":"Примыкания и узлы элементов",run:function(){
     var b0=cached&&cached.v===3&&mcEnabled()?mcMemberText(list):null;
-    if(cached&&mcRestore(list,cached)){memberBuilder=makeBuildOne(mcLazyHost());did+=BUILD_W.members+BUILD_W.seats+BUILD_W.after;mcFrom=cached.v===3?"disk2":"disk";mcTwo=cached.v===3;if(mcTwo){mcBase={list:list,before:b0};mcSavedSig=sigNow}
+    if(cached&&mcRestore(list,cached)){memberBuilder=makeBuildOne(mcLazyHost());did+=BUILD_W.members+BUILD_W.seats+BUILD_W.after;mcFrom=cached.v===3?"disk2":"disk";mcTwo=cached.v===3;if(mcTwo){mcBase={list:list,before:b0};mcSavedSig=built}
      return}
     mcFrom="built";var digest=typeof window.__irModelDigest==="function",before=digest||cached!==undefined&&mcEnabled()?mcMemberText(list):null,sub=[];buildMembers(list,sub);
     if(before&&cached!==undefined&&mcEnabled()){mc2Due={list:list,before:before};mcBase={list:list,before:before}}
@@ -25216,7 +25237,7 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
     did=total-BUILD_W.show;tell();
     pause(function(){if(!alive)return;var next=building.next;building=null;layers.forEach(function(l){l.style.visibility=""});done();if(next)update(next);else weldsLater();
      // (the model kept on the disk a while after the picture — its writing not in the time of the opening)
-     if(mcSnap){var snap=mcSnap;mcSnap=null;if(snap.v===3)mcSavedSig=sigNow;setTimeout(function(){if(alive)mcSave(sigNow,snap).then(function(ok){root.setAttribute("data-model",mcFrom+(ok?"+kept":"+not-kept"))})},2500)}
+     if(mcSnap){var snap=mcSnap;mcSnap=null;if(snap.v===3)mcSavedSig=built;setTimeout(function(){if(alive)mcSave(sigNow,snap,secNow).then(function(ok){root.setAttribute("data-model",mcFrom+(ok?"+kept":"+not-kept"))})},2500)}
      root.setAttribute("data-model",mcFrom+(mcWhy?":"+mcWhy:""))})
    };
    tell();pause(slice)
@@ -25231,7 +25252,7 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
   built=signNew(P.elements);builtRefs=(P.elements||[]).slice();builtTexts=textsOf(P.elements);builtFixKey=fixesSig(P.trimFixes);appliedFixes=(P.trimFixes||[]).slice();if(editSess){editSess.snaps=new Map();editSess.steps=[];editSess.redo=[];editSess.stale=editSess.pending.length>0;editSess.data0=null;editSess.hid=[]}
   if(typeof P.onProgress==="function"){
    // (the model kept on the disk looked for first — the page waits for it, its updates held as while building)
-   if(mcEnabled()){building={next:null};var sig0=built;try{P.onProgress(.02,"Модель с диска")}catch(e){}
+   if(mcEnabled()){building={next:null};var sig0=built;mcOpenSig=built;mcOpenFor=built;try{P.onProgress(.02,"Модель с диска")}catch(e){}
     mcLoad(sig0).then(function(entry){if(alive)buildSteps(byCreation(P.elements),shown,entry||null)})}
    else buildSteps(byCreation(P.elements),shown)}
   else{buildMembers(byCreation(P.elements));buildCranes();buildTankDims();buildLevels();buildNodes();deriveParts();strutLap();lowerGround();applyBackground();refreshMaterials();shown();weldsLater()}
@@ -29201,7 +29222,7 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
      var ps=g.attributes.position;for(var i=0;i<ps.count;i++){var y=ps.getY(i);ps.setY(i,y0+(y-bb.min.y)*(y1-y0)/h)}ps.needsUpdate=true;g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();
      var k=new T.Mesh(g,P.m.material);k.userData=Object.assign({},P.m.userData,{cornerGap:true});delete k.userData.sphere;steel.add(k);k.updateMatrixWorld(true);allMeshes.push(k);var id=String(k.userData.memberId),l=meshesById.get(id)||meshesById.set(id,[]).get(id);l.push(k);cornerGapN++})});
    root.setAttribute("data-corner-gap",String(cornerGapN))}
-  function dropPiece(m){if(!m)return;if(m.parent)m.parent.remove(m);m.visible=false;seatIndex=null;var i=allMeshes.indexOf(m);if(i>=0)allMeshes.splice(i,1);
+  function dropPiece(m){if(!m)return;var kids=sgfKids.get(m);if(kids){sgfKids.delete(m);kids.forEach(dropPiece)}if(m.parent)m.parent.remove(m);m.visible=false;seatIndex=null;var i=allMeshes.indexOf(m);if(i>=0)allMeshes.splice(i,1);
    var l=meshesById.get(String((m.userData||{}).memberId)),j=l?l.indexOf(m):-1;if(j>=0)l.splice(j,1)}
   // The cuts of the walls left as the box of the steel, not its outline — at the end of a panel by the next one (the outline
   // there ran into the neighbour), where the outline came over another steel —: a slanted brace of 125 mm left a hole of half a
