@@ -294,7 +294,7 @@
   if(m<60)return m+" мин назад";if(m<24*60&&new Date(t).toDateString()===new Date().toDateString())return"сегодня в "+new Date(t).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});
   return new Date(t).toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})};
  const presence=p=>p.online?`<span class="ir-acc-on" title="${esc(p.onlineOn.join(", "))}">в программе</span>`:
-  `<span class="ir-acc-off">${p.lastSeen?"был(а) "+esc(ago(p.lastSeen)):"ещё не входил(а)"}</span>`;
+  `<span class="ir-acc-off">${p.lastSeen?"был(а) "+esc(ago(p.lastSeen)):p.chatSeen?"в программу не входил(а) · писал(а) в чат "+esc(ago(p.chatSeen)):"ещё не входил(а)"}</span>`;
 
  // ---- the administrator's panel ----
  // What a person sees: a line per object — the name, «изменяет» / «просмотр», the sections short (the engineer, 09.11.2026

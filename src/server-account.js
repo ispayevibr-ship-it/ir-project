@@ -410,6 +410,7 @@ function createServerAccount({getUserDataPath,safeStorage,fetch,mail,objects,app
  // Окно «Роли и права»: роли, разделы и действия.
  async function rolesGet(){
   requireAdmin();await pullRoles().catch(()=>{});
+  try{const [users,mob]=await Promise.all([list("users","sort=email"),api("/api/ir/m-people").catch(()=>null)]);await titleRoles(users,mob)}catch{}
   const cfg=roleConfig();
   return{roles:cfg.roles,sections:SECTIONS.map(({key,name,levels})=>({key,name,levels})),actions:ROLE_ACTIONS,mobile:MOBILE_ACTIONS,mobileGroups:MOBILE_GROUPS,
    counts:Object.fromEntries(cfg.roles.map(r=>[r.id,0]))}
@@ -447,6 +448,26 @@ function createServerAccount({getUserDataPath,safeStorage,fetch,mail,objects,app
   const cfg=roleConfig();
   for(const u of users){const f=financeOf(roleOf(u.id,u.role,cfg));if(Boolean(u.finance)!==f){await api(`/api/collections/users/records/${u.id}`,{method:"PATCH",body:{finance:f}});u.finance=f}}
  }
+ // Должность из приглашения в мобильный чат «Другой» («Главный инженер», «Бригадир») — своя роль в «Роли и права» с правами
+ // гостя, человек с ней привязан к этой роли; дальше права роли настраивает администратор (инженер 25.12.2026 «почему гость
+ // если я им дал в чате главный инженер», «и здесь пусть появится»). Только у людей, которым роль ещё не выбрана (гость).
+ async function titleRoles(users,mob){
+  const titles=mob?.titles||{};if(!Object.keys(titles).length)return false;
+  const cfg=roleConfig(),roles=cfg.roles.map(r=>({...r})),people={...cfg.people},guest=roles.find(r=>r.id==="guest");let changed=false;
+  for(const u of users){
+   const t=String(titles[u.id]||"").replace(/\s+/g," ").trim().slice(0,60);if(!t||u.role==="admin")continue;
+   if(roleOf(u.id,u.role,cfg).id!=="guest")continue;
+   let r=roles.find(x=>x.name.trim().toLowerCase()===t.toLowerCase());
+   if(!r){if(roles.length>=ROLES_MAX)continue;r={id:"r"+crypto.randomBytes(5).toString("hex"),name:t,sections:{...guest.sections},actions:{...guest.actions}};roles.push(r)}
+   if(r.id==="guest"||people[u.id]===r.id)continue;
+   people[u.id]=r.id;changed=true
+  }
+  if(!changed)return false;
+  const next=normalizeRoles({roles,people});
+  for(const u of users){const rid=people[u.id],r=next.roles.find(x=>x.id===rid);if(!r||r.level===u.role)continue;
+   await api(`/api/collections/users/records/${u.id}`,{method:"PATCH",body:{role:r.level}});u.role=r.level}
+  await pushRoles(next);return true
+ }
  // Роль человеку: уровень сервера по её правам, сама роль — в people.
  async function assignRole(userId,roleId){
   const cfg=roleConfig(),r=cfg.roles.find(x=>x.id===roleId);if(!r)throw Error("Нет такой роли");
@@ -459,7 +480,8 @@ function createServerAccount({getUserDataPath,safeStorage,fetch,mail,objects,app
  async function people(){
   requireAdmin();
   await pullRoles().catch(()=>{});
-  const [users,rows,devs,mrows]=await Promise.all([list("users","sort=email"),list("access"),list("devices").catch(()=>[]),list("m_access").catch(()=>null)]);
+  const [users,rows,devs,mrows,mp]=await Promise.all([list("users","sort=email"),list("access"),list("devices").catch(()=>[]),list("m_access").catch(()=>null),api("/api/ir/m-people").catch(()=>null)]);
+  await titleRoles(users,mp).catch(()=>{});
   await financeFlags(users).catch(()=>{});
   const by={};for(const a of rows)(by[a.user]||(by[a.user]=[])).push(a);
   const seen={};for(const v of devs){const at=Date.parse(String(v.updated||"").replace(" ","T"));if(!v.author||!at)continue;
@@ -468,7 +490,7 @@ function createServerAccount({getUserDataPath,safeStorage,fetch,mail,objects,app
   // объекты мобильного чата — отдельно от доступа к программе (null — сервер ещё без m_access)
   const mob={};if(mrows)for(const a of mrows)(mob[a.user]||(mob[a.user]=[])).push(Number(a.object_rid));
   return users.map(u=>{const s=seen[u.id];return{...person(u),grants:grantsOf(by[u.id]||[]),mobile:mrows?(mob[u.id]||[]):null,
-   online:Boolean(s?.machines.length),onlineOn:s?.machines||[],lastSeen:s?.lastSeen?new Date(s.lastSeen).toISOString():""}})
+   online:Boolean(s?.machines.length),onlineOn:s?.machines||[],lastSeen:s?.lastSeen?new Date(s.lastSeen).toISOString():"",chatSeen:mp?.chat?.[u.id]?String(mp.chat[u.id]).replace(" ","T"):""}})
  }
  // The rows of `access` → per object: whole or by sections, may change or only view.
  function grantsOf(rows){
