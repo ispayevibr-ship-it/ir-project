@@ -156,8 +156,14 @@
  // «Кр1» is a stringer of КМ3 л.49 and a bracket of КМ1 л.35, «Л4» a rung Ø18 and a bracket «а» L75×6 — and the name of the
  // list of another section was shown on the part. When the list names a section the member has not, the name of the drawing.
  function secsIn(s){var x=String(s||"").replace(/\s/g,"").replace(/[хx]/g,"×").replace(/∟/g,"L").replace(/-(?=\d)/g,"−");return(x.match(/(?:гн\.)?(?:\[|I|L|□|Ø|⌀|−)\d+(?:[.,]\d+)?(?:×\d+(?:[.,]\d+)?)*[КБШПУ]?\d*/g)||[]).map(function(v){return v.replace(/⌀/,"Ø")})}
+ var PLACED=/(?:^|[\s,(])(?:ряд[аыу]?|рядах|ос[ьия]|осях|отм\.?|низ|верх)\s*[«"]?(?:[+\-−]?\d|[ОO]\d|[А-НП-Я](?=[\s,–—\-«»").]|$))|\/[А-Я](?=$|[\s,])|[+−-]\d+[.,]\d{3}|за схемой/;
  function shownName(e){
   var n=String(e&&(e.name||e.mark_name||e.title)||"").trim(),ps=e&&(e.sources||e.param_sources),o=ps&&ps.name_other;if(!o||ps.name_km||e.ft)return n;
+  // (and the name of one place on a member of another — every Рр was «ряд Б, отм. +2.080» of the first row of the list, 383 of
+  // them, the lattice of К1 «Колонна К1 каркаса по оси 08»; and a name the list itself doubts, «Лист шаблона/элемент Лш 1
+  // (лестничные площадки?)»: the name of the drawing, КМ 26.12.2026)
+  var d0=String(o).replace(/\s*[—–-]\s*чертёж\s*$/,"").replace(/отм,\s*/g,"отм. ").trim();
+  if(d0&&d0!==n&&(PLACED.test(n)||/проём/i.test(n)&&!/про[её]м|ворот|двер|окн/i.test(d0)||/\?\s*\)/.test(n)))return d0;
   var pf=String(e.profile||e.profile_name||"").replace(/\s/g,"").replace(/[хx]/g,"×").replace(/⌀/g,"Ø").replace(/-(?=\d)/g,"−");if(!pf)return n;
   var has=function(l){return l.some(function(v){return pf.indexOf(v)>=0||v.indexOf(pf)>=0||v[0]==="−"&&pf[0]==="−"&&pf.slice(1).split("×").every(function(q){return v.slice(1).split("×").indexOf(q)>=0})})},sn=secsIn(n);if(!sn.length||has(sn))return n;
   var d=String(o).replace(/\s*[—–-]\s*чертёж\s*$/,"").replace(/отм,\s*/g,"отм. ").trim(),so=secsIn(d);

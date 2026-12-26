@@ -2003,11 +2003,20 @@ function planSlabs({segments=[],texts=[]}={},axes){
   const thick=segments.filter(g=>(g.w||0)>=.8);
   const vs=thick.filter(g=>Math.abs(g.a.x-g.b.x)<=.3&&Math.abs(g.a.y-g.b.y)>=40&&Math.min(g.a.y,g.b.y)<cy&&Math.max(g.a.y,g.b.y)>cy).map(g=>g.a.x);
   const hs=thick.filter(g=>Math.abs(g.a.y-g.b.y)<=.3&&Math.abs(g.a.x-g.b.x)>=40&&Math.min(g.a.x,g.b.x)<cx&&Math.max(g.a.x,g.b.x)>cx).map(g=>g.a.y);
+  const hs2=x=>thick.filter(g=>Math.abs(g.a.y-g.b.y)<=.3&&Math.abs(g.a.x-g.b.x)>=40&&Math.min(g.a.x,g.b.x)<x&&Math.max(g.a.x,g.b.x)>x).map(g=>g.a.y);
   const l=Math.max(...vs.filter(x=>x<cx-5)),r=Math.min(...vs.filter(x=>x>cx+5)),u=Math.max(...hs.filter(y=>y<cy-3)),d=Math.min(...hs.filter(y=>y>cy+3));
   if(![l,r,u,d].every(Number.isFinite)||r-l>400||d-u>400)continue;
   const map=fragmentMap({segments,texts},axes,box,[{cx,cy},{cx:l,cy:u},{cx:r,cy:d}]);if(!map)continue;
+  // (the slab goes on past a side of that rectangle where no wall is drawn on a part of the side 30 pt and wider — an L
+  // on the plan: +4,250 along «03» between «К» and «Л», 2,4 × 5,8 m, where the ladder Л5 КМ3 л.28 lies on it with its
+  // upper brackets; +4,250 by «01»–«02» between «Ж» and «К», 5,1 × 7,9 m, on the beams Б1 of КМ3 л.27 —: the arm of that width to the next wall over it)
+  const arms=[];for(const [y,dir] of [[u,-1],[d,1]]){
+   const cov=thick.filter(g=>Math.abs(g.a.y-g.b.y)<=.3&&Math.abs(g.a.y-y)<=1.5).map(g=>[Math.min(g.a.x,g.b.x),Math.max(g.a.x,g.b.x)]).sort((p,q)=>p[0]-q[0]);let at=l;const open=[];
+   for(const [p,q] of cov){if(Math.min(p,r)-at>=30)open.push([at,Math.min(p,r)]);at=Math.max(at,q)}if(r-at>=30)open.push([at,r]);
+   for(const [p,q] of open){const m=(p+q)/2,far=hs2(m).filter(v=>(v-y)*dir>10).sort((v,w)=>(v-w)*dir)[0];if(!Number.isFinite(far)||Math.abs(far-y)>400)continue;arms.push([p,Math.min(y,far),q,Math.max(y,far)])}}
   const a=map(l,u),b=map(r,d),level=Math.round(Number(lv.replace(",","."))*1000)*(/^\s*[−-]/u.test(m[1])?-1:1);
-  out.push({level_mm:level,rect:[Math.round(Math.min(a.x,b.x)*10)/10,Math.round(Math.min(a.y,b.y)*10)/10,Math.round(Math.max(a.x,b.x)*10)/10,Math.round(Math.max(a.y,b.y)*10)/10],plan:[Math.round(l*10)/10,Math.round(u*10)/10,Math.round(r*10)/10,Math.round(d*10)/10]})}
+  out.push({level_mm:level,rect:[Math.round(Math.min(a.x,b.x)*10)/10,Math.round(Math.min(a.y,b.y)*10)/10,Math.round(Math.max(a.x,b.x)*10)/10,Math.round(Math.max(a.y,b.y)*10)/10],plan:[Math.round(l*10)/10,Math.round(u*10)/10,Math.round(r*10)/10,Math.round(d*10)/10]});
+  for(const q of arms){const e=map(q[0],q[1]),f=map(q[2],q[3]),R=v=>Math.round(v*10)/10;out.push({level_mm:level,arm:true,rect:[R(Math.min(e.x,f.x)),R(Math.min(e.y,f.y)),R(Math.max(e.x,f.x)),R(Math.max(e.y,f.y))],plan:q.map(R)})}}
  return out
 }
 // A fragment of a plan drawn beside it at its own scale (ИР-71535 АР ч.1 л.10 «Фрагмент плана на отм. −0,050», 1:50, beside

@@ -2778,7 +2778,13 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    // One mark in one volume may be two things on two sheets (Кс1 — косоур марша Лм1 and подкос площадки +9,500 in КМ3):
    // of several rows the one of the same name.
    const inVolume=vol&&named.some(m=>m.volume)?named.filter(m=>m.volume===vol):named,sameName=inVolume.filter(m=>e.name&&m.name===e.name);
-   const candidates=inVolume.length>1&&sameName.length?sameName:inVolume,
+   const cand0=inVolume.length>1&&sameName.length?sameName:inVolume,
+    // (of the КМ the letter of a mark is the drawing's own, big or small: «Р2» — the girt гн.[160×80×5 of the frames
+    // О1–О3, О8 on КМ3 л.27, л.29 — is not «р2», the brace L75×6 of the crane platform on л.22; with the one row «р2» of
+    // the register the eight girts stood as «горизонтальная связь». Only among the rows the program made itself: his own
+    // rows are never told apart by the letter)
+    small=v=>/^[а-яёa-z]/u.test(String(v||"").trim()),
+    candidates=sectionOf(e0)==="КМ"&&!e0.kmd_mark&&cand0.length&&cand0.every(m=>m.ai_created===true)?cand0.filter(m=>small(m.mark||m.title)===small(e.mark)):cand0,
     // (a trim of the АР — every one is «Нщ», a row for each name — whose name has no row among the program's own ones: a row
     // of its name, not the first «Нщ» of the register: a corner element was «Нащельник стыка ярусов стены»)
     ownName=data.arBase&&e.name&&sectionOf(e0)==="АР"&&String(e.group||e0.group||"")==="trims"&&candidates.length&&!sameName.length&&candidates.every(m=>m.ai_created===true),
