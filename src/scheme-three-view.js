@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=253;
+ var MODEL_BUILD=254;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -5508,12 +5508,38 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
    var d=new T.Vector3(.5773,.5779,.5767).normalize(),kz=d.z/d.y,kx=d.x/d.y,n=tr.length,bx=new Float64Array(n*4),e=1e-6+(g||0)*2.2,A=Infinity,B=-Infinity,C0=Infinity,D=-Infinity,i;
    for(i=0;i<n;i++){var t=tr[i],a1=t.a.z-kz*t.a.y,a2=t.b.z-kz*t.b.y,a3=t.c.z-kz*t.c.y,b1=t.a.x-kx*t.a.y,b2=t.b.x-kx*t.b.y,b3=t.c.x-kx*t.c.y,o=i*4;
     bx[o]=Math.min(a1,a2,a3)-e;bx[o+1]=Math.max(a1,a2,a3)+e;bx[o+2]=Math.min(b1,b2,b3)-e;bx[o+3]=Math.max(b1,b2,b3)+e;if(bx[o]<A)A=bx[o];if(bx[o+1]>B)B=bx[o+1];if(bx[o+2]<C0)C0=bx[o+2];if(bx[o+3]>D)D=bx[o+3]}
-   var K=n<=16?1:Math.min(48,Math.ceil(Math.sqrt(n))),sa=(B-A)/K||1,sb=(D-C0)/K||1,cells=null,all=null,at=function(v,lo,st){var q=Math.floor((v-lo)/st);return q<0?0:q>=K?K-1:q};
+   var K=n<=16?1:Math.min(96,Math.ceil(Math.sqrt(n)*1.6)),sa=(B-A)/K||1,sb=(D-C0)/K||1,cells=null,all=null,at=function(v,lo,st){var q=Math.floor((v-lo)/st);return q<0?0:q>=K?K-1:q};
    if(K===1){all=[];for(i=0;i<n;i++)all.push(i)}
-   else{cells=new Array(K*K);for(i=0;i<n;i++){var q=i*4,i0=at(bx[q],A,sa),i1=at(bx[q+1],A,sa),j0=at(bx[q+2],C0,sb),j1=at(bx[q+3],C0,sb);for(var x=i0;x<=i1;x++)for(var y=j0;y<=j1;y++){var c=x*K+y;(cells[c]||(cells[c]=[])).push(i)}}}
-   var ray=new T.Ray(new T.Vector3(),d),hit=new T.Vector3(),cp=new T.Vector3(),
+   // (a triangle goes only to the cells it covers, grown by twice the margin of its box: a long thin one — the long faces of
+   // a beam, of an extruded plate with holes — was in every cell of its box and tried at every point of them, 18 a point for
+   // half a hit. Column by column: the part of the triangle in the column, grown, gives its rows)
+   else{cells=new Array(K*K);var mg=2*e+1e-6,tu=[0,0,0],tv=[0,0,0];for(i=0;i<n;i++){var q=i*4,i0=at(bx[q],A,sa),i1=at(bx[q+1],A,sa),j0=at(bx[q+2],C0,sb),j1=at(bx[q+3],C0,sb),t=tr[i];
+    if(i1>i0&&j1>j0){tu[0]=t.a.z-kz*t.a.y;tu[1]=t.b.z-kz*t.b.y;tu[2]=t.c.z-kz*t.c.y;tv[0]=t.a.x-kx*t.a.y;tv[1]=t.b.x-kx*t.b.y;tv[2]=t.c.x-kx*t.c.y}
+    for(var x=i0;x<=i1;x++){var y0=j0,y1=j1;
+     if(i1>i0&&j1>j0){var lo=A+x*sa-mg,hi=A+(x+1)*sa+mg,vl=Infinity,vh=-Infinity;
+      for(var r=0;r<3;r++){var r2=(r+1)%3,ua=tu[r],ub=tu[r2],va=tv[r],vb=tv[r2];if(ua>=lo&&ua<=hi){if(va<vl)vl=va;if(va>vh)vh=va}
+       if(ua!==ub)[lo,hi].forEach(function(U){var f=(U-ua)/(ub-ua);if(f>0&&f<1){var V=va+(vb-va)*f;if(V<vl)vl=V;if(V>vh)vh=V}})}
+      if(!(vl<=vh))continue;y0=Math.max(j0,at(vl-mg,C0,sb));y1=Math.min(j1,at(vh+mg,C0,sb))}
+     for(var y=y0;y<=y1;y++){var c=x*K+y;(cells[c]||(cells[c]=[])).push(i)}}}}
+   var cp=new T.Vector3(),
     list=function(u,v){return u<A||u>B||v<C0||v>D?null:all||cells[at(u,A,sa)*K+at(v,C0,sb)]};
-   return{odd:function(w){var u=w.z-kz*w.y,v=w.x-kx*w.y,L=list(u,v),m=0;if(!L)return false;ray.origin.copy(w);for(var k=0;k<L.length;k++){var h=L[k],o=h*4;if(u<bx[o]||u>bx[o+1]||v<bx[o+2]||v>bx[o+3])continue;var t=tr[h];if(ray.intersectTriangle(t.a,t.b,t.c,false,hit))m++}return m%2===1},
+   // (the crossing of the ray with a triangle by the same arithmetic as T.Ray.intersectTriangle, step for step — the same
+   // answer to the last bit —, on the corners kept as numbers: the method asked the corners' objects and made the ray's
+   // point of every hit, 33 s of the 40 s of sgfToGus on the scheme of ИР-71535; `rayOdd`)
+   var dir=[d.x,d.y,d.z],ax=dir.map(Math.abs),k0,k1,k2;
+   if(ax[0]>=ax[1]&&ax[0]>=ax[2]){k0=0;if(dir[0]>=0){k1=1;k2=2}else{k1=2;k2=1}}else if(ax[1]>=ax[2]){k0=1;if(dir[1]>=0){k1=2;k2=0}else{k1=0;k2=2}}else{k0=2;if(dir[2]>=0){k1=0;k2=1}else{k1=1;k2=0}}
+   var dA=dir[k0],qR=dir[k1]/dA,qV=dir[k2]/dA,eT=1/dA,cr=new Float64Array(n*9),top=new Float64Array(n);
+   for(i=0;i<n;i++){var t9=tr[i],o9=i*9,pa=[t9.a.x,t9.a.y,t9.a.z],pb=[t9.b.x,t9.b.y,t9.b.z],pc=[t9.c.x,t9.c.y,t9.c.z];
+    cr[o9]=pa[k0];cr[o9+1]=pa[k1];cr[o9+2]=pa[k2];cr[o9+3]=pb[k0];cr[o9+4]=pb[k1];cr[o9+5]=pb[k2];cr[o9+6]=pc[k0];cr[o9+7]=pc[k1];cr[o9+8]=pc[k2];top[i]=Math.max(pa[k0],pb[k0],pc[k0])}
+   // (a triangle lying wholly behind the point along the ray — its highest corner on the main axis of the ray below the point —
+   // is never hit: every difference to its corners on that axis negative, the hit behind the start. The lists by that corner,
+   // highest first, the walk stops at the first one behind — the same count of hits, a fraction of the triangles tried; the
+   // fillets of the Сгф1 plates took 30 s of the build of ИР-71535 trying 18 triangles a point for half a hit)
+   var byTop=function(x,y){return top[y]-top[x]};if(all)all.sort(byTop);else for(i=0;i<cells.length;i++)if(cells[i])cells[i].sort(byTop);
+   var rayHit=function(h,o0,o1,o2){var o=h*9,F=cr[o]-o0,I=cr[o+1]-o1,L=cr[o+2]-o2,B=cr[o+3]-o0,z=cr[o+4]-o1,D=cr[o+5]-o2,st=cr[o+6]-o0,X=cr[o+7]-o1,W=cr[o+8]-o2;
+    var Dt=I-qR*F,wt=L-qV*F,re=z-qR*B,jt=D-qV*B,ne=X-qR*st,J=W-qV*st,j=ne*jt-J*re,xt=Dt*J-wt*ne,Vt=re*wt-jt*Dt;
+    if((j<0||xt<0||Vt<0)&&(j>0||xt>0||Vt>0))return false;var Tt=j+xt+Vt;if(Tt===0)return false;var Gt=eT*(j*F+xt*B+Vt*st);return!(Tt>0?Gt<0:Gt>0)};
+   return{odd:function(w){var u=w.z-kz*w.y,v=w.x-kx*w.y,L=list(u,v),m=0;if(!L||dA===0)return false;var wv=[w.x,w.y,w.z],o0=wv[k0],o1=wv[k1],o2=wv[k2];for(var k=0;k<L.length;k++){var h=L[k],o=h*4;if(top[h]<o0)break;if(u<bx[o]||u>bx[o+1]||v<bx[o+2]||v>bx[o+3])continue;if(rayHit(h,o0,o1,o2))m++}return m%2===1},
     near:function(w){var u=w.z-kz*w.y,v=w.x-kx*w.y,L=list(u,v);if(!L)return false;for(var k=0;k<L.length;k++){var h=L[k],o=h*4;if(u<bx[o]||u>bx[o+1]||v<bx[o+2]||v>bx[o+3])continue;tr[h].closestPointToPoint(w,cp);if(cp.distanceTo(w)<=g)return true}return false}};
   }
   // (with a list `more` the plates and the ends go by pieces of some 60 ms, in the same order, the steps after them
@@ -29069,6 +29095,15 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
     for(var e=0;e<P.length;e++){var a=P[e],b=P[(e+1)%P.length],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/(s/2)));
      for(var q=0;q<=n;q++){var px=a[0]+(b[0]-a[0])*q/n,py=a[1]+(b[1]-a[1])*q/n,dl=Math.hypot(mx-px,my-py),f=dl>1e-9?Math.min(.2*s,dl)/dl:0;px+=(mx-px)*f;py+=(my-py)*f;var ii=Math.floor((px-x0)/s),jj=Math.floor((py-y0)/s);ii=Math.max(0,Math.min(nx-1,ii));jj=Math.max(0,Math.min(ny-1,jj));t[jj*nx+ii]=1}}});
   }
+  // (the cells reached from the seeds through the cells free in t and in u: each cell once on a list of numbers — the same
+  // cells as the stack of every neighbour, a few seconds of the cut of the sandwich on the scheme of ИР-71535; `floodCells`)
+  function floodCells(seeds,mark,t,u,W,H){var q=new Int32Array(W*H),n=0,c;
+   for(var k=0;k<seeds.length;k++){c=seeds[k];if(!mark[c]&&!t[c]&&!(u&&u[c])){mark[c]=1;q[n++]=c}}
+   while(n){c=q[--n];var ci=c%W,cj=(c-ci)/W,d;
+    if(ci>0){d=c-1;if(!mark[d]&&!t[d]&&!(u&&u[d])){mark[d]=1;q[n++]=d}}
+    if(ci<W-1){d=c+1;if(!mark[d]&&!t[d]&&!(u&&u[d])){mark[d]=1;q[n++]=d}}
+    if(cj>0){d=c-W;if(!mark[d]&&!t[d]&&!(u&&u[d])){mark[d]=1;q[n++]=d}}
+    if(cj<H-1){d=c+W;if(!mark[d]&&!t[d]&&!(u&&u[d])){mark[d]=1;q[n++]=d}}}}
   function cutRaster(ps,x0,y0,nx,ny,s,g,k,open,px){
    k=k||new Uint8Array(nx*ny);var t=new Uint8Array(nx*ny);rasterPolys(ps,x0,y0,nx,ny,s,t);
    // (inside its outline too: the steel inside the panel is its sides only — a beam through the panel draws the ring of
@@ -29076,14 +29111,14 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    // (not from a side at the edge of the panel: the steel going on past it is cut there by the box of the panel, its outline
    // open on that side — the leg of an angle Кр5 through the end of Пс-130, its middle left uncut, a strip 3 mm in the leg)
    var seen=new Uint8Array(nx*ny),st=[];open=open||0;for(var i=0;i<nx;i++){if(!(open&4))st.push(i);if(!(open&8))st.push((ny-1)*nx+i)}for(var j=0;j<ny;j++){if(!(open&1))st.push(j*nx);if(!(open&2))st.push(j*nx+nx-1)}
-   while(st.length){var c=st.pop();if(seen[c]||t[c])continue;seen[c]=1;var ci=c%nx,cj=(c-ci)/nx;if(ci>0)st.push(c-1);if(ci<nx-1)st.push(c+1);if(cj>0)st.push(c-nx);if(cj<ny-1)st.push(c+nx)}
+   floodCells(st,seen,t,null,nx,ny);
    // (but a part closed only by an open side is the steel only if the steel closes it past that side too: between the
    // flanges of a beam through the edge of the panel — its web in the panel, the flanges on past the edge and open
    // between them — not the steel, Пс-112 at Б1 by 03/К, a slit 25 mm left open; the leg of an angle, a plate, a tube
    // across the edge — closed past it, the steel. The steel past the edge (px, not cut by the box of the panel) drawn on a
    // grid grown past the open sides, the part reached from the edge of that grid — not the steel)
    if(open&&px&&px.length){var sb=new Uint8Array(nx*ny),st2=[];for(var i=0;i<nx;i++){st2.push(i);st2.push((ny-1)*nx+i)}for(var j=0;j<ny;j++){st2.push(j*nx);st2.push(j*nx+nx-1)}
-    while(st2.length){var c=st2.pop();if(sb[c]||t[c]||seen[c])continue;sb[c]=1;var ci=c%nx,cj=(c-ci)/nx;if(ci>0)st2.push(c-1);if(ci<nx-1)st2.push(c+1);if(cj>0)st2.push(c-nx);if(cj<ny-1)st2.push(c+nx)}
+    floodCells(st2,sb,t,seen,nx,ny);
     var anyB=false;for(var c=0;c<nx*ny;c++)if(sb[c]){anyB=true;break}
     if(anyB){var xl=x0,xh=x0+nx*s,yl=y0,yh=y0+ny*s;px.forEach(function(P){P.forEach(function(q){if(q[0]<xl)xl=q[0];if(q[0]>xh)xh=q[0];if(q[1]<yl)yl=q[1];if(q[1]>yh)yh=q[1]})});
      var gx0=(open&1)?Math.min(x0,Math.max(xl,x0-.6))-2*s:x0,gx1=(open&2)?Math.max(x0+nx*s,Math.min(xh,x0+nx*s+.6))+2*s:x0+nx*s,gy0=(open&4)?Math.min(y0,Math.max(yl,y0-.6))-2*s:y0,gy1=(open&8)?Math.max(y0+ny*s,Math.min(yh,y0+ny*s+.6))+2*s:y0+ny*s;
@@ -29092,7 +29127,7 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
       // (inside the panel the steel as cut by the panel — the same cells as t —, past it the whole steel)
       for(var j=0;j<ny;j++)for(var i=0;i<nx;i++){var cc=(j+oj)*mx2+i+oi;t2[cc]=t[j*nx+i]}
       var s2=new Uint8Array(mx2*my2),st3=[];for(var i=0;i<mx2;i++){st3.push(i);st3.push((my2-1)*mx2+i)}for(var j=0;j<my2;j++){st3.push(j*mx2);st3.push(j*mx2+mx2-1)}
-      while(st3.length){var c=st3.pop();if(s2[c]||t2[c])continue;s2[c]=1;var ci=c%mx2,cj=(c-ci)/mx2;if(ci>0)st3.push(c-1);if(ci<mx2-1)st3.push(c+1);if(cj>0)st3.push(c-mx2);if(cj<my2-1)st3.push(c+mx2)}
+      floodCells(st3,s2,t2,null,mx2,my2);
       for(var j=0;j<ny;j++)for(var i=0;i<nx;i++)if(sb[j*nx+i]&&s2[(j+oj)*mx2+i+oi])seen[j*nx+i]=1}}}
    for(var c=0;c<nx*ny;c++)if(!seen[c])t[c]=1;
    // (grown by g cells: rows, then columns)
@@ -29865,8 +29900,10 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    // 20 mm higher. The piece of a panel is taken only when its span is the span the pull started from — 25.12.2026)
    var fr0=f.action==="ends"&&/^[xyz]$/.test(String(f.ax))&&Array.isArray(f.from)?f.from.map(number):null;
    var alien=function(m){if(!fr0||editKind(m)!=="panel")return false;var sp=pieceSpanOn(m,f.ax);return Math.abs(sp[0]-fr0[0])>40||Math.abs(sp[1]-fr0[1])>40};
-   allMeshes.forEach(function(m){var u=m.userData||{};if(!m.isMesh||!m.parent||u.edges)return;if(!editKind(m))return;
-    if(f.member_id&&String(u.memberId)!==String(f.member_id))return;m.updateMatrixWorld(true);var b=new T.Box3().setFromObject(m);var d=b.distanceToPoint(w);if(d<.05&&alien(m))return;if(d<bd){bd=d;best=m}if(d<.0005)near.push(m)});
+   // (the member asked before the kind: one fix looked at the kind of every piece of the model, some 5 s of the build)
+   var fid=f.member_id?String(f.member_id):"";
+   allMeshes.forEach(function(m){var u=m.userData||{};if(!m.isMesh||!m.parent||u.edges)return;if(fid&&String(u.memberId)!==fid)return;if(!editKind(m))return;
+    m.updateMatrixWorld(true);var b=new T.Box3().setFromObject(m);var d=b.distanceToPoint(w);if(d<.05&&alien(m))return;if(d<bd){bd=d;best=m}if(d<.0005)near.push(m)});
    // (an end pulled by the engineer, the piece built shorter since — its roof went down: the point of the pull lies past its
    // end along the line of the pull, up to 0.15 m, and within 5 cm across — the gable trim 11862 at 010/Б, 76 mm shorter
    // under №611: the pull of its outer shelf was lost, and the next one drew the other shelves 74 mm past the corner)
