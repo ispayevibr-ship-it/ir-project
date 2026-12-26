@@ -3615,17 +3615,13 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
   try{
    let done="";try{done=localStorage.getItem(autoLinkKey(id)+".baked")||""}catch(_e){}
    if(done===sig)return;
-   // (the model is built while nobody is at the computer — 2 minutes without mouse and keys, as the rules of the pack —
-   // so that the hidden building does not slow the work; a newer scheme sent meanwhile — this one is dropped)
+   // (the model is built in a hidden window right after the link is sent — the engineer 26.12.2026 «че за бред» about
+   // waiting for 2 idle minutes; a newer scheme sent meanwhile — this one is dropped, the hidden window of the older is closed)
    const cur=()=>{try{return localStorage.getItem(autoLinkKey(id))||""}catch(_e){return""}};
-   for(let k=0;k<240;k++){
-    if(cur()!==sig)return;
-    const idle=await irProject.ai.invoke("ai-settings:system-idle").catch(()=>120);
-    if(Number(idle)>=120)break;
-    await new Promise(ok=>setTimeout(ok,30000))}
+   autoLinkMark("…","Ссылка отправлена, собираю для неё готовую модель — через несколько минут ссылка уйдёт ещё раз и будет открываться сразу");
    if(cur()!==sig)return;
    const r=await irProject.ai.invoke("ai-settings:scheme-bake",{html}).catch(()=>null);
-   if(!r?.data||!r.key){if(r?.error)try{console.warn("bakeLink",r.error)}catch(_e){}return}
+   if(!r?.data||!r.key){if(r?.error)try{console.warn("bakeLink",r.error)}catch(_e){}if(cur()===sig)autoLinkMark("✓","Схема по ссылке обновлена, готовая модель не собралась — ссылка строит схему сама"+autoLinkWhen(id));return}
    let now="";try{now=localStorage.getItem(autoLinkKey(id))||""}catch(_e){}
    if(now!==sig)return;
    const esc=t=>String(t).replace(/&/g,"&amp;").replace(/"/g,"&quot;"),pk=html.indexOf('id="ir-pack"'),at=pk>0?html.lastIndexOf("<script",pk):html.lastIndexOf("</body>");if(at<0)return;
