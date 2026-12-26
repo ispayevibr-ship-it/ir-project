@@ -1401,7 +1401,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
  // л1», «должен быть упор на что-то», «делай все как на чертежах»; Л4 itself at 250 mm off the flange of К2 with its
  // fastenings «а», braces and gussets by section 2-2, Вид А and node 2 of КМ3 л.26 (scripts/data-km3-l26-l4-place.js).
  // So does pack №616: the tops of the columns К2–К4 of КМ2 л.11 (nodes 16–21), the braces of л.11–12, Б4 of л.10 node 43.
- function checkedResult(data){
+ function checkedResult(data,oid=null){
   let r=data.ai?.result||null;
   if(data.ai?.source==="knowledge"&&base?.match)try{const docs=(data.source?.documents||[]).map(x=>({sha256:x.sha256,name:x.name})).filter(x=>x.sha256),known=docs.length?base.match(docs):[];if(known.length){const fresh=base.merged(known);if(fresh)r=fresh}}catch(_e){}
   // (an analysis continued without Claude — «Продолжено без Claude», 17.12.2026 on ИР-71535 — has no answer: the scheme the
@@ -1412,12 +1412,48 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   // continued without him, and В1…В195 054, the trusses П62–П67, П87–П92, П109 were gone — `noClaudeBase`)
   if(!r&&base?.match)try{const docs=(data.source?.documents||[]).map(x=>({sha256:x.sha256,name:x.name})).filter(x=>x.sha256),known=docs.length?base.match(docs):[];if(known.length){const old=base.merged(known);if(old)r={...old,noClaudeBase:known.map(e=>e.id)}}}catch(_e){}
   if(!r&&base?.withChecked)try{const w=base.withChecked({},data.source?.documents||[]);if(w?.verified)return{summary:"",schemes:[],marks:[],verified:w.verified,noClaude:true}}catch(_e){}
+  if(r?.fromKnowledge&&!(r.schemes||[]).length){const no=refusedOf(oid,data,r);if(no.length)r={...r,schemes:pagesOfRefused(data,no)}}
   // (elements Claude gave on a conventional grid of its own — a plan without the building's axes — into the mm of that
   // frame, `claudeFrames`; the grids of the answers of the batches are in `ai.partial`)
   const framed=a=>{try{return claudeFrames(a,data.pages||[],a&&a===r&&data.ai?.result===r?Object.values(data.ai?.partial||{}):[])}catch(_e){return a}};
   r=framed(r);
   try{return base?.withChecked?base.withChecked(r,data.source?.documents||[]):r}catch{return r}
  }
+ // The schemes of the sheets Claude refused («склейка выносок, колонны в elements», «дубль», «марши в elements») for an
+ // answer taken «из базы знаний»: the base keeps his elements without his decisions, so the program placed these false
+ // readings beside the elements he had given instead of them — ИР-71535, 26.12.2026, the same files read again: the plans of
+ // the 054 КМД read over his own, 31 posts В94 of 32 and the columns В1, В3 off the scheme, В2 and В3 where no column
+ // stands (the engineer: «а чет он клод проскочил»). The refusals stay with the analysis (`ai.refused`, by the file and its
+ // sheet); an analysis without them takes them from the newest other analysis of the object with this very answer (four of
+ // five of its elements), else none. Only the refusals: a scheme he took is placed as it is read now.
+ const REFUSED_KEYS=["mark","name","type","axis_x","axis_y","dx_mm","dy_mm","z0_mm","z1_mm"],refusedSeen=new Map();
+ const answerKey=e=>REFUSED_KEYS.map(k=>e?.[k]).join("|");
+ const shasOf=data=>new Map((data?.source?.documents||[]).filter(x=>x.sha256).map(x=>[x.documentId,x.sha256]));
+ function refusedIn(data){
+  if(data?.ai?.refused?.length)return data.ai.refused;
+  const no=(data?.ai?.result?.schemes||[]).filter(s=>s?.place===false&&Number.isInteger(Number(s.index)));if(!no.length)return[];
+  const sha=shasOf(data),page=new Map((data.pages||[]).map(p=>[p.page,p]));
+  return no.map(s=>{const p=page.get(s.page),h=p&&sha.get(p.documentId);return h?{sha256:h,pdf_page:p.pdfPage||1,index:Number(s.index),reason:s.reason||""}:null}).filter(Boolean)
+ }
+ function refusedOf(oid,data,result){
+  const own=refusedIn(data);if(own.length)return own;
+  const els=result?.elements||[];if(oid==null||!els.length)return[];
+  const key=[oid,data?.ai?.at||"",els.length,(data?.source?.documents||[]).length].join("|");if(refusedSeen.has(key))return refusedSeen.get(key);
+  let found=[];
+  try{
+   const rows=database.listEntity(oid,"ai-scheme-draft").filter(r=>r.record_type==="pdf_scheme_draft").sort((a,b)=>Number(b.id)-Number(a.id));
+   for(const r of rows){const no=refusedIn(r.data);if(!no.length)continue;
+    const have=new Set((r.data.ai?.result?.elements||[]).map(answerKey));
+    if(els.filter(e=>have.has(answerKey(e))).length>=els.length*.8){found=no;break}}
+  }catch(error){console.error("IR Project: refused schemes",error)}
+  refusedSeen.set(key,found);return found
+ }
+ function pagesOfRefused(data,no){
+  const sha=shasOf(data),page=new Map((data.pages||[]).map(p=>[sha.get(p.documentId)+"|"+(p.pdfPage||1),p.page]));
+  return no.map(s=>({page:page.get(s.sha256+"|"+s.pdf_page),index:s.index,place:false,geometry_type:"as_found",z0_mm:0,z1_mm:0,reason:s.reason,changes:[]})).filter(s=>s.page!==undefined)
+ }
+ // (an analysis made before keeps what was found for it: the older analyses are cleaned away, `ai-db-cleanup.js`)
+ const keptRefused=(oid,data)=>{const ai=data?.ai;if(ai?.source!=="knowledge"||!ai.result||ai.refused?.length)return{};const refused=refusedOf(oid,data,ai.result);return refused.length?{ai:{...ai,refused}}:{}};
  // The sheets of the АР read before (knowledge/sets/ar/, made by scripts/data-ar-pages.js), for a placement whose own
  // analysis has none: the engineer unticked the АР after its analysis, the analyses since were of the КМД and the КМ, and
  // the corrections of the placement of the АР of the packs №608–№615 never reached his scheme — 25.12.2026 «обновил ссылку
@@ -1443,7 +1479,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
  }
  // Everything the screen and the journal need, in one serialisable object.
  function view(oid,row,heights){
-  let ai0;const data=row.data||{},plan=buildPlan(data,(ai0=checkedResult(data)),heights||data.heights||{},{...learned(data),kmFrames:kmFrames(oid,ai0)});
+  let ai0;const data=row.data||{},plan=buildPlan(data,(ai0=checkedResult(data,oid)),heights||data.heights||{},{...learned(data),kmFrames:kmFrames(oid,ai0)});
   const outdated=data.analyzer!==ANALYZER;
   if(outdated)plan.problems.unshift("Анализ выполнен старой версией правил распознавания — нажмите «Анализ» заново, чтобы применить обновление");
   const groups={};for(const e of plan.elements)groups[e.group_label]=(groups[e.group_label]||0)+1;
@@ -1728,9 +1764,9 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   const covered=new Set(known.flatMap(e=>(e.files||[]).map(f=>f.sha256))),outside=sources.filter(x=>x.sha256&&x.pages>0&&!covered.has(x.sha256));
   if(known.length&&outside.length)saveDraft(oid,row,{log:logged(draftRow(oid,row.id).data||{},{step:"ai",text:"Комплект из базы знаний не взят: новые файлы "+outside.slice(0,5).map(x=>x.name).join(", ")+(outside.length>5?" и ещё "+(outside.length-5):"")+" — их листы отправьте Claude («Обработать новые листы»)"})});
   if(known.length&&!outside.length){
-   const result=base.merged(known);
+   const result=base.merged(known),refused=refusedOf(oid,draftRow(oid,row.id).data||{},result);
    saveDraft(oid,row,{knowledge:known.map(e=>({id:e.id,title:e.title,origin:e.origin,source:e.source})),
-    ai:{status:"done",source:"knowledge",result,model:"база знаний",usage:[],batches:0,at:new Date().toISOString()},
+    ai:{status:"done",source:"knowledge",result,...(refused.length?{refused}:{}),model:"база знаний",usage:[],batches:0,at:new Date().toISOString()},
     log:logged(draftRow(oid,row.id).data||{},{step:"ai",text:"Взято из базы знаний: "+known.map(e=>"«"+(e.title||e.id)+"» ("+e.origin+")").join(", ")+
      " — элементов "+((result.elements||[]).length||(result.verified?.elements||[]).length)+(result.verified?.elements?.length?" (проверенная схема)":"")+", марок "+(result.marks||[]).length+(result.tank?", резервуар":"")+(result.vessel?", чан/ёмкость":"")+"; Claude можно не запускать"})})
   }
@@ -2168,7 +2204,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
  const fromPdf=r=>Boolean(r.data?.import_batch);
  const mounted=r=>{const st=String(r.data?.status||"planned");return st!=="planned"&&st!==""};
  function place(id,draftId,heights){
-  const oid=assertUnlocked(id),row=draftRow(oid,draftId),ai0=checkedResult(row.data||{}),data=withAr(oid,row.data||{},ai0);
+  const oid=assertUnlocked(id),row=draftRow(oid,draftId),ai0=checkedResult(row.data||{},oid),data=withAr(oid,row.data||{},ai0);
   const plan=buildPlan(data,ai0,heights||data.heights||{},{...learned(data),kmFrames:kmFrames(oid,ai0)});
   if(!plan.ready)throw Error(plan.problems.join("; ")||"Нет элементов для расстановки");
   const scheme=database.listEntity(oid,"scheme");
@@ -3371,7 +3407,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   // What was placed, element by element: the engineer's later changes become corrections (src/ai-training.js).
   try{training?.recordPlacement?.(oid,{batch,draftId,source:data.source,carried})}catch(error){console.error("IR Project: training",error)}
   const after=draftRow(oid,draftId);
-  saveDraft(oid,after,{placed:{...result,previousGrid,undo:{updated,removed,marks:createdMarks,work:createdWork,enabled,moved:movedMarks}},log:logged(after.data||{},{step:"place",text:"Расстановка"+(result.rules?" по правилам №"+result.rules.version+(result.rules.at?" от "+new Date(result.rules.at).toLocaleDateString("ru-RU"):""):"")+": новых "+created+", обновлено "+result.updated+" (координаты и отметки)"+
+  saveDraft(oid,after,{...keptRefused(oid,after.data),placed:{...result,previousGrid,undo:{updated,removed,marks:createdMarks,work:createdWork,enabled,moved:movedMarks}},log:logged(after.data||{},{step:"place",text:"Расстановка"+(result.rules?" по правилам №"+result.rules.version+(result.rules.at?" от "+new Date(result.rules.at).toLocaleDateString("ru-RU"):""):"")+": новых "+created+", обновлено "+result.updated+" (координаты и отметки)"+
    (keptEdited.length?", оставлены ваши правки "+keptEdited.length:"")+(missingNow.length+stillMissing.length?", нет в новом анализе "+(missingNow.length+stillMissing.length)+" (оставлены, помечены)":"")+
    (overQty?", предварительных сверх ведомости не поставлено "+overQty:"")+(kmdMerged?", КМД дополнил элементы КМ "+kmdMerged:"")+(kmdPlaced?", КМД по МС на колоннах КМ "+kmdPlaced:"")+(kmdCleared?", снято старых данных КМД "+kmdCleared:"")+(kmdByKm?", КМД по КМ (ждёт монтажную схему) "+kmdByKm+" ("+[...kmdByKmMarks].join(", ")+")":"")+(kmdNoSection.length?", КМД не поставлено отдельным элементом (без сечения, деталь узла, место только приблизительно) "+kmdNoSection.length+" ("+[...new Set(kmdNoSection)].join(", ")+")":"")+(kmdPrelimOff.length?", КМД не поставлено — место по чертежам не определено (предварительное) "+kmdPrelimOff.length+" ("+[...new Set(kmdPrelimOff)].join(", ")+")":"")+(offFar.length?", КМД не поставлено — место вне каркаса КМ, за зданием (место прочитано неверно) "+offFar.length+" ("+[...new Set(offFar)].join(", ")+")":"")+(offPart.length?", части марок, стоящих на схеме целиком, отдельно не ставятся "+offPart.length+" ("+[...new Set(offPart)].join(", ")+")":"")+(outOfScope?", не тронуто (другие чертежи) "+outOfScope:"")+
    (keptKmd.size?", КМД оставлено с прошлой расстановки (ответа Claude по листам нет) "+keptKmd.size:"")+
