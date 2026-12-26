@@ -3,7 +3,7 @@
 const {parentPort,workerData}=require("node:worker_threads");
 const {readPageGeometry,readPageTexts}=require("./ai-scheme-geometry");
 const {extractScheme}=require("./ai-scheme-extract");
-const {extractSheet,sheetStamp,specCells,cellAccept,specPictures,specGrid,regrid,gridTexts}=require("./ai-sheet-extract");
+const {extractSheet,sheetStamp,specCells,cellAccept,specPictures,specGrid,vectorRules,regrid,joinedRows,refText,gridTexts,groupCells,groupMass}=require("./ai-sheet-extract");
 const {extractSections,extractElevations,extractSectionViews,schemeNotes,nearbySchemeNotes}=require("./ai-section-extract");
 const {importPdfjs,requireCanvas,pdfWasm}=require("./ai-packages");
 const {joinSplitTexts}=require("./ai-scheme-geometry");
@@ -96,7 +96,9 @@ function sendMemo(){const keys=Object.keys(fresh);if(!keys.length)return;parentP
      let turn=0;
      if(noText){
       // A scan lying sideways or upside down is read in its reading position; its lines are turned with it.
-      turn=strokedDims?0:await sheetTurn(page,options);
+      // (Dimensions in strokes beside lettering in text: the text layer says how the sheet lies. A sheet all in curves, with
+      // no text layer at all, may lie sideways without a turn of its page — 053 КМД л.43–47 — and is tried too.)
+      turn=strokedDims&&geometry.texts.length?0:await sheetTurn(page,options);
       if(turn)geometry=turnGeometry(geometry,turn);
       // A sheet that is one picture (a CAD sheet saved as an image, ГПЭС М1.9) has no lines either: they are read from
       // the image — axes, members, sizes, axis bubbles — before its lettering, as a sheet in lines gives them.
@@ -139,13 +141,46 @@ function sendMemo(){const keys=Object.keys(fresh);if(!keys.length)return;parentP
      // a steeper one and the usual one a little taller — the thin italic «4» comes and goes with a tenth of a pixel
      // (ГПЭС К26: «140» read «10», «∟125х10» «1125х10», the row «−65х6 | 110 | 13» lost).
      for(const table of specPictures(geometry.texts)){
-      const grid=specGrid(table,await tableRules(page,table.rect,{...options,rotation:turn}),geometry.texts);if(!grid)continue;
+      const grid=specGrid(table,vectorRules(await tableRules(page,table.rect,{...options,rotation:turn}),geometry.segments,table.rect),geometry.texts);if(!grid)continue;
+      // (A row across the columns — «Поз. 1, 2, 4 по марке П78» — read as one line, not cell by cell.)
+      {const joined=joinedRows(grid);
+       // (of the readings — the usual, a little lower, flatter: where the thin «4» of «1, 2, 4» comes back — the one
+       // that names the most positions)
+       if(joined.length){const nums=v=>(String(v).match(/\d{1,2}(?=\s*[,;-]|\s+по)/g)||[]).length;
+        for(const [shear,grow] of [[SHEAR,0],[SHEAR,-0.6],[Math.tan(10*Math.PI/180),-0.6]]){
+         const got=await readTableCells(page,joined.map(j=>({...j.cell,y:j.cell.y-grow,h:j.cell.h+2*grow})),{...options,shear,rotation:turn});
+         joined.forEach((j,i)=>{const v=refText(got[i]?.str);if(j.row.ref===undefined||nums(v)>nums(j.row.ref))j.row.ref=v});ocr+=got.filter(Boolean).length}
+        regrid(grid)}}
       for(const [shear,grow] of [[SHEAR,0],[Math.tan(16*Math.PI/180),0],[SHEAR,0.6]]){
        const need=grid.rows.flatMap(r=>r.need.map(col=>({r,col})));if(!need.length)break;
        const got=await readTableCells(page,need.map(x=>{const c=x.r.cells[x.col];return{x:c.x,y:c.y-grow,w:c.w,h:c.h+2*grow}}),{...options,shear,rotation:turn});
        need.forEach((x,i)=>{(x.r.reads[x.col]=x.r.reads[x.col]||[]).push(got[i])});regrid(grid);ocr+=got.filter(Boolean).length
       }
+      // A plate lighter by its outline than the part is (its width lost its first digits — «−70х16» of −470×16, the thin
+      // italic «4» gone with its dash): its section read again a little lower at the usual slant and at a flatter one,
+      // where the «4» comes back. 053 КМД л.46 (П78–П81), 26.12.2026.
+      for(const [shear,grow] of [[SHEAR,-0.6],[Math.tan(10*Math.PI/180),-0.6],[Math.tan(12*Math.PI/180),-0.6]]){
+       const light=grid.rows.filter(r=>r.part&&r.pick.light&&r.cells.section);if(!light.length)break;
+       const got=await readTableCells(page,light.map(r=>{const c=r.cells.section;return{x:c.x,y:c.y-grow,w:c.w,h:c.h+2*grow}}),{...options,shear,rotation:turn});
+       light.forEach((r,i)=>{(r.reads.section=r.reads.section||[]).push(got[i])});regrid(grid);ocr+=got.filter(Boolean).length
+      }
       geometry={...geometry,texts:gridTexts(geometry.texts,grid)}
+      // The marks of the groups and their masses the reading of the picture lost: read in their own cells.
+      {const gone=new Set(),add=[],groups=groupCells(grid,geometry.texts),letters=groups.letters||[];
+       // (a reading whose letters are not those of the table's other marks — «ГГ02» beside П85, П86 — is not its mark)
+       const lettersOk=v=>!letters.length||letters.includes((/^[А-ЯЁ]{1,3}(?=\d)/u.exec(v)||[])[0]);
+       for(const g of groups){
+        // (of the windows of its label, the reading with the most digits — «П67» over «П6» —, then the surest)
+        if(g.mark){let top=null;
+         for(const cell of g.mark){const got=await readCells(page,[cell],{...options,rotation:turn,accept:cellAccept.mark}),r=got[0];if(!r||!lettersOk(r.str)||!g.markAgrees(r.str))continue;
+          const n=String(r.str).replace(/\D/g,"").length;if(!top||n>top.n||n===top.n&&(r.confidence||0)>(top.r.confidence||0))top={r,n}}
+         if(top){for(const t of g.markTexts)if(t.ocr)gone.add(t);add.push({...top.r,grid:true});ocr++}}
+        if(g.mass){const reads=[];
+         for(const shear of [SHEAR,Math.tan(16*Math.PI/180)]){const got=await readTableCells(page,[g.mass.cell],{...options,shear,rotation:turn});if(got[0])reads.push(got[0].str)}
+         const v=groupMass(g.mass,reads),c=g.mass.cell;
+         if(v){for(const t of g.mass.texts)if(t.ocr)gone.add(t);const size=Math.min(c.h*0.25,12),width=v.length*size*0.5;
+          add.push({str:v,x:c.x+c.w/2-width/2,y:c.y+c.h/2+size*0.4,width,size,angle:0,ocr:true,grid:true,confidence:60});ocr++}}}
+       if(add.length||gone.size)geometry={...geometry,texts:[...geometry.texts.filter(t=>!gone.has(t)),...add]}}
      }
      // Cells of a specification the reading left empty (a section, a mark of a group or of «Требуется»): read again one
      // by one, as a line, and taken when they hold what their column holds.

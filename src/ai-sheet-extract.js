@@ -198,8 +198,8 @@ function tableMarkCells(texts){
   }
  };
  for(const head of texts.filter(t=>/^Спецификац/u.test(t.str))){const {hdr,markH}=specHeader(texts,head);if(markH)take(markH,Math.max(...hdr.map(t=>t.y)),Math.max(...hdr.map(t=>t.x))+160)}
- for(const head of texts.filter(t=>/^Тре[бдв]уется|^изготовить$|^Таблица\s+отправочных/u.test(t.str))){
-  const hdr=texts.filter(t=>t.y>head.y&&t.y<head.y+70&&Math.abs(t.x-head.x)<260&&/^(Марка|Отправочная|Отпр|марка|Кол(?!\.?\s*уч)|Масса|Вес|марки|[Вв]сех|шт|изготовить)/u.test(t.str));
+ for(const head of texts.filter(t=>reqHead(t,texts))){
+  const hdr=texts.filter(t=>t.y>head.y&&t.y<head.y+70&&Math.abs(t.x-head.x)<260&&/^(Марка|Отправочная|Отп|марка|Кол(?!\.?\s*уч)|Масса|Вес|марки|[Вв]сех|шт|изготовить)/u.test(t.str));
   const markH=requiredMarkHead(hdr,head);if(markH)take(markH,Math.max(...hdr.map(t=>t.y)),markH.x+340,headerEdge(hdr))
  }
  return out
@@ -412,19 +412,24 @@ function assemblyViews(texts,w,h,med,segments=[]){
 // «Марка» of a «Спецификация» beside it is within reach too (К77); «Отправочная» lost by OCR leaves «марка».
 // The right edge of a table's header: an «Итого» right of it is of the table beside (ГПЭС л. 123: «Итого:» of «Выборка
 // металла» on the row of К140 ended the marks table there, and К140–К142 were lost).
+// The title of the table of the marks to make: «Требуется изготовить», «Таблица отправочных марок» (OCR: «Тадлаца
+// отправочных», «отпрабочных»), or the one word «Таблица» / «Гадлица» of it the reading left, over the header «Отпр.
+// марка» (053 КМД л.44, л.45).
+const reqHead=(t,texts)=>/^Тре[бдв]уется|^изготовить$|^Та[бдв]л[а-яё]{2,4}\s+отпра[бвд]очных|^отпра[бв]очных(?:\s+марок)?$/u.test(t.str)
+ ||!!t.ocr&&/^[ТГ]а[бдв]л[а-яё]{2,4}$/u.test(String(t.str).trim())&&texts.some(o=>/^Отп/u.test(o.str)&&o.y>t.y&&o.y<t.y+70&&Math.abs(o.x-t.x)<120);
 const headerEdge=hdr=>Math.max(...hdr.map(t=>t.x+(t.width||0)))+40;
 function requiredMarkHead(hdr,head){
  const near=re=>hdr.filter(t=>re.test(t.str)).sort((a,b)=>Math.abs(a.x-head.x)-Math.abs(b.x-head.x))[0];
- return near(/^Марка|^Отправочная|^Отпр/u)||near(/^марка$/u)
+ return near(/^Марка|^Отправочная|^Отп/u)||near(/^марка$/u)
 }
 function requiredTable(texts){
  const out=[];
  // OCR of a pasted table often loses one of the two title words.
  // («Тредуется» — OCR of «б».)
- for(const head of texts.filter(t=>/^Тре[бдв]уется|^изготовить$|^Таблица\s+отправочных/u.test(t.str)).filter((t,i,all)=>!all.slice(0,i).some(o=>Math.abs(o.y-t.y)<12&&Math.abs(o.x-t.x)<200))){
+ for(const head of texts.filter(t=>reqHead(t,texts)).filter((t,i,all)=>!all.slice(0,i).some(o=>Math.abs(o.y-t.y)<12&&Math.abs(o.x-t.x)<200))){
   // Only header words, so the first data row is not mistaken for part of the header.
   // («Кол.уч.» of the stamp next to it is not the count.)
-  const hdr=texts.filter(t=>t.y>head.y&&t.y<head.y+70&&Math.abs(t.x-head.x)<260&&/^(Марка|Отправочная|Отпр|марка|Кол(?!\.?\s*уч)|Масса|Вес|марки|[Вв]сех|шт|изготовить)/u.test(t.str));
+  const hdr=texts.filter(t=>t.y>head.y&&t.y<head.y+70&&Math.abs(t.x-head.x)<260&&/^(Марка|Отправочная|Отп|марка|Кол(?!\.?\s*уч)|Масса|Вес|марки|[Вв]сех|шт|изготовить)/u.test(t.str));
   const markH=requiredMarkHead(hdr,head),qtyH=hdr.find(t=>/^Кол/u.test(t.str));
   if(!markH)continue;
   const massH=hdr.find(t=>/^марки/u.test(t.str)),allH=hdr.find(t=>/^[Вв]сех/u.test(t.str));
@@ -464,8 +469,10 @@ function requiredTable(texts){
 // sheet lists as many marks, in order.
 function requiredRows(texts){
  // («Требуется» itself lost by OCR leaves «изготовить»: 053-2026 КМД л.2)
- const head=texts.find(t=>/^Тре[бдв]уется|^Таблица\s+отправочных/u.test(t.str))||texts.find(t=>/^изготовить$/u.test(t.str));if(!head)return[];
- const hdr=texts.filter(t=>t.y>head.y&&t.y<head.y+70&&Math.abs(t.x-head.x)<260&&/^(Марка|Отправочная|Отпр|марка|Кол(?!\.?\s*уч)|Масса|Вес|марки|[Вв]сех)/u.test(t.str));
+ const head=texts.find(t=>/^Тре[бдв]уется|^Та[бдв]л[а-яё]{2,4}\s+отпра[бвд]очных/u.test(t.str))||texts.find(t=>/^изготовить$/u.test(t.str))||texts.find(t=>reqHead(t,texts)&&/^[ТГ]а/u.test(t.str))
+  // («Таблица» of «Таблица отправочных марок» lost by OCR leaves «отправочных», read «отпрабочных»: 053 КМД л.46)
+  ||texts.find(t=>/^отпра[бв]очных(?:\s+марок)?$/u.test(t.str));if(!head)return[];
+ const hdr=texts.filter(t=>t.y>head.y&&t.y<head.y+70&&Math.abs(t.x-head.x)<260&&/^(Марка|Отправочная|Отп|марка|Кол(?!\.?\s*уч)|Масса|Вес|марки|[Вв]сех)/u.test(t.str));
  const markH=requiredMarkHead(hdr,head);if(!markH)return[];
  const top=Math.max(...hdr.map(t=>t.y)),edge=headerEdge(hdr);
  const endT=texts.filter(t=>t.y>top&&t.y<top+900&&t.x>markH.x-60&&t.x<edge&&/^(Всего|Итого)/u.test(t.str)).sort((a,b)=>a.y-b.y)[0],bottom=endT?endT.y-4:top+400;
@@ -510,6 +517,16 @@ function requiredByOrder(texts,required,spec,known=new Set(),titled=[]){
   const between=Array.from({length:j-i-1},(_,t)=>a.p+(a.n+t+1));
   if(between.every((m,t)=>pool.includes(m)&&!taken.has(m)&&fits(rows[i+1+t],m)))between.forEach((m,t)=>{got[i+1+t]=m;taken.add(m)})}
  const out=[...required];rows.forEach((r,i)=>{if(got[i]&&r.count!==null)out.push(make(r,got[i],"by_digits"))});
+ // Rows still without a mark (their cell read as nothing or as letters — «ПУ» of П71) against the marks of the
+ // specification no row has: the one mark of that very mass; else the one row and the one mark left, their masses not
+ // saying otherwise. 053 КМД л.44: П71 — 2 of 111 kg.
+ {const named=new Set(out.map(x=>x.mark)),own=r=>out.some(x=>x.at&&r.at&&Math.abs(x.at.y0-r.at.y0)<3||x.mark===r.text);
+  const free=rows.filter((r,i)=>!got[i]&&r.count!==null&&!own(r)&&!titleMarks(markDigits(r.text||""))),left=spec.filter(e=>e.mark&&!named.has(e.mark)&&/^[А-ЯЁ]{1,3}\d/u.test(e.mark));
+  const kg=e=>Math.round(e.mass_kg||0);
+  for(const r of free){const hit=left.filter(e=>!named.has(e.mark)&&kg(e)>0&&kg(e)===Math.round(r.mass_kg||0));
+   if(hit.length===1&&free.filter(o=>Math.round(o.mass_kg||0)===kg(hit[0])).length===1){out.push(make(r,hit[0].mark,"by_mass"));named.add(hit[0].mark);r.done=true}}
+  const f2=free.filter(r=>!r.done),l2=left.filter(e=>!named.has(e.mark));
+  if(f2.length===1&&l2.length===1&&(!kg(l2[0])||!f2[0].mass_kg||Math.abs(kg(l2[0])-f2[0].mass_kg)<=Math.max(2,f2[0].mass_kg*0.02)))out.push(make(f2[0],l2[0].mark,"by_rest"))}
  return out.length>required.length?out:required
 }
 
@@ -628,11 +645,17 @@ function tubeBox(sec,kg,len){
 // the «Марка» nearest left of «Сечение» (another table's header farther left is not it; «Марка стали» is right of it).
 // Header words only: the first data row sits right under them («т», «н» of «Кол-во» alone: «Тр.160х5» is a row).
 // (The words of a table beside it, «Требуется изготовить», are left of its «Марка» and not its header.)
+// (The italic «Марка» of a sheet in curves read by OCR with its last letter wrong, «Маркс», «Марко»: the header all the same.)
+const markRead=t=>!!t.ocr&&/^Марк[сеоo]$/u.test(String(t.str).trim());
+// (The «Сечение» of such a sheet cut by the edge of the picture OCR read it from: «Сече.», «Сечен» — the header too.)
+const secRead=t=>/^Сечение/u.test(t.str)||!!t.ocr&&/^Сеч[а-яё]{1,4}\.?$/u.test(String(t.str).trim());
 function specHeader(texts,head){
- const words=texts.filter(t=>t.y>head.y-2&&t.y<head.y+80&&t.x>head.x-320&&t.x<head.x+900&&
-  /^(Марка|Поз|№|Сечение|Длина|Кол|Масса|шт|общ|элем|марки|мм|стали|Примечание|дет|всех)|^[тн]\.?$/iu.test(t.str));
- const secH=words.filter(t=>/^Сечение/u.test(t.str)).sort((a,b)=>Math.abs(a.x-head.x)-Math.abs(b.x-head.x))[0];
- const markH=secH&&words.filter(t=>/^Марка$/u.test(t.str)&&t.x<secH.x&&secH.x-t.x<260).sort((a,b)=>b.x-a.x)[0];
+ // (not the words of the title's own line right of it — «Спецификация стали углеродистой марки С245»: its «марки» is
+ // no header of the mass of a mark; 053 КМД л.43)
+ const words=texts.filter(t=>t.y>head.y-2&&t.y<head.y+80&&t.x>head.x-320&&t.x<head.x+900&&!(t!==head&&t.x>head.x&&Math.abs(t.y-head.y)<0.6*(head.size||12))&&
+  (/^(Марка|Поз|№|Сечение|Длина|Кол|Масса|шт|общ|элем|марки|мм|стали|Примечание|дет|всех)|^[тн]\.?$/iu.test(t.str)||markRead(t)||secRead(t)));
+ const secH=words.filter(secRead).sort((a,b)=>Math.abs(a.x-head.x)-Math.abs(b.x-head.x))[0];
+ const markH=secH&&words.filter(t=>(/^Марка$/u.test(t.str)||markRead(t))&&t.x<secH.x&&secH.x-t.x<260).sort((a,b)=>b.x-a.x)[0];
  const lenH=secH&&words.filter(t=>/^Длина/u.test(t.str)&&t.x>secH.x).sort((a,b)=>a.x-b.x)[0];
  // (The header is the lines of «Сечение» up to its «Примечание»: words of a table beside it are not.)
  const noteH=lenH&&words.filter(t=>/^Примечание/u.test(t.str)&&t.x>lenH.x).sort((a,b)=>a.x-b.x)[0];
@@ -642,7 +665,7 @@ function specHeader(texts,head){
 // A specification ends where the next table under it begins: «Требуется изготовить» (its «изготовить» alone when OCR lost
 // the first word), «Выборка металла», «Ведомость …» — under the width of the table (its header), not only its first
 // columns; a table beside it is not.
-const tableEnd=(texts,top,markH,hdr)=>Math.min(top+1600,...texts.filter(t=>t.y>top+4&&t.y<top+1600&&t.x>markH.x-60&&t.x<Math.max(...hdr.map(h=>h.x))+60&&/^(Тре[бдв]уется|Выборка|Ведомость)|^изготовить$/u.test(t.str)).map(t=>t.y-(t.size||10)));
+const tableEnd=(texts,top,markH,hdr)=>Math.min(top+1600,...texts.filter(t=>t.y>top+4&&t.y<top+1600&&t.x>markH.x-60&&t.x<Math.max(...hdr.map(h=>h.x))+60&&(t.specEnd||/^(Тре[бдв]уется|Выборка|Ведомость)|^изготовить$/u.test(t.str))).map(t=>t.y-(t.size||10)));
 // The cells of the «Сечение» column the reading left empty or unreadable, in rows that have a length: OCR reads them
 // again one by one (a pasted table in a CAD italic: «Тр.□160х5» doubted as a whole by Tesseract and dropped).
 function specCells(texts){
@@ -683,8 +706,8 @@ function specCells(texts){
   }
  }
  // A row of «Требуется изготовить» with its numbers and without its mark.
- for(const head of texts.filter(t=>/^Тре[бдв]уется|^изготовить$|^Таблица\s+отправочных/u.test(t.str))){
-  const hdr=texts.filter(t=>t.y>head.y&&t.y<head.y+70&&Math.abs(t.x-head.x)<260&&/^(Марка|Отправочная|Отпр|марка)/u.test(t.str));
+ for(const head of texts.filter(t=>reqHead(t,texts))){
+  const hdr=texts.filter(t=>t.y>head.y&&t.y<head.y+70&&Math.abs(t.x-head.x)<260&&/^(Марка|Отправочная|Отп|марка)/u.test(t.str));
   const markH=requiredMarkHead(hdr,head);if(!markH)continue;
   const top=Math.max(...hdr.map(t=>t.y));
   for(const row of rowsOf(texts.filter(t=>t.y>top+4&&t.y<top+900&&t.x>markH.x-60&&t.x<markH.x+340))){
@@ -702,7 +725,9 @@ function specCells(texts){
 // (The italic capital of a mark read as a small letter: «в7» in the mark column is В7.)
 const markDigits=str=>String(str).replace(/\s+/g,"").replace(/^([А-ЯЁа-яё][А-ЯЁ]{0,2})([0-9бЗОо]{1,4})$/u,(m,a,b)=>a.toUpperCase()+b.replace(/б/g,"6").replace(/З/g,"3").replace(/[Оо]/g,"0"));
 // A box or angle sign read as a letter before a bare size («а 140х4», «В 120х4»): the size, its kind by its mass.
-const cellAccept={length:str=>{const v=ocrDigits(String(str).replace(/\s+/g,""));return/^\d{2,5}$/.test(v)?v:null},section:str=>{const bare=/^\S\s+(\d{2,3}\s*[хx×]\s*\d{1,2})$/u.exec(String(str).trim());return bare&&!sectionLike(str)?bare[1]:sectionLike(str)?str:null},mark:str=>{const v=markDigits(str),m=titleMarks(v);return m&&m.length===1?v:null}};
+const cellAccept={length:str=>{const v=ocrDigits(String(str).replace(/\s+/g,""));return/^\d{2,5}$/.test(v)?v:null},section:str=>{const bare=/^\S\s+(\d{2,3}\s*[хx×]\s*\d{1,2})$/u.exec(String(str).trim());return bare&&!sectionLike(str)?bare[1]:sectionLike(str)?str:null},// (The cell of a mark of «Требуется» that took the count beside it, its number not read on the page: «П82 4» is П82 —
+ // a mark of two digits or more; «пб 7» is П67, its letter and digit set apart.)
+ mark:str=>{const one=/^(\S+\d\d)\s+\d{1,3}$/u.exec(String(str).trim()),v=markDigits(one&&titleMarks(markDigits(one[1]))?one[1]:str),m=titleMarks(v);return m&&m.length===1?v:null}};
 // A specification pasted as a picture (its header read by OCR): the area of the table, from its title to its last row,
 // for the rules of its cells (specGrid).
 function specPictures(texts){
@@ -726,14 +751,16 @@ function kgPerMetre(section){
 }
 // What a cell of numbers holds as the italic is read: «&» 4, «О» 0, «б» 6, «З» 3, «!» 1, and a cell «Ш» or «И» alone
 // is «11» (two slanted ones, ГПЭС К26: the count 11 of поз. 6, поз. 11).
-const cellDigits=s=>{const v=ocrDigits(String(s||"").replace(/\s+/g,"")).replace(/!/g,"1");return/^[ШИ]$/u.test(v)?"11":v};
+// (The italic «4» alone in its cell read as the letter «А» — «А», «А.» under «Кол.», «№ поз.», «всех»: 053 КМД л.47.)
+const cellDigits=s=>{const v=ocrDigits(String(s||"").replace(/\s+/g,"")).replace(/!/g,"1");return/^[ШИ]$/u.test(v)?"11":/^[АA][.,]?$/u.test(v)?"4":v};
 // A length: whole millimetres — a gap of the italic read as a sign between its digits («14:0», «14-0», «14.0» of 140) is
 // none.
 const cellLength=s=>{const v=cellDigits(s).replace(/[)\]|.,:;]+$/u,""),j=/^(\d{1,3})[.,:-](\d{1,3})$/u.exec(v);
  return j&&(j[1]+j[2]).length<=5?Number(j[1]+j[2]):/^\d{2,5}$/.test(v)?Number(v):null};
 // The masses a cell may be: as read, or with the comma it lost when it has none («403» of 40,3; «03» of 0,3); unit is
 // the last digit's, for the rounding.
-const cellMasses=s=>{const v=cellDigits(s).replace(/[)\]|]+$/u,"");
+// (A mass with the number of the next cell read into it, its comma lost — «28,7 575» of 28,7 and 57,5 — is the first.)
+const cellMasses=s0=>{const two=/^(\d+[.,]\d{1,2})\s+\d{2,4}$/u.exec(String(s0||"").trim()),s=two?two[1]:s0,v=cellDigits(s).replace(/[)\]|]+$/u,"").replace(/^(\d+)[.,]$/u,"$1");
  if(/^\d+[,.]\d+$/.test(v))return[{v:Number(v.replace(",",".")),unit:10**-v.split(/[,.]/)[1].length}];
  if(!/^\d+$/.test(v))return[];
  const lost=v.length>=2?[{v:Number(v)/10,unit:0.1,comma:true}]:[];return v.length>=2&&v[0]==="0"?lost:[{v:Number(v),unit:1},...lost]};
@@ -742,7 +769,8 @@ const cellMasses=s=>{const v=cellDigits(s).replace(/[)\]|]+$/u,"");
 function cellSections(s){
  // (The steel after a size, its bracket or its letter lost: «50х22 С255)», «190х10 0255)», «500х40 35-3)».)
  const t=profileWords(cyr(String(s||"").trim().replace(/(\d{2,4}\s*[хx×]\s*\d{1,3})\s+\(?\s*[СC0О]?\s*\d{2,3}(?:\s*-\s*\d)?\s*\)?$/u,"$1")));if(!/\d/.test(t))return[];
- const n=ROLLED.test(t)?normProfile(t):t.replace(/\s*\([^)]*\)?\s*$/u,"").replace(/^[—–-]\s*/u,"−").replace(/\s+/g,"");
+ // (the italic «4» of a plate's size read «&»: «-&60х16» is −460×16, 053 КМД л.46)
+ const n=ROLLED.test(t)?normProfile(t):t.replace(/\s*\([^)]*\)?\s*$/u,"").replace(/^[—–-]\s*/u,"−").replace(/\s+/g,"").replace(/^(−?)([\d&]{2,4})(?=[хx×]\d)/u,(m,a,b)=>a+b.replace(/&/g,"4"));
  // (and «\» for the italic «4»: «250х1\» is −250×14)
  const out=[n],bare=/^(1?)(\d{2,4}[хx×]\d{1,3}(?:[хx×]\d{1,2})?)$/u.exec(cellDigits(n).replace(/(\d)\\/g,"$14"));
  if(bare){if(bare[1]&&/^\d{2,3}[хx×]/u.test(bare[2]))out.push("L"+bare[2]);out.push("−"+bare[1]+bare[2],"L"+bare[1]+bare[2])}
@@ -780,11 +808,27 @@ function pickRow(row){
  const counted=m=>{if(out.count!==null||!m)return out;
   const ks=totals.map(t=>{const n=t.v/m.v-(out.count2||0),k=Math.round(n);return{k,e:Math.abs(n-k)/Math.max(1,k)}}).filter(x=>x.k>=1&&x.e<=0.06).sort((a,b)=>a.e-b.e);
   return ks.length?{...out,count:ks[0].k,count_by_mass:true}:out};
+ // (A shaped sheet — «ф.л.» in its note — weighs less than its outline: its mass says neither its length nor its
+ // size. −460×16 of 470 at 20,8 kg came out 370 long, −405×16 of 470 at 20 kg — 410.)
+ const shaped=all("note").some(c=>/(?:^|[\s,;])ф\.?\s*л\.?(?:$|[\s,;])/iu.test(String(c.str)));
  let best=null;
- for(const s of secs){const kgm=kgmOf(s);if(!kgm)continue;
+ for(const s of secs){const kgm=kgmOf(s);if(!kgm||shaped&&/^−/u.test(s.section))continue;
   for(const l of lens)for(const m of parts){const e=off(kgm,l.v,m,0.04);if(e>1)continue;
    const score=-e*100+s.conf+l.conf+m.conf-(s.alt?5:0);if(!best||score>best.score)best={score,s,l,m}}}
- if(best)return{...counted(best.m),section:best.s.section,length:best.l.v,part:best.m,sure:true};
+ // (A rolled section weighs its metre times its length to the last digit written: of two readings of the length that
+ // differ, neither giving that mass — «2765» and «2185» of an ∟90×8 of 30,4 kg —, the length one digit off one of them
+ // that gives it — 2785 —, when one alone does, or the one more readings come to. 053 КМД л.47 П84.)
+ if(best&&!/^−/u.test(best.s.section)&&lens.length>=2&&!lens.some(c=>lens.some(o=>o!==c&&o.v===c.v))){const kgm=kgmOf(best.s),m=best.m,exact=L=>Math.abs(kgm*L/1000-m.v)<=m.unit/2+m.v*0.0012;
+  if(!lens.some(c=>exact(c.v))){const by=new Map();
+   lens.forEach((c,k)=>{for(const v of new Set(digitEdits(c.str)))if(/^[1-9]\d{1,4}$/.test(v)&&v.length===c.str.length&&exact(Number(v))){const f=by.get(v)||new Set();f.add(k);by.set(v,f)}});
+   const r=[...by].map(([v,f])=>({v:Number(v),n:f.size})).sort((a,b)=>b.n-a.n);
+   if(r.length&&(r.length===1||r[0].n>r[1].n))return{...counted(m),section:best.s.section,length:r[0].v,part:m,sure:true,by_mass:true,length_by_mass:true}}}
+ // (The mass of one rolled part a digit off what its metre and length give — «33,6» of an ∟90×8 of 3095, 33,8 —, the
+ // mass of all its pieces saying which: 68 is two of 33,8, not of 33,6. 053 КМД л.43 П70.)
+ if(best&&!/^−/u.test(best.s.section)&&out.count&&out.all&&best.m.unit<=0.1){const m=best.m,u=m.unit,n=out.count+(out.count2||0),ex=Math.round(kgmOf(best.s)*best.l.v/1000/u)*u,fmt=v=>v.toFixed(u<1?Math.round(-Math.log10(u)):0);
+  const a=fmt(m.v),b=fmt(ex),one=a.length===b.length&&[...a].filter((ch,i)=>ch!==b[i]).length===1,allOf=v=>Math.abs(Math.round(v*n/out.all.unit)*out.all.unit-out.all.v)<out.all.unit/2;
+  if(one&&allOf(ex)&&!allOf(m.v))best={...best,m:{...m,v:Number(b),read:m.v,by_all:true}}}
+ if(best)return{...counted(best.m),section:best.s.section,length:best.l.v,part:best.m,sure:true,...(best.m.by_all?{part_by_all:true}:{})};
  // (The mass of one part: one that the count makes the mass of all, when both are read — «80» of «8,0» for 1 and 8.)
  const fit=out.count!==null&&out.all?parts.filter(m=>Math.abs(m.v*(out.count+(out.count2||0))-out.all.v)<=out.all.v*0.06+out.all.unit/2):[];
  const s=vote(secs,c=>c.section,c=>(kgmOf(c)?2:0)+(c.alt?0:1))[0]||null,l=vote(lens,c=>c.v)[0]||null,m=vote(fit.length?fit:parts,c=>c.v,c=>c.comma?0:1)[0]||null;
@@ -792,8 +836,18 @@ function pickRow(row){
  // (Only once its cells were read again at both slants, by a section read surely, and when no two readings of the length
  // agree surely — «900» read so four times stays, its mass «113» of 141,3 is what is off; of two lengths that fit, the one
  // more readings come to — «140» from «150» and «10» over «1450» with the mass «27» from «150» alone.)
+ // (A plate whose outline is lighter than the part — «−70х16» of 540 is 4,7 kg, the part 22,6 — lost the first digits of
+ // its width, the thin italic «4» with its dash: a fuller reading of the cell that ends in the digits read, of the same
+ // thickness, whose outline is not lighter than the part, is it — «−470х16» read once among «70х16», 053 КМД л.46.)
+ const plateOf=x=>/^−(\d{1,4})[хx×](\d{1,3})$/u.exec(x&&x.section||""),heavy=(a,L,mv)=>a[1]*a[2]*L*7.85e-6>=mv.v*0.97-mv.unit/2;
+ let light=false;
+ if(s&&l&&m){const a=plateOf(s);
+  if(a&&!(fit.length?fit:parts).some(p=>heavy(a,l.v,p))){const full=vote(secs.filter(c=>{const b=plateOf(c);return b&&b[2]===a[2]&&b[1].length>a[1].length&&b[1].endsWith(a[1])&&heavy(b,l.v,m)}),c=>c.section)[0];
+   if(full)return{...counted(m),section:full.section,length:l.v,part:m,sure:false,section_fuller:true};light=true}}
+ // (such a plate with no fuller reading is `light` — its section is read again —, unless one digit put into its size
+ // gives its mass below; its length is not bent to the mass of the outline read)
  const fits=new Map();
- if((row.reads["length"]||[]).length>=2&&!lens.some(c=>c.conf>=90&&lens.some(o=>o!==c&&o.conf>=90&&o.v===c.v)))lens.forEach((c,k)=>{const vs=new Set();
+ if(!light&&!shaped&&(row.reads["length"]||[]).length>=2&&!lens.some(c=>c.conf>=90&&lens.some(o=>o!==c&&o.conf>=90&&o.v===c.v)))lens.forEach((c,k)=>{const vs=new Set();
   for(let i=0;i<=c.str.length;i++)for(const d of [..."0123456789",""])for(const v of [c.str.slice(0,i)+d+c.str.slice(i),c.str.slice(0,i)+d+c.str.slice(i+1)])if(/^[1-9]\d{1,4}$/.test(v))vs.add(v);
   for(const v of vs)for(const sv of secs.filter(x=>kgmOf(x)&&x.conf>=50))for(const mv of parts)if(off(kgmOf(sv),Number(v),mv,0.03)<=1){
    const key=v+"|"+mv.v;if(!fits.has(key))fits.set(key,{len:Number(v),m:mv,secs:[],by:new Map()});const f=fits.get(key);f.secs.push(sv);f.by.set(k,Math.max(1,c.conf))}});
@@ -804,7 +858,7 @@ function pickRow(row){
  // put in, changed or dropped in turn in its width or its thickness, by the length every reading gives and a mass of one
  // part the count makes that of all; taken when one alone agrees within 3 %. A section read surely stays — «−500х40» with
  // its mass «113» of 141,3.)
- if((row.reads.section||[]).length>=2&&!all("section").some(c=>c.confidence>=50)&&lens.length>=2&&lens.every(c=>c.v===lens[0].v)){
+ if(!shaped&&(row.reads.section||[]).length>=2&&!all("section").some(c=>c.confidence>=50)&&lens.length>=2&&lens.every(c=>c.v===lens[0].v)){
   const L=lens[0].v,got=new Map(),ms=fit.length?fit:out.count!==null&&out.all?[]:parts;
   for(const c of all("section")){const p=/^[−–—-]?\s*(\d{1,4})\s*[хx×]\s*(\d{1,3})(?!\d)/u.exec(cellDigits(String(c.str).trim()));if(!p)continue;
    for(const k of [1,2])for(const v of digitEdits(p[k])){const sec="−"+(k===1?v:p[1])+"х"+(k===2?v:p[2]);
@@ -818,7 +872,25 @@ function pickRow(row){
  if(!fit.length&&s&&l&&kgmOf(s)&&m){const w=kgmOf(s)*l.v/1000,near=parts.filter(p=>Math.abs(p.v/w-1)<=0.15).sort((a,b)=>Math.abs(a.v/w-1)-Math.abs(b.v/w-1));
   if(near.length&&Math.abs(m.v/w-1)>1)mass=near[0]}
  // (A section whose metre the base does not know — «Ст.лист −2..20» — cannot be checked: read with its length, it is taken.)
+ if(light)return{...counted(m),section:s.section,length:l.v,part:m,sure:false,light:true};
  return{...counted(mass),section:s?s.section:null,length:l?l.v:null,part:mass,sure:Boolean(s&&l&&!secs.some(kgmOf)&&!/\d{2,4}\s*[хx×]\s*\d/u.test(s.section))}
+}
+// The rules of a table drawn in lines (a sheet in curves, not a pasted picture) that its picture did not give: a vertical
+// line of the sheet between the first and the last rule found, as long as the lines of the rules found are (0,6 of their
+// median — a rule broken by the rows that join its columns: «Поз. 1, 2, 4 по марке П78», «На сварку 1 %») and 6 pt or
+// more from each of them. 053 КМД л.46 (П78–П81): the rule between «Длина» and «Масса поз.» was not found — the length
+// took the mass of one part into its column («1001» of 100 and 1, «47020» of 470 and 20).
+function vectorRules(rules,segments,rect){
+ const xs=rules&&rules.xs||[];if(xs.length<3||!segments||!segments.length)return rules;
+ const y0=rect.y,y1=rect.y+rect.h,groups=[];
+ for(const s of segments){if(!s||!s.a||!s.b||Math.abs(s.a.x-s.b.x)>0.6)continue;const x=(s.a.x+s.b.x)/2;if(x<xs[0]-2||x>xs[xs.length-1]+2)continue;
+  const a=Math.max(y0,Math.min(s.a.y,s.b.y)),b=Math.min(y1,Math.max(s.a.y,s.b.y));if(b-a<3)continue;
+  let g=groups.find(g=>Math.abs(g.x-x)<=1.5);if(!g)groups.push(g={x,runs:[]});g.runs.push([a,b])}
+ for(const g of groups){let sum=0,end=-Infinity;for(const [a,b] of g.runs.sort((p,q)=>p[0]-q[0]))if(b>end){sum+=b-Math.max(a,end);end=b}g.len=sum}
+ const found=groups.filter(g=>xs.some(x=>Math.abs(x-g.x)<=2.5)).map(g=>g.len).sort((a,b)=>a-b);if(found.length<3)return rules;
+ const ref=found[Math.floor(found.length/2)],add=groups.filter(g=>g.len>=ref*0.6&&g.len>=40&&xs.every(x=>Math.abs(x-g.x)>=6)).sort((a,b)=>b.len-a.len),out=xs.slice();
+ for(const g of add)if(out.every(x=>Math.abs(x-g.x)>=6))out.push(Math.round(g.x));
+ return out.length===xs.length?rules:{...rules,xs:out.sort((a,b)=>a-b),added:out.length-xs.length}
 }
 // The cells of a specification pasted as a picture, by the rules of its table (tableRules of ai-ocr): its columns named
 // by the words of its header — the position left of «Сечение», «Длина», the counts «т», «н» (under «Кол-во»), the
@@ -833,12 +905,21 @@ function specGrid(table,{xs,rowsIn},texts){
  sec.role="section";len.role="length";
  for(const t of hdr){const c=colAt(mid(t));if(!c||c.role)continue;
   if(t===markH)c.role="mark";
-  else if(c.x1<=sec.x0+1&&/^(№|Поз|дет)/u.test(t.str))c.role="pos";
+  else if(c.x1<=sec.x0+1&&/^(№|[Пп]оз|дет)/u.test(t.str))c.role="pos";
   else if(c.x0>=len.x1-1)c.role=/^т\.?$/u.test(t.str)?"count":/^н\.?$/u.test(t.str)?"count2":/^дет/u.test(t.str)?"part":/^(всех|общ)/iu.test(t.str)?"all":/^(марки|элем)/u.test(t.str)?"markMass":/^Примечание/u.test(t.str)?"note":null}
  // (Columns under «Кол-во» and «Масса» whose own words the reading lost: in their order.)
  for(const [re,roles] of [[/^Кол/u,["count","count2"]],[/^Масса/u,["part","all","markMass"]]]){const h=hdr.find(t=>re.test(t.str));if(!h)continue;
   const under=cols.filter(c=>c.x0>=len.x1-1&&c.x1>h.x-20&&c.x0<h.x+w(h)+20);for(const r of roles)if(!under.some(c=>c.role===r)){const c=under.find(c=>!c.role);if(c)c.role=r}}
+ // (The counts left of «Сечение» — «Марка | № поз. | Кол. т | н | Сечение | Длина | Масса поз. | всех | марки» of a КМД
+ // sheet, 053 КМД л.46 — when no column right of the length took them: the columns under «Кол.» there, in their order;
+ // the letters «т», «н» under it are small and the reading of a sheet in curves loses them.)
+ let leftCount=false;
+ if(!cols.some(c=>c.role==="count")){const h=hdr.find(t=>/^Кол/u.test(t.str)&&mid(t)<sec.x0);
+  if(h){const under=cols.filter(c=>!c.role&&c.x1<=sec.x0+1&&c.x1>h.x+4&&c.x0<h.x+w(h)-4).slice(0,2);under.forEach((c,i)=>{c.role=i?"count2":"count"});leftCount=under.length>0}}
  {const i=cols.indexOf(sec);if(i>0&&!cols[i-1].role&&!cols.some(c=>c.role==="pos"))cols[i-1].role="pos"}
+ // (The positions' column whose «№ поз.» the reading lost, the counts left of «Сечение»: the one left of the counts —
+ // 053 КМД л.45.)
+ if(leftCount&&!cols.some(c=>c.role==="pos")){const i=cols.findIndex(c=>c.role==="count");if(i>0&&!cols[i-1].role)cols[i-1].role="pos"}
  const ys=rowsIn(sec.x0,sec.x1),rows=[];
  for(let i=0;i+1<ys.length;i++){const y0=ys[i],y1=ys[i+1];if(y0<top-3||y1-y0<8||y1>rect.y+rect.h+8)continue;
   const inRow=texts.filter(t=>!t.angle&&t.y-(t.size||8)*0.375>=y0&&t.y-(t.size||8)*0.375<y1&&mid(t)>cols[0].x0&&mid(t)<cols[cols.length-1].x1);
@@ -851,53 +932,156 @@ function specGrid(table,{xs,rowsIn},texts){
   const own=inRow.filter(t=>{const c=colAt(mid(t));return!c||c.role!=="mark"&&c.role!=="markMass"});
   rows.push({y0,y1,y:ty.length?median(ty):y1-(y1-y0)*0.28,cells,old,reads:{},texts:own})
  }
- const grid={cols,rows};regrid(grid);return grid
+ const grid={cols,rows,...(leftCount?{head:{y:top,hdr,size:Math.min(...hdr.map(t=>t.size||12))}}:{})};regrid(grid);
+ // The table ends where its rows do: under its last row «На сварку» the first row of another height (a third off the
+ // usual) is not of the table — the stamp stands right under it with rules of its own (053 КМД л.45: «053-2026 КМД»,
+ // «Лист №док Подпись» were read as parts of П77).
+ {const k=rows.map(r=>r.weld).lastIndexOf(true),hs=rows.map(r=>r.y1-r.y0).sort((a,b)=>a-b),h=hs[Math.floor(hs.length/2)];
+  const j=k<0?-1:rows.findIndex((r,i)=>i>k&&Math.abs(r.y1-r.y0-h)>h*0.33);
+  if(j>k&&k>=0){grid.bottom=rows[j].y0;rows.length=j;regrid(grid)}}
+ return grid
 }
 // The picks of the rows again (after reads): a part row (a section or a length) whose readings do not agree needs its
 // section, length and mass of one part read, one without its count its count; the positions by their order — a run of
 // part rows without one (or with one out of order) between two that have theirs takes the numbers between them.
 function regrid(grid){
- for(const r of grid.rows){r.pick=pickRow(r);const p=r.pick;r.part=Boolean(p.section||p.length)&&!WELD_ROW.test(r.old.section?.str||"")}
+ // (The row «На сварку 1%»: by its words in the section cell as read or read again, or by their start alone — «На»,
+ // «На с!» — where the edge of the picture OCR read cut them: 053 КМД л.43.)
+ for(const r of grid.rows){r.pick=pickRow(r);const p=r.pick;
+  r.weld=!r.ref&&([r.old.section,...(r.reads.section||[])].some(c=>c&&WELD_ROW.test(c.str))||!r.old.pos&&!r.old.length&&/^Н[ао](?:\s+с\S{0,5})?$/u.test(String(r.old.section?.str||"").trim()));
+  r.part=Boolean(p.section||p.length)&&!r.weld&&!r.ref}
  // (A row between two part rows with neither its section nor its length read is a part row the reading lost — ГПЭС К26
  // «8 | −65х6 | 110 | 13» with only its note read.)
  const at=grid.rows.map((r,i)=>r.part?i:-1).filter(i=>i>=0);
  // (not an empty row — nothing read in it: the free row under the parts of each mark, ГПЭС В1–В8)
- for(let i=at[0]+1;i<at[at.length-1];i++){const r=grid.rows[i];if(!r.part&&Object.keys(r.old).length&&!cellSections(r.old.section?.str).length&&cellLength(r.old.length?.str)===null&&!WELD_ROW.test(r.old.section?.str||""))r.part=true}
+ for(let i=at[0]+1;i<at[at.length-1];i++){const r=grid.rows[i];if(!r.part&&Object.keys(r.old).length&&!cellSections(r.old.section?.str).length&&cellLength(r.old.length?.str)===null&&!r.weld&&!r.ref)r.part=true}
+ // (A row with its position number and something in its section read, neither a section nor a length — «14 | 5 | -60 16 |
+ // | 1» of −80×16 100, the last row of a mark — is a part row to be read again: 053 КМД л.43 П70.)
+ for(const r of grid.rows)if(!r.part&&!r.ref&&/^[1-9]\d?$/.test(cellDigits(r.old.pos?.str||""))&&/^[−–—-]\s*\d|^[LlЛ]\s*\d/u.test(String(r.old.section?.str||"").trim())&&!r.weld)r.part=true;
  // (Read again: of a row whose readings do not agree, the cells not yet read the same twice surely — 90 and over: «200»
  // at 90 and «13» at 95 of 900 and 141,3 — and the note of an angle, which may name the section it is cut from; a count
  // not read.)
  const parses={section:v=>cellSections(v).length>0,length:v=>cellLength(v)!==null,part:v=>cellMasses(v).length>0,count:v=>/^\d{1,3}$/.test(cellDigits(v))};
  const settled=(r,col)=>{const sure=[r.old[col],...(r.reads[col]||[])].filter(c=>c&&c.confidence>=90&&parses[col](c.str)).map(c=>String(c.str).replace(/\s+/g,""));return sure.some((v,i)=>sure.indexOf(v)!==i)};
  for(const r of grid.rows){const p=r.pick;
-  r.need=!r.part?[]:[...(p.sure?[]:["section","length","part"].filter(c=>!settled(r,c))),...(!p.sure&&/^L/.test(p.section||"")?["note"]:[]),...((p.count===null||p.count_by_mass)&&!settled(r,"count")&&!(r.reads.count||[]).length?["count"]:[])].filter(c=>r.cells[c])}
+  r.need=r.weld?(r.cells.all&&!r.old.all&&!(r.reads.all||[]).length?["all"]:[]):!r.part?[]:[...(p.sure?[]:["section","length","part"].filter(c=>!settled(r,c))),...(!p.sure&&/^L/.test(p.section||"")?["note"]:[]),...((p.count===null||p.count_by_mass)&&!settled(r,"count")&&!(r.reads.count||[]).length?["count"]:[]),
+   // (the mass of all not read — «74» lost, «35,2 70,5» read as one in the cell of the mass of one part)
+   ...(p.all===null&&!(r.reads.all||[]).length?["all"]:[])].filter(c=>r.cells[c])}
  // (Positions go one by one: a position that fits another within three rows of it is sure; the rows between two sure
  // ones as many apart as their numbers take the numbers between, read otherwise or not — «В», «1» of 13 and 14 between
  // 12 and 15 — and the rows before the first sure one count down to 1 when it is their number.)
  const parts=grid.rows.filter(r=>r.part),pos=k=>parts[k].pick.pos;
  const sure=parts.map((r,k)=>pos(k)!==null&&parts.some((o,j)=>j!==k&&Math.abs(j-k)<=3&&pos(j)!==null&&pos(k)-pos(j)===k-j)?k:-1).filter(k=>k>=0);
- for(let i=0;i+1<sure.length;i++){const a=sure[i],b=sure[i+1];if(pos(b)-pos(a)===b-a)for(let k=a+1;k<b;k++)parts[k].pick.pos=pos(a)+(k-a)}
- // (a row read otherwise keeps its number: ГПЭС В7 «4» over «2», «3» — the positions of В5 used again)
  const readsOf=r=>[r.old.pos,...(r.reads.pos||[])].filter(Boolean).map(c=>cellDigits(String(c.str).replace(/\s*изм\.?$/u,""))).filter(v=>/^[1-9]\d{0,2}$/.test(v)).map(Number);
+ // (not a row that reads another number when the number between is another part of the table — another length: «7» of
+ // −470×16 570 between «2» and «4» used again from the mark above, whose «3» is −460×16 470; 053 КМД л.46 П81)
+ const other=(k,n)=>{const own=readsOf(parts[k]);return own.length&&!own.includes(n)&&parts[k].pick.length!==null&&parts.some((o,j)=>j!==k&&o.pick.pos===n&&o.pick.length!==null&&o.pick.length!==parts[k].pick.length)};
+ for(let i=0;i+1<sure.length;i++){const a=sure[i],b=sure[i+1];if(pos(b)-pos(a)===b-a)for(let k=a+1;k<b;k++)if(!other(k,pos(a)+(k-a)))parts[k].pick.pos=pos(a)+(k-a)}
+ // (a row read otherwise keeps its number: ГПЭС В7 «4» over «2», «3» — the positions of В5 used again)
  if(sure.length&&pos(sure[0])===sure[0]+1)for(let k=0;k<sure[0];k++)if(pos(k)===null||readsOf(parts[k]).includes(k+1))parts[k].pick.pos=k+1;
  // (After the last sure one: a row one of whose readings is the next number in order takes it, and the rows between take
  // theirs — ГПЭС К68 «16» read twice, «18» once, under 16 and a row whose position was lost: 17, 18.)
  if(sure.length)for(let z=sure[sure.length-1],k=z+1;k<parts.length;k++)if(readsOf(parts[k]).includes(pos(z)+(k-z))){for(let j=z+1;j<=k;j++)parts[j].pick.pos=pos(z)+(j-z);z=k}
  if(sure.length){const z=sure[sure.length-1];for(let k=z+1;k<parts.length;k++)if(pos(k)!==null&&pos(k)!==pos(z)+(k-z)&&!parts.slice(k+1).some((o,j)=>o.pick.pos===pos(k)+j+1))parts[k].pick.pos=null}
  for(const r of parts)if(r.pick.pos===null&&r.cells.pos&&!r.need.includes("pos"))r.need.push("pos");
+ // (One position of one sheet is one part: of three or more rows with one number and one length, the one whose section
+ // differs from that of all the others takes theirs when its mass allows — «−60х16» of −80×16 100, 1 kg, «4» of each mark
+ // of 053 КМД л.47.)
+ {const by=new Map();for(const r of parts)if(r.pick.pos!==null&&r.pick.length!==null&&r.pick.section){const k=r.pick.pos+"|"+r.pick.length;if(!by.has(k))by.set(k,[]);by.get(k).push(r)}
+  for(const g of by.values()){const n=new Map();for(const r of g)n.set(r.pick.section,(n.get(r.pick.section)||0)+1);const top=[...n].sort((a,b)=>b[1]-a[1]);
+   if(top.length!==2||top[0][1]<2||top[1][1]!==1)continue;
+   const odd=g.find(r=>r.pick.section===top[1][0]),kgm=kgPerMetre(top[0][0]),m=odd.pick.part;
+   if(kgm&&(!m||Math.abs(kgm*odd.pick.length/1000-m.v)<=m.v*0.04+m.unit/2)){odd.pick.section_read=odd.pick.section;odd.pick.section=top[0][0];odd.pick.section_by_pos=true}}}
  return grid
 }
+// The rows of the grid that may be one cell across their columns — «Поз. 1, 2, 4 по марке П78 | 101», read cell by cell
+// as «1, 2 по ма» and «ке П78»: nothing of a part made out in them, no position and no count, a mass of all or the word
+// «Поз.» read. Each with the cell to read as one line (from its position to the mass of one part). What is read there
+// is the row's `ref` when it names positions of a mark: the row is then no part row.
+const REF_ROW=/поз(?:\.|иции)?\s*(?:\d{1,2}\s*[,;-]\s*)*\d{1,2}\s+по\s+(?:марке\s+)?[А-ЯЁA-Z]{1,3}\s?\d{1,4}(?:[-.]\d{1,3})?/iu;
+function joinedRows(grid){const out=[];
+ for(const r of grid.rows){if(r.ref!==undefined)continue;const p=r.pick||{},o=r.old;
+  if(p.section||p.length||o.pos||o.count||WELD_ROW.test(o.section?.str||"")||!(o.all||/^Поз/iu.test(o.section?.str||"")))continue;
+  const cs=["pos","count","count2","section","length","part"].map(c=>r.cells[c]).filter(Boolean);if(cs.length<3)continue;
+  const x0=Math.min(...cs.map(c=>c.x)),x1=Math.max(...cs.map(c=>c.x+c.w)),c=r.cells.section||cs[0];
+  out.push({row:r,cell:{x:x0,y:c.y,w:x1-x0,h:c.h}})}
+ return out}
+// The marks and the masses of the marks of a grid, group by group (the rows down to «На сварку»): a mark stands in the
+// one tall cell of its group beside its first rows, its mass in the middle of its own — big italics the reading of the
+// whole picture often loses («П71», «П72» not read, «П74» read «174», «112» read «12»: 053 КМД л.43–45). Per group
+// without a mark read: the windows to read it in (its first two rows, the next two, the first three, its middle); per
+// group whose mass is not read or is not the sum of its rows: the cell to read it in, with what it should come to.
+function groupCells(grid,texts){
+ const mc=grid.cols.find(c=>c.role==="mark"),mm=grid.cols.find(c=>c.role==="markMass"),out=[];if(!mc&&!mm)return out;
+ const groups=[];let cur=[];
+ for(const r of grid.rows){cur.push(r);if(r.weld){groups.push(cur);cur=[]}}
+ if(cur.some(r=>r.part||r.ref))groups.push(cur);
+ const w=t=>t.width||String(t.str).length*(t.size||8)*0.55,mid=t=>t.x+w(t)/2,num=v=>v&&v.v!==undefined?v.v:null;
+ for(const g of groups){if(!g.some(r=>r.part||r.ref))continue;
+  const y0=g[0].y0,y1=g[g.length-1].y1,inG=c=>texts.filter(t=>!t.angle&&mid(t)>=c.x0&&mid(t)<c.x1&&t.y-(t.size||8)*0.375>=y0&&t.y-(t.size||8)*0.375<y1),e={y0,y1};
+  if(mc){const at=inG(mc);
+   if(!at.some(t=>cellAccept.mark(t.str))){const win=(a,b)=>a<g.length?{x:mc.x0+1,y:g[a].y0+1,w:mc.x1-mc.x0-2,h:g[Math.min(b,g.length)-1].y1-g[a].y0-2,kind:"mark"}:null,m=Math.floor((g.length-1)/2);
+    // (first the line of what the page read there and did not make a mark of — «182» of П82 —, one line high)
+    const tight=at.filter(t=>/\d/.test(t.str)).map(t=>{const s=t.size||10;return{x:mc.x0+1,y:t.y-s*1.3,w:mc.x1-mc.x0-2,h:s*1.7,kind:"mark"}});
+    e.mark=[...tight,win(0,2),win(1,3),win(0,3),win(m,m+2)].filter((c,i,all)=>c&&all.findIndex(o=>o&&o.y===c.y&&o.h===c.h)===i);e.markTexts=at;
+    // (a number the page read there — «182» of П82, «1186» of П86, «5108» of У108 — is the label less its letter: a
+    // reading of a window is the label only with those digits, the letter's «1», «11» or one other sign before them
+    // gone; «В0» read over «5108» is not it — the number stays for the mark the stamp names)
+    const olds=at.map(t=>String(t.str).replace(/\D/g,"")).filter(d=>d.length>=2);
+    e.markAgrees=v=>{const d=String(v).replace(/\D/g,"");return!olds.length||olds.some(o=>o===d||d.length>=2&&o.endsWith(d)&&(o.length-d.length<=1||o.slice(0,o.length-d.length)==="11"))}}}
+  if(mm){const at=inG(mm),alls=g.filter(r=>r.part||r.ref||r.weld).map(r=>r.ref?num(cellMasses(r.old.all?.str)[0]):r.weld?num(r.pick.all)??num(cellMasses((r.reads.all||[]).filter(Boolean)[0]?.str)[0]):num(r.pick.all)??(r.pick.part&&r.pick.count?r.pick.part.v*r.pick.count:null));
+   const sum=alls.every(v=>v>0)&&g.some(r=>r.weld)?alls.reduce((a,b)=>a+b,0):null,read=at.map(t=>cellDigits(t.str)).find(v=>/^\d{2,5}$/.test(v));
+   const fits=v=>sum===null||Math.abs(Number(v)-sum)<=Math.max(1.5,sum*0.02);
+   if(!read||!fits(read)){const h=g[0].y1-g[0].y0,c=(y0+y1)/2;e.mass={cell:{x:mm.x0+2,y:c-h,w:mm.x1-mm.x0-4,h:2*h},sum,read:read||null,texts:at,fits}}}
+  if(e.mark||e.mass)out.push(e)}
+ // The letters of the marks the table names: of the labels read in its column and of the rows «Поз. … по марке П82».
+ const pre=v=>(/^[А-ЯЁ]{1,3}(?=\d)/u.exec(String(v||""))||[])[0];
+ out.letters=[...new Set([...(mc?texts.filter(t=>!t.angle&&mid(t)>=mc.x0&&mid(t)<mc.x1&&t.y>grid.rows[0].y0&&t.y<grid.rows[grid.rows.length-1].y1).map(t=>pre(cellAccept.mark(t.str))):[]),
+  ...grid.rows.filter(r=>r.ref).map(r=>pre((/марк[еи]\s*([А-ЯЁ]{1,3}\s?\d[\d-]*)/u.exec(String(r.ref===true?r.old.section?.str||"":r.ref))||[])[1]?.replace(/\s/g,"")))].filter(Boolean))];
+ return out}
+// The mass of a mark of such a group out of what its cell read again: the reading that is the sum of the rows; else the
+// one read before when it is that sum without its first digit («12» of 112); else, with nothing to check by, a number.
+function groupMass(m,reads){
+ const vs=reads.map(s=>cellDigits(s)).filter(v=>/^\d{2,5}$/.test(v)),ok=vs.find(m.fits);
+ if(m.sum===null)return m.read?null:vs[0]||null;
+ if(ok)return ok;
+ const full=String(Math.round(m.sum));
+ for(const v of [m.read,...vs])if(v&&full.length>v.length&&full.endsWith(v))return full;
+ return null}
+const refText=str=>{const m=REF_ROW.exec(String(str||"").replace(/\s+/g," "));return m?m[0].replace(/^поз\.?/iu,"Поз.").replace(/([А-ЯЁA-Z]{1,3})\s(\d)/u,"$1$2"):""};
 // The texts of the sheet with the cells of the grid as picked: each cell whose pick differs from the reading of the whole
 // picture is one text in its middle on the row's line (the texts it had go); a length or a section the mass repaired is
 // by_mass. The other texts of a part row are put on its line too (a word read lower — «360» under «−190х12» — is not a
 // row of its own).
 function gridTexts(texts,grid){
  const drop=new Set(),add=[],line=new Map();
- for(const r of grid.rows){if(!r.part)continue;const p=r.pick,size=Math.min((r.y1-r.y0)*0.5,...Object.values(r.old).flatMap(o=>o.texts.map(t=>t.size||12)));
-  const vals={pos:p.pos,section:p.section,length:p.length,count:p.count,part:p.part?String(p.part.v).replace(".",","):null};
+ // (what stands under the table where its rows end is not of it: tableEnd stops there)
+ if(grid.bottom!==undefined){const x0=grid.cols[0].x0,x1=grid.cols[grid.cols.length-1].x1;
+  texts=texts.map(t=>!t.angle&&t.y-(t.size||8)*0.375>=grid.bottom&&t.x>=x0-2&&t.x<x1?{...t,specEnd:true}:t)}
+ for(const r of grid.rows){
+  // (a row that names positions of another mark: one text over its cells, what was read in them cell by cell goes)
+  if(r.ref){const cs=["pos","count","count2","section","length","part"],size=Math.min((r.y1-r.y0)*0.5,12),c=r.cells.section||r.cells.pos;
+   for(const col of cs)for(const t of r.old[col]?.texts||[])drop.add(t);
+   if(c)add.push({str:r.ref,x:c.x+4,y:r.y,width:r.ref.length*size*0.5,size,angle:0,ocr:true,grid:true,confidence:60});continue}
+  // (the weld row whose words the reading cut: the words whole, and its mass of all as read again)
+  if(r.weld){const c=r.cells.section,size=Math.min((r.y1-r.y0)*0.5,12),o=r.old.section,all=cellMasses((r.reads.all||[]).filter(Boolean).sort((a,b)=>b.confidence-a.confidence)[0]?.str)[0];
+   if(c&&!(o&&WELD_ROW.test(o.str))){for(const t of o?.texts||[])drop.add(t);add.push({str:"На сварку 1%",x:c.x+4,y:r.y,width:12*size*0.5,size,angle:0,ocr:true,grid:true,confidence:60})}
+   if(all!==undefined&&!r.old.all&&r.cells.all){const a=r.cells.all,str=String(all.v??all).replace(".",","),width=str.length*size*0.5;add.push({str,x:a.x+a.w/2-width/2,y:r.y,width,size,angle:0,ocr:true,grid:true,confidence:60})}
+   continue}
+  if(!r.part)continue;const p=r.pick,size=Math.min((r.y1-r.y0)*0.5,...Object.values(r.old).flatMap(o=>o.texts.map(t=>t.size||12)));
+  const vals={pos:p.pos,section:p.section,length:p.length,count:p.count,part:p.part?String(p.part.v).replace(".",","):null,all:p.all&&(r.reads.all||r.old.all&&!/\d/.test(r.old.all.str))?String(p.all.v).replace(".",","):null};
   for(const [col,v] of Object.entries(vals)){const c=r.cells[col];if(v===null||v===undefined||!c)continue;const str=String(v),o=r.old[col];
    if(o&&o.str===str)continue;if(o)for(const t of o.texts)drop.add(t);
+   // (a scrap read in the cell that no row took — a tall «с» over «L90х8» whose top is in the row above — goes too)
+   else for(const t of texts)if(t.ocr&&!t.grid&&t.y>r.y0+2&&t.y<=r.y1+1&&t.x+(t.width||0)/2>=c.x&&t.x+(t.width||0)/2<=c.x+c.w&&String(t.str).trim().length<=2)drop.add(t);
    const width=str.length*size*0.5;add.push({str,x:c.x+c.w/2-width/2,y:r.y,width,size,angle:0,ocr:true,grid:true,...(col==="length"&&p.by_mass||col==="section"&&p.section_by_mass?{by_mass:true}:{}),confidence:p.sure?90:40})}
   for(const t of r.texts||[])if(!drop.has(t)&&t.y!==r.y)line.set(t,r.y)}
+ // (The words of the header over the columns the grid named by their place — the counts left of «Сечение», the masses
+ // of all and of the mark — that the reading lost: «т», «н», «всех», «марки», for the table to be read by them.)
+ if(grid.head){const {y,hdr,size}=grid.head,has=re=>hdr.some(t=>re.test(String(t.str).trim()));
+  for(const [role,str,re] of [["count","т",/^т\.?$/u],["count2","н",/^н\.?$/u],["part","дет.",/^дет\.?$/u],["all","всех",/^всех$/iu],["markMass","марки",/^(марки|элем)\.?$/u]]){
+   const c=grid.cols.find(c=>c.role===role);if(!c||has(re))continue;
+   const width=Math.min(c.x1-c.x0-4,str.length*size*0.5);add.push({str,x:(c.x0+c.x1)/2-width/2,y,width,size,angle:0,ocr:true,grid:true,confidence:40})}}
  return[...texts.filter(t=>!drop.has(t)).map(t=>line.has(t)?{...t,y:line.get(t)}:t),...add]
 }
 // Marks of the groups as OCR read them, put right where the italic digits were read wrong: a mark «Требуется» does not
@@ -988,14 +1172,22 @@ function specTable(texts,order=[]){
   // (a mark of the stamp whose letter the reading took for a «1» — «13-2» of П3-2, 053 КМД л.17.2 —: that mark, when the
   // stamp or «Требуется» lists it)
   // (the italic «У» read as a «5» — 055 КМД л.27-33 «5112» of У112, «5114» of У114: that mark too)
-  const lostLetter=str=>{const m=/^[1Il|І5](\d{1,3}(?:-\d{1,3})?)$/u.exec(String(str).trim());if(!m)return null;
-   const hit=order.filter(o=>o.replace(/^[А-ЯЁA-Z]{1,3}/u,"")===m[1]);return hit.length===1?hit:null};
+  const lostLetter=(str,ocr)=>{const m=/^[1Il|І5](\d{1,3}(?:-\d{1,3})?)$/u.exec(String(str).trim());if(!m)return null;
+   const hit=order.filter(o=>o.replace(/^[А-ЯЁA-Z]{1,3}/u,"")===m[1]);if(hit.length===1)return hit;
+   // (Neither the stamp nor «Требуется» read: the letter of the other labels of the column, when they have one, with the
+   // digits read — or those without a second «1» of the «П» —, a number next to theirs: «182», «184» by П85, П86 are
+   // П82, П84; «1186» is П86. 053 КМД л.47.)
+   if(hit.length||!ocr||!/^\d+$/.test(m[1]))return null;
+   const sib=all.flatMap(r=>r.items).filter(t=>Math.abs(t.x-markH.x)<45).flatMap(t=>titleMarks(t.str)||[]).map(x=>/^([А-ЯЁ]{1,3})(\d{1,4})$/u.exec(x)).filter(Boolean),ps=new Set(sib.map(x=>x[1]));
+   if(ps.size!==1)return null;
+   const near=n=>sib.some(x=>Number(x[2])!==n&&Math.abs(Number(x[2])-n)<=6),c=[m[1],/^1\d{2,3}$/.test(m[1])?m[1].slice(1):null].filter(d=>d&&near(Number(d)));
+   return c.length===1?[[...ps][0]+c[0]]:null};
   // A label read off a sheet in curves whose letters no mark of «Требуется» or the stamp has is the side stamp of the page
   // frame beside the column («РЧ0» by «Взам. инв. №» of 055 КМД л.30 — the table took it for its only label and named
   // none of У112…У114), not a mark.
   // (its first letter only: «ВА5» is В45 read badly)
   const letters=new Set(order.map(o=>/^[А-ЯЁA-Z]/u.exec(o)?.[0]).filter(Boolean));
-  const labelMarks=t=>{const ms=titleMarks(t.str);if(ms&&t.ocr&&letters.size&&!ms.some(m=>letters.has(m[0])))return lostLetter(t.str);return ms||lostLetter(t.str)};
+  const labelMarks=t=>{const ms=titleMarks(t.str);if(ms&&t.ocr&&letters.size&&!ms.some(m=>letters.has(m[0])))return lostLetter(t.str,t.ocr);return ms||lostLetter(t.str,t.ocr)};
   const isLabel=t=>Math.abs(t.x-markH.x)<45&&labelMarks(t);
   const byMark=new Map(),seq=[];let previous=null;
   // A bare size the table types by the mass of one of its rows is that section in the rows whose length or mass the
@@ -1033,6 +1225,7 @@ function specTable(texts,order=[]){
   // left of «Сечение»), section, length, count (under «т» of «Кол-во», right of the length or left of «Сечение» — ГПЭС К32:
   // «Поз. | т | н | Сечение»; else the first number after the length) and note (right of «Марка стали»: not «С255»).
   const kolH=hdr.filter(t=>/^т\.?$/u.test(t.str)).sort((a,b)=>a.x-b.x)[0],steelCol=hdr.filter(t=>/^Марка$/u.test(t.str)&&t.x>lenH.x).sort((a,b)=>a.x-b.x)[0];
+  const mmH=hdr.filter(t=>/^марки$/u.test(t.str)&&t.x>lenH.x).sort((a,b)=>b.x-a.x)[0];
   const partRow=(r,sec,len)=>{
    const pos=r.items.slice().sort((a,b)=>a.x-b.x).find(t=>/^\d{1,2}$/.test(t.str)&&t.x<secH.x-15&&t.x>markH.x+20&&!(kolH&&Math.abs(t.x-kolH.x)<20)),nums=numsOf(r);
    const kol=kolH?r.items.find(t=>Math.abs(t.x-kolH.x)<20&&/^\d{1,3}$/.test(t.str)):nums.find(t=>/^\d{1,3}$/.test(t.str));
@@ -1041,7 +1234,8 @@ function specTable(texts,order=[]){
     // («н» lost by the reading: a bare count between «т» and the mass of one part «дет.»)
     :kolH&&partH&&partH.x-kolH.x>45?r.items.find(t=>t.x>kolH.x+22&&t.x<partH.x-15&&/^\d{1,2}$/.test(t.str)):null;
    // (the note within its column: «Требуется изготовить» may stand right beside the table)
-   const n0=Math.max(noteH?noteH.x-50:0,steelCol?steelCol.x+(steelCol.width||String(steelCol.str).length*(steelCol.size||8)*0.55)+2:0);
+   // (nor the mass of the mark, in its column left of the notes: «602» of П67 was the note of its поз. 3)
+   const n0=Math.max(noteH?noteH.x-50:0,mmH?Math.min(mmH.x+(mmH.width||30)+2,noteH?noteH.x-4:Infinity):0,steelCol?steelCol.x+(steelCol.width||String(steelCol.str).length*(steelCol.size||8)*0.55)+2:0);
    const note=noteH?r.items.filter(t=>t.x>=n0&&t.x<noteH.x+(noteH.width||60)+40).sort((a,b)=>a.x-b.x).map(t=>t.str).join(" ").replace(/\s+/g," ").trim():"";
    let section=sec&&ROLLED.test(sec)?normProfile(sec):String(sec||"").replace(/^[—–-]\s*/u,"−").replace(/\s+/g,"");
    // A bare size whose dash the reading lost («80х10»): a plate when the mass of one part is that of a plate A×s, within 12 %.
@@ -1078,7 +1272,7 @@ function specTable(texts,order=[]){
   names.forEach((ls,i)=>{names[i]=ls.filter(x=>!shortOf(x.mark)&&!seen.has(x.mark));names[i].forEach(x=>seen.add(x.mark))});
   groups.forEach((g,gi)=>{
    const labels=names[gi];
-   let best=null,mass=null,back="",derived=false,except=false,word=false,mirror=false,weld=null;const parts=[];
+   let best=null,mass=null,back="",derived=false,except=false,word=false,mirror=false,weld=null,some=null;const parts=[];
    for(const r of g){
     let sec=secOf(r);const len=lenOf(r);
     // A bare size: the mass of one part (the number after the count, right of the length) by its length; its comma may
@@ -1095,6 +1289,11 @@ function specTable(texts,order=[]){
     if(/ут[ао][вбёд]р|швел|труба|^Св\.I/iu.test(sec)&&!sectionLike(sec))word=true;
     const line=r.items.map(t=>t.str).join(" "),ref=/(?:обратн[ао]|(?:позиции|детали)\s+по|по)\s+(?:марке\s+)?([А-ЯЁA-Z]{1,3}\d{1,4}(?:[-.]\d{1,3})?)/iu.exec(line);
     if(ref&&/обратн|позици|детали\s+по|поз\.|по\s+марке/iu.test(line))back=ref[1];
+    // («Поз. 1, 2, 4 по марке П78» over the rows of the mark's own parts: those positions as in that mark, with its own —
+    // 053 КМД л.46 П79, П80.)
+    {const sm=ref&&/поз(?:\.|иции)?\s*((?:\d{1,2}\s*[,;-]\s*)*\d{1,2})\s+по\s+(?:марке\s+)?[А-ЯЁA-Z]{1,3}\d/iu.exec(line);
+     if(sm){const ps=[];for(const x of sm[1].split(/[,;]/)){const m=/^\s*(\d{1,2})(?:\s*-\s*(\d{1,2}))?\s*$/.exec(x);if(m)for(let k=Number(m[1]);k<=Number(m[2]||m[1])&&ps.length<60;k++)ps.push(k)}
+      if(ps.length)some={mark:ref[1],pos:ps,kg:allOf(r)||null}}}
     // («П7-2 обратна П3-2» — the mirror of that mark, its parts the same: 053 КМД л.17.2)
     if(ref&&/обратн/iu.test(line))mirror=true;
     // («Обратна В108» whose word the reading lost: a mark alone in «Сечение» of a row without a length is that mark.)
@@ -1141,6 +1340,7 @@ function specTable(texts,order=[]){
     // (its own parts; a mark made like another lists only its changes — «все позиции по К32», «обратно К1» without
     // «кроме» has the parts of that mark)
     if(!derived&&parts.length)e.parts=parts;else if(derived&&back&&!except&&!parts.some(p=>p.section))e.parts_by=back;
+    if(some&&!derived&&parts.length)e.parts_some=some;
     if(like&&back)e.like=back;
     if(lost)e.lost=true;
     if(guessed)e.guessed=true;
@@ -1187,6 +1387,14 @@ function specTable(texts,order=[]){
    let k=i-1;while(k>=0&&!(seq[k].marks?.length||seq[k].named))k--;const up=k>=0?(seq[k].marks?.at(-1)||seq[k].named):"";
    if(up&&up!==u.named){e.parts_by=up;e.like=e.like||up;if(u.obr)e.mirror=true}});
   for(const e of byMark.values()){const b=e.parts_by&&byMark.get(e.parts_by);if(b?.parts)e.parts=b.parts.map(p=>({...p}))}
+  // (some positions of another mark before the mark's own: copies of those rows, each named by the mark it is from)
+  for(const e of byMark.values()){const q=e.parts_some,b=q&&q.mark!==e.mark&&byMark.get(q.mark);if(!b?.parts||!e.parts)continue;
+   const own=new Set(e.parts.map(p=>p.pos)),take=b.parts.filter(p=>q.pos.includes(p.pos)&&!own.has(p.pos)&&!p.from);
+   // (The row's mass says a position the reading lost — «Поз. 1, 2, 4 по марке П78 | 101» read «Поз. 1, 2»: 74 and 23 of
+   // 101 leave the 4 kg of the one other part of that mark, «4».)
+   const kg=p=>p.all_kg>0?p.all_kg:p.mass_kg>0&&p.count>0?p.mass_kg*p.count:0,rest=q.kg>0?q.kg-take.reduce((v,p)=>v+kg(p),0):0;
+   if(rest>0.6){const more=b.parts.filter(p=>!take.includes(p)&&!own.has(p.pos)&&!p.from&&Math.abs(kg(p)-rest)<=0.6);if(more.length===1){take.push(more[0]);take.sort((x,y)=>b.parts.indexOf(x)-b.parts.indexOf(y));q.pos=[...q.pos,more[0].pos].sort((x,y)=>x-y);q.by_mass=true}}
+   if(take.length)e.parts=[...take.map(p=>({...p,from:q.mark})),...e.parts]}
   // The row «1 % на сварку» of a mark (the engineer 11.12.2026 «кстати почему не показываешь процент на сварку»): its mass
   // as the sheet writes it when near that per cent of the mark; the reading lost it — that per cent of the parts, the
   // mark's mass being the parts and the weld (П3-2 053 КМД л.17.2: 1 309 / 1,01 → 13; the number under «всех» was read «В»),
@@ -1194,6 +1402,13 @@ function specTable(texts,order=[]){
   // in one group, 053 КМД л.29) — none.
   for(const e of byMark.values()){const W=e.weld;delete e.weld;if(!W)continue;const pct=W.pct>0&&W.pct<=5?W.pct:1;
    const sum=(e.parts||[]).reduce((q,p)=>q+(p.all_kg>0?p.all_kg:p.mass_kg>0&&p.count>0?p.mass_kg*p.count:0),0);
+   // (The mass of the mark with its first digit lost — «22» of 122, the thin «1» at the rule — is the parts and the weld
+   // when they end in what was read: 121 and 1,2 are 122. 053 КМД л.46 П81.)
+   if(e.mass_kg>0&&sum>e.mass_kg*2&&e.parts?.every(p=>p.all_kg>0||p.mass_kg>0&&p.count>0)){const full=Math.round(sum*(100+pct)/100),a=String(full),b=String(e.mass_kg);
+    if(/^\d+$/.test(b)&&a.length>b.length&&a.endsWith(b)){e.mass_read=e.mass_kg;e.mass_kg=full;e.mass_by_parts=true}}
+   // (The mass of the mark not read at all — the cell at the rule, the reading gave letters —: every part of two or more
+   // with its mass and the row of the weld there, the parts and the weld. 053 КМД л.44 П73 116, л.47 П86 103.)
+   if(!(e.mass_kg>0)&&e.ocr!==false&&(e.parts||[]).length>=2&&e.parts.every(p=>p.all_kg>0||p.mass_kg>0&&p.count>0)){e.mass_kg=Math.round(sum*(100+pct)/100);e.mass_by_parts=true}
    const by=e.mass_kg>0?e.mass_kg*pct/(100+pct):sum*pct/100;if(!(by>0))continue;
    const read=W.kg>0&&Math.abs(W.kg-by)<=Math.max(1,by*0.3);if(!read&&e.mass_kg>0&&sum>0&&Math.abs(e.mass_kg-by-sum)>Math.max(3,e.mass_kg*0.05))continue;
    const w=read?W.kg:by>=1?Math.round(by):Math.round(by*10)/10;
@@ -1307,7 +1522,7 @@ const assemblyTextOf=texts=>texts.some(t=>/^Спецификация\s+на\s+о
 function partMarks(str){const toks=[...String(str||"").matchAll(/([А-ЯЁA-Z]{1,3})(\d{1,4})\s*[-–]\s*(\d{1,4})(?!\d)/gu)];
  const by=new Map();for(const m of toks)by.set(m[3],(by.get(m[3])||0)+1);
  return new Set(toks.filter(m=>+m[3]<=+m[2]||by.get(m[3])>1).map(m=>m[1]+m[2]+"-"+m[3]))}
-const stampOrder=str=>{const parts=partMarks(str);return[...new Set([...String(str||"").matchAll(/([А-ЯЁ]{1,3})(\d{1,4})(?:\s*[-–]\s*\1?(\d{1,4})(?!\d))?/gu)]
+const stampOrder=str=>{const parts=partMarks(str);return[...new Set([...String(str||"").matchAll(/([А-ЯЁ]{1,3})(\d{1,4})(?:\s*[-–]\s*(?:\1\s?)?(\d{1,4})(?!\d))?/gu)]
  .flatMap(m=>m[3]&&parts.has(m[1]+m[2]+"-"+m[3])?[m[1]+m[2]+"-"+m[3]]:m[3]&&+m[3]>+m[2]&&+m[3]-+m[2]<=60?Array.from({length:+m[3]-+m[2]+1},(_,i)=>m[1]+(+m[2]+i)):[m[1]+m[2]]))].filter(m=>!STEEL.test(m))};
 const stampMarks=stamp=>[...new Set(String(stamp?.name||"").split(" · ").flatMap(part=>titleMarks(part.trim())||[]))];
 // Element names with their marks in the stamp of an assembly sheet: «Колонна Ф52, Ф53», «Распорка Ф76-Ф81, · связь
@@ -1517,4 +1732,4 @@ function extractSheet({texts=[],widthPt=0,heightPt=0,segments=[]}={}){
   if(b.length>a.length&&a.length>=2&&(b.endsWith(a)||b.startsWith(a))||b.length===a.length&&b.length>=3&&a.slice(1)===b.slice(1))Object.assign(e,{mass_read:e.mass_kg,mass_kg:r.mass_kg})}
  return{stamp,views,required,elements,spec,fasteners:fastenerTable(texts),holes,...(drilled.length?{drill:{...(drill||{}),views:drilled}}:{}),...(plates.length?{plates}:{}),...(place.length?{place}:{}),...(bevels.length?{bevels}:{}),...(sections.length?{sections}:{}),standards,levelCount:levels.length,assemblyText,...(unread.length?{unread}:{})}
 }
-module.exports={extractSheet,requiredRows,requiredByOrder,sheetStamp,stampNames,partMarks,profileBefore,titleMarks,levelMm,rowsOf,specTable,specCells,cellAccept,specPictures,specGrid,regrid,gridTexts,pickRow,sectionLike,normProfile,fastenerTable,standardsCited};
+module.exports={extractSheet,requiredRows,requiredByOrder,sheetStamp,stampNames,partMarks,profileBefore,titleMarks,levelMm,rowsOf,specTable,specCells,cellAccept,specPictures,specGrid,vectorRules,regrid,joinedRows,refText,gridTexts,groupCells,groupMass,pickRow,sectionLike,normProfile,fastenerTable,standardsCited};
