@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=252;
+ var MODEL_BUILD=253;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -1539,7 +1539,9 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
   function layerOff(c){if(kmdRefOn(c))return false;var k=secOf(c);return(k==="КМД"||k==="АР"||k==="КМ"&&(secOff.has("АР")||P.kmOut))&&secOff.has(k)}
   function secFilter(){kmdRoles(allElems);try{root.setAttribute("data-kmd-tie",String(kmdTieN))}catch(e){}if(REF_LATE)allElems.forEach(function(c){if(c&&typeof c==="object"){if(kmdRefOn(c)&&secOff.has("КМ")&&(secOff.has("АР")||P.kmOut))REF_LATE.add(c);else REF_LATE.delete(c)}});P.elements=secOff.has("КМ")||secOff.has("КМД")||secOff.has("АР")?allElems.filter(function(c){return!c||!layerOff(c)}):allElems;secHid=new Set();if(secOff.size)allElems.forEach(function(c){if(c&&c.id!=null&&secOff.has(secOf(c))&&!kmdRefOn(c))secHid.add(String(c.id))});userHid.forEach(function(id){secHid.add(id)});if(chronHid)chronHid.forEach(function(id){secHid.add(id)})}
   function secHidden(id){return secHid.size>0&&id!=null&&secHid.has(String(id))}
-  function secShow(){allMeshes.forEach(function(m){var h=secHidden(m.userData.memberId);if(h){if(m.visible){m.visible=false;m.userData.secHid=true}}else if(m.userData.secHid){m.visible=true;delete m.userData.secHid}})}
+  function secShow(){allMeshes.forEach(function(m){var h=secHidden(m.userData.memberId);if(h){if(m.visible){m.visible=false;m.userData.secHid=true}}else if(m.userData.secHid){m.visible=true;delete m.userData.secHid}});
+   // (the ducts of the ОВ and the tank — with the members they stand by: the КМ switched off, none of them left on the grid)
+   if(shaftGroup)shaftGroup.children.forEach(function(m){var hs=m.userData.hosts;m.visible=!(hs&&hs.length&&hs.every(secHidden))})}
   secFilter();
   var spanX=number(P.spanX),spanY=number(P.spanY),X=spanX/1000,Y=spanY/1000;
   var axesX=P.axesX||[],axesY=P.axesY||[],gridX=P.gridX||{},gridY=P.gridY||{};
@@ -14570,6 +14572,8 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
    allMeshes.forEach(function(m){steel.remove(m);if(!cached.has(m.geometry))gone.add(m.geometry)});gone.forEach(function(g){g.dispose()});
    allMeshes=[];plateCells.clear();platesN=0;boltList=[];flatHeadsDone=false;seatIndex=null;webGus=[];webTraps=[];cleatRibs=[];stringerHangs=[];footRibFree.clear();dataById.clear();meshesById.clear();failures=0;weldList=[];weldRun++;conventional.clear();drillCache.clear();upperCache.clear();tableUsed.clear();seatCache.clear();boltNear.clear();boltNearN=0;
    labels.forEach(function(l){l.el.remove()});labels=[];
+   // (the ducts of the ОВ and the tank — out of the steel, made again by this building: none of the last one left)
+   shaftGroup.children.slice().forEach(function(m){shaftGroup.remove(m)});shaftList=[];tankList=[];gutterEnds=[];
    elems=Array.isArray(list)?list:[];
    // (the parts of a porch — its profiled sheet and the abutment over it, elements of their own: drawn by porchSheets, out
    // of every rule of the members — 20.11.2026)
@@ -24929,6 +24933,10 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
     else{if(!secTurn){mcOpenSig=sig;mcOpenFor=sig}else mcOpenSig=null;secTurn=false;mcSigFor=null;buildSteps(byCreation(P.elements),after,mcEnabled()?null:undefined)}
     return}
    if(sig!==built){built=sig;buildMembers(byCreation(P.elements));buildCranes();buildTankDims();buildLevels();buildNodes();deriveParts();strutLap();lowerGround();refreshMaterials();weldsLater();drew=false;slow=0;rebuiltAt=performance.now()}
+   // (a section turned with the same members to build — the КМ off by the АР on is built and hidden, as with the КМ on and the
+   // КМД off: nothing built, so its steel, the ducts and the tank hidden here, else they stayed on the grid — the engineer,
+   // 26.12.2026 «после отключения км остается, хотя раньше не было»)
+   else if(secTurn){secTurn=false;rebatch();lit=null;if(mode!==colorMode)refreshMaterials();else paintHighlight()}
    else if(mode!==colorMode)refreshMaterials();
    else paintHighlight();
    updated()
@@ -28940,13 +28948,13 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
   // нарисуй условно, она не входит в веса и марки, просто».
   // (tankList, tankN — declared with shaftList: the chain of the members runs before this line)
   function tankUnder(){
-   tankList.forEach(function(m){if(m.parent)m.parent.remove(m)});tankList=[];tankN=0;
+   shaftGroup.children.slice().forEach(function(m){if(m.userData.tank)shaftGroup.remove(m)});tankList.forEach(function(m){if(m.parent)m.parent.remove(m)});tankList=[];tankN=0;
    var G=new Map();
    elems.forEach(function(c){if(c.geometryType!=="column"||String(c.mark||"")!=="Ст1"||!(/цистерн/i.test(nameOf(c))||/^КМ2 л\.17$/.test(String(c.source_sheet||c.sheet||""))))return;
     // (by the sheet too: the program names the posts by the marks register, «Стойка проёма Ст1» — not «…цистерны»)
-    var k=String(c.source_sheet||c.sheet||"")+"|"+(/Пл\d+/.exec(nameOf(c))||[""])[0],g=G.get(k);if(!g)G.set(k,g=[]);g.push(memberPoints(c)[0])});
+    var k=String(c.source_sheet||c.sheet||"")+"|"+(/Пл\d+/.exec(nameOf(c))||[""])[0],g=G.get(k);if(!g)G.set(k,g=[]);g.push(memberPoints(c)[0]);(g.ids||(g.ids=[])).push(String(c.id))});
    G.forEach(function(P){
-    if(P.length<4)return;
+    if(P.length<4)return;var hosts=P.ids||[];
     var mn=new T.Vector3(1e9,1e9,1e9),mx=new T.Vector3(-1e9,-1e9,-1e9);P.forEach(function(q){mn.min(q);mx.max(q)});
     var dx=mx.x-mn.x,dz=mx.z-mn.z;if(Math.max(dx,dz)<2||Math.max(dx,dz)>8)return;
     var along=dx>=dz?new T.Vector3(0,0,-1):new T.Vector3(1,0,0);   // the axis of the tank: across the platform (plan up)
@@ -28955,7 +28963,7 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
     if(!tankMat)tankMat=new T.MeshStandardMaterial({color:0xb4bbc2,metalness:.2,roughness:.7});
     if(!cradleMat)cradleMat=new T.MeshStandardMaterial({color:0xa7a29a,metalness:0,roughness:.95});
     var q=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),along);
-    var put=function(geo,at,quat,mat,title){var m=new T.Mesh(geo,mat);m.position.copy(at);if(quat)m.quaternion.copy(quat);m.userData.duct=true;m.userData.tank=true;m.userData.fixed=true;m.userData.title=title;shaftGroup.add(m);tankList.push(m);return m};
+    var put=function(geo,at,quat,mat,title){var m=new T.Mesh(geo,mat);m.position.copy(at);if(quat)m.quaternion.copy(quat);m.userData.duct=true;m.userData.tank=true;m.userData.fixed=true;m.userData.title=title;m.userData.hosts=hosts;m.visible=!(hosts.length&&hosts.every(secHidden));shaftGroup.add(m);tankList.push(m);return m};
     var T1="Цистерна (условно, КМ2 л.17 разрез 1-1 — не металл схемы)";
     put(new T.CylinderGeometry(R,R,L,48,1,true),ctr,q,tankMat,T1);
     [-1,1].forEach(function(s){var h=new T.Mesh(new T.SphereGeometry(R,48,16,0,Math.PI*2,0,Math.PI/2),tankMat);
@@ -28970,7 +28978,10 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
   }
   var shaftOpenN=0;
   function shaftDucts(){
-   shaftList.forEach(function(m){if(m.parent)m.parent.remove(m)});shaftList=[];shaftN=0;shaftOpenN=0;
+   // (by the group itself, not by the list: the list comes back empty from the disk while the ducts of the last building
+   // stay in the group — after switching the КМ off they stood alone on the grid, and every building added one more set,
+   // the engineer 26.12.2026 «после отключения км остается, хотя раньше не было»)
+   shaftGroup.children.slice().forEach(function(m){if(!m.userData.tank)shaftGroup.remove(m)});shaftList.forEach(function(m){if(m.parent)m.parent.remove(m)});shaftList=[];shaftN=0;shaftOpenN=0;
    var re=/^Кронштейн (Кр\d+), ряд ([А-ЯЁ]\d*), шахта (\d+) у X=(\d+), отм, ([+\-\d,]+) — (консоль|вертикаль)/,G=new Map(),bb=new T.Box3();
    elems.forEach(function(c){var m=re.exec(nameOf(c));if(!m||!c.id)return;var k=m[2]+"|"+m[4],g=G.get(k);if(!g)G.set(k,g={N:number(m[3])/1000,cons:[],verts:[]});
     var ms=(meshesById.get(String(c.id))||[]).filter(function(q){return q.isMesh&&q.parent&&!(q.userData||{}).edges});if(!ms.length)return;
@@ -28981,9 +28992,9 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    if(!ductMat)ductMat=new T.MeshStandardMaterial({color:0xc4cacf,metalness:.55,roughness:.45});
    if(!grilleMat)grilleMat=new T.MeshStandardMaterial({color:0x5d646b,metalness:.4,roughness:.6});
    var put=function(geo,at,quat,cut,grille){var m=new T.Mesh(geo,grille?grilleMat:ductMat);m.position.copy(at);if(quat)m.quaternion.copy(quat);m.userData.duct=true;m.userData.shaft=true;m.userData.fixed=true;m.userData.cutsPanel=Boolean(cut);
-    m.userData.title="Воздуховод ОВ (по КМ1 л.35)";shaftGroup.add(m);shaftList.push(m);return m};
+    m.userData.title="Воздуховод ОВ (по КМ1 л.35)";m.userData.hosts=hostsNow;m.visible=!(hostsNow.length&&hostsNow.every(secHidden));shaftGroup.add(m);shaftList.push(m);return m},hostsNow=[];
    G.forEach(function(g){
-    if(!g.cons.length||!g.verts.length)return;
+    if(!g.cons.length||!g.verts.length)return;hostsNow=g.cons.concat(g.verts).map(function(v){return String(v.c.id)});
     var V=new T.Box3();g.verts.forEach(function(v){V.union(v.B)});var wc=V.getCenter(new T.Vector3());
     var d0=g.cons[0].p,n=d0[d0.length-1].clone().sub(d0[0]);n.y=0;if(n.length()<.1)return;n.normalize();
     // (n: out of the shop — away from the nearest column of the frame behind the wall, 0,3…3 m off it: the centre of all
