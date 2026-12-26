@@ -25027,18 +25027,57 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
   // the scheme for minutes; without the sections in the key the model of one set was taken for another)
   function mcSecKey(){try{return Array.from(secOff).filter(function(k){return k==="КМ"||k==="КМД"||k==="АР"}).sort().join(",")}catch(e){return"?"}}
   function mcEntryKey(sig,sec){return mcHash(sig).toString(36)+"."+mcHash(sig,5381).toString(36)+"."+sig.length+"|"+mcCodeKey()+"|"+JSON.stringify([key,P.maxZ||0,Boolean(P.report),sec==null?mcSecKey():sec])}
+  // The model built once, carried in the page of the link — the page opens it instead of building (the engineer 26.12.2026
+  // «Сразу готовую вывести сможем?»): the program builds the page of the link in a window of its own, takes the kept
+  // model (mcBakeOut) and puts it into the page as <script id="ir-model" data-key="…"> — gzip, base64. Taken only under
+  // its own key: the same code of the 3D, the same members, the same sections shown; else the page builds as before.
+  var mcBaked=null;
+  function mcBakedFor(sig){
+   try{var el=document.getElementById("ir-model");if(!el||phone||!window.DecompressionStream||el.getAttribute("data-key")!==mcEntryKey(sig))return null;
+    // (the text is read after the whole page is: a big block is still coming in while the 3D starts)
+    if(!mcBaked)mcBaked=new Promise(function(ok){if(document.readyState!=="loading")ok();else document.addEventListener("DOMContentLoaded",function(){ok()},{once:true})}).then(function(){return mcUnpack(el.textContent)}).catch(function(e){if(window.console)console.warn("ir-model",e);return null});return mcBaked}catch(e){return null}
+  }
+  // (one block: the length of the head, the head — the numbers of the arrays —, the text of the model, the arrays each from
+  // a place divisible by 8)
+  function mcPack(entry){
+   var enc=new TextEncoder(),js=enc.encode(entry.json),list=[],head={v:entry.v,n:entry.n,j:js.length,b:[],e:[]},add=function(a){if(!a||!ArrayBuffer.isView(a))return 0;list.push(a);return[a.constructor.name,a.length]};
+   entry.bufs.forEach(function(a){head.b.push(add(a))});(entry.edges||[]).forEach(function(a){head.e.push(add(a))});
+   var hb=enc.encode(JSON.stringify(head)),pad=function(n){return(8-n%8)%8},size=4+hb.length,parts=[],at;
+   size+=js.length;size+=pad(size);list.forEach(function(a){size+=a.byteLength;size+=pad(size)});
+   var out=new Uint8Array(size);new DataView(out.buffer).setUint32(0,hb.length,true);out.set(hb,4);at=4+hb.length;out.set(js,at);at+=js.length;at+=pad(at);
+   list.forEach(function(a){out.set(new Uint8Array(a.buffer,a.byteOffset,a.byteLength),at);at+=a.byteLength;at+=pad(at)});
+   return new Response(new Blob([out]).stream().pipeThrough(new CompressionStream("gzip"))).blob().then(function(b){return new Promise(function(ok,no){var r=new FileReader();r.onload=function(){ok(String(r.result).replace(/^[^,]*,/,""))};r.onerror=function(){no(r.error)};r.readAsDataURL(b)})})
+  }
+  function mcUnpack(b64){
+   var bin=atob(String(b64||"").replace(/\s+/g,"")),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+   return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer().then(function(buf){
+    var dv=new DataView(buf),hl=dv.getUint32(0,true),dec=new TextDecoder(),head=JSON.parse(dec.decode(new Uint8Array(buf,4,hl))),at=4+hl,pad=function(n){return(8-n%8)%8};
+    var json=dec.decode(new Uint8Array(buf,at,head.j));at+=head.j;at+=pad(at);
+    var take=function(d){if(!d)return null;var C=window[d[0]];if(typeof C!=="function")throw new Error(d[0]);var a=new C(buf,at,d[1]);at+=a.byteLength;at+=pad(at);return a};
+    var bufs=head.b.map(take),edges=head.e.map(take);
+    return{v:head.v,n:head.n,json:json,bufs:bufs,edges:edges,baked:true}})
+  }
+  // (the program's window that builds the page of the link: the model kept after the cut and the fixes, packed for the page)
+  function mcBakeOut(sig,snap,sec){
+   if(!window.__irBakeMode||!snap||snap.v!==3)return;
+   try{var k=mcEntryKey(sig,sec);mcPack(snap).then(function(b){window.__irBaked={key:k,data:b}},function(e){window.__irBaked={error:String(e&&e.message||e)}})}catch(e){window.__irBaked={error:String(e&&e.message||e)}}
+  }
   function mcLoad(sig){
+   var bk=mcBakedFor(sig);if(bk)return bk.then(function(x){return x||(mcEnabled()?mcLoadDisk(sig):null)});
+   return mcLoadDisk(sig)
+  }
+  function mcLoadDisk(sig){
    if(!mcEnabled())return Promise.resolve(null);
    var k=mcEntryKey(sig);
    // (at most 5 s: a store that does not answer is the full building)
    var late=new Promise(function(ok){setTimeout(function(){ok(null)},5000)});
    return Promise.race([late,mcOpen().then(function(db){return new Promise(function(ok){var t=db.transaction(MC_STORE,"readonly"),r=t.objectStore(MC_STORE).get(k);r.onsuccess=function(){ok(r.result||null)};r.onerror=function(){ok(null)};t.oncomplete=function(){db.close()}})}).catch(function(){return null})])
   }
+  // (the outlines of the pieces, found by the first picture — EdgesGeometry, 0.6 s of ИР-71535 —, kept with them)
+  function mcEdgesIn(entry){if(entry.geoObjs){entry.edges=entry.geoObjs.map(function(g){var x=edgeCache.get(g);return x?x.slice(0):null});delete entry.geoObjs}}
   function mcSave(sig,entry,sec){
    if(!mcEnabled())return Promise.resolve(false);
-   var k=mcEntryKey(sig,sec);entry.at=Date.now();
-   // (the outlines of the pieces, found by the first picture — EdgesGeometry, 0.6 s of ИР-71535 —, kept with them)
-   if(entry.geoObjs){entry.edges=entry.geoObjs.map(function(g){var x=edgeCache.get(g);return x?x.slice(0):null});delete entry.geoObjs}
+   var k=mcEntryKey(sig,sec);entry.at=Date.now();mcEdgesIn(entry);
    return mcOpen().then(function(db){return new Promise(function(ok){
     var t=db.transaction(MC_STORE,"readwrite"),st=t.objectStore(MC_STORE);
     // (the newest few kept: each scheme a few tens of megabytes)
@@ -25245,8 +25284,8 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
   function buildSteps(list,done,cached){
    var total=0,did=0,k,sigNow=mcSigFor||built,secNow=mcSecKey(),zpot=BUILD_W.cut,zfill=function(ms){var a=zpot*(1-Math.exp(-Math.max(0,ms)/22000));zpot-=a;return a};for(k in BUILD_W)total+=BUILD_W[k];
    var queue=[{w:BUILD_W.prepare,text:cached?"Модель с диска":"Примыкания и узлы элементов",run:function(){
-    var b0=cached&&cached.v===3&&mcEnabled()?mcMemberText(list):null;
-    if(cached&&mcRestore(list,cached)){memberBuilder=makeBuildOne(mcLazyHost());did+=BUILD_W.members+BUILD_W.seats+BUILD_W.after;mcFrom=cached.v===3?"disk2":"disk";mcTwo=cached.v===3;if(mcTwo){mcBase={list:list,before:b0};mcSavedSig=built}
+    var b0=cached&&cached.v===3&&(mcEnabled()||cached.baked)?mcMemberText(list):null;
+    if(cached&&mcRestore(list,cached)){memberBuilder=makeBuildOne(mcLazyHost());did+=BUILD_W.members+BUILD_W.seats+BUILD_W.after;mcFrom=cached.baked?"link":cached.v===3?"disk2":"disk";mcTwo=cached.v===3;if(mcTwo){mcBase={list:list,before:b0};mcSavedSig=built}
      return}
     mcFrom="built";var digest=typeof window.__irModelDigest==="function",before=digest||cached!==undefined&&mcEnabled()?mcMemberText(list):null,sub=[];buildMembers(list,sub);
     if(before&&cached!==undefined&&mcEnabled()){mc2Due={list:list,before:before};mcBase={list:list,before:before}}
@@ -25288,7 +25327,7 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
     did=total-BUILD_W.show;tell();
     pause(function(){if(!alive)return;var next=building.next;building=null;layers.forEach(function(l){l.style.visibility=""});done();if(next)update(next);else weldsLater();
      // (the model kept on the disk a while after the picture — its writing not in the time of the opening)
-     if(mcSnap){var snap=mcSnap;mcSnap=null;if(snap.v===3)mcSavedSig=built;setTimeout(function(){if(alive)mcSave(sigNow,snap,secNow).then(function(ok){root.setAttribute("data-model",mcFrom+(ok?"+kept":"+not-kept"))})},2500)}
+     if(mcSnap){var snap=mcSnap;mcSnap=null;if(snap.v===3)mcSavedSig=built;setTimeout(function(){if(!alive)return;mcEdgesIn(snap);mcBakeOut(sigNow,snap,secNow);mcSave(sigNow,snap,secNow).then(function(ok){root.setAttribute("data-model",mcFrom+(ok?"+kept":"+not-kept"))})},2500)}
      root.setAttribute("data-model",mcFrom+(mcWhy?":"+mcWhy:""))})
    };
    tell();pause(slice)
@@ -25303,7 +25342,7 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
   built=signNew(P.elements);builtRefs=(P.elements||[]).slice();builtTexts=textsOf(P.elements);builtFixKey=fixesSig(P.trimFixes);appliedFixes=(P.trimFixes||[]).slice();if(editSess){editSess.snaps=new Map();editSess.steps=[];editSess.redo=[];editSess.stale=editSess.pending.length>0;editSess.data0=null;editSess.hid=[]}
   if(typeof P.onProgress==="function"){
    // (the model kept on the disk looked for first — the page waits for it, its updates held as while building)
-   if(mcEnabled()){building={next:null};var sig0=built;mcOpenSig=built;mcOpenFor=built;try{P.onProgress(.02,"Модель с диска")}catch(e){}
+   if(mcEnabled()||mcBakedFor(built)){building={next:null};var sig0=built;mcOpenSig=built;mcOpenFor=built;try{P.onProgress(.02,"Модель с диска")}catch(e){}
     mcLoad(sig0).then(function(entry){if(alive)buildSteps(byCreation(P.elements),shown,entry||null)})}
    else buildSteps(byCreation(P.elements),shown)}
   else{buildMembers(byCreation(P.elements));buildCranes();buildTankDims();buildLevels();buildNodes();deriveParts();strutLap();lowerGround();applyBackground();refreshMaterials();shown();weldsLater()}

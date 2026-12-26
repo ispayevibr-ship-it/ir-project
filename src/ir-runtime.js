@@ -3573,7 +3573,7 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
    if(!data){alert("На схеме нет элементов для ссылки.");return}
    const html=await window.irSchemeHtmlExport.build(data);
    const r=await irProject.ai.invoke("ai-settings:server-report-share",{objectId:data.objectId,objectName:data.object.name,label:data.object.short||data.object.name,title:"Монтажная схема, "+(data.object.name||"Объект"),html,kind:"scheme"});
-   if(r?.link)schemeDigest(data).then(sig=>{try{localStorage.setItem(autoLinkKey(data.objectId),sig)}catch(_e){}});
+   if(r?.link)schemeDigest(data).then(sig=>{try{localStorage.setItem(autoLinkKey(data.objectId),sig)}catch(_e){}bakeLink(data,html,sig)});
    if(typeof window.irReportLinkDialog!=="function"&&typeof window.irLazy==="function")await window.irLazy("export").catch(()=>null);
    if(typeof window.irReportLinkDialog==="function")window.irReportLinkDialog(data.objectId,r,"scheme");
    else if(r?.link?.url){try{await navigator.clipboard.writeText(r.link.url)}catch(_e){}alert("Ссылка на монтажную схему скопирована:\n"+r.link.url)}
@@ -3603,6 +3603,39 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
   if(autoLinkTimer||!autoLinkOk())return;
   autoLinkTimer=setTimeout(()=>{autoLinkTimer=0;autoLinkNow()},autoLinkFirst?5e3:AUTO_LINK_WAIT);autoLinkFirst=false
  }
+ // The page of the link sent once more with the model built once (the engineer 26.12.2026 «Сразу готовую вывести
+ // сможем?»): the program opens the page out of sight, its 3D builds and packs the model (ai-settings:scheme-bake), the model
+ // goes into the page — a viewer's computer takes it instead of building for minutes; a phone and another set of sections
+ // shown build as before. Sent only while the scheme is still the one sent (a change since — the next sending bakes anew).
+ // (a newer scheme sent while one is baking — the main process closes the older window, that answer is dropped)
+ let bakingSig="";
+ async function bakeLink(data,html,sig){
+  const id=data?.objectId;if(!id||!html||!sig||bakingSig===sig)return;
+  bakingSig=sig;
+  try{
+   let done="";try{done=localStorage.getItem(autoLinkKey(id)+".baked")||""}catch(_e){}
+   if(done===sig)return;
+   // (the model is built while nobody is at the computer — 2 minutes without mouse and keys, as the rules of the pack —
+   // so that the hidden building does not slow the work; a newer scheme sent meanwhile — this one is dropped)
+   const cur=()=>{try{return localStorage.getItem(autoLinkKey(id))||""}catch(_e){return""}};
+   for(let k=0;k<240;k++){
+    if(cur()!==sig)return;
+    const idle=await irProject.ai.invoke("ai-settings:system-idle").catch(()=>120);
+    if(Number(idle)>=120)break;
+    await new Promise(ok=>setTimeout(ok,30000))}
+   if(cur()!==sig)return;
+   const r=await irProject.ai.invoke("ai-settings:scheme-bake",{html}).catch(()=>null);
+   if(!r?.data||!r.key){if(r?.error)try{console.warn("bakeLink",r.error)}catch(_e){}return}
+   let now="";try{now=localStorage.getItem(autoLinkKey(id))||""}catch(_e){}
+   if(now!==sig)return;
+   const esc=t=>String(t).replace(/&/g,"&amp;").replace(/"/g,"&quot;"),pk=html.indexOf('id="ir-pack"'),at=pk>0?html.lastIndexOf("<script",pk):html.lastIndexOf("</body>");if(at<0)return;
+   const out=html.slice(0,at)+'<script type="application/octet-stream" id="ir-model" data-key="'+esc(r.key)+'">'+r.data+"</script>"+html.slice(at);
+   await irProject.ai.invoke("ai-settings:server-report-share",{objectId:id,objectName:data.object.name,label:data.object.short||data.object.name,title:"Монтажная схема, "+(data.object.name||"Объект"),html:out,kind:"scheme"});
+   try{localStorage.setItem(autoLinkKey(id)+".baked",sig)}catch(_e){}
+   autoLinkMark("✓","Схема по ссылке обновлена сама, с готовой моделью — открывается сразу"+autoLinkWhen(id))
+  }catch(error){try{console.warn("bakeLink",error)}catch(_e){}}
+  finally{if(bakingSig===sig)bakingSig=""}
+ }
  async function autoLinkNow(){
   // (unsaved edits of the mode of editing do not go to the link — after «Сохранить» it updates)
   if(editStage){autoLinkLater();return}
@@ -3613,14 +3646,19 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
    if(!window.irSchemeHtmlExport){autoLinkMark("⚠","Ссылка не обновилась сама: модуль выгрузки схемы не загрузился");return}
    const data=await exportSchemeData();if(!data)return;
    const sig=await schemeDigest(data);let last="";try{last=localStorage.getItem(autoLinkKey(data.objectId))||""}catch(_e){}
-   if(last===sig){autoLinkMark("✓","Схема по ссылке такая же, как в программе"+autoLinkWhen(data.objectId));return}
+   if(last===sig){autoLinkMark("✓","Схема по ссылке такая же, как в программе"+autoLinkWhen(data.objectId));
+    // (sent before the ready model was put into the link — once more with it)
+    let baked="";try{baked=localStorage.getItem(autoLinkKey(data.objectId)+".baked")||""}catch(_e){}
+    if(baked!==sig)bakeLink(data,await window.irSchemeHtmlExport.build(data),sig);
+    return}
    const info=await irProject.ai.invoke("ai-settings:server-report-link",{objectId:data.objectId,kind:"scheme"});
    if(!info?.link){autoLinkMark("","Ссылки на схему ещё нет — нажмите, чтобы сделать; потом она будет обновляться сама"+(info?.error?" · "+info.error:""));return}
    autoLinkMark("…","Отправляю схему по ссылке…");
    const html=await window.irSchemeHtmlExport.build(data);
    await irProject.ai.invoke("ai-settings:server-report-share",{objectId:data.objectId,objectName:data.object.name,label:data.object.short||data.object.name,title:"Монтажная схема, "+(data.object.name||"Объект"),html,kind:"scheme"});
    try{localStorage.setItem(autoLinkKey(data.objectId),sig);localStorage.setItem(autoLinkKey(data.objectId)+".at",new Date().toISOString())}catch(_e){}
-   autoLinkMark("✓","Схема по ссылке обновлена сама"+autoLinkWhen(data.objectId))
+   autoLinkMark("✓","Схема по ссылке обновлена сама"+autoLinkWhen(data.objectId));
+   bakeLink(data,html,sig)
   }catch(error){
    // (the engineer sees why it did not go — on the button and in the log of the window; 18.11.2026 the link stayed old with no word why)
    const why=(typeof irErrText==="function"?irErrText(error?.message||error):String(error?.message||error));
