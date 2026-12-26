@@ -207,7 +207,7 @@ function registerAll({ipcMain,getUserDataPath,safeStorage,netFetch,dialog:native
  let bakeWin=null,bakeState=null;
  // (how far the hidden page has got — the button «🔗 Ссылка» of the scheme shows the per cent, the engineer 26.12.2026
  // «ну так епт сделай чтобы я понимал»: the bar of loading of the page itself, then the packing)
- handle("ai-settings:scheme-bake-status",()=>bakeWin&&!bakeWin.isDestroyed()&&bakeState?bakeState:null);
+ handle("ai-settings:scheme-bake-status",()=>bakeWin&&bakeState?bakeState:null);
  handle("ai-settings:scheme-bake",async(e,{html}={})=>{
   if(typeof html!=="string"||html.length<1000||html.length>150e6)return{error:"Нет страницы схемы"};
   const {BrowserWindow,session}=require("electron");
@@ -225,7 +225,14 @@ function registerAll({ipcMain,getUserDataPath,safeStorage,netFetch,dialog:native
    while(Date.now()-t0<25*60e3){
     if(w.isDestroyed())return{error:"Окно сборки модели закрыто"};
     const r=await w.webContents.executeJavaScript("(function(){var b=window.__irBaked;return b?JSON.stringify({k:b.key||'',e:b.error||''}):''})()");
-    if(r){const o=JSON.parse(r);if(o.e)return{error:o.e};bakeState={pct:99,text:"Модель готова, кладу её в ссылку"};return{key:o.k,data:await w.webContents.executeJavaScript("window.__irBaked.data")}}
+    if(r){const o=JSON.parse(r);if(o.e)return{error:o.e};
+     // (made lighter without loss — brotli, the same arrays once, src/scheme-model-pack.js; the engineer 26.12.2026 «все
+     // сжать можно без потери качества?»: 12,7 → 5,0 MB on his scheme; failed — the model as the page packed it)
+     const gz=await w.webContents.executeJavaScript("window.__irBaked.data");
+     try{if(!w.isDestroyed())w.destroy()}catch{}
+     bakeState={pct:99,text:"Модель готова, сжимаю её для ссылки"};
+     try{const b=await require("./scheme-model-pack").pack(gz);return{key:o.k,data:b.data,enc:b.enc,gz}}catch(err){try{console.warn("scheme-model-pack",err)}catch{}}
+     return{key:o.k,data:gz}}
     try{const q=await w.webContents.executeJavaScript("(function(){var b=document.getElementById('irLoad'),p=document.getElementById('irLoadPct'),t=document.getElementById('irLoadText');return b?JSON.stringify({h:b.hidden,p:p?p.textContent:'',t:t?t.textContent:''}):''})()");
      if(q&&bakeWin===w){const o=JSON.parse(q),n=parseInt(String(o.p||""),10)||0;bakeState=o.h?{pct:98,text:"Схема построена, упаковываю модель"}:{pct:Math.max(1,Math.min(97,n)),text:String(o.t||"").slice(0,80)}}}catch{}
     await new Promise(ok=>setTimeout(ok,2000))}

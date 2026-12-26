@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=255;
+ var MODEL_BUILD=256;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -25112,7 +25112,8 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
   function mcBakedFor(sig){
    try{var el=document.getElementById("ir-model");if(!el||phone||!window.DecompressionStream||el.getAttribute("data-key")!==mcEntryKey(sig))return null;
     // (the text is read after the whole page is: a big block is still coming in while the 3D starts)
-    if(!mcBaked)mcBaked=new Promise(function(ok){if(document.readyState!=="loading")ok();else document.addEventListener("DOMContentLoaded",function(){ok()},{once:true})}).then(function(){return mcUnpack(el.textContent)}).catch(function(e){if(window.console)console.warn("ir-model",e);return null});return mcBaked}catch(e){return null}
+    var enc=el.getAttribute("data-enc")||"";if(enc&&(enc!=="br1"||typeof window.irBrotliDecode!=="function"))return null;
+    if(!mcBaked)mcBaked=new Promise(function(ok){if(document.readyState!=="loading")ok();else document.addEventListener("DOMContentLoaded",function(){ok()},{once:true})}).then(function(){return mcUnpack(el.textContent,enc)}).catch(function(e){if(window.console)console.warn("ir-model",e);return null});return mcBaked}catch(e){return null}
   }
   // (one block: the length of the head, the head — the numbers of the arrays —, the text of the model, the arrays each from
   // a place divisible by 8)
@@ -25125,12 +25126,16 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    list.forEach(function(a){out.set(new Uint8Array(a.buffer,a.byteOffset,a.byteLength),at);at+=a.byteLength;at+=pad(at)});
    return new Response(new Blob([out]).stream().pipeThrough(new CompressionStream("gzip"))).blob().then(function(b){return new Promise(function(ok,no){var r=new FileReader();r.onload=function(){ok(String(r.result).replace(/^[^,]*,/,""))};r.onerror=function(){no(r.error)};r.readAsDataURL(b)})})
   }
-  function mcUnpack(b64){
+  // (enc "br1" — the model made lighter by the program, src/scheme-model-pack.js: brotli, an array met again written once,
+  // ["=",k] in the head — the k-th array of the list, given back as a copy of its own; the engineer 26.12.2026 «все сжать
+  // можно без потери качества?» — the same bytes as before)
+  function mcUnpack(b64,enc){
    var bin=atob(String(b64||"").replace(/\s+/g,"")),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
-   return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer().then(function(buf){
+   var got=enc==="br1"?Promise.resolve().then(function(){var o=window.irBrotliDecode(new Int8Array(u.buffer));return o.byteOffset%8||o.byteLength!==o.buffer.byteLength?o.slice().buffer:o.buffer}):new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+   return got.then(function(buf){
     var dv=new DataView(buf),hl=dv.getUint32(0,true),dec=new TextDecoder(),head=JSON.parse(dec.decode(new Uint8Array(buf,4,hl))),at=4+hl,pad=function(n){return(8-n%8)%8};
     var json=dec.decode(new Uint8Array(buf,at,head.j));at+=head.j;at+=pad(at);
-    var take=function(d){if(!d)return null;var C=window[d[0]];if(typeof C!=="function")throw new Error(d[0]);var a=new C(buf,at,d[1]);at+=a.byteLength;at+=pad(at);return a};
+    var list=[],take=function(d){if(!d)return null;if(d[0]==="="){var x=list[d[1]];if(!x)throw new Error("ir-model ="+d[1]);x=x.slice();list.push(x);return x}var C=window[d[0]];if(typeof C!=="function")throw new Error(d[0]);var a=new C(buf,at,d[1]);at+=a.byteLength;at+=pad(at);list.push(a);return a};
     var bufs=head.b.map(take),edges=head.e.map(take);
     return{v:head.v,n:head.n,json:json,bufs:bufs,edges:edges,baked:true}})
   }

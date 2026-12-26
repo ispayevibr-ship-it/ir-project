@@ -1550,7 +1550,12 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
    let out=html,baked=false;
    if(r?.data&&r.key){
     const esc=t=>String(t).replace(/&/g,"&amp;").replace(/"/g,"&quot;"),pk=html.indexOf('id="ir-pack"'),at=pk>0?html.lastIndexOf("<script",pk):html.lastIndexOf("</body>");
-    if(at>0){out=html.slice(0,at)+'<script type="application/octet-stream" id="ir-model" data-key="'+esc(r.key)+'">'+r.data+"</script>"+html.slice(at);baked=true}}
+    // (the model made lighter without loss — brotli, src/scheme-model-pack.js — goes with its decoder; no decoder — the
+    // model as the page packed it; the engineer 26.12.2026 «все сжать можно без потери качества?»)
+    let model=r.data,enc="",dec="";
+    if(r.enc==="br1"){dec=await fetch(new URL("vendor/brotli/decode.js",document.baseURI)).then(x=>x.ok?x.text():"").catch(()=>"");
+     if(dec&&!/<\/script/i.test(dec)&&/window\.irBrotliDecode=/.test(dec))enc="br1";else{dec="";model=r.gz||""}}
+    if(at>0&&model){out=html.slice(0,at)+(dec?"<script>"+dec+"</script>":"")+'<script type="application/octet-stream" id="ir-model"'+(enc?' data-enc="'+enc+'"':"")+' data-key="'+esc(r.key)+'">'+model+"</script>"+html.slice(at);baked=true}}
    autoLinkMark("…","Отправляю схему по ссылке"+(baked?" с готовой моделью":"")+"…");
    const res=await irProject.ai.invoke("ai-settings:server-report-share",{objectId:id,objectName:data.object.name,label:data.object.short||data.object.name,title:"Монтажная схема, "+(data.object.name||"Объект"),html:out,kind:"scheme"});
    try{localStorage.setItem(autoLinkKey(id),sig);localStorage.setItem(autoLinkKey(id)+".at",new Date().toISOString());localStorage.setItem(autoLinkKey(id)+".baked",baked?sig:"")}catch(_e){}
