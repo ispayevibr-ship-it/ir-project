@@ -258,6 +258,114 @@ function kmdFalseFloor(payloads,rowOf){
    instance_status:"computed",preliminary:false,instance_reasons:undefined,check_note:undefined};
   add.push({...pl,claude:false,own:true,mark:q.m,x:c[0],y:c[1],geometry:q.geo,prof:q.prof,data:nd})}
  const drop=new Set(own.map(o=>o.i)),keep=payloads.filter((p,i)=>!drop.has(i));payloads.splice(0,payloads.length,...keep,...add);return add.length}
+// The platform of the ventilation units +4,700 of the 054 КМД (М1.3, sheets 1–6), 4600×9000 on six columns, twice in the
+// building. The plan gives 71 members each — the answer had two of four В17, one of four В18, none of the sixteen В19, no
+// В23, В33, the В12 and В14 above the others and the guards as posts on the axes. In the axes of the platform: `a` — from the
+// row В3–В5–В1 to the row В1–В4–В2 with the stair, `b` — from the beam В11 at В3 to the one at В2; the second platform is the
+// first one mirrored (КМ3 л.5). [mark, from a, b, z, to a, b, z]; the z of a member is the middle of its section.
+// The guards of that platform and of its stair by the sheet л.6.1, in the plane of the guard: `x` along it from the start of
+// the member, `z` from the level `r.z` over its start. `t` — the axis of the top rail Ø32×2,8, `m` — the pieces of the middle
+// one Ø20×2,5 (points, the cut of the ends), `p` — posts (the foot, the slope), `s` — the toe strips −4×150 at the inner side,
+// `k` — side plates. `c` — the corner of the plan at the ends (1 — cut at 45° to the inner side), `f` — the slope of the rail
+// that goes on there. On the slope of 45° everything stands across it: the rail 834, the middle rail 495, the strip 10…160
+// over the stringer; on the level — 1 184, 670 and 10…160.
+const GUARD={rail:1184,mid:670,tilt:[834,495]};
+function guardLine(w,o){
+ const x0=w.at[0],P=(x,z)=>[Math.round((x-x0)*100)/100,Math.round(z*100)/100],lev=(a,b)=>[[a,10],[b,10],[b,160],[a,160]].map(v=>P(v[0],v[1]));
+ const r={side:1,z:0,t:[P(w.at[0],GUARD.rail),P(w.at[1],GUARD.rail)],m:[],p:(w.posts||[]).map(x=>[...P(x,w.low||0),0,w.low?0:1,GUARD.rail-(w.low||0)]),s:[lev(...(w.toe||w.at))],c:w.c||[0,0],f:w.f||[0,0],pos:{t:[w.pos[0]],m:[],p:(w.posts||[]).map(()=>"10"),s:[w.pos[1]],f:"2"}};
+ const ps=w.posts||[],e=w.mid||w.at;
+ for(let i=0;i<=ps.length;i++){const a=i?ps[i-1]+16:e[0],b=i<ps.length?ps[i]-16:e[1];if(b-a<6)continue;r.m.push([[P(a,GUARD.mid),P(b,GUARD.mid)],i?0:r.c[0],i<ps.length?0:r.c[1]]);r.pos.m.push(i&&i<ps.length?w.pos[2]:w.pos[3]||w.pos[2])}
+ return Object.assign(r,o||{})}
+// the guard of a flight: `c` — the corner it rises to or from [x, z], `s` — its posts along the slope from that corner
+function guardSlope(w){
+ const x0=w.at[0],P=(x,z)=>[Math.round((x-x0)*100)/100,Math.round(z*100)/100],h=Math.SQRT1_2,S=(s,p)=>P(w.c[0]+(s-p)*h,w.c[1]+(s+p)*h),[R,M]=GUARD.tilt,n=w.s.length;
+ const r={side:1,z:w.z||0,t:w.t.map(v=>v.s!==undefined?S(v.s,R):P(v[0],v[1])),m:[],p:w.s.map(s=>[...S(s,0),45,1,R]),s:w.toe(P,S),c:[0,0],f:w.f,pos:{...w.pos,f:"2"}};
+ if(w.down)r.t.unshift([r.t[0][0],Math.round((r.t[0][1]-w.down)*100)/100]);
+ if(w.first)r.m.push([[...w.first.map(v=>P(v[0],v[1])),S(w.s[0]-16,M)],0,0]);
+ for(let i=1;i<n;i++)r.m.push([[S(w.s[i-1]+16,M),S(w.s[i]-16,M)],0,0]);
+ r.m.push([[S(w.s[n-1]+16,M),...w.last.map(v=>P(v[0],v[1]))],0,0]);
+ (w.posts||[]).forEach(v=>{r.p.push([...P(v[0],v[1]),0,1,GUARD.rail])});return r}
+function deckGuards(){
+ const o=[],T=4700,Q=4480,g=(m,along,line,z,inner,r,at,z2)=>{const s=along==="b";o.push([m,s?line:at[0],s?at[0]:line,z,s?line:at[1],s?at[1]:line,z2===undefined?z:z2,
+  {geo:"beam",prof:"Ø32×2,8",st:"round",key:"railing",name:"Ограждение",group:"guards",in:inner,rail:r}])},step=(a,b,d)=>{const q=[];for(let v=a;v<=b;v+=d)q.push(v);return q};
+ // the platform: the axis 75 out of the beams at the edge, corners at 45°
+ for(const [b,i] of [[-75,1],[9075,-1]])g("В34","a",b,T,[0,i],guardLine({at:[-75,i>0?4675:4680],c:[1,i>0?1:0],posts:step(300,4300,800),pos:["35","33","17","34"]}),[-75,i>0?4675:4680]);
+ g("В35","b",-75,T,[1,0],guardLine({at:[3480,9075],c:[0,1],posts:step(3880,8680,800),pos:["38","36","17","37"]}),[3480,9075]);
+ g("В35","b",4675,T,[-1,0],guardLine({at:[2500,8100],posts:step(2900,7700,800),pos:["38","36","17","37"]}),[2500,8100]);
+ g("В36","b",-75,T,[1,0],guardLine({at:[-75,3480],c:[1,0],posts:step(100,3300,800),pos:["41","39","17","40"]}),[-75,3480]);
+ g("В37","b",4675,T,[-1,0],guardLine({at:[-75,2500],c:[1,0],posts:step(10,2410,800),pos:["44","42","17","43"]}),[-75,2500]);
+ // the stair: on the flanges of its stringers, `b` from the back of the channel under the landing
+ const mid=[4.5,1024.5],up=[1024.5,3586];
+ for(const [i,line] of [[1,5011],[0,5889]]){const n=[i?1:-1,0],a=["В25","В26"][i],b=["В27","В28"][i],c=["В29","В30"][i];
+  {const at=[-2305.86,105];g(a,"b",line,2200+at[0],n,guardSlope({at,c:[0,0],z:-at[0],s:[-2333.7,-1583.7,-833.7,-83.7],down:143.4,t:[{s:-2427},[4.5,1184]],f:[90,0],last:[[-30,670],[89,670]],
+    toe:(P,S)=>[[S(-2333.7,10),P(-4.14,10),P(-66.27,160),S(-2333.7,160)],[P(-4.14,10),P(105,10),P(105,160),P(-66.27,160)]],pos:{t:["9","8"],m:["5","5","5","6","7"],p:["1","1","1","1"],s:["3","4"]}}),[Q+at[0],Q+at[1]],2200)}
+  g(b,"b",line,2200,n,guardLine({at:mid,posts:[105,855],mid:[105,855],toe:[105,855],f:[45,45],pos:["12","11","5"]}),[Q+mid[0],Q+mid[1]]);
+  g(c,"b",line,2204.5,n,guardSlope({at:up,c:[1020,0],z:-4.5,s:[903.7,1703.7,2503.7,3303.7],t:[[1024.5,1184],[3524.5,3684],[3586,3684]],f:[0,0],first:[[871,670],[990,670]],last:[[3490,3170],[3554,3170]],posts:[[3570,2500]],
+    toe:P=>[[P(855,10),P(1015.86,10),P(953.73,160),P(855,160)],[P(1015.86,10),P(3515.86,2510),P(3453.73,2660),P(953.73,160)],[P(3515.86,2510),P(3570,2510),P(3570,2660),P(3453.73,2660)]],
+    pos:{t:["20","21"],m:["7","16","17","17","17","18","19"],p:["1","1","1","1","10"],s:["13","14","15"]}}),[Q+up[0],Q+up[1]],4700)}
+ // (the sheet ends the rail of В31 at 4 571 and the strip at 4 531, the В32 stands at 4 585 — on to it)
+ g("В31","b",5889,T,[-1,0],guardLine({at:[3586,4585],c:[0,1],posts:[3686,4436],toe:[3570,4585],pos:["24","22","5","23"]}),[Q+3586,Q+4585]);
+ g("В32","a",9065,T,[0,-1],guardLine({at:[4680,5889],c:[0,1],posts:[4840,5640],low:-130,mid:[4840,5889],toe:[4690,5889],pos:["29","27","17","28"]},
+  {k:[4840,5640].map(x=>[x+16-4680,x+22-4680,[[-20,-148],[60,-148],[80,-128],[80,-38],[-20,-38]]])}),[4680,5889]);
+ g("В33","a",8001,T,[0,1],guardLine({at:[4691,4995],posts:[4843],mid:[4685,5001],toe:[4659,5027],pos:["32","30","31"]}),[4691,4995]);
+ o.find(q=>q[0]==="В32")[7].rail.pos.p=["25","25"];o.find(q=>q[0]==="В32")[7].rail.pos.k="26";
+ return o}
+const DECK_PLATFORM={file:/^\s*054-2026 КМД/u,sheet:"М1.3",size:[4600,9000],top:4700,
+ items:(()=>{const o=[],I=4553,U=4620,L=4652,add=(m,a,b,z,a2,b2,z2)=>o.push([m,a,b,z,a2,b2,z2==null?z:z2]),A=4600,B=9000,M=4500;
+  add("В7",0,B,I,0,M);add("В7",A,0,I,A,M);add("В8",0,0,I,0,M);add("В8",A,B,I,A,M);
+  add("В9",700,B,I,700,M);add("В9",3900,0,I,3900,M);add("В10",700,0,I,700,M);add("В10",3900,B,I,3900,M);
+  for(const b of [0,B])add("В11",0,b,I,A,b);add("В13",0,M,I,A,M);
+  for(const b of [1125,7875])add("В12",700,b,I,3900,b);for(const b of [3375,5625])add("В15",700,b,U,3900,b);for(const b of [2250,6750])add("В16",700,b,U,3900,b);
+  for(const b of [1125,7875])for(const a of [0,3900])add("В14",a,b,I,a+700,b);
+  for(const b of [2250,3375,5625,6750])for(const a of [0,3900])add("В14.1",a,b,U,a+700,b);
+  for(const b of [0,B])for(const a of [700,3900])add("В17",2300,b,L,a,b?b-1125:1125);
+  for(const b of [3375,5625])for(const a of [700,3900])add("В18",2300,M,L,a,b);
+  // (the zigzag of the strips: from В9, В10 at every odd 1125 to В7, В8 at the even ones)
+  for(const [a,c] of [[700,0],[3900,A]])for(const b of [1125,3375,5625,7875])for(const d of [-1125,1125])add("В19",a,b,L,c,b+d);
+  // the stair (л.5): the brackets on В4 and В2 — the channel of each, the stringers of the lower flight, the upper one whole
+  const ch={geo:"beam",prof:"[16П",st:"channel"};
+  o.push(["В20",A+169,M-20,2120,A+1314,M-20,2120,ch],["В21",A+169,B-20,4620,A+1314,B-20,4620,ch]);
+  for(const [m,a] of [["В23",5050],["В22",5850]])o.push([m,a,4480-2290,-90,a,4480,2200,ch]);
+  o.push(["В24",5450,4500,2200,5450,8960,4700,ch]);
+  return o.concat(deckGuards())})(),
+ // the marks the plan has and the answer may not: their section, name and rows come from the mark beside them
+ like:{"В23":"В22","В33":"В37","В19":"В18","В14.1":"В16","В14":"В12"},
+ prof:{"В7":"I30Ш1","В8":"I30Ш1","В9":"I30Ш1","В10":"I30Ш1","В11":"I30Ш1","В12":"I30Ш1","В13":"I30Ш1","В14":"I30Ш1","В14.1":"[16П","В15":"[16П","В16":"[16П","В17":"L75×6","В18":"L75×6","В19":"L75×6"},
+ // (the rows of В21: «5» of the sheet is on В20 only)
+ rows:{"В19":[4,[["12","L75х6",640,1]]],"В23":[51,[["7","[16П",3240,1],["8","−10х150",350,1]]],"В33":[6,[["2","−4х50",50,1],["10","Труба Ø32х2,8",1180,1],["30","−4х150",400,1],["31","Труба Ø20х2,5",188,2],["32","Труба Ø32х2,8",400,1]]]},
+ not:{"В21":["5"]}};
+// the platforms of the object: the origin and the directions of `a`, `b`, from В13 and the columns В4, В2 beside it
+function deckPlatforms(list,markOf,at){
+ const out=[];for(const p of list){if(markOf(p)!=="В13")continue;const q=at(p);if(!q||!Number.isFinite(q[2])||Math.abs(Math.hypot(q[2]-q[0],q[3]-q[1])-4600)>400||Math.abs(q[3]-q[1])>60)continue;
+  const cx=(q[0]+q[2])/2,cy=(q[1]+q[3])/2,col=(m,ok)=>list.find(k=>{if(markOf(k)!==m)return false;const c=at(k);return c&&ok(c[0]-cx,c[1]-cy)});
+  const v4=col("В4",(x,y)=>Math.abs(Math.abs(x)-2300)<80&&Math.abs(y)<80),v2=col("В2",(x,y)=>Math.abs(Math.abs(x)-2300)<80&&Math.abs(Math.abs(y)-4500)<80);if(!v4||!v2)continue;
+  const sx=at(v4)[0]>cx?1:-1,sy=at(v2)[1]>cy?1:-1,x4=at(v4)[0],y4=at(v4)[1];
+  out.push({o:[x4-sx*4600,y4-sy*4500],sx,sy})}
+ return out}
+function kmdDeckPlatform(payloads,rowOf){
+ const F=DECK_PLATFORM,bare=d=>String(d?.mark||"").replace(/\s+/gu,""),own=[],marks=new Set(F.items.map(q=>q[0]));
+ payloads.forEach((p,i)=>{const d=p.data||{};if(d.source_section!=="КМД"||!F.file.test(String(d.parts?.sheet||d.joint?.sheet||"")))return;own.push({i,m:bare(d),d})});
+ const num=v=>v==null||v===""?NaN:Number(v),at=o=>[num(o.d.absolute_x_mm),num(o.d.absolute_y_mm),num(o.d.absolute_x2_mm),num(o.d.absolute_y2_mm)];
+ const plats=deckPlatforms(own,o=>o.m,at);if(!plats.length)return 0;
+ const add=[],seen={},drop=new Set(),fr=(P,x,y)=>[(x-P.o[0])*P.sx,(y-P.o[1])*P.sy];
+ for(const P of plats){
+  own.forEach(o=>{if(!marks.has(o.m))return;const q=at(o),[a,b]=fr(P,Number.isFinite(q[2])?(q[0]+q[2])/2:q[0],Number.isFinite(q[3])?(q[1]+q[3])/2:q[1]);if(a>-400&&a<6300&&b>-3000&&b<9700)drop.add(o.i)});
+  for(const [m,a,b,z,a2,b2,z2,w] of F.items){const src=own.find(o=>o.m===m)||own.find(o=>o.m===F.like[m]),row=rowOf(m);if(!src||!row&&src.m!==m)continue;
+   const pl=payloads[src.i],d=src.d,x=P.o[0]+P.sx*a,y=P.o[1]+P.sy*b,x2=P.o[0]+P.sx*a2,y2=P.o[1]+P.sy*b2,ax0=num(d.absolute_x_mm)-num(d.offset_x_mm),ay0=num(d.absolute_y_mm)-num(d.offset_y_mm);if(![ax0,ay0].every(Number.isFinite))continue;
+   const n=seen[m]=(seen[m]||0)+1,sheet=String(d.parts?.sheet||d.joint?.sheet||""),R=src.m===m?null:F.rows[m]||null;
+   // (a member of another kind than the answer took it for; the guard — with its own drawing, `side` — where its inner side is)
+   const was=src.m===m&&d.parts?.rows,rows=was&&(w?.rail||F.not[m])?was.filter(q=>!(F.not[m]||[]).includes(String(q.pos))).map(q=>({...q,section:String(q.section||"").replace(/^\s*Труба\s*[qØ⌀]\s*/u,"Труба Ø")})):null;
+   const kind=w?{geometry_type:w.geo,section_type:w.st,profile_name:w.prof,fitting_type:undefined,diameter_mm:undefined,base:undefined,deck:undefined,
+     ...(w.key?{type_key:w.key,type_name:w.name,mark_name:w.name,scheme_group:w.group}:{}),...(rows?{parts:{...d.parts,rows}}:{}),
+     ...(w.rail?{layout:{platform:m,rail:{...w.rail,side:Math.sign((a2-a)*P.sx*w.in[1]*P.sy-(b2-b)*P.sy*w.in[0]*P.sx)}}}:{})}:{};
+   const nd={...d,mark:m,...(row?{mark_id:String(row.id)}:{}),absolute_x_mm:x,absolute_y_mm:y,offset_x_mm:x-ax0,offset_y_mm:y-ay0,absolute_x2_mm:x2,absolute_y2_mm:y2,end_axis_x:d.axis_x,end_axis_y:d.axis_y,end_offset_x_mm:x2-ax0,end_offset_y_mm:y2-ay0,
+    profile_name:F.prof[m]||d.profile_name,profile:undefined,z0_mm:z,z1_mm:z2,end_z_mm:z2,length_mm:Math.round(Math.hypot(a2-a,b2-b,z2-z)),
+    ...(R?{parts:{sheet,mass_kg:R[0],rows:R[1].map(q=>({pos:q[0],section:q[1],length_mm:q[2],count:q[3]}))}}:{}),
+    joint:undefined,cuts:undefined,drill:undefined,plates:undefined,place:undefined,bevels:undefined,layout:{platform:m},
+    source_import_key:"deck-platform:"+m+":"+n,source_sheet:F.sheet,param_sources:{position:"054 КМД М1.3 — размеры плана",levels:"054 КМД М1.3, разрезы 1-1, 2-2",profile:"054 КМД л.3–6 · спецификация",size:"054 КМД л.3–6"},
+    instance_status:"computed",preliminary:false,instance_reasons:undefined,check_note:undefined,...kind};
+   add.push({...pl,claude:false,own:true,mark:m,x,y,geometry:nd.geometry_type||pl.geometry,prof:nd.profile_name,data:nd})}}
+ const keep=payloads.filter((p,i)=>!drop.has(i));payloads.splice(0,payloads.length,...keep,...add);return add.length}
 // The places of the 054 КМД М1.1 that differ from the member of the КМ under them, from the sheets of the beams and of the
 // columns: the В54 lie on the cleats of В52 and В51 (л.8, 9) at 50 090, 51 590, 53 090 — the Б1 of the КМ3 at 50 570, 51 910,
 // 53 250; the third В50 on the cleats of В42 and В40 (л.7, 8) at 3 730, not 3 905; the post В90 on the axis of the girts
@@ -2959,6 +3067,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   payloads.forEach(p=>{if(p.data?.source_section==="КМД"&&/^В90$/u.test(String(p.data.mark||"").replace(/\s+/gu,""))){const d={...p.data};if(sheetPlace(d,d.source_import_doc,d.source_file))p.data=d}});
   kmdSlabRails(payloads,m=>(byName.get(normMark(m))||[])[0]);
   kmdFalseFloor(payloads,m=>(byName.get(normMark(m))||[])[0]);
+  kmdDeckPlatform(payloads,m=>(byName.get(normMark(m))||[])[0]);
   kmdBetweenAxes(payloads,imported,frame);
   const {matchOf,taken}=matchPlaced(payloads,imported,edited);
   // A mark of the КМ written on a montage sheet of the КМД that the КМД has no sheet for — no section, length, holes or
@@ -3959,4 +4068,4 @@ function sheetGirtOf(det){if(!det)return null;const n=v=>Number.isFinite(Number(
  const hs=v.holes.filter(h=>Array.isArray(h)&&Number.isFinite(Number(h[0]))&&!Number(h[3])).map(h=>Number(h[0])).sort((a,b)=>a-b),gs=[];
  for(const h of hs){const last=gs[gs.length-1];if(last&&h-last.hi<=400){last.hi=h;last.n++}else gs.push({lo:h,hi:h,n:1})}
  return{Ls,groups:gs.map(q=>(q.lo+q.hi)/2)}}
-module.exports={kmdFalseFloor,falseFloorItems,withNode,nodeJoints,kmdMarkFill,kmdGapFill,kmdOwnSection,kmdTieLevels,kmdDeck,kmdRailFill,railKgm,sheetTiersOf,tierRoomOf,stepForTier,sheetSpanFit,sheetGirtOf,tierCutsOf,sameElement,markParts,createMontage,SCHEMA,SYSTEM,mergeParts,mergeMarks,sameElementKey,matchPlaced,kmdOverKm,kmdAlongKm,kmdOnKmLine,kmdOffFrame,kmdPartsInWhole,kmdByKmSpec,capPreliminary,sameKindOfSection,kmdBetweenAxes,kmdLatticeFill,sheetPlace,kmdSlabRails,ownGirtLevel};
+module.exports={kmdDeckPlatform,DECK_PLATFORM,deckPlatforms,kmdFalseFloor,falseFloorItems,withNode,nodeJoints,kmdMarkFill,kmdGapFill,kmdOwnSection,kmdTieLevels,kmdDeck,kmdRailFill,railKgm,sheetTiersOf,tierRoomOf,stepForTier,sheetSpanFit,sheetGirtOf,tierCutsOf,sameElement,markParts,createMontage,SCHEMA,SYSTEM,mergeParts,mergeMarks,sameElementKey,matchPlaced,kmdOverKm,kmdAlongKm,kmdOnKmLine,kmdOffFrame,kmdPartsInWhole,kmdByKmSpec,capPreliminary,sameKindOfSection,kmdBetweenAxes,kmdLatticeFill,sheetPlace,kmdSlabRails,ownGirtLevel};
