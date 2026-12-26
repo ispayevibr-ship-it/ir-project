@@ -204,7 +204,10 @@ function registerAll({ipcMain,getUserDataPath,safeStorage,netFetch,dialog:native
  // is opened in a window of its own, out of sight, in a session kept in memory only; its 3D builds the model as any
  // viewer would and, in the mode of baking, packs the model it keeps (mcBakeOut in scheme-three-view.js). The scheme
  // window puts it into the page and sends the page again — the link then opens the ready model in seconds.
- let bakeWin=null;
+ let bakeWin=null,bakeState=null;
+ // (how far the hidden page has got — the button «🔗 Ссылка» of the scheme shows the per cent, the engineer 26.12.2026
+ // «ну так епт сделай чтобы я понимал»: the bar of loading of the page itself, then the packing)
+ handle("ai-settings:scheme-bake-status",()=>bakeWin&&!bakeWin.isDestroyed()&&bakeState?bakeState:null);
  handle("ai-settings:scheme-bake",async(e,{html}={})=>{
   if(typeof html!=="string"||html.length<1000||html.length>150e6)return{error:"Нет страницы схемы"};
   const {BrowserWindow,session}=require("electron");
@@ -213,7 +216,7 @@ function registerAll({ipcMain,getUserDataPath,safeStorage,netFetch,dialog:native
   ses.protocol.handle("https",req=>{let p="";try{p=new URL(req.url).pathname}catch{}
    return p==="/"&&/^https:\/\/ir\.bake\//.test(req.url)?new Response(page,{headers:{"content-type":"text/html; charset=utf-8"}}):new Response("",{status:404})});
   const w=new BrowserWindow({show:false,width:1400,height:900,webPreferences:{session:ses,contextIsolation:true,nodeIntegration:false,spellcheck:false,backgroundThrottling:false},paintWhenInitiallyHidden:true});
-  bakeWin=w;
+  bakeWin=w;bakeState={pct:0,text:"Открываю схему"};
   // (closed with the window that asked: the scheme closed — nobody waits for its model)
   try{const opener=BrowserWindow.fromWebContents(e.sender);if(opener)opener.once("closed",()=>{try{if(!w.isDestroyed())w.destroy()}catch{}})}catch{}
   try{
@@ -222,11 +225,13 @@ function registerAll({ipcMain,getUserDataPath,safeStorage,netFetch,dialog:native
    while(Date.now()-t0<25*60e3){
     if(w.isDestroyed())return{error:"Окно сборки модели закрыто"};
     const r=await w.webContents.executeJavaScript("(function(){var b=window.__irBaked;return b?JSON.stringify({k:b.key||'',e:b.error||''}):''})()");
-    if(r){const o=JSON.parse(r);if(o.e)return{error:o.e};return{key:o.k,data:await w.webContents.executeJavaScript("window.__irBaked.data")}}
+    if(r){const o=JSON.parse(r);if(o.e)return{error:o.e};bakeState={pct:99,text:"Модель готова, кладу её в ссылку"};return{key:o.k,data:await w.webContents.executeJavaScript("window.__irBaked.data")}}
+    try{const q=await w.webContents.executeJavaScript("(function(){var b=document.getElementById('irLoad'),p=document.getElementById('irLoadPct'),t=document.getElementById('irLoadText');return b?JSON.stringify({h:b.hidden,p:p?p.textContent:'',t:t?t.textContent:''}):''})()");
+     if(q&&bakeWin===w){const o=JSON.parse(q),n=parseInt(String(o.p||""),10)||0;bakeState=o.h?{pct:98,text:"Схема построена, упаковываю модель"}:{pct:Math.max(1,Math.min(97,n)),text:String(o.t||"").slice(0,80)}}}catch{}
     await new Promise(ok=>setTimeout(ok,2000))}
    return{error:"Модель не собралась за 25 минут"}
   }catch(error){return{error:String(error?.message||error)}}
-  finally{try{if(!w.isDestroyed())w.destroy()}catch{}if(bakeWin===w)bakeWin=null;try{ses.protocol.unhandle("https")}catch{}try{await ses.clearStorageData()}catch{}}
+  finally{try{if(!w.isDestroyed())w.destroy()}catch{}if(bakeWin===w){bakeWin=null;bakeState=null}try{ses.protocol.unhandle("https")}catch{}try{await ses.clearStorageData()}catch{}}
  });
  // Text of the clipboard from the main process: in the tab frames Chromium's own paste (Ctrl+V, navigator.clipboard)
  // can give nothing on Windows (the engineer 28.11.2026 «копированное вставлять нельзя»), Electron's clipboard always reads.
