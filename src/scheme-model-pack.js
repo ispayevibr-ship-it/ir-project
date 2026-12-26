@@ -67,13 +67,13 @@ function unpack(b64){
 // (66 pictures, 2,3 MB on his scheme, pictures press badly) leave the page — each keeps only its place on the server
 // «images/nodes/….jpg», the page asks the server for it when the node is shown (scheme-three-view.js cropsNext); the
 // rest packed by brotli (1,9 → 1,25 MB). A view without its place on the server stays in the page as it was.
-function lightPack(b64,{quality=10}={}){
+function lightPack(b64,{quality=10,keepCrops=false}={}){
  return new Promise((ok,no)=>{
   let P,crops=0,kept=0;
   try{
    P=JSON.parse(zlib.gunzipSync(Buffer.from(String(b64||""),"base64")).toString("utf8"));
    const nc=P&&P.data&&P.data.nodeCrops;
-   if(nc&&typeof nc==="object")for(const k of Object.keys(nc)){const v=nc[k];
+   if(nc&&typeof nc==="object"&&!keepCrops)for(const k of Object.keys(nc)){const v=nc[k];
     if(v&&v.url&&typeof v.p==="string"&&/^images\/nodes\/[A-Za-z0-9_.-]+\.(?:jpe?g|png|webp)$/i.test(v.p)){const o=Object.assign({},v);delete o.url;nc[k]=o;crops++}else if(v&&v.url)kept++}
   }catch(e){no(e);return}
   const raw=Buffer.from(JSON.stringify(P),"utf8");

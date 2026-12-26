@@ -715,8 +715,9 @@
   try{if(window.irContractorFlag)return!!(await window.irContractorFlag.forPart(id,"scheme"))}catch(_e){}
   try{return localStorage.getItem("irSchemeUnderContractor:"+String(id||""))==="1"}catch(_e){return false}
  }
- async function save(d){
-  var html=await build(d);
+ // (html given — the page already built and with its ready model, src/scheme-page.js exportSchemeHtml)
+ async function save(d,ready){
+  var html=typeof ready==="string"&&ready?ready:await build(d);
   return window.irProject.reportExport.html(html,safeFile((d.object.name||"Объект")+" — монтажная схема — "+d.title)+".html")
  }
  window.irSchemeHtmlExport={save:save,build:build,page:page,viewer:viewer,payload:payload,gzip64:gzip64,unpack:UNPACK,shrinkImage:shrinkImage};

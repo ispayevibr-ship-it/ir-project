@@ -1471,8 +1471,17 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
   try{
    const data=await exportSchemeData();
    if(!data){alert("На схеме нет элементов для выгрузки.");return}
-   const saved=await window.irSchemeHtmlExport.save(data);
-   if(saved)alert("Монтажная схема сохранена:\n"+saved)
+   // (the file with the ready model — opens in seconds, not built for minutes: the engineer 26.12.2026 «а вот я скачал когда
+   // схему в html» — «Сделай»; the button counts the per cent; a link being built is waited for, one model at a time; the
+   // views of nodes left out as in the link — they are shown only by the page «Узлы и стыки», which no button opens since
+   // 1.12.569, and the file stays under 10 MB of WhatsApp: ИР-71535 7,3 → 9,9 MB with the model)
+   let html=await window.irSchemeHtmlExport.build(data);
+   if(btn)btn.textContent="Сборка модели…";
+   const b=await window.irSchemeBake(html,{say:p=>{if(btn)btn.textContent="Сборка модели "+(p||0)+" %"}}).catch(()=>null);
+   if(b?.html)html=b.html;
+   if(btn)btn.textContent="Сохранение…";
+   const saved=await window.irSchemeHtmlExport.save(data,html);
+   if(saved)alert("Монтажная схема сохранена"+(b?.baked?" — с готовой моделью, открывается быстро":" — готовая модель не собралась, файл построит схему сам при открытии")+":\n"+saved)
   }catch(error){alert("Не удалось выгрузить схему: "+(typeof irErrText==="function"?irErrText(error):String(error?.message||error)))}
   finally{if(btn){btn.disabled=false;btn.textContent=old}}
  }
@@ -1534,38 +1543,56 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
  // was built anew): the model is built first, the button «🔗 Ссылка» shows its per cent (ai-settings:scheme-bake-status),
  // then the page goes once and the button gets ✓. The model not built — the page goes without it, the button says so.
  // (a newer scheme sent while one is building — the main process closes the older window, the older one is dropped)
+ // The ready model put into a page of the scheme — the link, the file of the «HTML» button, the report of the object (the
+ // engineer 26.12.2026 «Сразу готовую вывести сможем?», «а вот я скачал когда схему в html» — «Сделай»): the program
+ // builds the page out of sight (ai-settings:scheme-bake), the model goes into it, the page opens it instead of building
+ // for minutes. o.say(pct,text) — how far; o.live() false — a newer page asked, this one dropped (null); o.keepCrops —
+ // the views of nodes stay in the page (a file opened from the disk has no server to ask them from). The model not built —
+ // the page as it was ({baked:false}).
+ let fileBaking=false;
+ async function bakeHtml(html,o){
+  o=o||{};const say=typeof o.say==="function"?o.say:()=>{},live=typeof o.live==="function"?o.live:()=>true;
+  let stop=false;
+  const tick=(async()=>{while(!stop){await new Promise(ok=>setTimeout(ok,2000));if(stop||!live())break;
+   const st=await irProject.ai.invoke("ai-settings:scheme-bake-status").catch(()=>null);if(stop||!live())break;if(st)say(st.pct||0,st.text||"")}})();
+  let r=null;try{r=await irProject.ai.invoke("ai-settings:scheme-bake",{html})}catch(_e){r=null}finally{stop=true}
+  await tick.catch(()=>{});
+  if(!live())return null;
+  if(r?.error)try{console.warn("bakeHtml",r.error)}catch(_e){}
+  let out=html,baked=false,decIn=false;
+  const brDec=()=>fetch(new URL("vendor/brotli/decode.js",document.baseURI)).then(x=>x.ok?x.text():"").catch(()=>"").then(t=>t&&!/<\/script/i.test(t)&&/window\.irBrotliDecode=/.test(t)?t:"");
+  if(r?.data&&r.key){
+   const esc=t=>String(t).replace(/&/g,"&amp;").replace(/"/g,"&quot;"),pk=html.indexOf('id="ir-pack"'),at=pk>0?html.lastIndexOf("<script",pk):html.lastIndexOf("</body>");
+   // (the model made lighter without loss — brotli, src/scheme-model-pack.js — goes with its decoder; no decoder — the
+   // model as the page packed it; the engineer 26.12.2026 «все сжать можно без потери качества?»)
+   let model=r.data,enc="",dec="";
+   if(r.enc==="br1"){dec=await brDec();if(dec)enc="br1";else model=r.gz||""}
+   if(at>0&&model){out=html.slice(0,at)+(dec?"<script>"+dec+"</script>":"")+'<script type="application/octet-stream" id="ir-model"'+(enc?' data-enc="'+enc+'"':"")+' data-key="'+esc(r.key)+'">'+model+"</script>"+html.slice(at);baked=true;decIn=Boolean(dec)}}
+  // The data of the page lighter (the engineer 26.12.2026 «да»): the views of nodes from the sheets are asked from the
+  // server when a node is opened (the link; a file keeps them), the rest packed by brotli (ai-settings:scheme-pack-light);
+  // not done — as it was.
+  try{
+   const tag='<script type="application/octet-stream" id="ir-pack">',p0=out.indexOf(tag),e0=p0>0?out.indexOf("</script>",p0+tag.length):-1;
+   if(p0>0&&e0>0){
+    const lt=await irProject.ai.invoke("ai-settings:scheme-pack-light",{packed:out.slice(p0+tag.length,e0),keepCrops:o.keepCrops===true}).catch(()=>null);
+    const dec2=lt?.data&&lt.enc==="br1"?(decIn?"":await brDec()):"";
+    if(lt?.data&&lt.enc==="br1"&&(decIn||dec2))out=out.slice(0,p0)+(decIn?"":"<script>"+dec2+"</script>")+'<script type="application/octet-stream" id="ir-pack" data-enc="br1">'+lt.data+out.slice(e0)
+   }
+  }catch(_e){}
+  return{html:out,baked,error:String(r?.error||"")}
+ }
+ // (the report of the object asks it — src/object-export-html.js)
+ window.irSchemeBake=async(html,o)=>{while(bakingSig||fileBaking)await new Promise(ok=>setTimeout(ok,1500));fileBaking=true;try{return await bakeHtml(html,o)}finally{fileBaking=false}};
  async function sendLink(data,html,sig){
   const id=data?.objectId;if(!id||!html||!sig)return null;
+  while(fileBaking)await new Promise(ok=>setTimeout(ok,1500));
   bakingSig=sig;
   try{
    const say=(p,t)=>autoLinkMark(p?p+" %":"…","Собираю схему для ссылки"+(p?" — "+p+" %":"")+(t?" · "+t:"")+". Ссылка уйдёт один раз, сразу с готовой моделью, и будет открываться за секунды");
    say(0,"");
-   let stop=false;
-   const tick=(async()=>{while(!stop){await new Promise(ok=>setTimeout(ok,2000));if(stop||bakingSig!==sig)break;
-    const st=await irProject.ai.invoke("ai-settings:scheme-bake-status").catch(()=>null);if(stop||bakingSig!==sig)break;if(st)say(st.pct||0,st.text||"")}})();
-   let r=null;try{r=await irProject.ai.invoke("ai-settings:scheme-bake",{html})}catch(_e){r=null}finally{stop=true}
-   await tick.catch(()=>{});
-   if(bakingSig!==sig)return null;
-   if(r?.error)try{console.warn("sendLink",r.error)}catch(_e){}
-   let out=html,baked=false,decIn=false;
-   const brDec=()=>fetch(new URL("vendor/brotli/decode.js",document.baseURI)).then(x=>x.ok?x.text():"").catch(()=>"").then(t=>t&&!/<\/script/i.test(t)&&/window\.irBrotliDecode=/.test(t)?t:"");
-   if(r?.data&&r.key){
-    const esc=t=>String(t).replace(/&/g,"&amp;").replace(/"/g,"&quot;"),pk=html.indexOf('id="ir-pack"'),at=pk>0?html.lastIndexOf("<script",pk):html.lastIndexOf("</body>");
-    // (the model made lighter without loss — brotli, src/scheme-model-pack.js — goes with its decoder; no decoder — the
-    // model as the page packed it; the engineer 26.12.2026 «все сжать можно без потери качества?»)
-    let model=r.data,enc="",dec="";
-    if(r.enc==="br1"){dec=await brDec();if(dec)enc="br1";else model=r.gz||""}
-    if(at>0&&model){out=html.slice(0,at)+(dec?"<script>"+dec+"</script>":"")+'<script type="application/octet-stream" id="ir-model"'+(enc?' data-enc="'+enc+'"':"")+' data-key="'+esc(r.key)+'">'+model+"</script>"+html.slice(at);baked=true;decIn=Boolean(dec)}}
-   // The data of the page lighter (the engineer 26.12.2026 «да»): the views of nodes from the sheets are asked from the
-   // server when a node is opened, the rest packed by brotli (ai-settings:scheme-pack-light); not done — as it was.
-   try{
-    const tag='<script type="application/octet-stream" id="ir-pack">',p0=out.indexOf(tag),e0=p0>0?out.indexOf("</script>",p0+tag.length):-1;
-    if(p0>0&&e0>0){
-     const lt=await irProject.ai.invoke("ai-settings:scheme-pack-light",{packed:out.slice(p0+tag.length,e0)}).catch(()=>null);
-     const dec2=lt?.data&&lt.enc==="br1"?(decIn?"":await brDec()):"";
-     if(lt?.data&&lt.enc==="br1"&&(decIn||dec2))out=out.slice(0,p0)+(decIn?"":"<script>"+dec2+"</script>")+'<script type="application/octet-stream" id="ir-pack" data-enc="br1">'+lt.data+out.slice(e0)
-    }
-   }catch(_e){}
+   const b=await bakeHtml(html,{say,live:()=>bakingSig===sig});
+   if(!b||bakingSig!==sig)return null;
+   const out=b.html,baked=b.baked;
    autoLinkMark("…","Отправляю схему по ссылке"+(baked?" с готовой моделью":"")+"…");
    const res=await irProject.ai.invoke("ai-settings:server-report-share",{objectId:id,objectName:data.object.name,label:data.object.short||data.object.name,title:"Монтажная схема, "+(data.object.name||"Объект"),html:out,kind:"scheme"});
    try{localStorage.setItem(autoLinkKey(id),sig);localStorage.setItem(autoLinkKey(id)+".at",new Date().toISOString());localStorage.setItem(autoLinkKey(id)+".baked",baked?sig:"")}catch(_e){}
@@ -1574,8 +1601,9 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
   }finally{if(bakingSig===sig)bakingSig=""}
  }
  async function autoLinkNow(){
-  // (unsaved edits of the mode of editing do not go to the link — after «Сохранить» it updates)
-  if(editStage){autoLinkLater();return}
+  // (unsaved edits of the mode of editing do not go to the link — after «Сохранить» it updates; a file or a report being
+  // built with its model — the link after it)
+  if(editStage||fileBaking){autoLinkLater();return}
   if(autoLinkBusy||!autoLinkOk()||!document.getElementById("schemeShareLink"))return;
   autoLinkBusy=true;
   try{

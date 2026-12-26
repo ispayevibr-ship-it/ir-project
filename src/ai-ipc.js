@@ -242,9 +242,9 @@ function registerAll({ipcMain,getUserDataPath,safeStorage,netFetch,dialog:native
  });
  // The data of the page of the link lighter (src/scheme-model-pack.js lightPack): the views of nodes from the server when
  // opened, the rest by brotli; an error — the page goes as it was.
- handle("ai-settings:scheme-pack-light",async(_e,{packed}={})=>{
+ handle("ai-settings:scheme-pack-light",async(_e,{packed,keepCrops}={})=>{
   if(typeof packed!=="string"||packed.length<100||packed.length>150e6)return{error:"Нет данных схемы"};
-  try{return await require("./scheme-model-pack").lightPack(packed)}catch(error){return{error:String(error?.message||error)}}
+  try{return await require("./scheme-model-pack").lightPack(packed,{keepCrops:keepCrops===true})}catch(error){return{error:String(error?.message||error)}}
  });
  // Text of the clipboard from the main process: in the tab frames Chromium's own paste (Ctrl+V, navigator.clipboard)
  // can give nothing on Windows (the engineer 28.11.2026 «копированное вставлять нельзя»), Electron's clipboard always reads.

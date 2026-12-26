@@ -790,6 +790,7 @@
  // The montage scheme kept packed in the report (the engineer, 06.11.2026 «Уменьшить размер выгруженного отчета»): its page
  // — with the list of every element — written escaped took about 2,8 MB; packed (gzip, as the scheme packs its own scripts)
  // about 1 MB; opened when «Монтажная схема» is chosen. Where the program cannot pack, it stays as it was.
+ const REPORT_MAX=10e6;
  async function packSchemePage(html){
   const m=/<script type="application\/json" id="ir-export-scheme-page" nonce="([^"]+)">([\s\S]*?)<\/script>/.exec(html);
   if(!m||typeof CompressionStream!=="function")return html;
@@ -2350,7 +2351,7 @@
    // engineer 18.12.2026 «здесь вообще не то, что я тебе показал»: the sample has the building, not lines)
    let hero3d="";if(schemeData){await bar.step(.8,"Картинка объекта для шапки отчёта");let hp=-1;hero3d=await heroPicture(schemeData,v=>{const n=Math.round(Math.max(0,Math.min(1,v))*100);if(n!==hp&&n%5===0){hp=n;bar.step(.8+.07*n/100,"Картинка объекта для шапки отчёта — "+n+" %")}}).catch(e=>{console.warn("Object HTML: hero picture",e);return""})}
    await bar.step(.88,"Сборка страниц отчёта");
-   let viewerScripts="",viewerCsp="";
+   let viewerScripts="",viewerCsp="",schemeNoModel="";
    const nonce=btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
    const safeJson=value=>JSON.stringify(value).replace(/</g,"\\u003c").replace(/\u2028/g,"\\u2028").replace(/\u2029/g,"\\u2029");
    if(schemePage){
@@ -2363,12 +2364,16 @@
      ".stage-bar button:hover,.stage-bar label:hover{background:#f4f8fc}.box{border-radius:12px;border-color:var(--line)}.box h3{color:#6f879b}",
      "html.ir-dark .stage-bar button,html.ir-dark .stage-bar label{color:#d5e2ee}"
     ].join("\n");
-    // (the frame takes the rule of the report: its scripts with the report's nonce, the scripts it unpacks — with theirs)
-    const inner=schemePage.replace(/<script(?=[\s>])/g,'<script nonce="'+nonce+'"');
     // по ссылке отчёт открывает саму схему со страницы схемы объекта (она обновляется сама, scheme-page.js autoLinkNow) —
     // всегда последнюю; нет ссылки на схему, нет связи или файл открыт с диска — схема, положенная в отчёт (инженер
     // 21.12.2026 «вот отчет …, в нем одна схема. Вот страница самой схемы, в нем тоже уже другая новая схема»)
     let schemeLive="",schemeFull="";if(selection.share)try{const li=await irProject.ai.invoke("ai-settings:server-report-link",{objectId:id,kind:"scheme"});const u=String(li?.link?.url||"");if(u){schemeLive=new URL(u).pathname;schemeFull=/^https:\/\//.test(u)?u:""}}catch(_){}
+    // (a report as a file — the scheme in it with its ready model, opens in seconds instead of being built for minutes:
+    // the engineer 26.12.2026 «а вот я скачал когда схему в html» — «Сделай»; by the link the report opens the scheme's
+    // own link, it has the model already)
+    if(!schemeLive&&typeof window.irSchemeBake==="function")try{const plain=schemePage,bk=await window.irSchemeBake(schemePage,{say:p=>{bar.step(.88,"Монтажная схема — готовая модель "+(p||0)+" %")}});if(bk?.baked&&bk.html){schemePage=bk.html;schemeNoModel=plain.replace(/<script(?=[\s>])/g,'<script nonce="'+nonce+'"')}}catch(error){console.warn("Object HTML: the ready model of the scheme",error)}
+    // (the frame takes the rule of the report: its scripts with the report's nonce, the scripts it unpacks — with theirs)
+    const inner=schemePage.replace(/<script(?=[\s>])/g,'<script nonce="'+nonce+'"');
     // по ссылке со своей ссылкой на схему копия схемы в отчёт не кладётся (4,7 МБ, инженер 22.12.2026 «Убрать»): нет связи —
     // в рамке пояснение и ссылка на схему
     const innerSrc=schemeLive?'<!doctype html><html><head><meta charset="utf-8"></head><body style="font:14px Inter,Arial,sans-serif;padding:24px;color:#21435b">Монтажная схема не загрузилась. <a target="_blank" href="'+(schemeFull||schemeLive).replace(/"/g,"%22")+'">Открыть схему отдельно</a></body></html>':inner;
@@ -2460,6 +2465,10 @@
    // (lighter: only the styles the report uses, a twice-written rule once; the scheme packed)
    await bar.step(.93,"Сжатие отчёта");
    try{html=slimReportStyles(html,[css,extraStyles,pageStyles]);html=await packSchemePage(html)}catch(e){console.warn("Сжатие отчёта:",e)}
+   // (the report heavier than 10 MB with the ready model of its scheme — it goes without it, as before: WhatsApp takes a
+   // file up to 10 MB, the engineer 12.12.2026; the scheme then builds itself when opened)
+   try{if(schemeNoModel&&new Blob([dedupeImages(html,nonce)]).size>REPORT_MAX){const m=/<script type="application\/(?:gzip|json)" id="ir-export-scheme-page" nonce="[^"]+">[\s\S]*?<\/script>/.exec(html);
+    if(m)html=await packSchemePage(html.slice(0,m.index)+'<script type="application/json" id="ir-export-scheme-page" nonce="'+nonce+'">'+safeJson(schemeNoModel)+'</script>'+html.slice(m.index+m[0].length))}}catch(e){console.warn("Отчёт без готовой модели:",e)}
    // (the name of the report: «Отчёт на 06.11.2026г., <short name of the object>» — the file and the page's title; the
    // engineer, 06.11.2026 «При выгрузке пиши в название отчета. Отчет на 06.11.2026г. (Пример), Краткое название объекта»)
    const reportName="Отчёт на "+exportedDate+"., "+String(object.short_name||object.name||"Объект").trim();
