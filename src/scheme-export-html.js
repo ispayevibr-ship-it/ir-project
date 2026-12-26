@@ -634,7 +634,12 @@
   var say=function(v,what){if(W.__irLoad)W.__irLoad(v,what)};
   say(.03,"Распаковка данных схемы");
   var b=atob(el.textContent),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);
-  new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"))).text().then(function(t){
+  // (the page of the link: the data packed by brotli in the program — src/scheme-model-pack.js lightPack, its decoder
+  // window.irBrotliDecode is in the page before this block)
+  var br=el.getAttribute("data-enc")==="br1";
+  if(br&&typeof W.irBrotliDecode!=="function"){W.__irFail("3D-схема не распакована: нет распаковщика данных");return}
+  (br?new Promise(function(ok,no){setTimeout(function(){try{var o=W.irBrotliDecode(new Int8Array(u.buffer));ok(new TextDecoder("utf-8").decode(new Uint8Array(o.buffer,o.byteOffset,o.length)))}catch(e){no(e)}},0)}):
+   new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"))).text()).then(function(t){
    var P=JSON.parse(t);W.irSchemeSections=P.sections;W.irSchemeFasteners=P.fasteners;W.irSchemeJointKb=P.jointKb;W.__irSchemeData=P.data;
    // (one script a step: the bar is drawn between them; the viewer, the last, builds the model by its own steps)
    var n=P.scripts.length,k=0,next=function(){

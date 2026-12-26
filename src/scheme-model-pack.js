@@ -62,4 +62,26 @@ function unpack(b64){
  return res
 }
 
-module.exports={dedupe,pack,unpack};
+// The data of the page of the link (the block «ir-pack»: gzip, base64) made lighter (the engineer 26.12.2026 «да» to
+// «картинки узлов … подгрузятся с сервера», «данные элементов новым сжатием»): the views of nodes cut from the sheets
+// (66 pictures, 2,3 MB on his scheme, pictures press badly) leave the page — each keeps only its place on the server
+// «images/nodes/….jpg», the page asks the server for it when the node is shown (scheme-three-view.js cropsNext); the
+// rest packed by brotli (1,9 → 1,25 MB). A view without its place on the server stays in the page as it was.
+function lightPack(b64,{quality=10}={}){
+ return new Promise((ok,no)=>{
+  let P,crops=0,kept=0;
+  try{
+   P=JSON.parse(zlib.gunzipSync(Buffer.from(String(b64||""),"base64")).toString("utf8"));
+   const nc=P&&P.data&&P.data.nodeCrops;
+   if(nc&&typeof nc==="object")for(const k of Object.keys(nc)){const v=nc[k];
+    if(v&&v.url&&typeof v.p==="string"&&/^images\/nodes\/[A-Za-z0-9_.-]+\.(?:jpe?g|png|webp)$/i.test(v.p)){const o=Object.assign({},v);delete o.url;nc[k]=o;crops++}else if(v&&v.url)kept++}
+  }catch(e){no(e);return}
+  const raw=Buffer.from(JSON.stringify(P),"utf8");
+  zlib.brotliCompress(raw,{params:{[zlib.constants.BROTLI_PARAM_QUALITY]:quality,[zlib.constants.BROTLI_PARAM_LGWIN]:24,[zlib.constants.BROTLI_PARAM_SIZE_HINT]:raw.length}},(e,r)=>{
+   if(e){no(e);return}
+   ok({data:r.toString("base64"),enc:"br1",crops,kept,before:String(b64||"").length})
+  })
+ })
+}
+
+module.exports={dedupe,pack,unpack,lightPack};

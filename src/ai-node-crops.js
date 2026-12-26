@@ -23,7 +23,7 @@ function createNodeCrops({database,renderer,montage,getUserDataPath,toJpeg=null,
  // the pictures already kept for an object: {key → {url, source}} (the page asks once for all its cards)
  function list(objectId){
   const oid=Number(objectId),out={};
-  for(const r of rows(oid)){const d=r.data||{},f=String(d.file_path||"");try{if(d.key&&f&&fs.existsSync(f))out[d.key]={url:url(f),source:d.source||"",sheet:d.sheet||"",title:d.title||""}}catch{}}
+  for(const r of rows(oid)){const d=r.data||{},f=String(d.file_path||"");try{if(d.key&&f&&fs.existsSync(f))out[d.key]={url:url(f),p:"images/nodes/"+path.basename(f),source:d.source||"",sheet:d.sheet||"",title:d.title||""}}catch{}}
   return out
  }
  async function render(oid,v){

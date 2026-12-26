@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=256;
+ var MODEL_BUILD=257;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -30742,9 +30742,23 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    return out
   }
   var cropFrom=new Map();
+  // The page of the link keeps no pictures of nodes (src/scheme-model-pack.js lightPack, the engineer 26.12.2026 «да»):
+  // each its place on the server «images/nodes/….jpg», asked when the card is on the screen — the link of the report
+  // (the report shows this page in its frame, its address is the base) gives the file of the same object (?live=photo,
+  // pb_hooks/ir_report_links.pb.js); the link of the scheme alone does not give files — the figure is hidden there. The
+  // page makes a picture of the file (only data: in the page). (26.12.2026 the page «Узлы и стыки» is not opened by any
+  // button — «Узлы» shows the red dots, 1.12.569 — so the pictures were weight nobody saw.)
+  var cropRel=new Map();
+  function cropServer(rel){
+   var base="";try{base=document.baseURI||location.href}catch(_e){}
+   if(!/^https?:/i.test(base)||typeof fetch!=="function")return Promise.resolve(null);
+   var u;try{u=new URL("?live=photo&p="+encodeURIComponent(rel),base).href}catch(_e){return Promise.resolve(null)}
+   return fetch(u).then(function(r){return r.ok?r.blob():null}).then(function(b){if(!b||!/^image\//.test(b.type||""))return null;
+    return new Promise(function(ok){var fr=new FileReader();fr.onload=function(){ok(/^data:image\//.test(String(fr.result||""))?String(fr.result):null)};fr.onerror=function(){ok(null)};fr.readAsDataURL(b)})}).catch(function(){return null})
+  }
   function cropsLoad(){
    if(cropsAsked)return;cropsAsked=true;
-   var put=function(map){Object.keys(map||{}).forEach(function(k){var v=map[k];if(v&&v.url){cropShots.set(k,v.url);if(v.source)cropFrom.set(k,v.source)}});cropsPaint()};
+   var put=function(map){Object.keys(map||{}).forEach(function(k){var v=map[k];if(v&&v.url){cropShots.set(k,v.url);if(v.source)cropFrom.set(k,v.source)}else if(v&&v.p){cropRel.set(k,String(v.p));if(v.source)cropFrom.set(k,v.source)}});cropsPaint()};
    if(P.nodeCrops)return put(P.nodeCrops);
    var q=cropInvoke("ai-documents:node-crops",{objectId:Number(P.objectId)});if(q)q.then(function(m){put(m);cropsNext()},function(){})
   }
@@ -30758,8 +30772,8 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    var body=jointsEl.querySelector(".ir-joints-body"),view=body?body.getBoundingClientRect():null,imgs=[].slice.call(jointsEl.querySelectorAll("[data-crop]")).filter(function(i){return!cropShots.has(i.getAttribute("data-crop"))});
    if(!imgs.length)return;
    var vis=imgs.find(function(i){var r=i.getBoundingClientRect();return view&&r.bottom>view.top-100&&r.top<view.bottom+300})||imgs[0],k=vis.getAttribute("data-crop"),i=k.lastIndexOf("|");
-   var q=cropInvoke("ai-documents:node-crop",{objectId:Number(P.objectId),sheet:k.slice(0,i),title:k.slice(i+1)});
-   if(!q){imgs.forEach(function(x){cropShots.set(x.getAttribute("data-crop"),null)});cropsPaint();return}
+   var q=cropRel.has(k)?cropServer(cropRel.get(k)).then(function(url){return{url:url}}):cropInvoke("ai-documents:node-crop",{objectId:Number(P.objectId),sheet:k.slice(0,i),title:k.slice(i+1)});
+   if(!q){imgs.filter(function(x){return!cropRel.has(x.getAttribute("data-crop"))}).forEach(function(x){cropShots.set(x.getAttribute("data-crop"),null)});cropsPaint();if(imgs.some(function(x){return cropRel.has(x.getAttribute("data-crop"))}))setTimeout(cropsNext,0);return}
    cropBusy=true;q.then(function(r){cropShots.set(k,r&&r.url||null);if(r&&r.source)cropFrom.set(k,r.source)},function(){cropShots.set(k,null)}).then(function(){cropBusy=false;cropsPaint();setTimeout(cropsNext,30)})
   }
   // The drawing of a node of the АР: the trims and the openings carry no node of their own — the program finds the node
@@ -30912,7 +30926,7 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    jointsEl.querySelector(".ir-joints-body").onclick=function(e){var img=e.target&&e.target.closest?e.target.closest(".ir-joint img"):null;if(!img||!img.getAttribute("src"))return;
     var k=img.getAttribute("data-joint-img"),t=k?list.find(function(x){return x.key===k}):null,cap=img.closest("figure");
     jointZoom(img.getAttribute("src"),t?t.name+(t.parts.length?" — "+t.parts.join(" + "):""):cap&&cap.querySelector("figcaption")?cap.querySelector("figcaption").textContent:"",t)};
-   cropsLoad();cropsPaint();if(!cropLive())jointsEl.querySelectorAll("[data-crop]").forEach(function(i){if(!cropShots.has(i.getAttribute("data-crop"))){var f=i.closest("figure");if(f)f.hidden=true}});setTimeout(cropsNext,50);
+   cropsLoad();cropsPaint();if(!cropLive())jointsEl.querySelectorAll("[data-crop]").forEach(function(i){if(!cropShots.has(i.getAttribute("data-crop"))&&!cropRel.has(i.getAttribute("data-crop"))){var f=i.closest("figure");if(f)f.hidden=true}});setTimeout(cropsNext,50);
    var jb=jointsEl.querySelector(".ir-joints-body");if(jb)jb.onscroll=function(){if(!cropBusy)cropsNext()};
    jointsQueue=list.filter(function(t){return!jointsShots.has(t.key)}).map(function(t){return{t:t}});
    if(jointsQueue.length&&!jointsRaf)jointsRaf=requestAnimationFrame(jointsPump)

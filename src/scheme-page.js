@@ -1547,15 +1547,25 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
    await tick.catch(()=>{});
    if(bakingSig!==sig)return null;
    if(r?.error)try{console.warn("sendLink",r.error)}catch(_e){}
-   let out=html,baked=false;
+   let out=html,baked=false,decIn=false;
+   const brDec=()=>fetch(new URL("vendor/brotli/decode.js",document.baseURI)).then(x=>x.ok?x.text():"").catch(()=>"").then(t=>t&&!/<\/script/i.test(t)&&/window\.irBrotliDecode=/.test(t)?t:"");
    if(r?.data&&r.key){
     const esc=t=>String(t).replace(/&/g,"&amp;").replace(/"/g,"&quot;"),pk=html.indexOf('id="ir-pack"'),at=pk>0?html.lastIndexOf("<script",pk):html.lastIndexOf("</body>");
     // (the model made lighter without loss — brotli, src/scheme-model-pack.js — goes with its decoder; no decoder — the
     // model as the page packed it; the engineer 26.12.2026 «все сжать можно без потери качества?»)
     let model=r.data,enc="",dec="";
-    if(r.enc==="br1"){dec=await fetch(new URL("vendor/brotli/decode.js",document.baseURI)).then(x=>x.ok?x.text():"").catch(()=>"");
-     if(dec&&!/<\/script/i.test(dec)&&/window\.irBrotliDecode=/.test(dec))enc="br1";else{dec="";model=r.gz||""}}
-    if(at>0&&model){out=html.slice(0,at)+(dec?"<script>"+dec+"</script>":"")+'<script type="application/octet-stream" id="ir-model"'+(enc?' data-enc="'+enc+'"':"")+' data-key="'+esc(r.key)+'">'+model+"</script>"+html.slice(at);baked=true}}
+    if(r.enc==="br1"){dec=await brDec();if(dec)enc="br1";else model=r.gz||""}
+    if(at>0&&model){out=html.slice(0,at)+(dec?"<script>"+dec+"</script>":"")+'<script type="application/octet-stream" id="ir-model"'+(enc?' data-enc="'+enc+'"':"")+' data-key="'+esc(r.key)+'">'+model+"</script>"+html.slice(at);baked=true;decIn=Boolean(dec)}}
+   // The data of the page lighter (the engineer 26.12.2026 «да»): the views of nodes from the sheets are asked from the
+   // server when a node is opened, the rest packed by brotli (ai-settings:scheme-pack-light); not done — as it was.
+   try{
+    const tag='<script type="application/octet-stream" id="ir-pack">',p0=out.indexOf(tag),e0=p0>0?out.indexOf("</script>",p0+tag.length):-1;
+    if(p0>0&&e0>0){
+     const lt=await irProject.ai.invoke("ai-settings:scheme-pack-light",{packed:out.slice(p0+tag.length,e0)}).catch(()=>null);
+     const dec2=lt?.data&&lt.enc==="br1"?(decIn?"":await brDec()):"";
+     if(lt?.data&&lt.enc==="br1"&&(decIn||dec2))out=out.slice(0,p0)+(decIn?"":"<script>"+dec2+"</script>")+'<script type="application/octet-stream" id="ir-pack" data-enc="br1">'+lt.data+out.slice(e0)
+    }
+   }catch(_e){}
    autoLinkMark("…","Отправляю схему по ссылке"+(baked?" с готовой моделью":"")+"…");
    const res=await irProject.ai.invoke("ai-settings:server-report-share",{objectId:id,objectName:data.object.name,label:data.object.short||data.object.name,title:"Монтажная схема, "+(data.object.name||"Объект"),html:out,kind:"scheme"});
    try{localStorage.setItem(autoLinkKey(id),sig);localStorage.setItem(autoLinkKey(id)+".at",new Date().toISOString());localStorage.setItem(autoLinkKey(id)+".baked",baked?sig:"")}catch(_e){}
