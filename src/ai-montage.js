@@ -1395,7 +1395,7 @@ const KIND_NAME={columns:"Колонна",fahwerk:"Стойка фахверка
 // What the 3D draws a truss or a brace panel by (gusset thickness, the panel of a Свф at the trusses, the support nodes,
 // the pads of the posts): all of it goes to the placed element, not only the lattice. Until 1.12.223 only span, base and
 // members went, and the Свф panels of КМ1 л.24 were drawn through the trusses Фс on the engineer's scheme (522 clashes).
-const TRUSS_KEYS=["span_mm","flip","base_mm","members","gusset_mm","panel","support","supports","post_pad_mm"];
+const TRUSS_KEYS=["span_mm","height_mm","flip","base_mm","members","gusset_mm","panel","support","supports","post_pad_mm","post_foot"];
 const trussOut=t=>{const o={};for(const k of TRUSS_KEYS)if(t[k]!==undefined&&t[k]!==null)o[k]=t[k];return o};
 const DRAWING_DETAILS=["joint","truss","nodes","base","column","parts","plates","cuts","drill","place","bevels","cross"];
 const ANALYZER="2026-12-09.1";
