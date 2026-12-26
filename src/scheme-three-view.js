@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=251;
+ var MODEL_BUILD=252;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -23235,12 +23235,29 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
   // diagonals from its top, П58 053 КМД л.30-32 by Св3: the sheet's piece «29» L160×10 6200, «30» 1950, «31» 1600 ×2
   // with their plates, 527 kg by the register, 4 pieces in two portals; the apex where two diagonals of the halves
   // meet is the joint of the pieces —: one piece of the three — `nodeJoin`; the card gave 135, 293, 103 kg a record)
+  // The pieces of a mark by the register: the exported scheme gives each record `progress.total`, the window of the
+  // program gives the records as they are in the base, with no `progress`, and the marks of the register apart
+  // (`marks`: id, mark, total, work) — the parts of one mark on one line were joined into a piece by the link and not
+  // in the program: the button «КМД» stood 1181 by the link and 1197 in the program on the same scheme (the engineer,
+  // 26.12.2026 «весь прикол в том что по ссылке 1181, а в программе 1197») — `regNeed`, the mark by `mark_id`, else the
+  // only mark of that name of the work type of the record.
+  var regIdx=null;
+  function regTotal(q){
+   var num=function(v){var n=Number(v);return isFinite(n)?n:0},t=num(q&&q.progress&&q.progress.total);if(t>0||!q)return t;
+   var ms=P&&P.marks;if(!Array.isArray(ms)||!ms.length)return 0;
+   if(!regIdx||regIdx.of!==ms){var byId=new Map(),byName=new Map(),nm=function(v){return String(v==null?"":v).trim().toLowerCase()};
+    ms.forEach(function(m){if(!m)return;byId.set(String(m.id),m);var k=String(m.work||"")+"|"+nm(m.mark);if(!byName.has(k))byName.set(k,[]);byName.get(k).push(m)});regIdx={of:ms,byId:byId,byName:byName,nm:nm}}
+   var m=q.mark_id!=null&&q.mark_id!==""?regIdx.byId.get(String(q.mark_id)):null;
+   if(m&&(!m.work||!q.work||String(m.work)===String(q.work)))return num(m.total);
+   var l=regIdx.byName.get(String(q.work||"")+"|"+regIdx.nm(q.mark));return l&&l.length===1?num(l[0].total):0
+  }
+  function regNeed(rs){var need=0;rs.forEach(function(q){var t=regTotal(q);if(t>need)need=t});return need}
   function nodeJoin(rs){
    var num=function(v){var q=Number(v);return isFinite(q)?q:0},zOf=function(q,e){var a=num(q.z0!=null&&q.z0!==""?q.z0:q.z),b=num(q.z1!=null&&q.z1!==""?q.z1:a);return e?b:a},
     endsOf=function(q){return[[num(q.x),num(q.y),zOf(q,0)],[num(q.x2!=null&&q.x2!==""?q.x2:q.x),num(q.y2!=null&&q.y2!==""?q.y2:q.y),zOf(q,1)]]},
     E=rs.map(endsOf),near=function(a,b){return Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])<=60},par=rs.map(function(_,i){return i}),
     root=function(i){while(par[i]!==i)i=par[i]=par[par[i]];return i};
-   var need=0;rs.forEach(function(q){var t=num(q.progress&&q.progress.total);if(t>need)need=t});
+   var need=regNeed(rs);
    [3,2].forEach(function(deg){
    // (then two records meeting at an end, while the mark still has more pieces than the register counts — the halves of
    // a V of one mark at its apex, П136 053 КМД л.30-32, П100 л.10-16: «1» L160×10 3500 ×2 and «2» 3260 ×2 with the gusset
@@ -23316,7 +23333,7 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
      same=function(i,a){var zi=zm(rs[i]),za=zm(rs[a]);if(Math.hypot(ps[i][0]-ps[a][0],ps[i][1]-ps[a][1])<=300&&Math.abs(zi[0]+zi[1]-za[0]-za[1])/2<=300)return true;
       if(flat(rs[i])===flat(rs[a]))return false;var A=ends(rs[i]),B=ends(rs[a]);return A.some(function(e){return on(e,B)})||B.some(function(e){return on(e,A)})};
     free.forEach(function(i,x){for(var y=x+1;y<free.length;y++){var a=free[y];if(root(i)!==root(a)&&(same(i,a)||nj(i,a)||twinBeam(rs[i],rs[a])||flatJoin(rs[i],rs[a])))join(i,a)}});
-    var need=0;rs.forEach(function(q){var t=num(q.progress&&q.progress.total);if(t>need)need=t});
+    var need=regNeed(rs);
     if(need>0){var count=function(){var r=new Set();rs.forEach(function(_,k){r.add(root(k))});return r.size};
      for(var x=0;x<free.length&&count()>need;x++)for(var y=x+1;y<free.length&&count()>need;y++){var i=free[x],a=free[y];if(root(i)===root(a))continue;
       var A=ends(rs[i]),B=ends(rs[a]),u=[A[1][0]-A[0][0],A[1][1]-A[0][1],A[1][2]-A[0][2]],w=[B[1][0]-B[0][0],B[1][1]-B[0][1],B[1][2]-B[0][2]],lu=Math.hypot(u[0],u[1],u[2]),lw=Math.hypot(w[0],w[1],w[2]);
