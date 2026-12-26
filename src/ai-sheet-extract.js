@@ -621,6 +621,12 @@ function specGroups(rows,{lenX=Infinity,whole=()=>false,single=()=>false}={}){
 }
 // A row that is a whole mark: «подобна …» (OCR: «пободна», «побобна»), or «все позиции по …» with the mark in the row itself or
 // after «обратна» (its mark lost by the reading: «обратна Ф60, все позиции по Ф60 | 546» of Ф61), without «кроме».
+// The positions a mark made like another does not have: «все поз. по В2 кроме дет. поз. 8, 9» of В3 054 КМД л.1 — the
+// parts of В2 without its gusset «8» and angle «9» (531 кг and 5 of the welds, В2 538). Before, В3 stood with both, the
+// angle «9» in the cleat of the beam at its flange (26.12.2026) — `exceptOf`, `partsBut`, `parts_except`.
+const exceptOf=line=>{const m=/кроме\s+(?:дет(?:\.|алей|али)?\s*)?(?:поз(?:\.|иций|иции|ицию)?\s*)?((?:\d{1,2}\s*(?:[,;-]|и)\s*)*\d{1,2})(?![\d,.]*\d)/iu.exec(String(line||"")),out=[];if(!m)return out;
+ for(const x of m[1].split(/[,;]|и/u)){const r=/^\s*(\d{1,2})(?:\s*-\s*(\d{1,2}))?\s*$/.exec(x);if(r)for(let k=Number(r[1]);k<=Number(r[2]||r[1])&&out.length<60;k++)out.push(k)}return out};
+const partsBut=(parts,e)=>parts.filter(p=>!(e.parts_except&&p.pos!=null&&e.parts_except.includes(Number(p.pos)))).map(p=>({...p}));
 const wholeRow=(r,isLabel)=>{const line=r.items.map(t=>t.str).join(" ");return!/кроме/iu.test(line)&&(/по[дб]о[дб]н/iu.test(line)||/(?:позиции|детали)\s+по/iu.test(line)&&(r.items.some(isLabel)||/обратн/iu.test(line)))};
 // A length of the «Длина» column, its italic digits as OCR reads them («&130» is 4130).
 const lenText=(r,lenH)=>{const t=r.items.find(t=>Math.abs(t.x-lenH.x)<40&&/^[\d&ОобЗ]{2,5}$/u.test(t.str)&&/\d[^\d]*\d|\d{2}/.test(t.str));return t&&{...t,str:ocrDigits(t.str)}};
@@ -1272,7 +1278,7 @@ function specTable(texts,order=[]){
   names.forEach((ls,i)=>{names[i]=ls.filter(x=>!shortOf(x.mark)&&!seen.has(x.mark));names[i].forEach(x=>seen.add(x.mark))});
   groups.forEach((g,gi)=>{
    const labels=names[gi];
-   let best=null,mass=null,back="",derived=false,except=false,word=false,mirror=false,weld=null,some=null;const parts=[];
+   let best=null,mass=null,back="",derived=false,except=false,exceptPos=null,word=false,mirror=false,weld=null,some=null;const parts=[];
    for(const r of g){
     let sec=secOf(r);const len=lenOf(r);
     // A bare size: the mass of one part (the number after the count, right of the length) by its length; its comma may
@@ -1301,7 +1307,7 @@ function specTable(texts,order=[]){
     // "Все позиции по Ф3, кроме …", "обратно Ф4", «Обратна марке К105»: the mark is made like another; its own rows are
     // only changes. («Поз. 1, 2, 9-14 по марке К105» — some parts as there: a group without a member of its own takes it.)
     if(r.items.some(t=>/(?:все\s+)?(?:позиции|детали)\s+по|обратн[ао]/iu.test(t.str)&&!/позиции\s+\d/iu.test(t.str)))derived=true;
-    if(/кроме/iu.test(line))except=true;
+    if(/кроме/iu.test(line)){except=true;const p=exceptOf(line);if(p.length)exceptPos=p}
     {const m=r.items.find(t=>massAt(t)&&/^\d+(?:[,.]\d+)?$/.test(t.str));if(m)mass=Number(m.str.replace(",","."))}
     if(weldRow(r)){const w=allOf(r),pc=/(\d{1,2}(?:[,.]\d)?)\s*%/u.exec(r.items.map(t=>t.str).join(" "));weld={kg:w>0?w:null,pct:pc?Number(pc[1].replace(",",".")):1}}
     // (each row with a section or a length a part of the mark)
@@ -1330,7 +1336,7 @@ function specTable(texts,order=[]){
    // («Обратна» whose mark the reading lost, 055 КМД л.30 У113 under У112, л.29 У111 under У110: the mark of the group above —
    // named after the table is read —, its parts too, mirrored.)
    const guessParts=guessed&&!except&&!parts.some(p=>p.section),obr=guessParts&&g.some(r=>r.items.some(t=>/обратн/iu.test(t.str)));
-   if(!labels.length){if(best||base||lost||g.some(r=>lenOf(r)))seq.push({best,base,mass,back,like:like&&back,lost,guessed,guessParts,obr,mirror,weld,parts:derived?null:parts,partsBy:derived&&back&&!except&&!parts.some(p=>p.section)?back:""});if(base||best)previous=base||{profile:normProfile(best.sec),length_mm:best.len||null};return}
+   if(!labels.length){if(best||base||lost||g.some(r=>lenOf(r)))seq.push({best,base,mass,back,like:like&&back,lost,guessed,guessParts,obr,mirror,weld,parts:derived?null:parts,partsBy:derived&&back&&!except&&!parts.some(p=>p.section)?back:"",exceptPos:back&&!parts.some(p=>p.section)?exceptPos:null});if(base||best)previous=base||{profile:normProfile(best.sec),length_mm:best.len||null};return}
    seq.push({marks:labels.map(x=>x.mark),back});
    for(const {mark,l,fixed} of labels)if(!byMark.get(mark)?.profile){
     const e=base?{mark,profile:base.profile,length_mm:base.length_mm,mass_kg:mass,same:back,ocr:Boolean(l.ocr)}
@@ -1341,6 +1347,7 @@ function specTable(texts,order=[]){
     // «кроме» has the parts of that mark)
     if(!derived&&parts.length)e.parts=parts;else if(derived&&back&&!except&&!parts.some(p=>p.section))e.parts_by=back;
     if(some&&!derived&&parts.length)e.parts_some=some;
+    if(exceptPos&&back&&!parts.some(p=>p.section))e.parts_except=exceptPos;
     if(like&&back)e.like=back;
     if(lost)e.lost=true;
     if(guessed)e.guessed=true;
@@ -1379,6 +1386,7 @@ function specTable(texts,order=[]){
    if(u.like)e.like=u.like;
    if(u.guessed)e.guessed=true;
    if(u.parts?.length)e.parts=u.parts;else if(u.partsBy)e.parts_by=u.partsBy;
+   if(u.exceptPos)e.parts_except=u.exceptPos;
    if(u.mirror)e.mirror=true;
    if(u.weld)e.weld=u.weld;
    byMark.set(mark,e);u.named=mark
@@ -1386,7 +1394,7 @@ function specTable(texts,order=[]){
   seq.forEach((u,i)=>{if(!u.guessParts||!u.named)return;const e=byMark.get(u.named);if(!e||e.parts?.length||e.parts_by)return;
    let k=i-1;while(k>=0&&!(seq[k].marks?.length||seq[k].named))k--;const up=k>=0?(seq[k].marks?.at(-1)||seq[k].named):"";
    if(up&&up!==u.named){e.parts_by=up;e.like=e.like||up;if(u.obr)e.mirror=true}});
-  for(const e of byMark.values()){const b=e.parts_by&&byMark.get(e.parts_by);if(b?.parts)e.parts=b.parts.map(p=>({...p}))}
+  for(const e of byMark.values()){const b=e.parts_by&&byMark.get(e.parts_by);if(b?.parts)e.parts=partsBut(b.parts,e)}
   // (some positions of another mark before the mark's own: copies of those rows, each named by the mark it is from)
   for(const e of byMark.values()){const q=e.parts_some,b=q&&q.mark!==e.mark&&byMark.get(q.mark);if(!b?.parts||!e.parts)continue;
    const own=new Set(e.parts.map(p=>p.pos)),take=b.parts.filter(p=>q.pos.includes(p.pos)&&!own.has(p.pos)&&!p.from);
@@ -1426,7 +1434,7 @@ function specTable(texts,order=[]){
   }
   for(const e of byMark.values()){
    if(!e.profile&&e.same&&byMark.get(e.same))e.profile=byMark.get(e.same).profile;
-   out.push({mark:e.mark,profile:e.profile,mass_kg:e.mass_kg,length_mm:e.length_mm,...(e.ocr?{ocr:true}:{}),...(e.by_order?{by_order:true}:{}),...(e.read?{read:e.read}:{}),...(e.by_mass?{by_mass:e.by_mass}:{}),...(e.lost&&!e.profile?{lost:true}:{}),...(e.parts?{parts:e.parts,...(e.parts_by?{parts_by:e.parts_by}:{})}:{}),...(e.same?{same:e.same}:{}),...(e.mirror?{mirror:true}:{}),...(e.weld_kg>0?{weld_kg:e.weld_kg,weld_pct:e.weld_pct,...(e.weld_calc?{weld_calc:true}:{})}:{})})
+   out.push({mark:e.mark,profile:e.profile,mass_kg:e.mass_kg,length_mm:e.length_mm,...(e.ocr?{ocr:true}:{}),...(e.by_order?{by_order:true}:{}),...(e.read?{read:e.read}:{}),...(e.by_mass?{by_mass:e.by_mass}:{}),...(e.lost&&!e.profile?{lost:true}:{}),...(e.parts?{parts:e.parts,...(e.parts_by?{parts_by:e.parts_by}:{})}:{}),...(e.parts_except?{parts_except:e.parts_except}:{}),...(e.same?{same:e.same}:{}),...(e.mirror?{mirror:true}:{}),...(e.weld_kg>0?{weld_kg:e.weld_kg,weld_pct:e.weld_pct,...(e.weld_calc?{weld_calc:true}:{})}:{})})
   }
  }
  return out
@@ -1670,7 +1678,7 @@ function extractSheet({texts=[],widthPt=0,heightPt=0,segments=[]}={}){
    const miss=titled.filter(m=>!spec.some(e=>e.mark===m));
    if(spec.length===1&&titled.length===2&&miss.length===1&&has(spec[0])&&(flip||mass(titled[0])>0&&mass(titled[0])===mass(titled[1])))
     spec.push({mark:miss[0],profile:spec[0].profile,mass_kg:mass(miss[0])||spec[0].mass_kg,length_mm:spec[0].length_mm,ocr:true,same:spec[0].mark,parts_by:spec[0].mark,...(flip?{mirror:true}:{})})}
-  for(const o of spec)if(o.parts_by){const b=spec.find(e=>e.mark===o.parts_by);if(b?.parts)o.parts=b.parts.map(p=>({...p}))}}
+  for(const o of spec)if(o.parts_by){const b=spec.find(e=>e.mark===o.parts_by);if(b?.parts)o.parts=partsBut(b.parts,o)}}
  // A mark the specification gives no section (its rows on another sheet, or not read) takes the one rolled section
  // labelled in its own view.
  for(const v of views)if(v.profile)for(const mark of v.marks){
@@ -1732,4 +1740,4 @@ function extractSheet({texts=[],widthPt=0,heightPt=0,segments=[]}={}){
   if(b.length>a.length&&a.length>=2&&(b.endsWith(a)||b.startsWith(a))||b.length===a.length&&b.length>=3&&a.slice(1)===b.slice(1))Object.assign(e,{mass_read:e.mass_kg,mass_kg:r.mass_kg})}
  return{stamp,views,required,elements,spec,fasteners:fastenerTable(texts),holes,...(drilled.length?{drill:{...(drill||{}),views:drilled}}:{}),...(plates.length?{plates}:{}),...(place.length?{place}:{}),...(bevels.length?{bevels}:{}),...(sections.length?{sections}:{}),standards,levelCount:levels.length,assemblyText,...(unread.length?{unread}:{})}
 }
-module.exports={extractSheet,requiredRows,requiredByOrder,sheetStamp,stampNames,partMarks,profileBefore,titleMarks,levelMm,rowsOf,specTable,specCells,cellAccept,specPictures,specGrid,vectorRules,regrid,joinedRows,refText,gridTexts,groupCells,groupMass,pickRow,sectionLike,normProfile,fastenerTable,standardsCited};
+module.exports={extractSheet,exceptOf,requiredRows,requiredByOrder,sheetStamp,stampNames,partMarks,profileBefore,titleMarks,levelMm,rowsOf,specTable,specCells,cellAccept,specPictures,specGrid,vectorRules,regrid,joinedRows,refText,gridTexts,groupCells,groupMass,pickRow,sectionLike,normProfile,fastenerTable,standardsCited};
