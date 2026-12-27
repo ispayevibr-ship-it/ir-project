@@ -1477,11 +1477,11 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
    // 1.12.569, and the file stays under 10 MB of WhatsApp: ИР-71535 7,3 → 9,9 MB with the model)
    let html=await window.irSchemeHtmlExport.build(data);
    if(btn)btn.textContent="Сборка модели…";
-   const b=await window.irSchemeBake(html,{say:p=>{if(btn)btn.textContent="Сборка модели "+(p||0)+" %"}}).catch(()=>null);
+   const b=await window.irSchemeBake(html,{data,say:p=>{if(btn)btn.textContent="Сборка модели "+(p||0)+" %"}}).catch(()=>null);
    if(b?.html)html=b.html;
    if(btn)btn.textContent="Сохранение…";
    const saved=await window.irSchemeHtmlExport.save(data,html);
-   if(saved)alert("Монтажная схема сохранена"+(b?.baked?" — с готовой моделью, открывается быстро":" — готовая модель не собралась, файл построит схему сам при открытии")+":\n"+saved)
+   if(saved)alert("Монтажная схема сохранена"+(b?.baked?" — с готовой моделью, открывается быстро":" — готовая модель не собралась, файл построит схему сам при открытии")+":\n"+saved+(b?.same?"\n\n"+(b.same.ok===false?"⚠ ":b.same.ok?"✓ ":"")+b.same.text.replace(/по ссылке/g,"в файле"):""))
   }catch(error){alert("Не удалось выгрузить схему: "+(typeof irErrText==="function"?irErrText(error):String(error?.message||error)))}
   finally{if(btn){btn.disabled=false;btn.textContent=old}}
  }
@@ -1517,6 +1517,8 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
      if(last!==sig)throw new Error("схема по ссылке не обновилась — попробуйте ещё раз")
     }
    }
+   // (the dialog says whether the link shows the same model as this window — the hard rule «СХЕМА ДОЛЖНА БЫТЬ ОДНА И ТАЖЕ!»)
+   if(r?.link)try{const q=JSON.parse(localStorage.getItem(autoLinkKey(data.objectId)+".same")||"null");if(q&&q.sig===sig)r={...r,same:{ok:q.ok,text:q.text}}}catch(_e){}
    if(typeof window.irReportLinkDialog!=="function"&&typeof window.irLazy==="function")await window.irLazy("export").catch(()=>null);
    if(typeof window.irReportLinkDialog==="function")window.irReportLinkDialog(data.objectId,r,"scheme");
    else if(r?.link?.url){try{await navigator.clipboard.writeText(r.link.url)}catch(_e){}alert("Ссылка на монтажную схему скопирована:\n"+r.link.url)}
@@ -1530,8 +1532,11 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
  // was made, when not signed in; no window, no message — the manual button shows the dialog as before.
  let autoLinkTimer=0,autoLinkBusy=false,linkClickWait=false;
  const AUTO_LINK_WAIT=60e3,autoLinkKey=id=>"ir-scheme-autolink."+id;
+ // (the code of the 3D in it — a pack of schemes sends the link again: the hard rule of the engineer 27.12.2026 «СХЕМА
+ // ДОЛЖНА БЫТЬ ОДНА И ТАЖЕ!», the link kept the 3D of the pack before until the members changed)
  async function schemeDigest(data){
-  const text=JSON.stringify({e:data.elements,x:data.gridX,y:data.gridY,w:data.works});
+  let code="";try{code=window.irSchemeHtmlExport?.codeSig?await window.irSchemeHtmlExport.codeSig():""}catch(_e){code=""}
+  const text=JSON.stringify({e:data.elements,x:data.gridX,y:data.gridY,w:data.works,c:code});
   try{const h=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(text));return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,"0")).join("")}
   catch(_e){let a=0;for(let i=0;i<text.length;i++)a=(a*31+text.charCodeAt(i))|0;return text.length+":"+a}
  }
@@ -1598,10 +1603,29 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
     if(lt?.data&&lt.enc==="br1"&&(decIn||dec2))out=out.slice(0,p0)+(decIn?"":"<script>"+dec2+"</script>")+'<script type="application/octet-stream" id="ir-pack" data-enc="br1">'+lt.data+out.slice(e0)
    }
   }catch(_e){}
-  return{html:out,baked,error:String(r?.error||"")}
+  return{html:out,baked,error:String(r?.error||""),print:r?.print&&typeof r.print==="object"?r.print:null}
+ }
+ // One scheme everywhere (the hard rule of the engineer 27.12.2026 «СДЕЛАЙ ЖЕСТКОЕ ПРАВИЛО, ЧТО В СХЕМЕ ЧТО ПО ССЫЛКЕ, ЧТО
+ // В ВЫГРУЗКЕ. СХЕМА ДОЛЖНА БЫТЬ ОДНА И ТАЖЕ!»): the model of the page built out of sight compared with the model of this
+ // window, member by member (modelPrint in scheme-three-view.js); the members that differ named on the button «🔗 Ссылка»
+ // and kept for the next look. {ok, text, diff:[ids]}; ok null — not compared (and why).
+ function printCompare(page,data){
+  let mine=null;try{mine=window.irThreeSchemeView?.modelPrint?.()||null}catch(_e){mine=null}
+  if(!page)return{ok:null,text:"сверка с программой не сделана: страница ссылки не дала модель"};
+  if(!mine)return{ok:null,text:"сверка с программой не сделана: схема в окне ещё строится"};
+  if(mine.code!==page.code)return{ok:false,text:"по ссылке схема на новом коде 3D, а окно программы открыто на прежнем — нажмите «⟳ Обновить схему», окно возьмёт тот же",diff:[]};
+  const secName=k=>k?"выключены "+k:"все разделы включены";
+  if(mine.sec!==page.sec)return{ok:null,text:"сверка с программой не сделана: в программе "+secName(mine.sec)+", по ссылке "+secName(page.sec)};
+  const a=mine.per||{},b=page.per||{},ids=new Set([...Object.keys(a),...Object.keys(b)]),diff=[];
+  for(const id of ids)if(a[id]!==b[id])diff.push(id);
+  if(!diff.length)return{ok:true,text:"сверка: по ссылке та же модель, что в программе — элементов "+mine.n+", болтов "+mine.bolts+", отличий 0",diff};
+  const byId=new Map((data?.elements||[]).map(e=>[String(e.id),e])),name=id=>{const e=byId.get(id);if(!e)return"№"+id;const ax=[e.axisX,e.axisY].filter(Boolean).map(a=>(window.irSchemeElementCard?.axName||String)(a)).join("/");return String(e.mark||"элемент")+(ax?" "+ax:"")};
+  const shown=[...new Set(diff.slice(0,40).map(name))].slice(0,6).join(", ");
+  try{console.warn("IR Project: scheme of the link differs from the program",diff.slice(0,200))}catch(_e){}
+  return{ok:false,text:"по ссылке отличается от программы элементов: "+diff.length+" ("+shown+(diff.length>6?" …":"")+")",diff}
  }
  // (the report of the object asks it — src/object-export-html.js)
- window.irSchemeBake=async(html,o)=>{while(bakingSig||fileBaking)await new Promise(ok=>setTimeout(ok,1500));fileBaking=true;try{return await bakeHtml(html,o)}finally{fileBaking=false}};
+ window.irSchemeBake=async(html,o)=>{while(bakingSig||fileBaking)await new Promise(ok=>setTimeout(ok,1500));fileBaking=true;try{const b=await bakeHtml(html,o);if(b&&b.baked)b.same=printCompare(b.print,o?.data);return b}finally{fileBaking=false}};
  async function sendLink(data,html,sig){
   const id=data?.objectId;if(!id||!html||!sig)return null;
   while(fileBaking)await new Promise(ok=>setTimeout(ok,1500));
@@ -1614,8 +1638,9 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
    const out=b.html,baked=b.baked;
    autoLinkMark("…","Отправляю схему по ссылке"+(baked?" с готовой моделью":"")+"…");
    const res=await irProject.ai.invoke("ai-settings:server-report-share",{objectId:id,objectName:data.object.name,label:data.object.short||data.object.name,title:"Монтажная схема, "+(data.object.name||"Объект"),html:out,kind:"scheme"});
-   try{localStorage.setItem(autoLinkKey(id),sig);localStorage.setItem(autoLinkKey(id)+".at",new Date().toISOString());localStorage.setItem(autoLinkKey(id)+".baked",baked?sig:"")}catch(_e){}
-   autoLinkMark("✓",(baked?"Схема по ссылке обновлена, с готовой моделью — открывается за секунды":"Схема по ссылке обновлена, но готовая модель не собралась — по ссылке схема строится сама, несколько минут")+autoLinkWhen(id));
+   const same=printCompare(b.print,data);
+   try{localStorage.setItem(autoLinkKey(id),sig);localStorage.setItem(autoLinkKey(id)+".at",new Date().toISOString());localStorage.setItem(autoLinkKey(id)+".baked",baked?sig:"");localStorage.setItem(autoLinkKey(id)+".same",JSON.stringify({sig,ok:same.ok,text:same.text}))}catch(_e){}
+   autoLinkMark(same.ok===false?"⚠":"✓",(baked?"Схема по ссылке обновлена, с готовой моделью — открывается за секунды":"Схема по ссылке обновлена, но готовая модель не собралась — по ссылке схема строится сама, несколько минут")+autoLinkWhen(id)+". "+same.text);
    return res
   }finally{if(bakingSig===sig)bakingSig=""}
  }
@@ -1630,7 +1655,8 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
    if(!window.irSchemeHtmlExport){autoLinkMark("⚠","Ссылка не обновилась сама: модуль выгрузки схемы не загрузился");return}
    const data=await exportSchemeData();if(!data)return;
    const sig=await schemeDigest(data);let last="";try{last=localStorage.getItem(autoLinkKey(data.objectId))||""}catch(_e){}
-   if(last===sig){autoLinkMark("✓","Схема по ссылке такая же, как в программе"+autoLinkWhen(data.objectId));
+   if(last===sig){let same=null;try{same=JSON.parse(localStorage.getItem(autoLinkKey(data.objectId)+".same")||"null")}catch(_e){same=null}if(same&&same.sig!==sig)same=null;
+    autoLinkMark(same&&same.ok===false?"⚠":"✓","Схема по ссылке отправлена с тех же данных и того же кода 3D"+autoLinkWhen(data.objectId)+(same?". "+same.text:""));
     // (sent before the ready model was put into the link — once more with it)
     let baked="";try{baked=localStorage.getItem(autoLinkKey(data.objectId)+".baked")||""}catch(_e){}
     if(baked!==sig&&bakingSig!==sig&&!(localStorage.getItem(autoLinkKey(data.objectId)+".tried")===sig)){try{localStorage.setItem(autoLinkKey(data.objectId)+".tried",sig)}catch(_e){}

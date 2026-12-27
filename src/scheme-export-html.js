@@ -80,6 +80,16 @@
   ".stage-bar .kmdnote{margin-right:auto;align-self:center;display:inline-flex;align-items:center;padding:5px 11px;border-radius:8px;border:1px solid #f3c77a;background:#fff7e6;color:#8a5300;font-size:12.5px;font-weight:700;line-height:1.25}.stage-bar .kmdnote[hidden]{display:none}",
   "html.dark .stage-bar .kmdnote{background:#3a2a10;border-color:#7a5418;color:#fcd38a}",
   "@media(max-width:700px){.stage-bar .kmdnote{flex:none;font-size:11px;padding:4px 8px;white-space:nowrap}}",
+  // (шторка: шапка и полоса кнопок уезжают вверх, 3D на освободившееся место, сверху язычок — вернуть; инженер 27.12.2026
+  // «сделай функцию убрать эту панель, скрыть, пусть вверх уезжает, как шторка»; shutBtn, shutTab)
+  ".wrap>.hx,.stage-bar{max-height:260px;transition:max-height .28s ease,padding .28s ease,border-width .28s ease,opacity .2s ease}",
+  ".wrap.shut>.hx,.wrap.shut .stage-bar{max-height:0;padding-top:0;padding-bottom:0;border-bottom-width:0;opacity:0;overflow:hidden;pointer-events:none}",
+  ".stage-bar #shutBtn{min-width:36px;justify-content:center;padding:5px 8px}",
+  ".shuttab{position:absolute;top:0;right:12px;z-index:14;transform:translateY(-110%);visibility:hidden;transition:transform .28s ease,visibility 0s .28s;font:inherit;font-size:12px;font-weight:600;color:var(--ink);background:var(--card);border:1px solid var(--line);border-top:0;border-radius:0 0 10px 10px;padding:2px 14px 4px;box-shadow:0 4px 12px rgba(15,30,60,.14);cursor:pointer;display:inline-flex;align-items:center;gap:5px}",
+  ".wrap.shut .shuttab{transform:none;visibility:visible;transition:transform .28s ease,visibility 0s}.shuttab:hover{background:#eef3fb}html.dark .shuttab:hover{background:#26303d}",
+  "@media(prefers-reduced-motion:reduce){.wrap>.hx,.stage-bar,.shuttab{transition:none}}",
+  // (телефон: кнопки 3D во всю ширину — язычок полосой над ними, 3D ниже на её высоту)
+  "@media(max-width:760px){.shuttab{left:0;right:0;justify-content:center;border-radius:0;border-left:0;border-right:0;height:26px;padding:0;box-shadow:none}.wrap.shut .stage{padding-top:26px}}",
   ".stage-bar .bgbtn{display:inline-grid;place-items:center;min-width:40px;padding:0 9px}",
   ".stage-bar button,.stage-bar select,.stage-bar label{font:inherit;font-size:12.5px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:5px 9px;color:var(--ink);display:inline-flex;align-items:center;gap:5px;cursor:pointer}",
   "#stage3d{position:relative;flex:1 1 auto;min-height:0}#stage3d .ir-three-root{position:absolute;inset:0;height:100%}",
@@ -244,7 +254,7 @@
    var els=shown();
    window.irThreeSchemeView.render($("stage3d"),{objectId:"export:"+D.objectId,axesX:D.axesX,axesY:D.axesY,spanX:D.spanX,spanY:D.spanY,gridDirX:D.gridDirX,gridDirY:D.gridDirY,
     gridX:D.gridX,gridY:D.gridY,elements:els,selected:S.sel,maxZ:els.reduce(function(m,c){return Math.max(m,c.z0,c.z2,c.mz||0)},0),
-    colorMode:S.color,showLabels:S.labels,showDimensions:S.dims,background:S.bg,canEdit:false,marks:[],report:true,company:D.company||null,nodeCrops:D.nodeCrops||null,specs:D.specs||[],trimFixes:Array.isArray(D.trimFixes)?D.trimFixes:[],works:D.works||[],work:D.work||"",secOff:Array.isArray(D.secOff)?D.secOff:[],
+    colorMode:S.color,showLabels:S.labels,showDimensions:S.dims,background:S.bg,canEdit:false,marks:[],report:true,company:D.company||null,nodeCrops:null,specs:[],trimFixes:Array.isArray(D.trimFixes)?D.trimFixes:[],works:D.works||[],work:D.work||"",secOff:Array.isArray(D.secOff)?D.secOff:[],
     onColorModeChange:function(m){S.color=m;draw3d()},onSelect:function(id){S.sel=String(id||"");details();list()},chronicle:D.chronicle?function(){return Promise.resolve(D.chronicle)}:null,onFirstPaint:firstPaint,onProgress:building});
    $("cnt").textContent=els.filter(inLay).length+" из "+layEls().length
   }
@@ -489,6 +499,10 @@
   },true);
   // «Инструкция» (was «? Помощь по 3D»; the engineer, 03.11.2026: «нормальную иконку поставь, переименуй Инструкция»): how to move through the scheme (the hints that stood under it).
   $("helpBtn").onclick=function(){$("help").hidden=!$("help").hidden};
+  // (шторка — shutBtn / shutTab; после неё поле 3D сменило высоту: viewer видит это сам, телефону — новый верх поля, --st0)
+  function shutSet(on){var w=$("wrap");if(!w)return;w.classList.toggle("shut",on);$("shutBtn").setAttribute("aria-expanded",on?"false":"true");$("shutTab").tabIndex=on?0:-1;
+   setTimeout(function(){try{window.dispatchEvent(new Event("resize"))}catch(e){}},320)}
+  $("shutBtn").onclick=function(){shutSet(true)};$("shutTab").onclick=function(){shutSet(false)};
   $("full").onclick=function(){var st=$("stage");if(document.fullscreenElement)document.exitFullscreen();else if(st.requestFullscreen)st.requestFullscreen()};
   function paintSum(){
    if(!$("sumMk"))return;var e=layEls(),pc=function(l){var f=window.irSchemePieces;try{return f?f(l):l.length}catch(x){return l.length}},
@@ -554,7 +568,7 @@
  // drew, an error turns the page to the pictures with the reason; after it, the reason is a note at the bottom.
  // window.__irLoad(share 0…1, what is done now) moves the bar of loading (and shows it again for a rebuild after a filter);
  // a share of 1 or more takes it away.
- var HEAD='document.documentElement.className+=" js";try{if(window.parent!==window)document.documentElement.className+=" inframe"}catch(e){document.documentElement.className+=" inframe"}(function(){var R=document.documentElement,F=function(){var s=document.getElementById("stage3d");if(!s||R.className.indexOf("inframe")>=0)return;var t=Math.round(s.getBoundingClientRect().top+(window.scrollY||0));if(t>0&&t<window.innerHeight*.6){R.style.setProperty("--st0",t+"px");if(!/ st0/.test(R.className))R.className+=" st0"}};document.addEventListener("DOMContentLoaded",F);window.addEventListener("resize",F);window.addEventListener("orientationchange",function(){setTimeout(F,300)})})();(function(){var E=window.__irErrors=[],W=window;'+
+ var HEAD='document.documentElement.className+=" js";try{if(window.parent!==window)document.documentElement.className+=" inframe"}catch(e){document.documentElement.className+=" inframe"}(function(){var R=document.documentElement,F=function(){var s=document.getElementById("stage3d");if(!s||R.className.indexOf("inframe")>=0)return;var t=Math.round(s.getBoundingClientRect().top+(window.scrollY||0));if(t>=0&&t<window.innerHeight*.6){R.style.setProperty("--st0",t+"px");if(!/ st0/.test(R.className))R.className+=" st0"}};document.addEventListener("DOMContentLoaded",F);window.addEventListener("resize",F);window.addEventListener("orientationchange",function(){setTimeout(F,300)})})();(function(){var E=window.__irErrors=[],W=window;'+
   'W.__irLoad=function(v,what){var b=document.getElementById("irLoad");if(!b)return;if(!(v<1)){b.hidden=true;return}b.hidden=false;var p=Math.max(2,Math.min(99,Math.round(v*100)));'+
   'b.setAttribute("aria-valuenow",p);document.getElementById("irLoadBar").style.width=p+"%";document.getElementById("irLoadPct").textContent=p+" %";if(what)document.getElementById("irLoadText").textContent=what};'+
   'W.__irFail=function(why){if(why&&E.indexOf(String(why))<0)E.push(String(why));if(W.__irOk){var n=document.getElementById("errnote");if(!n&&document.body){n=document.createElement("div");n.id="errnote";n.className="errnote";'+
@@ -600,7 +614,7 @@
    '<label><input type="checkbox" id="labels"> Марки</label><label><input type="checkbox" id="dims"> Размеры</label>'+
    // (the background light or dark by one icon — the engineer, 06.11.2026; viewer, paintBg)
    '<button type="button" id="bgBtn" class="bgbtn" aria-pressed="false" title="Тёмный фон" aria-label="Тёмный фон"></button>'+
-   '<button type="button" id="helpBtn" aria-controls="help"><svg class="ic" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/><path d="M9 7h7M9 11h5"/></svg><span class="lbl">Инструкция</span></button><button type="button" id="full" title="На весь экран">⛶<span class="lbl"> На весь экран</span></button><button type="button" id="panel" aria-expanded="false" aria-controls="side" title="Сведения и фильтры">☰<span class="lbl"> Сведения и фильтры</span></button></div><div id="stage3d"></div>'+foot+
+   '<button type="button" id="helpBtn" aria-controls="help"><svg class="ic" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/><path d="M9 7h7M9 11h5"/></svg><span class="lbl">Инструкция</span></button><button type="button" id="full" title="На весь экран">⛶<span class="lbl"> На весь экран</span></button><button type="button" id="panel" aria-expanded="false" aria-controls="side" title="Сведения и фильтры">☰<span class="lbl"> Сведения и фильтры</span></button><button type="button" id="shutBtn" title="Скрыть панель" aria-label="Скрыть панель" aria-expanded="true"><svg class="ic" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></button></div><button type="button" class="shuttab" id="shutTab" title="Показать панель" aria-label="Показать панель" tabindex="-1"><svg class="ic" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>Панель</button><div id="stage3d"></div>'+foot+
    '<div class="load" id="irLoad" role="progressbar" aria-label="Загрузка 3D-схемы" aria-valuemin="0" aria-valuemax="100" aria-valuenow="2"><b>Загрузка 3D-схемы</b>'+
    '<div class="load-row"><div class="load-bar"><i id="irLoadBar"></i></div><em id="irLoadPct">2 %</em></div><span id="irLoadText">Открываем файл</span></div>'+still(d)+'</section>'+
    '<div class="box card" id="details" hidden></div>'+
@@ -608,6 +622,7 @@
    '<li><b>Левая кнопка мыши</b> — вращение схемы</li><li><b>Правая кнопка или нажатое колесо</b> — сдвиг</li><li><b>Колесо</b> — приблизить или отдалить к точке под курсором</li>'+
    '<li><b>Двойной щелчок</b> — сделать точку центром вращения</li><li><b>W A S D, стрелки</b> — движение по схеме, <b>Q E</b> — вниз и вверх, <b>Shift</b> — быстрее</li>'+
    '<li><b>Щелчок по элементу</b> — его карточка; по маркеру узла — карточка узла</li><li><b>Телефон:</b> один палец — вращение, два — сдвиг и масштаб</li>'+
+   '<li><b>⌃</b> справа на полосе — скрыть шапку и кнопки шторкой вверх; вернуть — язычок «Панель» сверху</li>'+
    '<li><b>☰ Сведения и фильтры</b> — сводка, виды конструкций, фильтр и список элементов</li><li>Окна закрываются щелчком в любом другом месте или клавишей Esc</li></ul>'+
    '<p>Выгружено из IR Project — только просмотр.</p></div>'+
    '<aside class="side" id="side"><div class="box"><button type="button" class="side-close" id="close" aria-label="Свернуть панель">✕</button><h3>Сводка</h3>'+sum+'</div><div class="box"><h3>Виды конструкций</h3><div class="groups" id="groups"></div><div class="groups-actions"><button type="button" id="all">Показать все</button><button type="button" id="none">Скрыть все</button></div></div>'+
@@ -684,12 +699,10 @@
   libs.fasteners=window.irThreeSchemeView&&window.irThreeSchemeView.fastenerRows?await window.irThreeSchemeView.fastenerRows().catch(function(){return[]}):[];
   // The catalog of joints: the node card of the exported scheme names the type of the node as the program does.
   libs.jointKb=window.irThreeSchemeView&&window.irThreeSchemeView.jointKbRows?await window.irThreeSchemeView.jointKbRows().catch(function(){return null}):null;
-  // The specifications of the КМ of these work types for the page «Ведомость металла» (knowledge/specs-km.json; the
-  // engineer, 15.11.2026 «вкладку с металлом как в км ведомости … из схемы и рядом из км ведомости»).
-  if(!Array.isArray(d.specs))try{var sp=await fetch("../knowledge/specs-km.json").then(function(r){return r.ok?r.json():null}),nc=function(v){return String(v||"").replace(/\s+/g,"").replace(/[.\-–_]/g,"").toUpperCase()},labs=(d.works||[]).map(function(w){return nc(w.label)}).concat([nc(d.work)]);
-   d.specs=(sp&&sp.records||[]).filter(function(r){return labs.some(function(l){return l&&l.indexOf(nc(r.code))>=0})})}catch(_e){d.specs=[]}
-  // (the views of nodes from the sheets — the heaviest of the scheme, pictures gzip does not press — re-encoded lighter)
-  if(d.nodeCrops&&typeof d.nodeCrops==="object")try{var nc={},memo=new Map();for(var ck of Object.keys(d.nodeCrops)){var cv=d.nodeCrops[ck];nc[ck]=cv&&cv.url?Object.assign({},cv,{url:await shrinkImage(cv.url,memo)}):cv}d.nodeCrops=nc}catch(_e){}
+  // (no «Ведомость металла» and no pictures of nodes from the sheets in the exported scheme, the link and the report —
+  // the 3D there has only its bar: the engineer 27.12.2026 «убери все, кроме этого что на скриншоте. я вижу там есть
+  // ведомость металла, узлы, вид и тд, убери их, не скрой, а удали, не грузи страницу», «узлы рисунки имею ввиду»)
+  d=Object.assign({},d);delete d.specs;delete d.nodeCrops;
   try{libs.packed=await gzip64(payload(d,libs))}catch(_e){libs.packed=""}
   return page(d,libs)
  }
@@ -731,5 +744,15 @@
   var html=typeof ready==="string"&&ready?ready:await build(d);
   return window.irProject.reportExport.html(html,safeFile((d.object.name||"Объект")+" — монтажная схема — "+d.title)+".html")
  }
- window.irSchemeHtmlExport={save:save,build:build,page:page,viewer:viewer,payload:payload,gzip64:gzip64,unpack:UNPACK,shrinkImage:shrinkImage};
+ // The code of the 3D the page is built with — the same files build() takes, and this module: the scheme of the link is
+// sent again when a pack of schemes brings a new 3D, not only when the members change (the hard rule of the engineer
+// 27.12.2026 «СХЕМА ДОЛЖНА БЫТЬ ОДНА И ТАЖЕ!»: after a pack the link kept the 3D of the pack before).
+async function codeSig(){
+ var names=["vendor/three/three.min.js","vendor/three/OrbitControls.js","ai-structure-types.js","scheme-three-view.js","ai-joint-catalog.js","scheme-element-card.js","scheme-export-html.js"];
+ var r=await Promise.all(names.map(function(n){return text(scriptUrl(n)).catch(function(){return"-"})}));
+ var t=r.map(function(x,i){return names[i]+":"+x.length+":"+x}).join("\n");
+ try{var h=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t));return Array.from(new Uint8Array(h)).map(function(b){return b.toString(16).padStart(2,"0")}).join("").slice(0,32)}
+ catch(_e){var a=0;for(var i=0;i<t.length;i++)a=(a*31+t.charCodeAt(i))|0;return t.length+":"+a}
+}
+window.irSchemeHtmlExport={save:save,build:build,codeSig:codeSig,page:page,viewer:viewer,payload:payload,gzip64:gzip64,unpack:UNPACK,shrinkImage:shrinkImage};
 })();

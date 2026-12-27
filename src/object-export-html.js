@@ -182,6 +182,7 @@
   return realMark?'<b>'+esc(realMark)+'</b>'+(name?'<small class="ir-export-work-mark-name">'+esc(name)+'</small>':""):esc(name||"—")
  }
 
+ let schemeDiffers="";
  let EXP_CODE2=new Map(),EXP_CTRS=[],EXP_NOWORK="Работы не проводились";const expCtrs=id=>EXP_CTRS.filter(c=>(!Array.isArray(c.data?.show_in)||c.data.show_in.includes("export"))&&id&&(c.data?.work_type_ids||[]).map(String).includes(String(id))).map(c=>{const d=c.data||{},m=String(d.date||"").match(/^(\d{4})-(\d{2})-(\d{2})/);return"Договор № "+(d.number||"—")+(m?" от "+m[3]+"."+m[2]+"."+m[1]:"")});
  function reportWorkTable(works,markNames){
   if(!works.length)return'<p class="ir-export-muted">'+esc(EXP_NOWORK)+'</p>';
@@ -1352,7 +1353,7 @@
   const dlg=document.createElement("dialog");dlg.className="ir-export-options ir-export-link";
   dlg.innerHTML='<style>dialog.ir-export-link{height:auto!important}.ir-export-link .body{padding:16px 22px;display:grid;gap:10px}.ir-export-link input{width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid #cfdde8;border-radius:8px;font:13px monospace;color:#204861;background:#f5f9fc}.ir-export-link p{margin:0;font-size:12.5px;line-height:1.5;color:#55707f}.ir-export-link .ok{color:#1e7a46;font-weight:700}.ir-export-link .danger{color:#b42318!important;border-color:#f1c4bf!important}</style>'+
    '<div class="ir-export-options-head"><h2>'+(sch?"Монтажная схема по ссылке":"Отчёт по ссылке")+'</h2><p>'+(r.updated?(sch?"Схема обновлена":"Отчёт обновлён")+" — ссылка прежняя, отправлять заново не нужно.":"Ссылка готова — отправьте её заказчику или руководителю.")+'</p></div>'+
-   '<div class="body"><input readonly data-link-url value="'+esc(link.url)+'"><p>Открывается в браузере на компьютере и телефоне, без программы и без входа. Видит '+what+' любой, у кого есть ссылка, — только просмотр. '+(sch?"Схема — как сейчас на экране (выгрузка «HTML»); ссылка на отчёт по объекту — своя, отдельно.":"В отчёте то, что вы выбрали сейчас.")+' Чтобы обновить, снова нажмите '+again+'.</p><p data-link-note></p></div>'+
+   '<div class="body"><input readonly data-link-url value="'+esc(link.url)+'"><p>Открывается в браузере на компьютере и телефоне, без программы и без входа. Видит '+what+' любой, у кого есть ссылка, — только просмотр. '+(sch?"Схема — как сейчас на экране (выгрузка «HTML»); ссылка на отчёт по объекту — своя, отдельно.":"В отчёте то, что вы выбрали сейчас.")+' Чтобы обновить, снова нажмите '+again+'.</p>'+(sch&&r.same?'<p data-link-same style="margin:0;font-weight:600;color:'+(r.same.ok===false?'#b3261e':r.same.ok?'#1d7a3a':'#7a5a00')+'">'+(r.same.ok===false?'⚠ ':r.same.ok?'✓ ':'')+esc(r.same.text)+'</p>':'')+'<p data-link-note></p></div>'+
    '<div class="ir-export-options-foot"><button type="button" class="danger" data-link-remove>Удалить ссылку</button><button type="button" data-link-open>Открыть</button><button type="button" data-link-close>Закрыть</button><button type="button" class="ir-export-save" data-link-copy>Копировать ссылку</button></div>';
   document.body.append(dlg);
   const note=dlg.querySelector("[data-link-note]"),input=dlg.querySelector("[data-link-url]");
@@ -2367,11 +2368,11 @@
     // по ссылке отчёт открывает саму схему со страницы схемы объекта (она обновляется сама, scheme-page.js autoLinkNow) —
     // всегда последнюю; нет ссылки на схему, нет связи или файл открыт с диска — схема, положенная в отчёт (инженер
     // 21.12.2026 «вот отчет …, в нем одна схема. Вот страница самой схемы, в нем тоже уже другая новая схема»)
-    let schemeLive="",schemeFull="";if(selection.share)try{const li=await irProject.ai.invoke("ai-settings:server-report-link",{objectId:id,kind:"scheme"});const u=String(li?.link?.url||"");if(u){schemeLive=new URL(u).pathname;schemeFull=/^https:\/\//.test(u)?u:""}}catch(_){}
+    let schemeLive="",schemeFull="";schemeDiffers="";if(selection.share)try{const li=await irProject.ai.invoke("ai-settings:server-report-link",{objectId:id,kind:"scheme"});const u=String(li?.link?.url||"");if(u){schemeLive=new URL(u).pathname;schemeFull=/^https:\/\//.test(u)?u:""}}catch(_){}
     // (a report as a file — the scheme in it with its ready model, opens in seconds instead of being built for minutes:
     // the engineer 26.12.2026 «а вот я скачал когда схему в html» — «Сделай»; by the link the report opens the scheme's
     // own link, it has the model already)
-    if(!schemeLive&&typeof window.irSchemeBake==="function")try{const plain=schemePage,bk=await window.irSchemeBake(schemePage,{say:p=>{bar.step(.88,"Монтажная схема — готовая модель "+(p||0)+" %")}});if(bk?.baked&&bk.html){schemePage=bk.html;schemeNoModel=plain.replace(/<script(?=[\s>])/g,'<script nonce="'+nonce+'"')}}catch(error){console.warn("Object HTML: the ready model of the scheme",error)}
+    if(!schemeLive&&typeof window.irSchemeBake==="function")try{const plain=schemePage,bk=await window.irSchemeBake(schemePage,{say:p=>{bar.step(.88,"Монтажная схема — готовая модель "+(p||0)+" %")}});if(bk?.same?.ok===false){schemeDiffers=bk.same.text.replace(/по ссылке/g,"в отчёте")}if(bk?.baked&&bk.html){schemePage=bk.html;schemeNoModel=plain.replace(/<script(?=[\s>])/g,'<script nonce="'+nonce+'"')}}catch(error){console.warn("Object HTML: the ready model of the scheme",error)}
     // (the frame takes the rule of the report: its scripts with the report's nonce, the scripts it unpacks — with theirs)
     const inner=schemePage.replace(/<script(?=[\s>])/g,'<script nonce="'+nonce+'"');
     // по ссылке со своей ссылкой на схему копия схемы в отчёт не кладётся (4,7 МБ, инженер 22.12.2026 «Убрать»): нет связи —
@@ -2499,7 +2500,7 @@
    }
    await bar.step(.96,"Сохранение файла");
    const result=await irProject.reportExport.html(dedupeImages(html,nonce),fileName+".html");
-   if(result&&typeof window.irProjectNotice==="function")window.irProjectNotice("HTML-отчёт объекта сохранён. Файл доступен только для просмотра.","success");
+   if(result&&typeof window.irProjectNotice==="function")window.irProjectNotice("HTML-отчёт объекта сохранён. Файл доступен только для просмотра."+(schemeDiffers?" ⚠ Монтажная схема: "+schemeDiffers:""),schemeDiffers?"error":"success");
    return result
   }catch(error){
    if(auto){console.warn("Ссылка на отчёт сама не обновилась",error);throw error}
