@@ -229,10 +229,13 @@ function registerAll({ipcMain,getUserDataPath,safeStorage,netFetch,dialog:native
      // (made lighter without loss — brotli, the same arrays once, src/scheme-model-pack.js; the engineer 26.12.2026 «все
      // сжать можно без потери качества?»: 12,7 → 5,0 MB on his scheme; failed — the model as the page packed it)
      const gz=await w.webContents.executeJavaScript("window.__irBaked.data");
+     // (the picture of the building made with the model — the page shows it at once, before the 3D: the engineer
+     // 27.12.2026 «Сделай» on «сразу показывать картинку здания»)
+     let poster="",bg="";try{const q=JSON.parse(await w.webContents.executeJavaScript("(function(){var b=window.__irBaked||{};return JSON.stringify({p:b.poster||'',g:b.bg||''})})()"));if(/^data:image\/(webp|jpeg);base64,[A-Za-z0-9+/=]+$/.test(q.p||"")&&q.p.length<3e6)poster=q.p;if(/^#[0-9a-f]{6}$/i.test(q.g||""))bg=q.g}catch{}
      try{if(!w.isDestroyed())w.destroy()}catch{}
      bakeState={pct:99,text:"Модель готова, сжимаю её для ссылки"};
-     try{const b=await require("./scheme-model-pack").pack(gz);return{key:o.k,data:b.data,enc:b.enc,gz}}catch(err){try{console.warn("scheme-model-pack",err)}catch{}}
-     return{key:o.k,data:gz}}
+     try{const b=await require("./scheme-model-pack").pack(gz);return{key:o.k,data:b.data,enc:b.enc,gz,poster,bg}}catch(err){try{console.warn("scheme-model-pack",err)}catch{}}
+     return{key:o.k,data:gz,poster,bg}}
     try{const q=await w.webContents.executeJavaScript("(function(){var b=document.getElementById('irLoad'),p=document.getElementById('irLoadPct'),t=document.getElementById('irLoadText');return b?JSON.stringify({h:b.hidden,p:p?p.textContent:'',t:t?t.textContent:''}):''})()");
      if(q&&bakeWin===w){const o=JSON.parse(q),n=parseInt(String(o.p||""),10)||0;bakeState=o.h?{pct:98,text:"Схема построена, упаковываю модель"}:{pct:Math.max(1,Math.min(97,n)),text:String(o.t||"").slice(0,80)}}}catch{}
     await new Promise(ok=>setTimeout(ok,2000))}

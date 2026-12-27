@@ -41,7 +41,7 @@ html.ir-dark,html.ir-dark body.ir-object-route.ir-object-overview{background:var
 #app>.rp-top{display:none;position:sticky;top:0;z-index:30;background:var(--rp-card);border-bottom:1px solid var(--rp-bd)}
 html body.ir-object-overview:has(#section-scheme:target) #app>.rp-top{display:block}
 #app>.rp-top .rp-top-in{max-width:1120px;margin:0 auto;padding:8px 28px;display:flex;align-items:center;gap:14px}
-#app>.rp-top a{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid var(--rp-bd);border-radius:99px;font-size:12px;font-weight:700;color:var(--rp-ink);text-decoration:none;background:var(--rp-card)}
+#app>.rp-top a{display:inline-flex;align-items:center;gap:6px;flex:none;white-space:nowrap;padding:6px 12px;border:1px solid var(--rp-bd);border-radius:99px;font-size:12px;font-weight:700;color:var(--rp-ink);text-decoration:none;background:var(--rp-card)}
 #app>.rp-top b{font-size:13px;font-weight:700;color:var(--rp-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 html body.ir-object-overview:has(#section-scheme:target) #app>#rp{display:none!important}
 /* hero */

@@ -3653,7 +3653,12 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
    // model as the page packed it; the engineer 26.12.2026 «все сжать можно без потери качества?»)
    let model=r.data,enc="",dec="";
    if(r.enc==="br1"){dec=await brDec();if(dec)enc="br1";else model=r.gz||""}
-   if(at>0&&model){out=html.slice(0,at)+(dec?"<script>"+dec+"</script>":"")+'<script type="application/octet-stream" id="ir-model"'+(enc?' data-enc="'+enc+'"':"")+' data-key="'+esc(r.key)+'">'+model+"</script>"+html.slice(at);baked=true;decIn=Boolean(dec)}}
+   if(at>0&&model){out=html.slice(0,at)+(dec?"<script>"+dec+"</script>":"")+'<script type="application/octet-stream" id="ir-model"'+(enc?' data-enc="'+enc+'"':"")+' data-key="'+esc(r.key)+'">'+model+"</script>"+html.slice(at);baked=true;decIn=Boolean(dec)
+    // (the picture of the building made with the model, over the 3D until its first picture — the page shows it as soon as
+    // it comes, the 3D is made under it: the engineer 27.12.2026 «Сделай» on «сразу показывать картинку здания»)
+    const st='<div id="stage3d"></div>',si=out.indexOf(st);
+    if(si>0&&/^data:image\/(webp|jpeg);base64,[A-Za-z0-9+/=]+$/.test(String(r.poster||""))){const bg=/^#[0-9a-f]{6}$/i.test(String(r.bg||""))?r.bg:"#dbe6f1";
+     out=out.slice(0,si)+'<style>#irPoster{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:1;pointer-events:none}html.dark #irPoster{display:none}</style><div id="stage3d"><img id="irPoster" alt="" src="'+r.poster+'" style="background:'+bg+'"></div>'+out.slice(si+st.length)}}}
   // The data of the page lighter (the engineer 26.12.2026 «да»): the views of nodes from the sheets are asked from the
   // server when a node is opened (the link; a file keeps them), the rest packed by brotli (ai-settings:scheme-pack-light);
   // not done — as it was.

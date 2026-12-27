@@ -787,8 +787,9 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
    host.innerHTML="";host.appendChild(active.root);active.host=host;active.update(props);return
   }
   dispose();
-  var myToken=token;
+  var myToken=token,poster=host.querySelector("#irPoster");
   host.innerHTML='<div class="ir-three-loading" role="status"><strong>Подготавливаем 3D…</strong><span>Строим модель монтажной схемы</span></div>';
+  if(poster)host.insertBefore(poster,host.firstChild);
   ensure().then(function(){
    if(myToken!==token||!host.isConnected)return;
    active=createViewer(host,props,key);
@@ -1397,7 +1398,13 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
    var dist=function(p,s){if(!s.tr)return dps(p,s.g[0],s.g[1]);
     // the truss as a band from its line up its depth
     var best=1e9,nk=Math.max(4,Math.ceil(s.dh/150));for(var k=0;k<=nk;k++){var o=s.dh*k/nk;best=Math.min(best,dps(p,[s.g[0][0],s.g[0][1],s.g[0][2]+o],[s.g[1][0],s.g[1][1],s.g[1][2]+o]))}return best};
-   var reach=function(s,p,o){return S.some(function(q){if(q===s)return false;return dist(p,q)<=Math.max(250,q.r+s.r+60)})};
+   // (each bar's box — its line, a truss up its depth: no point of it nearer than the box, so a bar whose box is farther
+   // than the reach is skipped without its distance — the same answers, the scheme of the link opened ≈1 s sooner, the
+   // engineer 27.12.2026 «Сделай» on the speed-up of the opening)
+   S.forEach(function(s){var a=s.g[0],b=s.g[1];s.lo=[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.min(a[2],b[2])+(s.tr?Math.min(0,s.dh):0)];s.hi=[Math.max(a[0],b[0]),Math.max(a[1],b[1]),Math.max(a[2],b[2])+(s.tr?Math.max(0,s.dh):0)]});
+   var lb2=function(p,m){var dx=Math.max(m.lo[0]-p[0],0,p[0]-m.hi[0]),dy=Math.max(m.lo[1]-p[1],0,p[1]-m.hi[1]),dz=Math.max(m.lo[2]-p[2],0,p[2]-m.hi[2]);return dx*dx+dy*dy+dz*dz};
+   var near=function(p,m,R){return lb2(p,m)<=(R+1)*(R+1)&&dist(p,m)<=R};
+   var reach=function(s,p,o){return S.some(function(q){if(q===s)return false;return near(p,q,Math.max(250,q.r+s.r+60))})};
    var out=null;
    S.forEach(function(s){var c=s.c;if(c.geometryType==="column"||s.tr||slight(c))return;
     // (not a girt: it runs along the wall beside the columns and sits on its seats — sheetSpanFit of the placement)
@@ -1409,11 +1416,15 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
     var ends=[g[0].slice(),g[1].slice()],moved=false;
     [0,1].forEach(function(k){var p=g[k],o=g[1-k];if(reach(s,p,o))return;
      var u=[(p[0]-o[0])/L,(p[1]-o[1])/L,(p[2]-o[2])/L],D=Math.min(1500,L*.5),hit=null;
-     for(var t=10;t<=D&&!hit;t+=10){var q=[p[0]+u[0]*t,p[1]+u[1]*t,p[2]+u[2]*t];
-      for(var i=0;i<S.length;i++){var m=S[i];if(m===s)continue;
+     // (only the bars whose box comes within their reach of the way of the end — in the order of the list, as before)
+     var wl=[Math.min(p[0],p[0]+u[0]*D),Math.min(p[1],p[1]+u[1]*D),Math.min(p[2],p[2]+u[2]*D)],wh=[Math.max(p[0],p[0]+u[0]*D),Math.max(p[1],p[1]+u[1]*D),Math.max(p[2],p[2]+u[2]*D)];
+     var way=S.filter(function(m){if(m===s)return false;var R=m.c.geometryType!=="column"?(m.tr?60+s.r:m.r+s.r+40):Math.max(60,Math.min(m.r,200));
+      for(var j=0;j<3;j++)if(m.lo[j]-wh[j]>R+1||wl[j]-m.hi[j]>R+1)return false;return true});
+     for(var t=10;t<=D&&!hit&&way.length;t+=10){var q=[p[0]+u[0]*t,p[1]+u[1]*t,p[2]+u[2]*t];
+      for(var i=0;i<way.length;i++){var m=way[i];
        // (another bar on the way — the chord of the brace at the same column —: the end is not moved)
-       if(m.c.geometryType!=="column"){var rr=m.tr?60+s.r:m.r+s.r+40;if(dist(q,m)<=rr&&!(dist(p,m)<=rr+20)){hit={m:m,t:t-10,col:false};break}continue}
-       if(dist(q,m)<=Math.max(60,Math.min(m.r,200))){hit={m:m,t:t,col:true};break}}}
+       if(m.c.geometryType!=="column"){var rr=m.tr?60+s.r:m.r+s.r+40;if(near(q,m,rr)&&!(dist(p,m)<=rr+20)){hit={m:m,t:t-10,col:false};break}continue}
+       if(near(q,m,Math.max(60,Math.min(m.r,200)))){hit={m:m,t:t,col:true};break}}}
      // (stopped by another bar before a column — left as it is: drawn up to it, its gusset moved the other's, 5,6 mm into У83)
      if(!hit||!hit.col)return;
      // on to the nearest point to the axis of a column (cut at its face by the build); at another member — where it touches it
@@ -1616,6 +1627,9 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
    if(rb&&m.geometryType!=="bent"&&m.geometryType!=="column"){var l0=-hd[0],l1=-hd[1],pts=[start];rb.forEach(function(b){var P=start.clone().lerp(end,b[0]);P.y+=(b[1]-(l0+(l1-l0)*b[0]))/1000;pts.push(P)});pts.push(end);return pts}
    return m.geometryType==="bent"?[start,toWorld(m.mx,m.my,m.mz),end]:[start,end]
   }
+  // (the picture of the building made with the model, in the page from the program — over the 3D until its first picture:
+  // the engineer 27.12.2026 «Сделай» on «сразу показывать картинку здания, пока собирается 3D»)
+  var posterEl=host.querySelector("#irPoster");
   host.innerHTML='<div class="ir-three-root">'+
    '<div class="ir-three-toolbar">'+
    '<div class="ir-three-views">'+
@@ -1670,6 +1684,7 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
    '<aside class="ir-three-place ir-three-node" id="irThreeNode" hidden></aside>'+
    // (no hints of the mouse and keys under the scheme — the engineer, 12.11.2026 «внизу подсказки убери»; the report puts its statuses there)
    '<div class="ir-three-footer" hidden style="display:none"></div></div>';
+  if(posterEl)host.insertBefore(posterEl,host.firstChild);
   var root=host.querySelector(".ir-three-root"),viewport=root.querySelector("#irThreeViewport"),
    axisLayer=root.querySelector("#irThreeAxisLayer"),labelLayer=root.querySelector("#irThreeLabelLayer"),
    cursor=root.querySelector("#irThreeCursor"),legend=root.querySelector("#irThreeLegend"),placePanel=root.querySelector("#irThreePlace");
@@ -25210,7 +25225,9 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
   // not the existing building), the trims of the АР by their length and pieces (lay.piece_mm with the lap of 100 mm,
   // else 2 m). Of what is built — a filter by work type counts its own. Once per build, after the picture.
   var sumOf=null,sumTimer=0;
-  function sumLater(){if(sumOf===allMeshes)return;clearTimeout(sumTimer);sumTimer=setTimeout(paintSum,400)}
+  // (after the first picture: the count of the whole model ≈0,4 s held the first picture of the link back — the engineer
+  // 27.12.2026 «Сделай» on the speed-up of the opening)
+  function sumLater(){if(sumOf===allMeshes)return;clearTimeout(sumTimer);var go=function(){if(!alive)return;if(!firstPaint){sumTimer=setTimeout(go,250);return}paintSum()};sumTimer=setTimeout(go,firstPaint?400:1000)}
   function schemeTotals(){
    var prof=0,sheet=0,cond=0,sv=0,sa=0,wa=0,wv=0,pn=0,tl=0,tn=0,tp=0,seen=new Set(),box=new T.Box3(),bb=new T.Box3();
    var skip=function(m){return!m||!m.isMesh||seen.has(m)||m.userData.hole||m.userData.anchor||m.userData.footing||m.userData.wood||m.userData.weld||m.userData.seam||m.userData.edges||m.userData.bolt||m.userData.nut||m.material===concreteMat};
@@ -26482,6 +26499,8 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    if(allMeshes.length!==floorSeen){floorSeen=allMeshes.length;floorShow()}
    try{pxMarks()}catch(e){}try{tapePaint();hideButtons()}catch(e){}var gq=statsOn?gpuBegin():null;renderer.render(scene,camera);drew=true;if(gq)gpuEnd(gq);
    statsMs=performance.now()-frameAt;paintStats();if(statsOn&&performance.now()-statsMoved<STATS_REST)needUntil=Math.max(needUntil,performance.now()+1100);
+   // (the picture of the building given way to the first picture of the model itself)
+   if(posterEl&&allMeshes.length){try{posterEl.remove()}catch(e){}posterEl=null}
    if(!firstPaint){firstPaint=true;P.onFirstPaint&&P.onFirstPaint()}
   }
   // The members are rebuilt only when they changed: choosing a member or a toggle on the page only repaints.
@@ -26707,7 +26726,11 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
   function mcHash(s,h){h=h||2166136261;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
   function mcCodeKey(){
    if(mcCode!==null)return mcCode;
-   try{var parts=[String(T.REVISION),String(phone),String(CELL),"build:"+MODEL_BUILD];
+   // (the phone and its cells of the picture are not in it: they change only how the model is drawn, not the model — a
+   // phone takes the model made on a computer, the link opened there as fast; before, the key of a computer never matched
+   // a phone and it built all the 6 510 members anew, 40 s and more — the engineer 27.12.2026 «Сделай»; the key of a
+   // computer is the same as before: "false", "15")
+   try{var parts=[String(T.REVISION),"false","15","build:"+MODEL_BUILD];
     ["irSchemeSections","irSchemeFasteners","irSchemeJointKb","irStructureTypes","irJointCatalog"].forEach(function(n){var v=window[n];try{parts.push(n+":"+(v===undefined?"-":JSON.stringify(v,function(k,x){return typeof x==="function"?String(x).length:x})))}catch(e){parts.push(n+":?")}});
     var h1=0,h2=0;parts.forEach(function(p){h1=mcHash(p,h1||2166136261);h2=mcHash(p.length+"|"+p.slice(-4096),h2||5381)});mcCode=h1.toString(36)+"."+h2.toString(36)}
    catch(e){mcCode=""}
@@ -26731,7 +26754,7 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
   // its own key: the same code of the 3D, the same members, the same sections shown; else the page builds as before.
   var mcBaked=null;
   function mcBakedFor(sig){
-   try{var el=document.getElementById("ir-model");if(!el||phone||!window.DecompressionStream||el.getAttribute("data-key")!==mcEntryKey(sig))return null;
+   try{var el=document.getElementById("ir-model");if(!el||!window.DecompressionStream||el.getAttribute("data-key")!==mcEntryKey(sig))return null;
     // (the text is read after the whole page is: a big block is still coming in while the 3D starts)
     var enc=el.getAttribute("data-enc")||"";if(enc&&(enc!=="br1"||typeof window.irBrotliDecode!=="function"))return null;
     if(!mcBaked)mcBaked=new Promise(function(ok){if(document.readyState!=="loading")ok();else document.addEventListener("DOMContentLoaded",function(){ok()},{once:true})}).then(function(){return mcUnpack(el.textContent,enc)}).catch(function(e){if(window.console)console.warn("ir-model",e);return null});return mcBaked}catch(e){return null}
@@ -26763,7 +26786,10 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
   // (the program's window that builds the page of the link: the model kept after the cut and the fixes, packed for the page)
   function mcBakeOut(sig,snap,sec){
    if(!window.__irBakeMode||!snap||snap.v!==3)return;
-   try{var k=mcEntryKey(sig,sec);mcPack(snap).then(function(b){window.__irBaked={key:k,data:b}},function(e){window.__irBaked={error:String(e&&e.message||e)}})}catch(e){window.__irBaked={error:String(e&&e.message||e)}}
+   // (the picture of the model as it opens — the general view —, shown by the page at once while the 3D is being made from
+   // the model: posterEl; the engineer 27.12.2026 «Сделай» on «сразу показывать картинку здания, пока собирается 3D»)
+   var pic=null,bg=null;try{renderer.render(scene,camera);var cv=renderer.domElement;pic=cv.toDataURL("image/webp",.82);if(!/^data:image\/webp/.test(pic))pic=cv.toDataURL("image/jpeg",.85);if(pic.length<8000)pic=null;bg=scene.background&&scene.background.isColor?"#"+scene.background.getHexString():null}catch(e){pic=null}
+   try{var k=mcEntryKey(sig,sec);mcPack(snap).then(function(b){window.__irBaked={key:k,data:b,poster:pic,bg:bg}},function(e){window.__irBaked={error:String(e&&e.message||e)}})}catch(e){window.__irBaked={error:String(e&&e.message||e)}}
   }
   function mcLoad(sig){
    var bk=mcBakedFor(sig);if(bk)return bk.then(function(x){return x||(mcEnabled()?mcLoadDisk(sig):null)});

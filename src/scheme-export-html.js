@@ -101,6 +101,9 @@
   // the window-filling layout gave the 3D field no height in the iPhone viewer, and the scheme stayed empty.
   "@media(max-width:760px){html.js,html.js body{height:auto;overflow:auto}.js .wrap{position:static;display:block}.js .area>.stage{position:relative;inset:auto}",
   " #stage3d{flex:none;height:78vh;height:calc(100svh - 150px);min-height:380px}.side{position:fixed}.wrap>.hx{padding:8px 12px}.wrap>.hx h1{font-size:14px}}",
+  // (телефон, отдельная страница по ссылке: шапка и полоса кнопок бывают выше 150 пкс — поле 3D уходило за низ экрана на
+  // ≈40 пкс; высота — экран минус настоящий верх поля 3D, `--st0` из HEAD; 27.12.2026, «Сделай»)
+  "@media(max-width:760px){html.js.st0:not(.inframe) #stage3d{height:calc(100svh - var(--st0))}}",
   // (телефон, схема внутри отчёта по объекту — рамка отчёта своей высоты: схема до низа рамки, без пустой полосы под ней;
   // высота «экран − 150» была для отдельной страницы с шапкой — в отчёте шапки нет, и снизу оставалось ≈100 пкс пусто:
   // инженер 26.12.2026 «Мне так не нравится внизу это пустое место»)
@@ -548,7 +551,7 @@
  // drew, an error turns the page to the pictures with the reason; after it, the reason is a note at the bottom.
  // window.__irLoad(share 0…1, what is done now) moves the bar of loading (and shows it again for a rebuild after a filter);
  // a share of 1 or more takes it away.
- var HEAD='document.documentElement.className+=" js";try{if(window.parent!==window)document.documentElement.className+=" inframe"}catch(e){document.documentElement.className+=" inframe"}(function(){var E=window.__irErrors=[],W=window;'+
+ var HEAD='document.documentElement.className+=" js";try{if(window.parent!==window)document.documentElement.className+=" inframe"}catch(e){document.documentElement.className+=" inframe"}(function(){var R=document.documentElement,F=function(){var s=document.getElementById("stage3d");if(!s||R.className.indexOf("inframe")>=0)return;var t=Math.round(s.getBoundingClientRect().top+(window.scrollY||0));if(t>0&&t<window.innerHeight*.6){R.style.setProperty("--st0",t+"px");if(!/ st0/.test(R.className))R.className+=" st0"}};document.addEventListener("DOMContentLoaded",F);window.addEventListener("resize",F);window.addEventListener("orientationchange",function(){setTimeout(F,300)})})();(function(){var E=window.__irErrors=[],W=window;'+
   'W.__irLoad=function(v,what){var b=document.getElementById("irLoad");if(!b)return;if(!(v<1)){b.hidden=true;return}b.hidden=false;var p=Math.max(2,Math.min(99,Math.round(v*100)));'+
   'b.setAttribute("aria-valuenow",p);document.getElementById("irLoadBar").style.width=p+"%";document.getElementById("irLoadPct").textContent=p+" %";if(what)document.getElementById("irLoadText").textContent=what};'+
   'W.__irFail=function(why){if(why&&E.indexOf(String(why))<0)E.push(String(why));if(W.__irOk){var n=document.getElementById("errnote");if(!n&&document.body){n=document.createElement("div");n.id="errnote";n.className="errnote";'+
