@@ -1518,7 +1518,7 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
     }
    }
    // (the dialog says whether the link shows the same model as this window — the hard rule «СХЕМА ДОЛЖНА БЫТЬ ОДНА И ТАЖЕ!»)
-   if(r?.link)try{const q=JSON.parse(localStorage.getItem(autoLinkKey(data.objectId)+".same")||"null");if(q&&q.sig===sig)r={...r,same:{ok:q.ok,text:q.text}}}catch(_e){}
+   if(r?.link)try{let q=JSON.parse(localStorage.getItem(autoLinkKey(data.objectId)+".same")||"null");if(q&&q.sig!==sig)q=null;q=sameAgain(data,sig,q);if(q)r={...r,same:{ok:q.ok,text:q.text}}}catch(_e){}
    if(typeof window.irReportLinkDialog!=="function"&&typeof window.irLazy==="function")await window.irLazy("export").catch(()=>null);
    if(typeof window.irReportLinkDialog==="function")window.irReportLinkDialog(data.objectId,r,"scheme");
    else if(r?.link?.url){try{await navigator.clipboard.writeText(r.link.url)}catch(_e){}alert("Ссылка на монтажную схему скопирована:\n"+r.link.url)}
@@ -1609,13 +1609,26 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
  // В ВЫГРУЗКЕ. СХЕМА ДОЛЖНА БЫТЬ ОДНА И ТАЖЕ!»): the model of the page built out of sight compared with the model of this
  // window, member by member (modelPrint in scheme-three-view.js); the members that differ named on the button «🔗 Ссылка»
  // and kept for the next look. {ok, text, diff:[ids]}; ok null — not compared (and why).
+ let pagePrint=null;
+ // (the link sent, the comparison not made — sections switched off in the window, the window still building —: made again
+ // with the kept print of the page, without sending the link once more)
+ function sameAgain(data,sig,same){
+  if(same&&same.ok===true)return same;
+  let pp=pagePrint;if(!pp||pp.sig!==sig)try{pp=JSON.parse(localStorage.getItem(autoLinkKey(data.objectId)+".print")||"null")}catch(_e){pp=null}
+  if(!pp||pp.sig!==sig||!pp.print)return same;
+  const s2=printCompare(pp.print,data);
+  const out={sig,ok:s2.ok,text:s2.text};try{localStorage.setItem(autoLinkKey(data.objectId)+".same",JSON.stringify(out))}catch(_e){}
+  return out
+ }
  function printCompare(page,data){
   let mine=null;try{mine=window.irThreeSchemeView?.modelPrint?.()||null}catch(_e){mine=null}
   if(!page)return{ok:null,text:"сверка с программой не сделана: страница ссылки не дала модель"};
   if(!mine)return{ok:null,text:"сверка с программой не сделана: схема в окне ещё строится"};
-  if(mine.code!==page.code)return{ok:false,text:"по ссылке схема на новом коде 3D, а окно программы открыто на прежнем — нажмите «⟳ Обновить схему», окно возьмёт тот же",diff:[]};
-  const secName=k=>k?"выключены "+k:"все разделы включены";
-  if(mine.sec!==page.sec)return{ok:null,text:"сверка с программой не сделана: в программе "+secName(mine.sec)+", по ссылке "+secName(page.sec)};
+  // (the key of the code is not compared: in the window the libraries of sections, fasteners and joints are read from the
+  // base, in the page they are written into it — the key never matched, and the window was said «on the former code»
+  // while it was on the same, the engineer 27.12.2026 «???»; a different code shows as different elements)
+  const secName=k=>k?"выключены "+k.split(",").join(", "):"все разделы включены";
+  if(mine.sec!==page.sec)return{ok:null,text:"сверка с программой не сделана: в окне "+secName(mine.sec)+", по ссылке "+secName(page.sec)+(mine.sec?" — включите "+mine.sec.split(",").join(", ")+" в окне, сверка пройдёт сама":"")};
   const a=mine.per||{},b=page.per||{},ids=new Set([...Object.keys(a),...Object.keys(b)]),diff=[];
   for(const id of ids)if(a[id]!==b[id])diff.push(id);
   if(!diff.length)return{ok:true,text:"сверка: по ссылке та же модель, что в программе — элементов "+mine.n+", болтов "+mine.bolts+", отличий 0",diff};
@@ -1639,6 +1652,7 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
    autoLinkMark("…","Отправляю схему по ссылке"+(baked?" с готовой моделью":"")+"…");
    const res=await irProject.ai.invoke("ai-settings:server-report-share",{objectId:id,objectName:data.object.name,label:data.object.short||data.object.name,title:"Монтажная схема, "+(data.object.name||"Объект"),html:out,kind:"scheme"});
    const same=printCompare(b.print,data);
+   pagePrint={sig,print:b.print};try{localStorage.setItem(autoLinkKey(id)+".print",JSON.stringify(pagePrint))}catch(_e){}
    try{localStorage.setItem(autoLinkKey(id),sig);localStorage.setItem(autoLinkKey(id)+".at",new Date().toISOString());localStorage.setItem(autoLinkKey(id)+".baked",baked?sig:"");localStorage.setItem(autoLinkKey(id)+".same",JSON.stringify({sig,ok:same.ok,text:same.text}))}catch(_e){}
    autoLinkMark(same.ok===false?"⚠":"✓",(baked?"Схема по ссылке обновлена, с готовой моделью — открывается за секунды":"Схема по ссылке обновлена, но готовая модель не собралась — по ссылке схема строится сама, несколько минут")+autoLinkWhen(id)+". "+same.text);
    return res
@@ -1656,11 +1670,19 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
    const data=await exportSchemeData();if(!data)return;
    const sig=await schemeDigest(data);let last="";try{last=localStorage.getItem(autoLinkKey(data.objectId))||""}catch(_e){}
    if(last===sig){let same=null;try{same=JSON.parse(localStorage.getItem(autoLinkKey(data.objectId)+".same")||"null")}catch(_e){same=null}if(same&&same.sig!==sig)same=null;
+    // (not compared yet — sections switched off in the window, the window still building —: compared again with the kept
+    // print of the page, without sending the link once more)
+    same=sameAgain(data,sig,same);
     autoLinkMark(same&&same.ok===false?"⚠":"✓","Схема по ссылке отправлена с тех же данных и того же кода 3D"+autoLinkWhen(data.objectId)+(same?". "+same.text:""));
     // (sent before the ready model was put into the link — once more with it)
     let baked="";try{baked=localStorage.getItem(autoLinkKey(data.objectId)+".baked")||""}catch(_e){}
     if(baked!==sig&&bakingSig!==sig&&!(localStorage.getItem(autoLinkKey(data.objectId)+".tried")===sig)){try{localStorage.setItem(autoLinkKey(data.objectId)+".tried",sig)}catch(_e){}
      await sendLink(data,await window.irSchemeHtmlExport.build(data),sig)}
+    // (sent by 1.12.728: the print of the page was not kept, and its comparison said «on the former code» wrongly — sent
+    // once more, to compare)
+    else if(!same||same.ok!==true){let pp=null;try{pp=JSON.parse(localStorage.getItem(autoLinkKey(data.objectId)+".print")||"null")}catch(_e){pp=null}
+     if((!pp||pp.sig!==sig)&&(!pagePrint||pagePrint.sig!==sig)&&bakingSig!==sig&&localStorage.getItem(autoLinkKey(data.objectId)+".printTried")!==sig){try{localStorage.setItem(autoLinkKey(data.objectId)+".printTried",sig)}catch(_e){}
+      await sendLink(data,await window.irSchemeHtmlExport.build(data),sig)}}
     return}
    const info=await irProject.ai.invoke("ai-settings:server-report-link",{objectId:data.objectId,kind:"scheme"});
    if(!info?.link){autoLinkMark("","Ссылки на схему ещё нет — нажмите, чтобы сделать; потом она будет обновляться сама"+(info?.error?" · "+info.error:""));return}
@@ -1692,6 +1714,11 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
  window.__irLayRefresh=e=>{if(String(e?.detail?.objectId||"")!==String(oid))return;if(Array.isArray(e.detail.off))try{localStorage.setItem("irSecOff:"+oid,JSON.stringify(e.detail.off))}catch(_e){}try{renderDetails()}catch(_e){}
   const b=document.querySelector(".scheme-visible-counter b");if(b)try{b.textContent=String(inLayers(columns()).length)}catch(_e){}};
  if(!window.__irLayHook){window.__irLayHook=1;window.addEventListener("ir-sec-off",e=>window.__irLayRefresh?.(e))}
+ // (sections switched on or off — the comparison with the link once more, when the window has built: «включите КМД, АР в
+ // окне, сверка пройдёт сама»)
+ window.__irSameRefresh=e=>{if(String(e?.detail?.objectId||"")!==String(oid))return;const t0=Date.now(),tick=()=>{let p=null;try{p=window.irThreeSchemeView?.modelPrint?.()||null}catch(_e){p=null}
+  if(p){autoLinkLater();return}if(Date.now()-t0<15*60e3)setTimeout(tick,3000)};setTimeout(tick,3000)};
+ if(!window.__irSameHook){window.__irSameHook=1;window.addEventListener("ir-sec-off",e=>window.__irSameRefresh?.(e))}
  function pickerRecords(){
   // (one comparer for the whole list: the comparison of strings with options built a new one at each of the ~60 000 comparisons of
   // 5000 members, and the list is drawn anew at every choice on the scheme — «монтажная схема подвисает», 03.11.2026)
