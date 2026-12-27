@@ -638,15 +638,48 @@
    for(const x of r.data.rows)if(x&&String(x.worker||"").trim())day.set(norm(x.worker),{worker:String(x.worker).trim(),position:String(x.position||""),hours:exportNumber(x.hours),status:TS_ST[x.status]?x.status:"work",note:String(x.note||"")})}
   return[...map].map(([date,m])=>({date,rows:[...m.values()]})).filter(d=>d.rows.length).sort((a,b)=>b.date.localeCompare(a.date))
  }
+ // Вид табеля — сеткой, как бумажный (инженер 27.12.2026 выбрал вариант Б «красивее нельзя табель сделать?»): люди строками,
+ // дни столбцами по 14, в клетке часы или буква отметки своим цветом, справа итог; сверху итоги, старые недели — «Раньше»
+ const TS_CH={off:"В",sick:"Б",vacation:"О",absent:"Н",trip:"К"};
+ const TS_CSS='<style>.ir-ts{--a:var(--rp-card,#fff);--s:var(--rp-soft,#F7F8FA);--l:var(--rp-row,#EEF0F3);--m:var(--rp-mut,#5D6875);--i:var(--rp-ink,#12161C)}'+
+  '.ir-ts{background:var(--a);border:1px solid var(--rp-bd,#E3E6EA);border-radius:18px;padding:20px;color:var(--i)}'+
+  '.ir-ts-k{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}.ir-ts-k div{background:var(--s);border-radius:14px;padding:12px 16px}'+
+  '.ir-ts-k b{display:block;font-size:24px;line-height:1.2}.ir-ts-k span{font-size:12.5px;color:var(--m)}.ir-ts-k .g{color:var(--rp-org,#16924F)}.ir-ts-k .r{color:var(--rp-bad,#C2321F)}.ir-ts-k .o{color:#D9730D}'+
+  '.ir-ts-w{overflow-x:auto}.ir-ts table{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}.ir-ts th{font-weight:600;color:var(--m);font-size:12px;padding:6px 3px;text-align:center;white-space:nowrap}'+
+  '.ir-ts th small{display:block;font-weight:400}.ir-ts td{padding:4px 3px;text-align:center;border-top:1px solid var(--l)}.ir-ts td.n,.ir-ts th.n{text-align:left;padding-left:6px;white-space:nowrap;position:sticky;left:0;background:var(--a)}'+
+  '.ir-ts td.n b{display:block;font-size:13px}.ir-ts td.n span{font-size:11.5px;color:var(--m)}.ir-ts td.t{font-weight:700;white-space:nowrap}.ir-ts .we{background:var(--s)}'+
+  '.ir-ts i{display:inline-block;min-width:34px;height:28px;line-height:28px;border-radius:7px;font-style:normal;font-weight:700;font-size:12.5px}'+
+  '.ir-ts .cw{background:var(--rp-ok-bg,#E9F6EE);color:var(--rp-ok,#14713A)}.ir-ts .cb{background:var(--rp-bad-bg,#FDE9E7);color:var(--rp-bad,#C2321F)}.ir-ts .cv{background:var(--l);color:var(--m)}'+
+  '.ir-ts .co{background:rgba(31,114,214,.14);color:var(--rp-blue,#1F72D6)}.ir-ts .cn{background:rgba(255,176,32,.18);color:#C66A00}.ir-ts .ck{background:rgba(124,77,235,.14);color:var(--rp-c5,#7C4DEB)}.ir-ts .ce{color:var(--m);opacity:.45}'+
+  '.ir-ts-lg{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:12px;font-size:12.5px;color:var(--m)}.ir-ts-lg i{min-width:22px;height:18px;line-height:18px;font-size:10px;margin-right:6px}'+
+  '.ir-ts details{margin-top:14px}.ir-ts summary{cursor:pointer;list-style:none;text-align:center}.ir-ts summary::-webkit-details-marker{display:none}'+
+  '.ir-ts summary span{display:inline-block;background:var(--s);border:1px solid var(--rp-bd,#E3E6EA);border-radius:20px;padding:6px 16px;font-size:13px}'+
+  '@media(max-width:700px){.ir-ts{padding:12px}.ir-ts-k{grid-template-columns:repeat(2,minmax(0,1fr))}.ir-ts i{min-width:28px}}</style>';
  function renderTimesheet(rows){
   const days=timesheetDays(rows);
   if(!days.length)return'<div class="ir-export-empty-card">Табель не заполнен</div>';
-  return'<div class="ir-export-records ir-export-timesheet">'+exportMoreCards(days.map((d,i)=>{
-   const work=d.rows.filter(x=>x.status==="work"),hrs=work.reduce((a,x)=>a+x.hours,0),list=[...d.rows].sort((a,b)=>(a.status==="work"?0:1)-(b.status==="work"?0:1)||a.worker.localeCompare(b.worker,"ru"));
-   const meta='<small>'+esc(countText(work.length,"человек","человека","человек"))+' на работе</small>'+(hrs>0?'<small>'+esc(exportFormat(hrs))+' ч</small>':"")+(d.rows.length>work.length?'<small>Отсутствуют: '+esc(String(d.rows.length-work.length))+'</small>':"");
-   return'<article class="ir-export-record"><details><summary><span class="ir-export-row-no">'+(i+1)+'</span><span class="ir-export-row-title">'+esc(exportDate(d.date))+'</span><span class="ir-export-row-meta">'+meta+'</span></summary>'+
-    '<div class="ir-export-details"><table class="ir-export-wk-table"><thead><tr><th>Работник</th><th>Должность</th><th>Отметка</th><th>Часы</th><th>Примечание</th></tr></thead><tbody>'+list.map(x=>'<tr><td>'+esc(x.worker)+'</td><td>'+esc(x.position||"—")+'</td><td>'+esc(TS_ST[x.status])+'</td><td>'+(x.status==="work"&&x.hours>0?esc(exportFormat(x.hours)):"—")+'</td><td>'+esc(x.note||"—")+'</td></tr>').join("")+'</tbody></table></div></details></article>'
-  }),"days")+'</div>'
+  const WD=["вс","пн","вт","ср","чт","пт","сб"],wd=d=>new Date(d+"T12:00:00").getDay(),dm=d=>d.slice(8,10)+"."+d.slice(5,7);
+  const norm=v=>String(v||"").toLowerCase().replace(/ё/g,"е").replace(/\s+/g," ").trim();
+  const grid=block=>{
+   const asc=[...block].reverse(),ppl=new Map();
+   for(const d of asc)for(const x of d.rows){const k=norm(x.worker);if(!ppl.has(k))ppl.set(k,{worker:x.worker,position:x.position,cells:new Map()});const p=ppl.get(k);if(x.position)p.position=x.position;p.cells.set(d.date,x)}
+   const list=[...ppl.values()].sort((a,b)=>a.worker.localeCompare(b.worker,"ru"));
+   const head='<tr><th class="n">Работник</th>'+asc.map(d=>'<th class="'+(wd(d.date)===0?"we":"")+'">'+esc(d.date.slice(8,10))+'<small>'+WD[wd(d.date)]+'</small></th>').join("")+'<th>Итого</th></tr>';
+   const body=list.map(p=>{let t=0;return'<tr><td class="n"><b>'+esc(p.worker.split(/\s+/).slice(0,2).join(" "))+'</b><span>'+esc(p.position||"—")+'</span></td>'+asc.map(d=>{const x=p.cells.get(d.date),we=wd(d.date)===0?' class="we"':"";
+    if(!x)return'<td'+we+'><i class="ce">·</i></td>';
+    const tip=esc(exportDate(d.date)+" · "+TS_ST[x.status]+(x.note?" · "+x.note:""));
+    if(x.status==="work"){t+=x.hours;return'<td'+we+'><i class="cw" title="'+tip+'">'+(x.hours>0?esc(exportFormat(x.hours)):"✓")+'</i></td>'}
+    return'<td'+we+'><i class="'+({off:"cv",sick:"cb",vacation:"co",absent:"cn",trip:"ck"}[x.status])+'" title="'+tip+'">'+TS_CH[x.status]+'</i></td>'}).join("")+'<td class="t">'+(t>0?esc(exportFormat(t))+' ч':"—")+'</td></tr>'}).join("");
+   return'<div class="ir-ts-w"><table><thead>'+head+'</thead><tbody>'+body+'</tbody></table></div>'};
+  const blocks=[];for(let i=0;i<days.length;i+=14)blocks.push(days.slice(i,i+14));
+  const last=days[0],work=x=>x.status==="work",wk=days.slice(0,7),h7=wk.reduce((a,d)=>a+d.rows.filter(work).reduce((s,x)=>s+x.hours,0),0);
+  const out=st=>new Set(blocks[0].flatMap(d=>d.rows.filter(x=>x.status===st).map(x=>norm(x.worker)))).size;
+  const all=new Set(blocks[0].flatMap(d=>d.rows.map(x=>norm(x.worker)))).size;
+  const kpi='<div class="ir-ts-k"><div><b>'+esc(String(last.rows.filter(work).length))+'</b><span>на работе '+esc(dm(last.date))+'</span></div><div><b class="g">'+esc(exportFormat(h7))+' ч</b><span>за '+esc(countText(wk.length,"день","дня","дней"))+' в табеле</span></div>'+
+   '<div><b class="r">'+out("sick")+'</b><span>больничный за '+esc(dm(blocks[0].at(-1).date))+'–'+esc(dm(last.date))+'</span></div><div><b class="o">'+out("absent")+'</b><span>неявка · всего людей '+all+'</span></div></div>';
+  const legend='<div class="ir-ts-lg"><span><i class="cw">11</i>работал, часы</span><span><i class="cv">В</i>выходной</span><span><i class="cb">Б</i>больничный</span><span><i class="co">О</i>отпуск</span><span><i class="cn">Н</i>неявка</span><span><i class="ck">К</i>командировка</span></div>';
+  const older=blocks.slice(1).map(b=>'<details><summary><span>Раньше: '+esc(dm(b.at(-1).date))+' – '+esc(dm(b[0].date))+'</span></summary>'+grid(b)+'</details>').join("");
+  return TS_CSS+'<div class="ir-ts">'+kpi+grid(blocks[0])+legend+older+'</div>'
  }
  function sectionCount(key,rows,support){
   if(key==="workers")return countText(rows.length,"человек","человека","человек");
