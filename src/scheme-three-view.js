@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=268;
+ var MODEL_BUILD=269;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -16011,9 +16011,17 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
   var specDeepN=0;
   function specDeep(list){
    var walls=list.filter(function(c){return c&&c.lay&&c.lay.panel==="wall"});
+   // (the note is gone from a scheme confirmed or placed anew — the engineer's scheme of 27.12.2026, Пс-144 at −2,170 again:
+   // the size is that of the panels at the other gates of the same niche — the same top, a niche cut from their foot up to
+   // the same height under the top, over 0,4 of the width (a gate's edge takes a quarter of Пс-140, Пс-141 — whole panels to the floor); all of them of one height, the width the least of theirs)
+   var nicheTop=function(c){var h=(Array.isArray(c.lay.holes)?c.lay.holes:[]).map(function(q){return number(q[3])});return h.length?number(c.fd)-Math.max.apply(null,h):null};
+   var nicheTwin=function(c){var t=nicheTop(c),top=number(c.z0)+number(c.fd);if(t===null)return null;
+    var tw=walls.filter(function(o){if(o===c||number(o.z0)<-300||Math.abs(number(o.z0)+number(o.fd)-top)>60)return false;var hs=o.lay.holes,u=nicheTop(o);return u!==null&&Math.abs(u-t)<=60&&hs.some(function(q){return number(q[2])<=5&&number(q[3])>number(o.fd)/2&&number(q[1])-number(q[0])>=.4*number(o.lay.width_mm)})});
+    if(!tw.length)return null;var H=number(tw[0].fd);if(tw.some(function(o){return Math.abs(number(o.fd)-H)>40}))return null;
+    return["",Math.min.apply(null,tw.map(function(o){return Math.hypot(number(o.x2)-number(o.x),number(o.y2)-number(o.y))})),H]};
    return list.map(function(c){
     var l=c&&c.lay;if(!l||l.panel!=="wall"||!(number(c.z0)<-300))return c;
-    var m=/по спецификации\s*(\d+)\s*[×x]\s*(\d+)/.exec(String(c.check_note||(c.instance_reasons||[]).join(" ")));if(!m)return c;
+    var m=/по спецификации\s*(\d+)\s*[×x]\s*(\d+)/.exec(String(c.check_note||(c.instance_reasons||[]).join(" ")));if(!m)m=nicheTwin(c);if(!m)return c;
     var W=Number(m[1]),H=Number(m[2]),top=number(c.z0)+number(c.fd),x=number(c.x),y=number(c.y),dx=number(c.x2)-x,dy=number(c.y2)-y,L=Math.hypot(dx,dy);
     if(!(H>500&&W>200&&L>50&&top-H>-300))return c;dx/=L;dy/=L;
     var w=L;if(W>L){var busy=walls.some(function(o){if(o===c)return false;var ox=number(o.x)-x,oy=number(o.y)-y,ex=number(o.x2)-x,ey=number(o.y2)-y;

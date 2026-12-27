@@ -1247,6 +1247,11 @@ function arScheme(pages,opts={}){
    // A column drawn longer than its table's length with a line across it where that length ends (ИР-71535 АР ч.2 л.9
    // ряд Л: Пс-143, Пс-144 of 9480 by the gates В-1 drawn from +11,500 down to the floor — the line +2,020 the top of the
    // concrete wall of the niche, the extension line of «2100»): its foot on that line, the top as drawn.
+   // (Пс-144 itself: its column split by a second label the tables do not know — «Пс-156» 495 beside its 505, л.10 has it
+   // 1000×9480 with a cut of 505 for the niche —: both parts are the one panel)
+   if(q&&!p.leader&&!p.cut&&!p.top&&Array.isArray(p.across)&&w<q.width_mm-40&&h>q.length_mm+300&&spec.size){
+    const o=v.panels.find(o=>o!==p&&!spec.has(o.mark)&&(Math.abs(o.u0-p.u1)<=20||Math.abs(o.u1-p.u0)<=20)&&Math.abs(o.u1-o.u0+w-q.width_mm)<=40);
+    if(o&&p.across.some(y=>Math.abs(p.z1-y-q.length_mm)<=60)){p={...p,u0:Math.min(p.u0,o.u0),u1:Math.max(p.u1,o.u1)};w=p.u1-p.u0}}
    if(q&&!p.leader&&!p.cut&&!p.top&&Array.isArray(p.across)&&Math.abs(q.width_mm-w)<=40&&h>q.length_mm+300){
     const z=p.across.find(y=>Math.abs(p.z1-y-q.length_mm)<=60);if(z!==undefined){p={...p,z0:z};h=p.z1-p.z0;footAt=z}}
    // A column cut short by an opening over it (ИР-71535 АР ч.2 л.8 ряд Б Пс-116 at 44345 drawn −0,080…+2,375 under a window,
