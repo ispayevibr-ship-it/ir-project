@@ -453,7 +453,10 @@
    $("uncard").onclick=function(){S.sel="";details();list();draw3d()};$("cardGrab").onclick=function(){box.classList.toggle("big")}
   }
   $("status").onchange=function(e){S.status=e.target.value;draw3d();list()};
-  if($("conf"))$("conf").onchange=function(e){S.conf=e.target.value;draw3d();list()};
+  if($("conf"))$("conf").onchange=function(e){S.conf=e.target.value;
+   if(S.conf==="prelim"&&window.irSchemeSecOf){var ks=[];D.elements.forEach(function(c){if(c.preliminary){var k=window.irSchemeSecOf(c);if(layOff.has(k)&&ks.indexOf(k)<0)ks.push(k)}});
+    if(ks.length){ks.forEach(function(k){layOff.delete(k)});D.secOff=Array.from(layOff);if(window.irSchemeSecOn)window.irSchemeSecOn("export:"+D.objectId,ks)}}
+   draw3d();list()};
   // All the work types together, or one of them, as in the program.
   if($("work"))$("work").onchange=function(e){S.work=e.target.value;S.sel="";details();draw3d();list()};
   $("lmin").oninput=function(e){S.min=e.target.value;draw3d();list()};

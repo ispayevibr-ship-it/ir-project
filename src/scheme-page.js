@@ -1502,33 +1502,19 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
    let r=info?.link?{link:info.link}:null;
    if(!r){r=await irProject.ai.invoke("ai-settings:server-report-share",{objectId:data.objectId,objectName:data.object.name,label:data.object.short||data.object.name,title:"Монтажная схема, "+(data.object.name||"Объект"),html,kind:"scheme"});
     if(r?.link)try{localStorage.setItem(autoLinkKey(data.objectId),sig);localStorage.setItem(autoLinkKey(data.objectId)+".at",new Date().toISOString())}catch(_e){}}
-   // (the window with the link only when the page at it is the new one — after 100 %, not while it is being built: the engineer
-   // 27.12.2026 «окошко открывается раньше чем схема выгружается, не пойдет … сразу захожу по ссылке, а загружено только 80
-   // процентов»; the per cent counts on the button meanwhile; the same scheme already sent with its model — the window at once)
-   if(r?.link){
-    let last="",baked="";try{last=localStorage.getItem(autoLinkKey(data.objectId))||"";baked=localStorage.getItem(autoLinkKey(data.objectId)+".baked")||""}catch(_e){}
-    if(!(last===sig&&baked===sig&&bakingSig!==sig)){
-     linkClickWait=true;if(btn)btn.disabled=false;autoLinkMark("…","Собираю схему для ссылки");
-     try{
-      if(bakingSig===sig){while(bakingSig===sig)await new Promise(ok=>setTimeout(ok,1000))}
-      else{autoLinkBusy=true;try{await sendLink(data,html,sig)}finally{if(!bakingSig)autoLinkBusy=false}}
-     }finally{linkClickWait=false}
-     try{last=localStorage.getItem(autoLinkKey(data.objectId))||""}catch(_e){}
-     if(last!==sig)throw new Error("схема по ссылке не обновилась — попробуйте ещё раз")
-    }
-   }
+   if(r?.link&&bakingSig!==sig){autoLinkBusy=true;sendLink(data,html,sig).catch(error=>autoLinkMark("⚠","Ссылка не обновилась: "+(typeof irErrText==="function"?irErrText(error?.message||error):String(error?.message||error)))).finally(()=>{if(!bakingSig)autoLinkBusy=false})}
    if(typeof window.irReportLinkDialog!=="function"&&typeof window.irLazy==="function")await window.irLazy("export").catch(()=>null);
    if(typeof window.irReportLinkDialog==="function")window.irReportLinkDialog(data.objectId,r,"scheme");
    else if(r?.link?.url){try{await navigator.clipboard.writeText(r.link.url)}catch(_e){}alert("Ссылка на монтажную схему скопирована:\n"+r.link.url)}
   }catch(error){alert("Не удалось сделать ссылку: "+(typeof irErrText==="function"?irErrText(error?.message||error):String(error?.message||error)))}
-  finally{if(btn){btn.disabled=false;if(autoLinkLast)autoLinkMark(autoLinkLast[0],autoLinkLast[1],true);else btn.textContent=old}}
+  finally{if(btn){btn.disabled=false;btn.textContent=old}}
  }
  // The scheme link keeps itself fresh (the engineer, 18.11.2026 «как нам сделать так чтобы я тебе постоянно не загружал схему»
  // — «по ссылке она автоматически сама обновлялась, а ты оттуда брал»): once the object has a scheme link («🔗 Ссылка»), the
  // whole scheme (all work types, the general view) goes to the same address by itself a minute after the scheme changed —
  // a placement, an edit, a status. Nothing is sent when nothing changed (a digest of the members and the grid), when no link
  // was made, when not signed in; no window, no message — the manual button shows the dialog as before.
- let autoLinkTimer=0,autoLinkBusy=false,linkClickWait=false;
+ let autoLinkTimer=0,autoLinkBusy=false;
  const AUTO_LINK_WAIT=60e3,autoLinkKey=id=>"ir-scheme-autolink."+id;
  async function schemeDigest(data){
   const text=JSON.stringify({e:data.elements,x:data.gridX,y:data.gridY,w:data.works});
@@ -2792,7 +2778,13 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
   document.getElementById("schemeLayersHideAll")?.addEventListener("click",()=>{layersPanelOpen=true;allVisibleTypes().forEach(g=>hiddenGroups.add(g.key));updateLayerVisibility()});
   document.getElementById("schemeRefreshMarkProgress")?.addEventListener("click",refreshSchemeMarkProgress);
   document.getElementById("schemeStatusFilter")?.addEventListener("change",e=>{statusFilter=e.target.value;updateLayerVisibility()});
-  document.getElementById("schemeConfFilter")?.addEventListener("change",e=>{confFilter=e.target.value;updateLayerVisibility()});
+  document.getElementById("schemeConfFilter")?.addEventListener("change",e=>{confFilter=e.target.value;
+   // (the layers and groups of the preliminary members switched on with the filter — not hidden from it; the engineer
+   // 27.12.2026 «где этот предварительный 1? не могу найти, исправь» — the КМД was off, «На экране: 0»)
+   if(confFilter==="prelim"){const pre=records().filter(isPreliminary);pre.forEach(c=>{hiddenSections.delete(sectionOfRecord(c));hiddenGroups.delete(recordMarkGroup(c).key)});
+    const f=window.irSchemeSecOf,ks=new Set();if(typeof f==="function")columns().forEach(c=>{try{ks.add(String(f(c)||""))}catch(_e){}});
+    if(ks.size){const off=[...layOffNow()].filter(k=>!ks.has(k));try{localStorage.setItem("irSecOff:"+oid,JSON.stringify(off))}catch(_e){}try{window.irSchemeSecOn?.(oid,[...ks])}catch(_e){}}}
+   updateLayerVisibility()});
   document.querySelectorAll("[data-scheme-section]").forEach(btn=>btn.addEventListener("click",()=>{const key=btn.dataset.schemeSection;if(hiddenSections.has(key))hiddenSections.delete(key);else hiddenSections.add(key);updateLayerVisibility()}));
   document.getElementById("schemeLevelMin")?.addEventListener("change",e=>{levelMin=e.target.value;updateLayerVisibility()});
   document.getElementById("schemeLevelMax")?.addEventListener("change",e=>{levelMax=e.target.value;updateLayerVisibility()});
@@ -2810,7 +2802,7 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
    renderScene({steps:true})
   });
   document.getElementById("schemeExportHtml")?.addEventListener("click",e=>exportSchemeHtml(e.currentTarget));
-  document.getElementById("schemeShareLink")?.addEventListener("click",e=>{if(!linkClickWait)shareSchemeLink(e.currentTarget)});
+  document.getElementById("schemeShareLink")?.addEventListener("click",e=>shareSchemeLink(e.currentTarget));
   document.getElementById("schemeFullscreenToggle")?.addEventListener("click",()=>previewFullscreen?leaveSchemeFullscreen():enterSchemeFullscreen());
   document.getElementById("schemeBackgroundToggle")?.addEventListener("click",()=>applySchemeBackground(currentBackground()==="dark"?"standard":"dark"));
   // Annotation switches only update the existing 3D model; WebGL is not recreated.

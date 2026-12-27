@@ -1179,6 +1179,23 @@ function kmdPrelimHeld(payloads){const held=new Set(),P=(d,k)=>[Number(k?d.absol
    return[a,b].some(r=>[c,e].some(t=>Math.hypot(r[0]-t[0],r[1]-t[1])<=150))});
   if(ok)held.add(i)});
  return held}
+// The second half of a pair of the КМД left «проверьте» by Claude while the first is read without doubt: one mark, one kind
+// and section, the same length (±20 mm) and the same levels at the ends (±30 mm; the common end — the node the two
+// meet at — at one level), on one line, and no more of the mark standing than its register has — settled by the first half,
+// no longer preliminary. В69 054-2026 КМД М1.1 section 2-2 at 02+2980 / И–К, two halves of the brace of КМ3 л.27, one
+// computed, the other «проверьте» — the engineer, 27.12.2026 «где этот предварительный 1? не могу найти, исправь».
+function kmdPrelimSettle(payloads,held,qtyOf=()=>0){let n=0;const num=v=>v==null||v===""?NaN:Number(v),pt=(d,k)=>[num(k?d.absolute_x2_mm:d.absolute_x_mm),num(k?d.absolute_y2_mm:d.absolute_y_mm)];
+ const top=d=>[d.z1_mm,d.z2_mm].map(num).filter(Number.isFinite);
+ for(const i of held){const d=payloads[i]?.data;if(!d||!d.preliminary||!d.mark_id)continue;const why=(d.instance_reasons||[]).map(String).filter(t=>!/^\s*проверьте\s*\.?\s*$/iu.test(t));if(why.length)continue;
+  const same=payloads.filter(p=>p?.data&&String(p.data.mark_id||"")===String(d.mark_id)),q=Number(qtyOf(String(d.mark_id)))||0;if(!(q>0)||same.length>q)continue;
+  const a=pt(d,0),b=pt(d,1),L=Math.hypot(b[0]-a[0],b[1]-a[1]);
+  const twin=same.some(p=>{const e=p.data;if(e===d||e.preliminary||e.type_key!==d.type_key||String(e.profile_name||"")!==String(d.profile_name||""))return false;
+   const c=pt(e,0),f=pt(e,1);if(!(Math.abs(Math.hypot(f[0]-c[0],f[1]-c[1])-L)<=20)||!(Math.abs(num(e.z0_mm)-num(d.z0_mm))<=30))return false;
+   const t=top(d),v=top(e);if(t.length!==v.length||t.some((z,k)=>Math.abs(z-v[k])>30))return false;
+   return[a,b].some(r=>[c,f].some(w=>Math.hypot(r[0]-w[0],r[1]-w[1])<=30))});
+  if(!twin)continue;d.preliminary=false;d.instance_status="computed";d.instance_reasons=[];if(/^\s*проверьте\s*\.?\s*$/iu.test(String(d.check_note||"")))d.check_note="";n++}
+ return n}
+const qtyOfMarks=marks=>{const m=new Map((marks||[]).map(r=>[String(r.id),Number(r.qty)||0]));return id=>m.get(String(id))||0};
 function kmdOffFrame(payloads,imported,skip=()=>false,far=1500){
  const km=[];imported.forEach(r=>{const d=r.data||{};if((d.source_section||"КМ")!=="КМ"||d.entity_type==="grid")return;
   const x=Number(d.absolute_x_mm),y=Number(d.absolute_y_mm);if(!Number.isFinite(x)||!Number.isFinite(y))return;
@@ -3206,6 +3223,9 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   // corner at И/01, Claude «раскладка по схеме, размеры панелей проверьте», was taken off by kmdPrelimOff while В97…В99 of
   // the same row stood — a hole in the deck — the engineer, 11.12.2026, «здесь точно сверху настила нет? рядом»; prelimHeld)
   const prelimHeld=kmdPrelimHeld(payloads);
+  // (of these the other half of a pair whose first half is read without doubt — the same mark, length, sizes and levels, the
+  // two meeting at one node, no more than the register has — is settled by it: not preliminary; kmdPrelimSettle)
+  kmdPrelimSettle(payloads,prelimHeld,qtyOfMarks(marks));
   // (an erection part «У124-1», «У124-3» of the 055 М1.2 — the top chords L160×10 — inside the whole mark У124 placed on
   // the Ф-1 of the КМ by the М1.3: in the whole one, not a member of its own; both drawn, 28 clashes У124 × У124-1/-3 on
   // the stand — `kmdPartsInWhole`, counted with the parts of marks standing whole)
@@ -4156,4 +4176,4 @@ function sheetGirtOf(det){if(!det)return null;const n=v=>Number.isFinite(Number(
  const hs=v.holes.filter(h=>Array.isArray(h)&&Number.isFinite(Number(h[0]))&&!Number(h[3])).map(h=>Number(h[0])).sort((a,b)=>a-b),gs=[];
  for(const h of hs){const last=gs[gs.length-1];if(last&&h-last.hi<=400){last.hi=h;last.n++}else gs.push({lo:h,hi:h,n:1})}
  return{Ls,groups:gs.map(q=>(q.lo+q.hi)/2)}}
-module.exports={kmdDeckPlatform,kmdStepWall,trussFamilies,DECK_PLATFORM,deckPlatforms,kmdFalseFloor,falseFloorItems,withNode,nodeJoints,kmdMarkFill,kmdGapFill,kmdOwnSection,kmdTieLevels,kmdDeck,kmdRailFill,railKgm,sheetTiersOf,tierRoomOf,stepForTier,sheetSpanFit,sheetGirtOf,tierCutsOf,sameElement,markParts,createMontage,SCHEMA,SYSTEM,mergeParts,mergeMarks,sameElementKey,matchPlaced,kmdOverKm,kmdAlongKm,kmdOnKmLine,kmdOffFrame,kmdPartsInWhole,kmdByKmSpec,capPreliminary,sameKindOfSection,kmdBetweenAxes,kmdLatticeFill,sheetPlace,kmdSlabRails,ownGirtLevel};
+module.exports={kmdDeckPlatform,kmdStepWall,trussFamilies,DECK_PLATFORM,deckPlatforms,kmdFalseFloor,falseFloorItems,withNode,nodeJoints,kmdMarkFill,kmdGapFill,kmdOwnSection,kmdTieLevels,kmdDeck,kmdRailFill,railKgm,sheetTiersOf,tierRoomOf,stepForTier,sheetSpanFit,sheetGirtOf,tierCutsOf,sameElement,markParts,createMontage,SCHEMA,SYSTEM,mergeParts,mergeMarks,sameElementKey,matchPlaced,kmdOverKm,kmdAlongKm,kmdOnKmLine,kmdOffFrame,kmdPartsInWhole,kmdByKmSpec,capPreliminary,kmdPrelimHeld,kmdPrelimSettle,sameKindOfSection,kmdBetweenAxes,kmdLatticeFill,sheetPlace,kmdSlabRails,ownGirtLevel};
