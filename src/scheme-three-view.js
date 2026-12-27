@@ -100,6 +100,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // (white of PVC profiles — 9016, anthracite — 7016, graphite — 7024).
  var COLOUR_WORDS=[[/^бел/i,"Белый",0xf1f0ea],[/^сер[её]бр/i,"Серебристый",0xa5a9ad],[/^сер/i,"Серый",0x8f9499],[/^ч[её]рн/i,"Чёрный",0x26282b],[/^коричн/i,"Коричневый",0x5b3a29],[/^графит/i,"Графит",0x474a51],[/^антрацит/i,"Антрацит",0x383e42]];
  function colourWord(c){var w=c&&c.lay&&String(c.lay.colour||"");if(!w)return null;for(var i=0;i<COLOUR_WORDS.length;i++)if(COLOUR_WORDS[i][0].test(w))return COLOUR_WORDS[i];return null}
+ var KIND_SHOWN={crane:1,stairs:1,guards:1};
  // (the steps of a flight are counted with the claddings by their sheet — coloured with the stair they belong to)
  function stairStep(c){return kind(c)==="cladding"&&/ступен/i.test(String(c.mark_name||c.title||""))}
  function colorKey(c){
@@ -1975,7 +1976,11 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
   }
   // (the sandwich panels, trims, windows, doors of the АР not mounted: in the colour of their RAL, not the grey of the steel —
   // the engineer 11.11.2026: «сэндвич панели другим цветом давай сделаем, а то тяжело, сливается все»)
-  function arTint(c){if(!c||!c.ft||stKey(c)!=="planned")return null;var r=ralOf(c);if(r)return ralColor(r);var w=colourWord(c);return w?w[2]:null}
+  function arTint(c){if(!c||stKey(c)!=="planned")return null;
+   // (the runway beams, the stairs and the railings not mounted — in their colour here too, not silver: the engineer
+   // 27.12.2026 «переделай в схеме везде»; the program, the link, the HTML and the report open coloured by the montage)
+   var k=KIND_SHOWN[kind(c)]||stairStep(c)?colorKey(c):"";if(k&&KIND_SHOWN[k])return groups[k][1];
+   if(!c.ft)return null;var r=ralOf(c);if(r)return ralColor(r);var w=colourWord(c);return w?w[2]:null}
   function plannedMetal(c){return colorMode==="status"&&!ghostOf(c)&&stKey(c)==="planned"&&arTint(c)===null}
   // (each trim of the АР its own colour — temporary, on by default, «Вид ▾»: the engineer 19.11.2026 «сделай каждую
   // фасонку своим цветом», to see where which one is; the hue by the golden angle over the number of the trim)
