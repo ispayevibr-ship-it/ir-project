@@ -2,7 +2,7 @@
 /* Self-contained read-only HTML object archive. Source DB is never changed. */
 (()=>{
  const workLabel=(v,context="base")=>window.irWorkNames?.format?.(v,context)||String(v??"");
- const labels={overview:"Обзор объекта",reports:"Ежедневные отчёты","extra-works":"Дополнительные работы","work-types":"Виды работ",marks:"Ведомость марок",deliveries:"Поставки",schedule:"График работ",photos:"Фотографии объекта",scheme:"Монтажная схема","acted-days":"Актированные дни",penalties:"Штрафы",finance:"Финансы",fasteners:"Ведомость метизов","executive-docs":"Исполнительная документация",letters:"Исходящие письма",workers:"Работники",trash:"Корзина",warehouse:"Склад (ТМЦ)","ai-recognition":"ИИ-распознавание"};
+ const labels={overview:"Обзор объекта",reports:"Ежедневные отчёты","extra-works":"Дополнительные работы","work-types":"Виды работ",marks:"Ведомость марок",deliveries:"Поставки",schedule:"График работ",photos:"Фотографии объекта",scheme:"Монтажная схема","acted-days":"Актированные дни",penalties:"Штрафы",finance:"Финансы",fasteners:"Ведомость метизов","executive-docs":"Исполнительная документация",letters:"Исходящие письма",workers:"Работники",trash:"Корзина",warehouse:"Склад (ТМЦ)",timesheet:"Табель","ai-recognition":"ИИ-распознавание"};
  // Russian counting words: 1 запись, 2 записи, 5 записей.
  const plural=(n,one,few,many)=>{const a=Math.abs(Math.round(Number(n)||0)),t=a%100,u=a%10;return t>10&&t<20?many:u===1?one:u>=2&&u<=4?few:many};
  const countText=(n,one,few,many)=>n+" "+plural(n,one,few,many);
@@ -230,7 +230,7 @@
   const first=htmlList.slice(0,5).join("");
   if(htmlList.length<=5)return first;
   const other=htmlList.slice(5).join("");
-  const suffix=kind==="reports"?"отчётов":kind==="positions"?"позиций":kind==="workers"?countText(totalCount,"человек","человека","человек").replace(/^\S+\s/,""):kind==="letters"?countText(totalCount,"письмо","письма","писем").replace(/^\S+\s/,""):("групп · "+exportFormat(totalUnits)+" шт.");
+  const suffix=kind==="days"?countText(totalCount,"день","дня","дней").replace(/^\S+\s/,""):kind==="reports"?"отчётов":kind==="positions"?"позиций":kind==="workers"?countText(totalCount,"человек","человека","человек").replace(/^\S+\s/,""):kind==="letters"?countText(totalCount,"письмо","письма","писем").replace(/^\S+\s/,""):("групп · "+exportFormat(totalUnits)+" шт.");
   return first+'<details class="ir-export-more ir-export-more-'+esc(kind)+'"><summary><span class="ir-export-more-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span><span class="ir-export-more-show">Показать ещё (всего '+totalCount+' '+suffix+')</span><span class="ir-export-more-hide">Свернуть (показать первые 5)</span></summary><div class="ir-export-more-items">'+other+'</div></details>'
  }
 
@@ -628,9 +628,30 @@
     '<table class="ir-export-wk-table"><thead><tr><th>Дата</th><th>Операция</th><th>Количество</th><th>Кому / от кого</th><th>Примечание</th></tr></thead><tbody>'+own.map(m=>'<tr><td>'+esc(exportDate(m.date))+'</td><td>'+esc(OPS[m.op]||"Движение")+'</td><td>'+esc(q(m.qty,m.unit||it.unit))+'</td><td>'+esc(m.who||m.from||"—")+'</td><td>'+esc(m.note||(m.src?.exp?"По расходу":"—"))+'</td></tr>').join("")+'</tbody></table></div></details></article>'
   }),"positions")+'</div>'
  }
+ // «Табель» — как на странице табеля: один день — одна строка, новые сверху, люди и часы за день, внутри — кто, должность,
+ // отметка, часы (инженер 27.12.2026 «норм сделай» — был сырой «timesheet» и дни вразнобой); записи одной даты сливаются
+ const TS_ST={work:"Работал",off:"Выходной",sick:"Больничный",vacation:"Отпуск",absent:"Неявка",trip:"Командировка"};
+ function timesheetDays(rows){
+  const norm=v=>String(v||"").toLowerCase().replace(/ё/g,"е").replace(/\s+/g," ").trim(),map=new Map();
+  for(const r of rows.filter(r=>r&&r.data&&Array.isArray(r.data.rows)&&/^\d{4}-\d{2}-\d{2}/.test(String(r.data.date||""))).sort((a,b)=>(Number(a.id)||0)-(Number(b.id)||0))){
+   const d=String(r.data.date).slice(0,10);if(!map.has(d))map.set(d,new Map());const day=map.get(d);
+   for(const x of r.data.rows)if(x&&String(x.worker||"").trim())day.set(norm(x.worker),{worker:String(x.worker).trim(),position:String(x.position||""),hours:exportNumber(x.hours),status:TS_ST[x.status]?x.status:"work",note:String(x.note||"")})}
+  return[...map].map(([date,m])=>({date,rows:[...m.values()]})).filter(d=>d.rows.length).sort((a,b)=>b.date.localeCompare(a.date))
+ }
+ function renderTimesheet(rows){
+  const days=timesheetDays(rows);
+  if(!days.length)return'<div class="ir-export-empty-card">Табель не заполнен</div>';
+  return'<div class="ir-export-records ir-export-timesheet">'+exportMoreCards(days.map((d,i)=>{
+   const work=d.rows.filter(x=>x.status==="work"),hrs=work.reduce((a,x)=>a+x.hours,0),list=[...d.rows].sort((a,b)=>(a.status==="work"?0:1)-(b.status==="work"?0:1)||a.worker.localeCompare(b.worker,"ru"));
+   const meta='<small>'+esc(countText(work.length,"человек","человека","человек"))+' на работе</small>'+(hrs>0?'<small>'+esc(exportFormat(hrs))+' ч</small>':"")+(d.rows.length>work.length?'<small>Отсутствуют: '+esc(String(d.rows.length-work.length))+'</small>':"");
+   return'<article class="ir-export-record"><details><summary><span class="ir-export-row-no">'+(i+1)+'</span><span class="ir-export-row-title">'+esc(exportDate(d.date))+'</span><span class="ir-export-row-meta">'+meta+'</span></summary>'+
+    '<div class="ir-export-details"><table class="ir-export-wk-table"><thead><tr><th>Работник</th><th>Должность</th><th>Отметка</th><th>Часы</th><th>Примечание</th></tr></thead><tbody>'+list.map(x=>'<tr><td>'+esc(x.worker)+'</td><td>'+esc(x.position||"—")+'</td><td>'+esc(TS_ST[x.status])+'</td><td>'+(x.status==="work"&&x.hours>0?esc(exportFormat(x.hours)):"—")+'</td><td>'+esc(x.note||"—")+'</td></tr>').join("")+'</tbody></table></div></details></article>'
+  }),"days")+'</div>'
+ }
  function sectionCount(key,rows,support){
   if(key==="workers")return countText(rows.length,"человек","человека","человек");
-  if(key==="warehouse")return countText(new Set(rows.filter(r=>r?.data?.name&&exportNumber(r.data.qty)>0).map(r=>String(r.data.name).toLowerCase().replace(/ё/g,"е").replace(/\s+/g," ").trim())).size,"позиция","позиции","позиций");
+   if(key==="timesheet")return countText(timesheetDays(rows).length,"день","дня","дней");
+ if(key==="warehouse")return countText(new Set(rows.filter(r=>r?.data?.name&&exportNumber(r.data.qty)>0).map(r=>String(r.data.name).toLowerCase().replace(/ё/g,"е").replace(/\s+/g," ").trim())).size,"позиция","позиции","позиций");
   if(key==="letters")return countText(own(rows,"letter").length,"письмо","письма","писем");
   if(key==="fasteners"&&support?.fastenersAcc?.rows?.length)return countText(support.fastenersAcc.rows.length,"позиция","позиции","позиций");
   if(key==="fasteners")return countText((own(rows,"fastener").length?own(rows,"fastener"):rows.filter(r=>r.record_type!=="settings")).length,"позиция","позиции","позиций");
@@ -875,7 +896,7 @@
   EXP_CODE2=new Map((support.workTypes||[]).map(r=>[String(r.id),String(r.data?.project_code_2||"").trim()]));EXP_NOWORK=window.irWorkNames?.noWorkText?.(support.workTypes||[])||"Работы не проводились";const body=key==="reports"?renderDailyReports(rows,images,support.markNames):key==="work-types"?renderExportWorkTypes(rows,support.marks||[],support.reports||[]):key==="marks"?renderMarkSection(rows,support.workTypes||[],support.reports||[],images):
    key==="deliveries"?extras.deliveries(rows,support.workTypes||[]):key==="photos"?extras.recentPhotos(support.reports||[],images,rows):
    key==="scheme"?extras.schemeHtml(extras.schemeData(rows,support.schemeDetails||[])):["schedule","acted-days","penalties"].includes(key)?"":
-   key==="letters"?renderLetters(rows):key==="workers"?renderWorkers(rows):key==="executive-docs"?renderExecDocs(rows,support.workTypes||[],support.reports||[]):key==="fasteners"?renderFasteners(rows,support.fastenersAcc):key==="warehouse"?renderWarehouse(rows):renderRows(rows,key,images);
+   key==="letters"?renderLetters(rows):key==="workers"?renderWorkers(rows):key==="executive-docs"?renderExecDocs(rows,support.workTypes||[],support.reports||[]):key==="fasteners"?renderFasteners(rows,support.fastenersAcc):key==="warehouse"?renderWarehouse(rows):key==="timesheet"?renderTimesheet(rows):renderRows(rows,key,images);
   if(["schedule","acted-days","penalties"].includes(key))return'<div class="ir-export-group" id="section-'+esc(key)+'"><section class="ir-export-section ir-export-visual-section"><header class="ir-export-section-head"><h2>'+esc(labels[key]||key)+'</h2></header>'+(preview?'<div class="ir-export-preview">'+preview+'</div>':'<div class="ir-export-empty-card">Нет данных для анализа</div>')+(key==="schedule"?(support.trendHtml||""):"")+'</section></div>';
   if(key==="work-types")return'<div class="ir-export-group" id="section-work-types"><section class="ir-export-section ir-export-worktypes-section"><header class="ir-export-section-head"><h2>Виды работ</h2><span class="ir-export-count">'+esc(countText(rows.length,"вид","вида","видов"))+'</span></header>'+body+'</section></div>';
   if(key==="marks")return'<div class="ir-export-group" id="section-marks"><section class="ir-export-section ir-export-marks-section">'+body+'</section></div>';
