@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=269;
+ var MODEL_BUILD=270;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -20078,7 +20078,7 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
    st.textContent=".ir-three-secs{display:inline-flex;gap:4px;align-items:center;flex-wrap:nowrap;flex:none}.ir-three-secs button{white-space:nowrap}.ir-three-secs[hidden]{display:none}"+
     ".ir-three-secs button{display:inline-flex;align-items:center;gap:6px;min-height:26px;padding:2px 9px;border-radius:7px;border:1px solid #bed2e6;background:#eef5fd;color:#2b5f8f;font:inherit;font-size:11px;font-weight:800;line-height:1;cursor:pointer}"+
     ".ir-three-secs button small{font:inherit;font-size:10.5px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:0;opacity:.7}.ir-three-secs button.off{border-color:#d9e2e9;background:#f5f7f9;color:#8b9da9;text-decoration:line-through}"+
-    ".ir-three-root.dark .ir-three-secs button{background:#1f2a36;border-color:#2b3744;color:#cfe1f3}.ir-three-root.dark .ir-three-secs button.off{color:#6d7c8a;background:#18212b}";
+    ".ir-three-root.dark .ir-three-secs button{background:#1d3a5f;border-color:#3f74b3;color:#bcd8ff}.ir-three-root.dark .ir-three-secs button.off{color:#6d7c8a;background:#18212b;border-color:#2b3744}";
    document.head.appendChild(st)})();
   paintSecs();
   // A phone, or the field narrow (under 600 px): the node's card a strip at its bottom, folded at first (paintNode).
