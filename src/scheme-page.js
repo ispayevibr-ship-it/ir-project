@@ -1546,7 +1546,11 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
  // (one timer at a time, not put off by each drawing: the scheme draws itself anew often — a timer moved at each drawing
  // may never come; the first check 5 s after the scheme opened; the mark on the button put back after the drawing)
  let autoLinkFirst=true,autoLinkLast=null;
+ // (the scheme built beforehand out of sight — src/scheme-prebuild.js — sends no link: the window goes the moment its model
+ // is on the disk, the link goes when the engineer opens the scheme)
+ const prebuildWin=(()=>{try{return/[?&]detached=prebuild(&|$)/.test(window.top.location.search)}catch(_e){return false}})();
  function autoLinkLater(){
+  if(prebuildWin)return;
   if(autoLinkLast)setTimeout(()=>autoLinkMark(autoLinkLast[0],autoLinkLast[1],true),0);
   if(autoLinkTimer||!autoLinkOk())return;
   autoLinkTimer=setTimeout(()=>{autoLinkTimer=0;autoLinkNow()},autoLinkFirst?5e3:AUTO_LINK_WAIT);autoLinkFirst=false

@@ -87,6 +87,7 @@ function registerAll({ipcMain,getUserDataPath,safeStorage,netFetch,dialog:native
  // from the closed repository without a new version of the program — at the start, every 15 minutes and when a scheme
  // is opened (the window asks, src/scheme-updates.js).
  let schemePack=null;
+ let prebuild=null;
  const appVersion=()=>{try{return require("electron").app.getVersion()}catch{return"0"}};
  // What runs in the main process: the version of the update these modules came from and when they started.
  const startedAt=new Date().toISOString();
@@ -186,6 +187,9 @@ function registerAll({ipcMain,getUserDataPath,safeStorage,netFetch,dialog:native
   const r=String(route||"");if(r.length>350||!/^\/(?:objects(?:\/object\/\d+(?:\/[a-z0-9_-]+)*)?|workers|handbook)(?:\?[a-z0-9_=&%.+-]{0,200})?$/i.test(r))return false;
   const {BrowserWindow,app}=require("electron"),path=require("path"),fs=require("fs"),dir=app.getAppPath();
   // (one window to a page: asked again — the open one comes forward, not a second scheme built beside it)
+  if(hidden!==true)try{prebuild?.seen(r)}catch{}
+  // (the scheme being built beforehand out of sight — that window is his, the building goes on: src/scheme-prebuild.js)
+  {const pre=hidden!==true&&prebuild?.adopt(r);if(pre){ownWindows.set(r,pre);pre.on("closed",()=>{if(ownWindows.get(r)===pre)ownWindows.delete(r)});return true}}
   const was=ownWindows.get(r);if(was&&!was.isDestroyed()){if(hidden===true)return true;try{if(was.isMinimized())was.restore();was.show();was.focus();was.webContents.executeJavaScript("window.irShowRoute&&window.irShowRoute("+JSON.stringify(r)+")").catch(()=>{})}catch{}return true}
   const icon=path.join(dir,"assets","icon.ico"),id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   // hidden (01.12.2026): the scheme window reopened at the start builds in the background and shows when the engineer
@@ -342,6 +346,22 @@ handle("ai-settings:clipboard-write",(_e,p)=>{try{const t=String(p&&p.text||""),
   readBranch:(paths,commit)=>github.readBranch(paths,commit),pull:()=>github.hasToken()?github.pullData({dir:dataDir}):null});
  const packCheck=()=>github.hasToken()?schemePack.check().catch(error=>console.warn("IR Project: pack of schemes",error.message)):null;
  setTimeout(packCheck,25e3).unref?.();setTimeout(()=>{try{schemePack.rulesNow()}catch(_e){}},45e3).unref?.();setInterval(packCheck,900e3).unref?.();
+ // The scheme built beforehand (src/scheme-prebuild.js; the engineer 01.01.2027 «Еще как можем ускорить? Без потери
+ // качества»): after a new pack, rules placed again or a new version, the scheme of the objects opened last is built out
+ // of sight while the computer is left alone, and kept on the disk — the engineer opens it in seconds, not 2–3 minutes.
+ prebuild=require("./scheme-prebuild").createPrebuild({getUserDataPath,electron:require("electron"),
+  token:()=>{let p={};try{p=JSON.parse(require("node:fs").readFileSync(require("node:path").join(getUserDataPath(),"ai-scheme-pack.json"),"utf8"))||{}}catch{}
+   if(p.rules?.version&&p.rulesDone!==p.rules.version)return"";
+   return[hotVersion(),appVersion(),p.version||0,p.appliedAt||"",p.rulesDone||"",p.dataAt||""].join("|")},
+  ready:()=>idleNow()&&!montage.busy?.()&&!rulesOn&&!handOn,
+  isOpen:r=>{const w=ownWindows.get(r);return Boolean(w&&!w.isDestroyed())},
+  exists:r=>{const id=Number((String(r).match(/object\/(\d+)/)||[])[1]);try{return database.listObjects().some(o=>Number(o.id)===id)}catch{return true}},
+  url:r=>"irapp://app/src/tabs-shell.html?detached=prebuild#"+r,
+  windowOptions:()=>{const {app}=require("electron"),path=require("node:path"),fs=require("node:fs"),dir=app.getAppPath(),icon=path.join(dir,"assets","icon.ico");
+   return{show:false,width:1280,height:820,icon:fs.existsSync(icon)?icon:undefined,autoHideMenuBar:true,titleBarStyle:"hidden",titleBarOverlay:{color:"#f7f7f7",symbolColor:"#1f2937",height:38},paintWhenInitiallyHidden:true,
+    webPreferences:{preload:path.join(dir,"preload.js"),contextIsolation:true,nodeIntegration:false,spellcheck:false,backgroundThrottling:false}}},
+  log:(...a)=>console.log("IR Project:",...a)});
+ setTimeout(()=>{prebuild.tick();setInterval(()=>prebuild.tick(),60e3).unref?.()},180e3).unref?.();
  handle("ai-montage:scheme-pack",async(_e,{objectId,action}={})=>{
   if(action==="apply")return schemePack.apply(objectId);
   // («Расставить сейчас»: the object placed by the new rules at once, without waiting for the computer to be idle — the
