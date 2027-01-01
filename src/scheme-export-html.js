@@ -268,7 +268,12 @@
    var nk=function(t){return String(t||"").toUpperCase().replace(/\s+/g,"").replace(/Ё/g,"Е")},want=nk(k);if(!want)return;
    var g=D.elements.filter(function(c){return nk(c.mark)===want});
    S.q=k;if($("q"))$("q").value=k;
-   if(g.length){var c=g.find(function(o){return o.status!=="mounted"})||g[0];S.sel=c.id;S.open.add(String(c.mark||""));draw3d();window.irThreeSchemeView.focus&&window.irThreeSchemeView.focus(S.sel);details()}
+   if(g.length){var c=g.find(function(o){return o.status!=="mounted"})||g[0];S.sel=c.id;S.open.add(String(c.mark||""));
+    // (the mark's layer turned on — a КМД mark with КМД off had no body to fly to — and the camera tried until the model
+    // is built with it, up to a minute: the engineer 27.12.2026 «при выборе марка и показать в 3д не показывает», П20)
+    if(window.irSchemeSecOf){var k0=window.irSchemeSecOf(c);if(k0&&layOff.has(k0)){layOff.delete(k0);D.secOff=Array.from(layOff);if(window.irSchemeSecOn)window.irSchemeSecOn("export:"+D.objectId,[k0])}}
+    draw3d();details();
+    var tries=0,fly=function(){var v=window.irThreeSchemeView;if(String(S.sel)!==String(c.id))return;if(v&&v.focus&&v.focus(S.sel)===true)return;if(++tries<120)setTimeout(fly,500)};setTimeout(fly,200)}
    list()
   }
   function firstPaint(){
