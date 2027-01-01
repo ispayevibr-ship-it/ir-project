@@ -5595,6 +5595,14 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
     if(b)M.set(m,{g:g,b:w,v:[p.x,p.y,p.z,q.x,q.y,q.z,q.w,s.x,s.y,s.z,b.min.x,b.min.y,b.min.z,b.max.x,b.max.y,b.max.z]});
     return w}
   }
+  // (the ray of triGrid's odd from a point, along its own direction, that misses the piece's own box — in the piece's own
+  //  axes, 10 µm wider — hits none of its faces: «inside» is false, and the faces need not be walked; the same answer, faster)
+  function rayBox(o){var RAY_D=new T.Vector3(.5773,.5779,.5767).normalize();var g=o&&o.geometry,pa=g&&g.attributes&&g.attributes.position;if(!pa||!pa.count)return null;var b=new T.Box3().setFromBufferAttribute(pa);if(b.isEmpty())return null;
+   var M=o.matrixWorld,s=Math.cbrt(Math.abs(M.determinant()));if(!(s>1e-9))return null;var inv=new T.Matrix4().copy(M).invert(),e=inv.elements,ep=1e-5/s;
+   return{e:e,lo:[b.min.x-ep,b.min.y-ep,b.min.z-ep],hi:[b.max.x+ep,b.max.y+ep,b.max.z+ep],D:[e[0]*RAY_D.x+e[4]*RAY_D.y+e[8]*RAY_D.z,e[1]*RAY_D.x+e[5]*RAY_D.y+e[9]*RAY_D.z,e[2]*RAY_D.x+e[6]*RAY_D.y+e[10]*RAY_D.z]}}
+  function rayMiss(R,w){var e=R.e,x=w.x,y=w.y,z=w.z,O0=e[0]*x+e[4]*y+e[8]*z+e[12],O1=e[1]*x+e[5]*y+e[9]*z+e[13],O2=e[2]*x+e[6]*y+e[10]*z+e[14],t0=0,t1=Infinity;
+   for(var i=0;i<3;i++){var O=i===0?O0:i===1?O1:O2,D=R.D[i],lo=R.lo[i],hi=R.hi[i];if(Math.abs(D)<1e-12){if(O<lo||O>hi)return true;continue}var a=(lo-O)/D,b=(hi-O)/D;if(a>b){var c=a;a=b;b=c}if(a>t0)t0=a;if(b<t1)t1=b;if(t0>t1)return true}
+   return false}
   function triGrid(tr,g){
    var d=new T.Vector3(.5773,.5779,.5767).normalize(),kz=d.z/d.y,kx=d.x/d.y,n=tr.length,bx=new Float64Array(n*4),e=1e-6+(g||0)*2.2,A=Infinity,B=-Infinity,C0=Infinity,D=-Infinity,i;
    for(i=0;i<n;i++){var t=tr[i],a1=t.a.z-kz*t.a.y,a2=t.b.z-kz*t.b.y,a3=t.c.z-kz*t.c.y,b1=t.a.x-kx*t.a.y,b2=t.b.x-kx*t.b.y,b3=t.c.x-kx*t.c.y,o=i*4;
@@ -5650,7 +5658,7 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
     if(u.edges||u.seam||u.wood||u.lod||u.node||u.hole||u.shell||u.weld||u.duct)return;var mid=null;for(var q=o;q;q=q.parent)if(q.userData&&q.userData.memberId!=null){mid=q.userData.memberId;break}var c=mid==null?null:dataById.get(String(mid));if(c&&(c.ft||c.role==="cladding"))return;
     var gq=o.geometry;var lb=lbox(gq);if(!lb||lb.isEmpty())return;pool.push({o:o,b:lb.applyMatrix4(o.matrixWorld),tri:null})});
    var triOf=function(p){if(p.tri)return p.tri;var g=p.o.geometry,a=g.attributes.position,ix=g.index,n=ix?ix.count:a.count,out=[];for(var k=0;k+2<n;k+=3){var q=[0,1,2].map(function(s){return new T.Vector3().fromBufferAttribute(a,ix?ix.getX(k+s):k+s).applyMatrix4(p.o.matrixWorld)});out.push(new T.Triangle(q[0],q[1],q[2]))}return p.tri=triGrid(out)};
-   var rayIn=function(p,w){return triOf(p).odd(w)},Rb=new T.Vector3();
+   var rayIn=function(p,w){if(p.rb===undefined){p.rb=rayBox(p.o);triOf(p)}if(p.rb&&rayMiss(p.rb,w))return false;return triOf(p).odd(w)},Rb=new T.Vector3();
    var boltHit=function(P,BL){BL=BL||boltList;for(var i=0;i<BL.length;i++){var bl=BL[i],d=bl.d||.02,h=(bl.grip||.02)/2+1.2*d,R=Rb.copy(P).sub(bl.at);if(R.length()>h+d)continue;var a=R.dot(bl.axis);if(Math.abs(a)>h)continue;if(R.addScaledVector(bl.axis,-a).length()<(Math.abs(a)>(bl.grip||.02)/2?1.3:.6)*d)return true}return false};
    var plates=allMeshes.filter(function(m){var ud=m.userData||{};if(!ud.gusset||!m.parent||!m.geometry||ud.sgfLevel||ud.sgfToGus)return false;var rc=dataById.get(String(ud.memberId));return rc&&/^Сгф/.test(String(rc.mark||""))&&!rc.truss});
    chunked(plates,function(own){own.updateWorldMatrix(true,false);var gm=own.geometry;var b=lbox(gm);if(!b||b.max.z-b.min.z>.03)return;var me=own.matrixWorld.elements;if([0,4,8].some(function(i){return Math.abs(Math.hypot(me[i],me[i+1],me[i+2])-1)>.001}))return;
@@ -31669,13 +31677,17 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
   }
   // (the cells reached from the seeds through the cells free in t and in u: each cell once on a list of numbers — the same
   // cells as the stack of every neighbour, a few seconds of the cut of the sandwich on the scheme of ИР-71535; `floodCells`)
-  function floodCells(seeds,mark,t,u,W,H){var q=new Int32Array(W*H),n=0,c;
-   for(var k=0;k<seeds.length;k++){c=seeds[k];if(!mark[c]&&!t[c]&&!(u&&u[c])){mark[c]=1;q[n++]=c}}
-   while(n){c=q[--n];var ci=c%W,cj=(c-ci)/W,d;
-    if(ci>0){d=c-1;if(!mark[d]&&!t[d]&&!(u&&u[d])){mark[d]=1;q[n++]=d}}
-    if(ci<W-1){d=c+1;if(!mark[d]&&!t[d]&&!(u&&u[d])){mark[d]=1;q[n++]=d}}
-    if(cj>0){d=c-W;if(!mark[d]&&!t[d]&&!(u&&u[d])){mark[d]=1;q[n++]=d}}
-    if(cj<H-1){d=c+W;if(!mark[d]&&!t[d]&&!(u&&u[d])){mark[d]=1;q[n++]=d}}}}
+  function floodCells(seeds,mark,t,u,W,H){
+   // (the cells reached from the seeds, four ways, through the free ones — by runs along the rows: the same cells as cell by
+   //  cell, fewer steps, a small stack)
+   var st=new Int32Array(Math.max(256,seeds.length+4*W)),n=0,c,N=W*H,k,d;
+   for(k=0;k<seeds.length;k++){c=seeds[k];if(!mark[c]&&!t[c]&&!(u&&u[c]))st[n++]=c}
+   while(n){c=st[--n];if(mark[c])continue;var ci=c%W,row=c-ci,a=ci,b=ci;
+    if(u){while(a>0&&!mark[d=row+a-1]&&!t[d]&&!u[d])a--;while(b<W-1&&!mark[d=row+b+1]&&!t[d]&&!u[d])b++}
+    else{while(a>0&&!mark[d=row+a-1]&&!t[d])a--;while(b<W-1&&!mark[d=row+b+1]&&!t[d])b++}
+    for(k=row+a;k<=row+b;k++)mark[k]=1;
+    for(var r2=row-W;r2<=row+W;r2+=2*W){if(r2<0||r2>=N)continue;var on=false;
+     for(k=r2+a;k<=r2+b;k++){if(!mark[k]&&!t[k]&&!(u&&u[k])){if(!on){if(n>=st.length){var q=new Int32Array(st.length*2);q.set(st);st=q}st[n++]=k;on=true}}else on=false}}}}
   function cutRaster(ps,x0,y0,nx,ny,s,g,k,open,px){
    k=k||new Uint8Array(nx*ny);var t=new Uint8Array(nx*ny);rasterPolys(ps,x0,y0,nx,ny,s,t);
    // (inside its outline too: the steel inside the panel is its sides only — a beam through the panel draws the ring of
