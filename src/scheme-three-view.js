@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=273;
+ var MODEL_BUILD=274;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -27013,7 +27013,7 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
   function mcBakedFor(sig){
    try{var el=document.getElementById("ir-model");if(!el||!window.DecompressionStream||el.getAttribute("data-key")!==mcEntryKey(sig))return null;
     // (the text is read after the whole page is: a big block is still coming in while the 3D starts)
-    var enc=el.getAttribute("data-enc")||"";if(enc&&(enc!=="br1"||typeof window.irBrotliDecode!=="function"))return null;
+    var enc=el.getAttribute("data-enc")||"";if(enc&&(enc!=="br1"&&enc!=="br2"||typeof window.irBrotliDecode!=="function"))return null;
     if(!mcBaked)mcBaked=new Promise(function(ok){if(document.readyState!=="loading")ok();else document.addEventListener("DOMContentLoaded",function(){ok()},{once:true})}).then(function(){return mcUnpack(el.textContent,enc)}).catch(function(e){if(window.console)console.warn("ir-model",e);return null});return mcBaked}catch(e){return null}
   }
   // (one block: the length of the head, the head — the numbers of the arrays —, the text of the model, the arrays each from
@@ -27030,13 +27030,34 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
   // (enc "br1" — the model made lighter by the program, src/scheme-model-pack.js: brotli, an array met again written once,
   // ["=",k] in the head — the k-th array of the list, given back as a copy of its own; the engineer 26.12.2026 «все сжать
   // можно без потери качества?» — the same bytes as before)
+  function irNormals(p,ix){var n=new Float32Array(Math.floor(p.length/3)*3),i,a,b,c,x,y,z,ux,uy,uz,vx,vy,vz,L;
+   var tri=function(a,b,c){ux=p[c*3]-p[b*3];uy=p[c*3+1]-p[b*3+1];uz=p[c*3+2]-p[b*3+2];vx=p[a*3]-p[b*3];vy=p[a*3+1]-p[b*3+1];vz=p[a*3+2]-p[b*3+2];
+    x=uy*vz-uz*vy;y=uz*vx-ux*vz;z=ux*vy-uy*vx};
+   if(ix){for(i=0;i<ix.length;i+=3){a=ix[i];b=ix[i+1];c=ix[i+2];tri(a,b,c);
+     var ax=n[a*3]+x,ay=n[a*3+1]+y,az=n[a*3+2]+z,bx=n[b*3]+x,by=n[b*3+1]+y,bz=n[b*3+2]+z,cx=n[c*3]+x,cy=n[c*3+1]+y,cz=n[c*3+2]+z;
+     n[a*3]=ax;n[a*3+1]=ay;n[a*3+2]=az;n[b*3]=bx;n[b*3+1]=by;n[b*3+2]=bz;n[c*3]=cx;n[c*3+1]=cy;n[c*3+2]=cz}}
+   else for(i=0;i+2<n.length/3;i+=3){tri(i,i+1,i+2);for(a=i;a<i+3;a++){n[a*3]=x;n[a*3+1]=y;n[a*3+2]=z}}
+   for(i=0;i<n.length;i+=3){x=n[i];y=n[i+1];z=n[i+2];L=1/(Math.sqrt(x*x+y*y+z*z)||1);n[i]=x*L;n[i+1]=y*L;n[i+2]=z*L}
+   return n}
   function mcUnpack(b64,enc){
    var bin=atob(String(b64||"").replace(/\s+/g,"")),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
-   var got=enc==="br1"?Promise.resolve().then(function(){var o=window.irBrotliDecode(new Int8Array(u.buffer));return o.byteOffset%8||o.byteLength!==o.buffer.byteLength?o.slice().buffer:o.buffer}):new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+   var got=enc==="br1"||enc==="br2"?Promise.resolve().then(function(){var o=window.irBrotliDecode(new Int8Array(u.buffer));return o.byteOffset%8||o.byteLength!==o.buffer.byteLength?o.slice().buffer:o.buffer}):new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
    return got.then(function(buf){
     var dv=new DataView(buf),hl=dv.getUint32(0,true),dec=new TextDecoder(),head=JSON.parse(dec.decode(new Uint8Array(buf,4,hl))),at=4+hl,pad=function(n){return(8-n%8)%8};
     var json=dec.decode(new Uint8Array(buf,at,head.j));at+=head.j;at+=pad(at);
     var list=[],take=function(d){if(!d)return null;if(d[0]==="="){var x=list[d[1]];if(!x)throw new Error("ir-model ="+d[1]);x=x.slice();list.push(x);return x}var C=window[d[0]];if(typeof C!=="function")throw new Error(d[0]);var a=new C(buf,at,d[1]);at+=a.byteLength;at+=pad(at);list.push(a);return a};
+    // ("br2": ["N", length, the points, the index] — the normals of the faces not kept, made here by the same three.js the
+    // program checked them with, byte for byte: src/scheme-model-pack.js dropNormals; the engineer 01.01.2027 «А сжать
+    // можешь еще?» — the same bytes as before; an array met again after it — its copy, as before)
+    if(enc==="br2"){var all=head.b.concat(head.e),some=[];list=new Array(all.filter(Boolean).length);
+     var k0=0;all.forEach(function(d){if(!d)return;var k=k0++;if(d[0]==="="||d[0]==="N")return;var C=window[d[0]];if(typeof C!=="function")throw new Error(d[0]);var a=new C(buf,at,d[1]);at+=a.byteLength;at+=pad(at);list[k]=a});
+     var get=function(k,depth){var x=list[k];if(x)return x;var d=some[k];if(!d||depth>64)throw new Error("ir-model "+k);
+      if(d[0]==="=")x=get(d[1],depth+1).slice();
+      else{x=irNormals(get(d[2],depth+1),d[3]>=0?get(d[3],depth+1):null);if(x.length!==d[1])throw new Error("ir-model N"+k)}
+      list[k]=x;return x};
+     k0=0;all.forEach(function(d){if(d)some[k0++]=d});
+     var out=[];k0=0;all.forEach(function(d){out.push(d?get(k0++,0):null)});
+     return{v:head.v,n:head.n,json:json,bufs:out.slice(0,head.b.length),edges:out.slice(head.b.length),baked:true}}
     var bufs=head.b.map(take),edges=head.e.map(take);
     return{v:head.v,n:head.n,json:json,bufs:bufs,edges:edges,baked:true}})
   }
@@ -27047,7 +27068,7 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    // the model: posterEl; the engineer 27.12.2026 «Сделай» on «сразу показывать картинку здания, пока собирается 3D»)
    var pic=null,bg=null;try{renderer.render(scene,camera);var cv=renderer.domElement;pic=cv.toDataURL("image/webp",.82);if(!/^data:image\/webp/.test(pic))pic=cv.toDataURL("image/jpeg",.85);if(pic.length<8000)pic=null;bg=scene.background&&scene.background.isColor?"#"+scene.background.getHexString():null}catch(e){pic=null}
    var print=null;try{print=modelPrint()}catch(e){print=null}
-   try{var k=mcEntryKey(sig,sec);mcPack(snap).then(function(b){window.__irBaked={key:k,data:b,poster:pic,bg:bg,print:print}},function(e){window.__irBaked={error:String(e&&e.message||e)}})}catch(e){window.__irBaked={error:String(e&&e.message||e)}}
+   try{var k=mcEntryKey(sig,sec);mcPack(snap).then(function(b){window.__irBaked={key:k,data:b,poster:pic,bg:bg,print:print,encs:["br1","br2"]}},function(e){window.__irBaked={error:String(e&&e.message||e)}})}catch(e){window.__irBaked={error:String(e&&e.message||e)}}
   }
   // One scheme everywhere — the program, the link, the file, the report (hard rule of the engineer 27.12.2026 «СДЕЛАЙ
   // ЖЕСТКОЕ ПРАВИЛО, ЧТО В СХЕМЕ ЧТО ПО ССЫЛКЕ, ЧТО В ВЫГРУЗКЕ. СХЕМА ДОЛЖНА БЫТЬ ОДНА И ТАЖЕ!»): the print of the model

@@ -239,9 +239,12 @@ function registerAll({ipcMain,getUserDataPath,safeStorage,netFetch,dialog:native
      // (the print of the model of the page — the scheme window compares it with its own: one scheme everywhere, the
      // hard rule of the engineer 27.12.2026 «СХЕМА ДОЛЖНА БЫТЬ ОДНА И ТАЖЕ!»)
      let print=null;try{const t=await w.webContents.executeJavaScript("(function(){var b=window.__irBaked||{};return b.print?JSON.stringify(b.print):''})()");if(t&&t.length<20e6){const q=JSON.parse(t);if(q&&typeof q==="object"&&q.per&&typeof q.per==="object")print=q}}catch{}
+     // (the page reads the model without the normals three.js gives back itself — "br2": then they are not kept; the
+     // engineer 01.01.2027 «А сжать можешь еще?», «Без потери качества и быстроты загрузки»)
+     let normals=false;try{normals=await w.webContents.executeJavaScript("(function(){var b=window.__irBaked||{};return Array.isArray(b.encs)&&b.encs.indexOf('br2')>=0})()")===true}catch{}
      try{if(!w.isDestroyed())w.destroy()}catch{}
      bakeState={pct:99,text:"Модель готова, сжимаю её для ссылки"};
-     try{const b=await require("./scheme-model-pack").pack(gz);return{key:o.k,data:b.data,enc:b.enc,gz,poster,bg,print}}catch(err){try{console.warn("scheme-model-pack",err)}catch{}}
+     try{const b=await require("./scheme-model-pack").pack(gz,{normals});return{key:o.k,data:b.data,enc:b.enc,gz,poster,bg,print}}catch(err){try{console.warn("scheme-model-pack",err)}catch{}}
      return{key:o.k,data:gz,poster,bg,print}}
     try{const q=await w.webContents.executeJavaScript("(function(){var b=document.getElementById('irLoad'),p=document.getElementById('irLoadPct'),t=document.getElementById('irLoadText');return b?JSON.stringify({h:b.hidden,p:p?p.textContent:'',t:t?t.textContent:''}):''})()");
      if(q&&bakeWin===w){const o=JSON.parse(q),n=parseInt(String(o.p||""),10)||0;bakeState=o.h?{pct:98,text:"Схема построена, упаковываю модель"}:{pct:Math.max(1,Math.min(97,n)),text:String(o.t||"").slice(0,80)}}}catch{}

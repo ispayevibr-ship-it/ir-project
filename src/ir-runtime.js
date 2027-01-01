@@ -3706,7 +3706,8 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
    // (the model made lighter without loss — brotli, src/scheme-model-pack.js — goes with its decoder; no decoder — the
    // model as the page packed it; the engineer 26.12.2026 «все сжать можно без потери качества?»)
    let model=r.data,enc="",dec="";
-   if(r.enc==="br1"){dec=await brDec();if(dec)enc="br1";else model=r.gz||""}
+   // ("br2" — also without the normals three.js gives back itself: src/scheme-model-pack.js dropNormals, 01.01.2027)
+   if(r.enc==="br1"||r.enc==="br2"){dec=await brDec();if(dec)enc=r.enc;else model=r.gz||""}
    if(at>0&&model){out=html.slice(0,at)+(dec?"<script>"+dec+"</script>":"")+'<script type="application/octet-stream" id="ir-model"'+(enc?' data-enc="'+enc+'"':"")+' data-key="'+esc(r.key)+'">'+model+"</script>"+html.slice(at);baked=true;decIn=Boolean(dec)
     // (the picture of the building made with the model, over the 3D until its first picture — the page shows it as soon as
     // it comes, the 3D is made under it: the engineer 27.12.2026 «Сделай» on «сразу показывать картинку здания»)
@@ -3736,7 +3737,7 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
   q.onsuccess=()=>{const db=q.result;try{const t=db.transaction(BAKE_ST,mode),x=f(t.objectStore(BAKE_ST));t.oncomplete=()=>{db.close();ok(x?.result||null)};t.onerror=t.onabort=()=>{db.close();ok(null)}}catch(_e){try{db.close()}catch(_x){}ok(null)}}});
  async function keepBake(data,sig,raw){
   if(!raw?.data||!raw.key||!sig)return;
-  const {gz,...r}=raw;bakeKept={id:String(data.objectId),sig,sec:bakeSec(data),r:r.enc==="br1"?r:{...r,gz}};
+  const {gz,...r}=raw;bakeKept={id:String(data.objectId),sig,sec:bakeSec(data),r:r.enc==="br1"||r.enc==="br2"?r:{...r,gz}};
   await bakeStore("readwrite",st=>st.put(bakeKept,bakeKept.id))
  }
  async function takeBake(data,sig){
