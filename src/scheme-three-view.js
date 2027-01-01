@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=270;
+ var MODEL_BUILD=271;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -57,7 +57,7 @@ window.irThreeSchemeView=(function irThreeModule(){
   columns:["Колонны",0x2563eb],fahwerk:["Фахверки",0x8b40de],girders:["Ригели",0xf07818],
   beams:["Балки",0x008c86],purlins:["Прогоны",0x009fce],ties:["Связи",0xdd9b13],
   spacers:["Распорки",0xcf5b32],posts:["Стойки",0x87951e],trusses:["Фермы",0x994bdb],
-  stairs:["Лестницы",0xc79a2a],tanks:["Резервуар",0x7f9bb8],bottom:["Днище",0x6b7f95],roof:["Крыша",0x008c86],nozzles:["Патрубки, люки",0xc0392b],guards:["Ограждения",0xc79a2a],platforms:["Площадки",0x8c99b8],other:["Прочее",0x586e84]
+  stairs:["Лестницы",0x526dbe],tanks:["Резервуар",0x7f9bb8],bottom:["Днище",0x6b7f95],roof:["Крыша",0x008c86],nozzles:["Патрубки, люки",0xc0392b],guards:["Ограждения",0xc79a2a],platforms:["Площадки",0x8c99b8],other:["Прочее",0x586e84]
  };
  // Every group of the catalog of structure types has its colour and name in the legend.
  (window.irStructureTypes?.GROUPS||[]).forEach(function(g){if(!groups[g.key])groups[g.key]=[g.label,g.color]});
@@ -100,12 +100,17 @@ window.irThreeSchemeView=(function irThreeModule(){
  // (white of PVC profiles — 9016, anthracite — 7016, graphite — 7024).
  var COLOUR_WORDS=[[/^бел/i,"Белый",0xf1f0ea],[/^сер[её]бр/i,"Серебристый",0xa5a9ad],[/^сер/i,"Серый",0x8f9499],[/^ч[её]рн/i,"Чёрный",0x26282b],[/^коричн/i,"Коричневый",0x5b3a29],[/^графит/i,"Графит",0x474a51],[/^антрацит/i,"Антрацит",0x383e42]];
  function colourWord(c){var w=c&&c.lay&&String(c.lay.colour||"");if(!w)return null;for(var i=0;i<COLOUR_WORDS.length;i++)if(COLOUR_WORDS[i][0].test(w))return COLOUR_WORDS[i];return null}
- var KIND_SHOWN={crane:1,stairs:1,guards:1};
+ var KIND_SHOWN={crane:1,guards:1};
+ // (yellow is only a guard — the engineer 27.12.2026 «настилы красить не надо было, только ограждение желтым
+ // делается»: the steps, the decks and the stringers are steel again. The railings and the cages of a ladder counted with the
+ // stairs — the arcs and the strips −40×4 of Л1–Л5, the bent top of the guard of a landing — are of the guards by colour)
+ function yellowGuard(c){var k=kind(c);if(k==="guards")return true;if(k!=="stairs")return false;
+  return String(c.type_key||"")==="railing"||/^\s*[−–-]?\s*40\s*[×xх*]\s*4\s*$/i.test(String(c.profile_name||""))||/верх ограждения/i.test(String(c.mark_name||c.title||""))}
  // (the steps of a flight are counted with the claddings by their sheet — coloured with the stair they belong to)
  function stairStep(c){return kind(c)==="cladding"&&/ступен/i.test(String(c.mark_name||c.title||""))}
  function colorKey(c){
   var r=ralOf(c);
-  if(!r){var w=colourWord(c);if(!w)return stairStep(c)?"stairs":kind(c);var kw="colour:"+w[1];if(!groups[kw])groups[kw]=[w[1],w[2]];return kw}
+  if(!r){var w=colourWord(c);if(!w)return yellowGuard(c)?"guards":stairStep(c)?"stairs":kind(c);var kw="colour:"+w[1];if(!groups[kw])groups[kw]=[w[1],w[2]];return kw}
   var k="ral:"+r;if(!groups[k])groups[k]=["RAL "+r+(RAL_NAMES[r]?" "+RAL_NAMES[r]:""),ralColor(r)];return k
  }
  var COLOR_MODES=["status","type","mark","confidence"];
@@ -1986,9 +1991,9 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
   // (the sandwich panels, trims, windows, doors of the АР not mounted: in the colour of their RAL, not the grey of the steel —
   // the engineer 11.11.2026: «сэндвич панели другим цветом давай сделаем, а то тяжело, сливается все»)
   function arTint(c){if(!c||stKey(c)!=="planned")return null;
-   // (the runway beams, the stairs and the railings not mounted — in their colour here too, not silver: the engineer
+   // (the runway beams and the railings not mounted — in their colour here too, not silver: the engineer
    // 27.12.2026 «переделай в схеме везде»; the program, the link, the HTML and the report open coloured by the montage)
-   var k=KIND_SHOWN[kind(c)]||stairStep(c)?colorKey(c):"";if(k&&KIND_SHOWN[k])return groups[k][1];
+   var k=KIND_SHOWN[kind(c)]||yellowGuard(c)?colorKey(c):"";if(k&&KIND_SHOWN[k])return groups[k][1];
    if(!c.ft)return null;var r=ralOf(c);if(r)return ralColor(r);var w=colourWord(c);return w?w[2]:null}
   function plannedMetal(c){return colorMode==="status"&&!ghostOf(c)&&stKey(c)==="planned"&&arTint(c)===null}
   // (each trim of the АР its own colour — temporary, on by default, «Вид ▾»: the engineer 19.11.2026 «сделай каждую
