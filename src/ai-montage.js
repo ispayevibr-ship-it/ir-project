@@ -1678,6 +1678,16 @@ function markParts(mark){
  const l=t.split(/\s*[\/,;]\s*/u).filter(Boolean);
  return l.length>1&&l.length<=8?l:[]
 }
+// The name of a mark of the register is given to all its elements; a name that names another place or another part of the
+// same mark is not theirs — the К1 of the main shop (КМ1 л.8, 25) and the lattice of its branches carried «Колонна К1 каркаса по
+// оси 08, ряды Б–В» (that К1 is КМ3 л.29), the stringers and hoops of the ladder Л4 — «Лестница Л4 — ступень Ø18»: such an
+// element keeps the name of its sheet. The register itself is not changed. 01.01.2027
+function placeName(reg,own){
+ const r=String(reg||""),o=String(own||"");if(!r||!o||r===o)return reg;
+ const ax=/по\s+оси\s+[OО]?0?(\d+)/iu.exec(r);if(ax&&!new RegExp("оси?\\s+[OО]?0?"+ax[1]+"(?!\\d)","iu").test(o))return own;
+ const p=/^(Лестница\s+\S+)\s+—\s+(\S+)/iu.exec(r),q=/^(Лестница\s+\S+)\s+—\s+(\S+)/iu.exec(o);
+ return p&&q&&p[1].toLowerCase()===q[1].toLowerCase()&&p[2].toLowerCase()!==q[2].toLowerCase()?own:reg;
+}
 function createMontage({database,documents,drafts,renderer,engine,knowledge=null,base=null,training=null,writes=fn=>fn(database),draftIds=null,trash=null,onProgress=()=>{},rulesInfo=null}){
  // The engineer's rules for this set (a rule may be limited to a project code found in the file names).
  const learned=data=>knowledge?{typeOfMark:knowledge.resolver([data.source?.name||"",...(data.source?.documents||[]).map(d=>d.name)].join(" "))}:{};
@@ -2841,7 +2851,7 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    payloads.push({x,y,mark:e.mark,volume:vol,...(/^Элементы по данным Claude/u.test(String(e.scheme||""))?{claude:true}:{}),geometry:e.geometry_type,...(e0.was_mark?{was:String(e0.was_mark)}:{}),work,prof:String(e.profile||cat?.profile||""),...(e0.register_add&&!mark?{add:String(e0.register_add),kg:Number(e0.register_kg)||0}:{}),data:{entity_type:"column",
     // Linked by the code of a position (his row «Сэндвич-панель» / «Р825»): the element keeps its code as the mark.
     mark_id:mark?mark.id:"",mark:mark&&!byCode?(mark.mark||mark.title):e.mark,...(kmdRow?{km_mark:e.mark}:{}),
-    mark_name:mark&&byCode?(normMark(mark.name)===normMark(e.mark)?mark.mark||mark.title:mark.name)||e.name||"":mark?.name||e.name||"",work_type_id:mark?String(mark.work_type_id||""):work,
+    mark_name:placeName(mark&&byCode?(normMark(mark.name)===normMark(e.mark)?mark.mark||mark.title:mark.name)||e.name||"":mark?.name||e.name||"",e.name),work_type_id:mark?String(mark.work_type_id||""):work,
     axis_x:ax,axis_y:ay,offset_x_mm:x-axPos,offset_y_mm:y-ayPos,absolute_x_mm:x,absolute_y_mm:y,geometry_type:e.geometry_type,
     absolute_x2_mm:column?undefined:x2,absolute_y2_mm:column?undefined:y2,
     end_axis_x:column?undefined:endX[0],end_axis_y:column?undefined:endY[0],

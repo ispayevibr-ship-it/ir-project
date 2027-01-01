@@ -4077,7 +4077,9 @@ function deckFrames(elements,only){
  const levels=new Map();
  for(const b of beams){
   const dx=Math.abs(b.x2_mm-b.x_mm),dy=Math.abs(b.y2_mm-b.y_mm);if(Math.max(dx,dy)<300||Math.min(dx,dy)>30)continue;
-  const top=b.z0_mm+sectionHeight(b.profile)/2,k=Math.round(top/20)*20;
+  // (the top of the beam by its real depth where the number of the profile is more than 5 mm off: 35Ш1 is 334 mm, not 350 —
+  // the grating of the platform +9,500 КМ3 л.25 lay 8 mm over its beams, 01.01.2027)
+  const hn=sectionHeight(b.profile),hr=depthOf(b)||hn,top=b.z0_mm+(Math.abs(hr-hn)>10?hr:hn)/2,k=Math.round(top/20)*20;
   if(!levels.has(k))levels.set(k,{top,beams:[]});levels.get(k).beams.push({b,alongX:dx>dy})
  }
  const snap=(v,list)=>{for(const x of list)if(Math.abs(x-v)<=40)return x;list.push(v);return v};
