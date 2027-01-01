@@ -444,20 +444,187 @@ function kmdStepWall(payloads,rowOf){
   for(const [m,z] of own.some(o=>/^У1(?:09|1[0-7])$/u.test(o.m))?W[side]:[]){const x=b+(/^У11[23]$/u.test(m)?W.short:W.long);put(m,"У109",[a,y,z+W.half],[x,y,z+W.half],girt)}
   if(side>0)for(const [m,p,q,z] of W.frames)put(m,"У109",[b-q,Y0+W.row+W.frame_out,z],[b-p,Y0+W.row+W.frame_out,z],{...girt,mark_name:"Рама между ригелями",section_type:"channel",profile_name:"гн.[160×60×6"})}
  const drop=new Set(own.map(o=>o.i)),keep=payloads.filter((p,i)=>!drop.has(i));payloads.splice(0,payloads.length,...keep,...add);return add.length}
+// The tower of the platform +16,100 by the axis 07, 054 КМД М1.4–М1.6, sheets л.19–л.34 (В112–В195): the pieces of the
+// «Требуется изготовить» the views give as a note, once for several levels or at another place, so that nobody set them on
+// the scheme — the braces В135, В136, В143–В145 of the landings (М1.5; the work points of the sheet л.23), the struts В120
+// (7 pieces, sheet л.20; +2,700 was missing), the short rails В182–В184 beside the flights and В188, В189 at the stair of the top (М1.4,
+// sheet л.34). The guess of the answer at such a mark goes, the pieces stand where the drawing has them; the beam В112 of the
+// axis of the deck at +8,300 is the В114 — without the cleat «2», no beam comes to it there (М1.6, 3 × В112 and 1 × В114
+// of the sheet л.19). The engineer, 26.12.2026 «все 1579 марок расставь».
+// [mark, x, y, x2, y2 from the corner of the tower — the axis of the left columns and of the deck —, level of the axis]
+const TOWER={file:/^\s*054-2026 КМД\s*(?:л\.\s*19|\(?М1\.[456])/iu,w:2400,sheet:n=>"054-2026 КМД л.19-л.34 (В112-В195).pdf, лист "+n,angle:"L75×6",rail:"Ø32×3",
+ items:[["В135",0,149,1200,1000,11000],["В135",2400,149,1200,1000,11000],
+  ...[5400,11000].flatMap(z=>[["В136",0,1000,1200,2250,z],["В136",0,3481,1200,2250,z]]),
+  ["В143",0,1350,1200,2630,16000],["В144",0,149,1200,1350,16000],["В145",2400,149,1200,1350,16000],
+  ...[-400,2700,5500,8300,11100,13900].map(z=>["В120",0,-8600,2400,-8600,z]),["В120",0,3630,2400,3630,-400],
+  ...[[2700,2655],[5500,975],[8300,2655],[11100,975],[13900,2655]].flatMap(([z,y])=>[["В183",304,y,41,y,z+1200],["В184",1068,y,1332,y,z+1200],["В182",2096,y,2359,y,z+1200]]),
+  ["В182",2096,1323,2359,1323,17300],["В188",1332,1323,1232,1323,17300],["В189",1216,2639,1216,1307,17300],
+  // (the level rails: one piece of the mark — one line at its upper pipe; its posts, strips and pipes stand by the sheet)
+  ...[2700,8300,13900].flatMap(z=>[["В185",2400,2630,2400,3630,z+1200],["В186",0,2630,0,3630,z+1200],["В187",0,3630,2400,3630,z+1200]]),
+  ...[5500,11100].flatMap(z=>[["В185",0,1000,0,0,z+1200],["В186",2400,1000,2400,0,z+1200],["В187",0,0,2400,0,z+1200]]),
+  ["В187",2400,3630,0,3630,17300],["В187",0,-8600,2400,-8600,17300],["В190",1215,2655,2359,2655,17300],["В191",0,3630,0,0,17300],["В191",2400,0,2400,3630,17300],
+  ["В192",2400,-4100,2400,0,17300],["В193",0,0,0,-4100,17300],["В194",2400,-8600,2400,-4100,17300],["В195",0,-4100,0,-8600,17300]],
+ // (every piece of these marks is in the list; the others keep what stands)
+ whole:/^В(?:120|136|14[345]|18[2-9]|19[0-5])$/u,
+ rows:(()=>{const R=(...q)=>q.map(([pos,section,length_mm,count,mass_kg])=>({pos,section,length_mm,count,mass_kg})),b="Ø32×3",t="Ø20×2",l="−150×4",pipe=(n,a,...m)=>[16,n,R(...a,...m)],two=n=>[["2",b,150,n,.3],["3",b,1175,n,2.5]];
+  const a=R(["1",b,280,1,.6],...two(1),["4",t,252,1,.3],["5",t,138,1,.1],["6",l,265,1,1.2],["7",l,150,1,.7],["8","−50×4",50,1,.1]);
+  return{В112:[1,64,R(["1","I20Б1",2355,1,50.2],["2","L100×8",160,1,2],["3","−190×8",190,2,2.3],["4","−230×8",190,2,2.8])],
+   В114:[1,62,R(["1","I20Б1",2355,1,50.2],["3","−190×8",190,2,2.3],["4","−230×8",190,2,2.8])],
+   В120:[2,34,R(["4","L75×6",2355,2,16.2],["5","−80×8",130,3,.7])],
+   В135:[5,8,R(["1","L75×6",1110,1,7.6])],В136:[5,10,R(["2","L75×6",1490,1,10.3])],
+   В182:[16,10,a],В183:[16,10,a.map(q=>({...q}))],
+   В184:pipe(13,[["9",b,296,1,.6],...two(2)],["10",t,240,1,.2],["5",t,138,2,.1],["11",l,264,1,1.2],["7",l,150,2,.7],["8","−50×4",50,2,.1]),
+   В188:pipe(10,[["20",b,116,1,.2],...two(1)],["21",t,88,1,.1],["5",t,138,1,.1],["22",l,100,1,.5],["7",l,150,1,.7],["8","−50×4",50,1,.1]),
+   В189:[16,17,R(["23",b,1376,1,2.9],["3",b,1175,2,2.5],["24",t,548,1,.5],["25",t,776,1,.7],["26",l,1360,1,6.4],["8","−50×4",50,2,.1])]}})()};
+function kmdTower(payloads,imported,rowOf){
+ const F=TOWER,num=v=>v==null||v===""?NaN:Number(v),bare=d=>String(d?.kmd_mark||d?.mark||"").replace(/\s+/gu,""),own=[];
+ payloads.forEach((p,i)=>{const d=p.data||{};if(d.source_section==="КМД"&&/^В1[1-9]\d$/u.test(bare(d))&&([d.parts?.sheet,d.source_file,d.source_import_doc].some(f=>F.file.test(String(f||"")))||/^М1\.[456](?!\d)/u.test(String(d.source_sheet||""))))own.push({i,m:bare(d),d})});
+ const seg=d=>[d.absolute_x_mm,d.absolute_y_mm,d.absolute_x2_mm??d.absolute_x_mm,d.absolute_y2_mm??d.absolute_y_mm].map(num),
+  at=m=>own.filter(o=>o.m===m).map(o=>seg(o.d)).find(q=>q.every(Number.isFinite)&&Math.abs(q[0]-q[2])<2&&Math.abs(Math.abs(q[1]-q[3])-2630)<30);
+ // (the corner — by the side beams В128, В127 of the landings at the axes of the columns)
+ const l=at("В128"),r=at("В127");if(!l||!r||Math.abs(r[0]-l[0]-F.w)>5)return 0;const X=l[0],Y=Math.min(l[1],l[3]);
+ const ref=own.find(o=>o.d.axis_x&&o.d.axis_y&&Number.isFinite(num(o.d.offset_x_mm)+num(o.d.offset_y_mm)));if(!ref)return 0;
+ const X0=num(ref.d.absolute_x_mm)-num(ref.d.offset_x_mm),Y0=num(ref.d.absolute_y_mm)-num(ref.d.offset_y_mm);if(![X0,Y0].every(Number.isFinite))return 0;
+ // (В186, В193, В195 — the mirror of В185, В192, В194, «все детали по …»)
+ const twin={"В186":"В185","В193":"В192","В195":"В194"},ofTwin=m=>{const q=own.find(o=>o.m===twin[m]&&o.d.parts?.rows?.length)?.d.parts;return q?{...q,rows:q.rows.map(x=>({...x}))}:undefined};
+ const parts=m=>{const q=F.rows[m];return q?{sheet:F.sheet(q[0]),mass_kg:q[1],weld_pct:1,rows:q[2].map(x=>({...x}))}:undefined};
+ // (a piece the scheme already has there, by another reading — not a second one)
+ const mid=(q,z)=>[(q[0]+q[2])/2,(q[1]+q[3])/2,z],stand=(imported||[]).map(r=>r?.data).filter(d=>d?.source_section==="КМД"&&!/^tower:/u.test(String(d.source_import_key||""))).map(d=>({m:bare(d),c:mid(seg(d),num(d.z0_mm))}));
+ const has=(m,c)=>stand.some(s=>s.m===m&&Math.hypot(s.c[0]-c[0],s.c[1]-c[1])<300&&Math.abs(s.c[2]-c[2])<250);
+ const add=[],seen={};
+ for(const [m,a,b,a2,b2,z] of F.items){const src=own.find(o=>o.m===m)||ref,row=rowOf(m);if(!row&&src.m!==m)continue;
+  const x=X+a,y=Y+b,x2=X+a2,y2=Y+b2,n=seen[m]=(seen[m]||0)+1;if(!F.whole.test(m)&&has(m,mid([x,y,x2,y2],z)))continue;
+  const kind=/^В1[89]/u.test(m)?{type_key:"railing",type_name:"Ограждение",mark_name:"Ограждение",scheme_group:"guards",scheme_group_label:"Ограждения",section_type:"round",profile_name:F.rail}:
+   m==="В120"?{type_key:"strut",type_name:"Распорка",mark_name:"Распорка",scheme_group:"ties",scheme_group_label:"Связи",section_type:"angle",profile_name:"2L75×6"}:
+   {type_key:"brace_horizontal",type_name:"Связь горизонтальная",mark_name:"Горизонтальная связь",scheme_group:"platforms",scheme_group_label:"Площадки",section_type:"angle",profile_name:F.angle};
+  const same=m==="В120"&&src.m===m?{type_key:src.d.type_key,type_name:src.d.type_name,mark_name:src.d.mark_name,scheme_group:src.d.scheme_group,scheme_group_label:src.d.scheme_group_label,section_type:src.d.section_type,profile_name:src.d.profile_name}:kind;
+  const d=src.d,nd={...d,mark:m,mark_id:row?String(row.id):d.mark_id,...same,entity_type:d.entity_type,geometry_type:"beam",axis_x:ref.d.axis_x,axis_y:ref.d.axis_y,end_axis_x:ref.d.axis_x,end_axis_y:ref.d.axis_y,
+   absolute_x_mm:x,absolute_y_mm:y,offset_x_mm:x-X0,offset_y_mm:y-Y0,absolute_x2_mm:x2,absolute_y2_mm:y2,end_offset_x_mm:x2-X0,end_offset_y_mm:y2-Y0,absolute_mid_x_mm:undefined,absolute_mid_y_mm:undefined,mid_z_mm:undefined,
+   z0_mm:z,z1_mm:z,end_z_mm:z,length_mm:Math.round(Math.hypot(a2-a,b2-b)),profile:undefined,diameter_mm:undefined,fitting_type:undefined,base:undefined,deck:undefined,joint:undefined,cuts:undefined,drill:undefined,plates:undefined,place:undefined,bevels:undefined,layout:undefined,
+   parts:parts(m)||(src.m===m&&d.parts?.rows?.length?d.parts:undefined)||ofTwin(m)||(src.m===m?d.parts:undefined),source_import_key:"tower:"+m+":"+n,param_sources:{position:"054 КМД М1.4–М1.6 и лист марки — место по размерам листа",levels:"054 КМД М1.4–М1.6",profile:"054 КМД л.19–л.34 · спецификация",size:"054 КМД л.19–л.34"},
+   instance_status:"computed",preliminary:false,instance_reasons:undefined,check_note:undefined};
+  add.push({...payloads[src.i],claude:false,own:true,mark:m,x,y,geometry:"beam",prof:nd.profile_name,data:nd})}
+ // (the beam of the axis of the deck at +8,300)
+ const b14=rowOf("В114");if(b14&&!own.some(o=>o.m==="В114"))for(const o of own){const q=seg(o.d);if(o.m!=="В112"||Math.abs(q[1]-Y)>5||Math.abs(q[3]-Y)>5||Math.abs(num(o.d.z0_mm)-8300)>150)continue;
+  const d={...o.d,mark:"В114",mark_id:String(b14.id),parts:parts("В114")};for(const x of ["place","plates","cuts","drill","kmd_mark"])delete d[x];payloads[o.i]={...payloads[o.i],mark:"В114",data:d}}
+ const drop=new Set(own.filter(o=>F.whole.test(o.m)).map(o=>o.i)),keep=payloads.filter((p,i)=>!drop.has(i));payloads.splice(0,payloads.length,...keep,...add);return add.length}
 // The places of the 054 КМД М1.1 that differ from the member of the КМ under them, from the sheets of the beams and of the
 // columns: the В54 lie on the cleats of В52 and В51 (л.8, 9) at 50 090, 51 590, 53 090 — the Б1 of the КМ3 at 50 570, 51 910,
 // 53 250; the third В50 on the cleats of В42 and В40 (л.7, 8) at 3 730, not 3 905; the post В90 on the axis of the girts
 // В76–В78 (л.16, М1.1 «210») — not on the axis of the В53. [mark, along which axis the place, from, to]
-const SHEET_PLACES={file:/^\s*054-2026 КМД/u,near:30,list:[["В54","y",50570,50090],["В54","y",51910,51590],["В54","y",53250,53090],["В50","x",3905,3730],["В90","y",49315,49117],["В90","x",8980,9020]]};
+// The 053 КМД: the struts and braces of the axis 08 (П53–П58, л.30.1, 30.2) lie in the plane of the gussets of the columns of
+// their own sheets (л.25, л.33–л.37), 150 from the axis — the КМ gives them at 320, on the axis of its columns. В52: its end by
+// its own sheet (л.9), without the seat of the beam of the КМ; В68: one angle each way, not the pair of the КМ.
+const SHEET_PLACES=[
+ {file:/^\s*054-2026 КМД/u,near:30,note:"054 КМД М1.1 и листы балок — место по размерам листа",list:[["В54","y",50570,50090],["В54","y",51910,51590],["В54","y",53250,53090],["В50","x",3905,3730],["В90","y",49315,49117],["В90","x",8980,9020],["В52","y2",54500,54590]],
+  own:{"В52":d=>{if(d.joint?.add){const{add,node,...j}=d.joint;d.joint=j}},"В68":d=>{if(d.joint?.angles){const{angles,...j}=d.joint;d.joint=j}if(/^2\s*L/u.test(String(d.profile_name||""))){d.profile_name="L75×6";d.section_type="angle";delete d.profile}}}},
+ {file:/^\s*053-2026 КМД/u,near:30,note:"053 КМД л.30 и листы колонн — плоскость фасонок колонн",list:["П53","П54","П55","П56","П57","П58"].map(m=>[m,"x",55320,55150])}];
 function sheetPlace(d,...files){
- const m=String(d.kmd_mark||d.mark||"").replace(/\s+/gu,"");if(!files.concat(d.parts?.sheet).some(f=>SHEET_PLACES.file.test(String(f||""))))return 0;let n=0;
- for(const [mark,ax,from,to] of SHEET_PLACES.list){if(mark!==m)continue;const k1="absolute_"+ax+"_mm",k2="absolute_"+ax+"2_mm",v=Number(d[k1]),w=d[k2]===undefined||d[k2]===null?v:Number(d[k2]);
-  if(!(Math.abs(v-from)<=SHEET_PLACES.near&&Math.abs(w-from)<=SHEET_PLACES.near))continue;
-  d[k1]=to;if(d[k2]!==undefined&&d[k2]!==null)d[k2]=to;n++;
-  // (the distance from the axis goes with the place)
-  for(const [o,was] of [["offset_"+ax+"_mm",v],["end_offset_"+ax+"_mm",w]])if(Number.isFinite(Number(d[o]))&&d[o]!==null)d[o]=Number(d[o])+to-was;
-  delete d["absolute_mid_"+ax+"_mm"]}
- if(n)d.param_sources={...(d.param_sources||{}),position:"054 КМД М1.1 и листы балок — место по размерам листа"};return n}
+ const m=String(d.kmd_mark||d.mark||"").replace(/\s+/gu,"");let n=0;
+ for(const S of SHEET_PLACES){if(!files.concat(d.parts?.sheet,d.source_import_doc,d.drill?.[0]?.sheet,d.place?.sheet).some(f=>S.file.test(String(f||""))))continue;let k=0;S.own?.[m]?.(d);
+  for(const [mark,ax,from,to] of S.list){if(mark!==m)continue;
+   // («y2» — the end alone)
+   if(/2$/u.test(ax)){const a=ax[0],q="absolute_"+a+"2_mm",v=Number(d[q]);if(d[q]==null||!(Math.abs(v-from)<=S.near))continue;d[q]=to;const o="end_offset_"+a+"_mm";if(d[o]!=null&&Number.isFinite(Number(d[o])))d[o]=Number(d[o])+to-v;delete d["absolute_mid_"+a+"_mm"];delete d.length_mm;k++;continue}
+   const k1="absolute_"+ax+"_mm",k2="absolute_"+ax+"2_mm",v=Number(d[k1]),w=d[k2]===undefined||d[k2]===null?v:Number(d[k2]);
+   if(!(Math.abs(v-from)<=S.near&&Math.abs(w-from)<=S.near))continue;
+   d[k1]=to;if(d[k2]!==undefined&&d[k2]!==null)d[k2]=to;k++;
+   // (the distance from the axis goes with the place)
+   for(const [o,was] of [["offset_"+ax+"_mm",v],["end_offset_"+ax+"_mm",w]])if(Number.isFinite(Number(d[o]))&&d[o]!==null)d[o]=Number(d[o])+to-was;
+   delete d["absolute_mid_"+ax+"_mm"]}
+  if(k)d.param_sources={...(d.param_sources||{}),position:S.note};n+=k}
+ return n}
+// The brace В69 of the 054 КМД (М1.1 section 2-2, sheet л.14, 2 pieces): one angle from the floor at the post to the beam in
+// the middle, each way. The four halves of the pair Вс2 of the КМ3 л.27 under it are not its pieces.
+const HALF_BRACES={mark:"В69",file:/^\s*(?:054-2026 КМД|М1\.1)/u,x:5080,at:[44865,48800],mid:46830,z:[-70,4050],profile:"L75×6"};
+function kmdHalfBraces(payloads){
+ const F=HALF_BRACES,num=v=>v==null||v===""?NaN:Number(v),own=[];
+ payloads.forEach((p,i)=>{const d=p.data||{};if(d.source_section==="КМД"&&String(d.kmd_mark||d.mark||"").replace(/\s+/gu,"")===F.mark&&[d.parts?.sheet,d.source_file,d.source_import_doc,d.source_sheet,d.drill?.[0]?.sheet].some(f=>F.file.test(String(f||""))))own.push({i,d})});
+ const src=own.find(o=>o.d.axis_x&&o.d.axis_y&&Number.isFinite(num(o.d.offset_x_mm)+num(o.d.offset_y_mm))&&Math.abs(num(o.d.absolute_x_mm)-F.x)<150);if(!src)return 0;
+ const d=src.d,X0=num(d.absolute_x_mm)-num(d.offset_x_mm),Y0=num(d.absolute_y_mm)-num(d.offset_y_mm);
+ const add=F.at.map((y,n)=>{const nd={...d,mark:F.mark,geometry_type:"brace",end_axis_x:d.axis_x,end_axis_y:d.axis_y,absolute_x_mm:F.x,absolute_y_mm:y,offset_x_mm:F.x-X0,offset_y_mm:y-Y0,absolute_x2_mm:F.x,absolute_y2_mm:F.mid,end_offset_x_mm:F.x-X0,end_offset_y_mm:F.mid-Y0,
+   absolute_mid_x_mm:undefined,absolute_mid_y_mm:undefined,mid_z_mm:undefined,z0_mm:F.z[0],z1_mm:F.z[1],end_z_mm:F.z[1],length_mm:undefined,profile_name:F.profile,profile:undefined,section_type:"angle",joint:undefined,base:undefined,v_half:undefined,split_from:undefined,
+   source_import_key:"half-brace:"+F.mark+":"+(n+1),param_sources:{position:"054 КМД М1.1 разрез 2-2 и л.14 — место по размерам листа",levels:"054 КМД М1.1 разрез 2-2",profile:"054 КМД л.14 · спецификация",size:"054 КМД л.14"},
+   instance_status:"computed",preliminary:false,instance_reasons:undefined,check_note:undefined};
+  return{...payloads[src.i],claude:false,own:true,mark:F.mark,x:F.x,y,geometry:"brace",prof:F.profile,data:nd}});
+ const drop=new Set(own.map(o=>o.i)),keep=payloads.filter((p,i)=>!drop.has(i));payloads.splice(0,payloads.length,...keep,...add);return add.length}
+// The crosses of the lower chords of the 053 КМД, МС л.1.10 (the plan of the lower chords, slope 1:3). The long sections
+// 1-1, 2-2, 4-4 of the 053 МС cut these crosses too: a cross in the plane of the roof shows there as one line along the
+// trusses, and the program set П98, П99, П148, П149, П154, П155 as that line at x 9150 and П150, П151 as bars along the row
+// Е at +23,885 — the plan then gave way to the "read" marks, 22 places of the plan stood empty (01.01.2027, П99 л.70: a
+// cross 4830 × 6000 between 03 and 04). The plan is the place of a cross: its table of marks by bay and row, the two
+// diagonals of the КМ member Сгф1 of that bay; the line of the section is dropped.
+const LOWER_CROSSES={file:/^\s*053-2026 КМД/u,sheet:"053 МС л.1.10",x:[9320,14150,19150,24150,29150,35150,40150,45150,50150,54150],y:[54200,48200,42200,36200,30200,24200,18200,12200,6200],
+ rows:["155 160 162 163 156 164 161 159 158","98 - - - 97 - - - 96","99 - - - 146 - - - 147","149 150 150 150 151 150 150 150 153","148 150 150 150 151 150 150 150 152","99 - - - 146 - - - 147","98 - - - 97 - - - 96","154 159 161 164 156 163 162 160 157"]};
+function kmdLowerCrosses(payloads,imported){
+ const F=LOWER_CROSSES,num=v=>v==null||v===""?NaN:Number(v),bare=d=>String(d?.mark||"").replace(/\s+/gu,"");
+ const T=F.rows.map(r=>r.split(" ").map(m=>m==="-"?"":"П"+m)),marks=new Set(T.flat().filter(Boolean)),own=[];
+ const ends=d=>{const v=[d.absolute_x_mm,d.absolute_y_mm,d.absolute_x2_mm,d.absolute_y2_mm].map(num);return v.every(Number.isFinite)?v:null};
+ const cell=d=>{const v=ends(d);if(!v)return"";const a=Math.min(v[0],v[2]),b=Math.max(v[0],v[2]),c=Math.min(v[1],v[3]),e=Math.max(v[1],v[3]),near=(p,q)=>Math.abs(p-q)<400;
+  for(let i=0;i<F.x.length-1;i++)if(near(a,F.x[i])&&near(b,F.x[i+1]))for(let j=0;j<F.y.length-1;j++)if(near(e,F.y[j])&&near(c,F.y[j+1]))return j+"|"+i;return""};
+ payloads.forEach((p,i)=>{const d=p.data||{};if(d.source_section==="КМД"&&marks.has(bare(d))&&[d.parts?.sheet,d.source_file,d.source_import_doc,d.source_document].some(f=>F.file.test(String(f||""))))own.push({i,p,d,m:bare(d),c:cell(d)})});
+ const tpl=own.find(o=>o.c&&o.d.axis_x&&o.d.axis_y&&Number.isFinite(num(o.d.offset_x_mm)+num(o.d.offset_y_mm)));if(!tpl)return 0;
+ const km=new Map();(imported||[]).forEach(r=>{const d=r?.data||{};if((d.source_section||"КМ")!=="КМ"||d.geometry_type!=="brace"||bare(d)!=="Сгф1")return;const c=cell(d);if(c){if(!km.has(c))km.set(c,[]);km.get(c).push(d)}});
+ const X0=num(tpl.d.absolute_x_mm)-num(tpl.d.offset_x_mm),Y0=num(tpl.d.absolute_y_mm)-num(tpl.d.offset_y_mm),add=[],drop=new Set(),got=new Set();
+ T.forEach((row,j)=>row.forEach((m,i)=>{if(!m)return;const c=j+"|"+i,ds=km.get(c)||[];if(own.some(o=>o.m===m&&o.c===c)){got.add(m);return}
+  const src=own.find(o=>o.m===m&&o.d.parts?.rows?.length)||own.find(o=>o.m===m);if(!src||ds.length!==2)return;got.add(m);
+  ds.forEach((k,n)=>{const g=ends(k),z=[num(k.z0_mm),num(k.end_z_mm??k.z1_mm)],s=src.d;
+   const nd={...tpl.d,mark:m,name:s.name,parts:s.parts,drill:s.drill,plates:s.plates,source_file:s.source_file,source_document:s.source_document,profile_name:s.profile_name||tpl.d.profile_name,end_axis_x:tpl.d.axis_x,end_axis_y:tpl.d.axis_y,
+    absolute_x_mm:g[0],absolute_y_mm:g[1],offset_x_mm:g[0]-X0,offset_y_mm:g[1]-Y0,absolute_x2_mm:g[2],absolute_y2_mm:g[3],end_offset_x_mm:g[2]-X0,end_offset_y_mm:g[3]-Y0,absolute_mid_x_mm:undefined,absolute_mid_y_mm:undefined,mid_z_mm:undefined,
+    z0_mm:z[0],z1_mm:z[1],end_z_mm:z[1],length_mm:undefined,source_sheet:F.sheet,v_half:n?true:undefined,split_from:n?"X "+m:undefined,source_import_key:"lower-cross:"+m+":"+c+":"+(n+1),
+    param_sources:{...(tpl.d.param_sources||{}),position:"053 КМД МС л.1.10 — план связей по нижним поясам",levels:"по плоскости нижних поясов ферм",profile:(s.parts?.sheet||"лист марки")+" · спецификация"},
+    instance_status:"computed",preliminary:false,instance_reasons:undefined,check_note:undefined};
+   add.push({...tpl.p,mark:m,x:g[0],y:g[1],geometry:"brace",prof:nd.profile_name,data:nd})})}));
+ // (the line of the section: a reading of a mark the plan has given, at no place of the plan)
+ own.forEach(o=>{if(!o.c&&got.has(o.m))drop.add(o.i)});
+ if(!add.length&&!drop.size)return 0;const keep=payloads.filter((p,i)=>!drop.has(i));payloads.splice(0,payloads.length,...keep,...add);return add.length}
+// П74 and П75 of the 053 КМД М1.11 differ by the end gusset only: П74 is the brace of the eave panel (from the rows Б, Л),
+// П75 of the other panels. The fill by the КМ mark set four of each in the place of the other: the two change their places.
+const ROOF_EAVES={file:/^\s*053-2026 КМД/u,y:[6200,54200],eave:"П74",inner:"П75"};
+function kmdRoofEaves(payloads,imported,out){
+ const F=ROOF_EAVES,E=[],I=[];
+ for(const [i,j] of out){const d=payloads[i]?.data||{},m=String(d.mark||"").replace(/\s+/gu,""),k=imported[j]?.data;if(!k||d.source_section!=="КМД"||m!==F.eave&&m!==F.inner||![d.parts?.sheet,d.source_file,d.source_import_doc,d.source_document].some(f=>F.file.test(String(f||""))))continue;
+  const y=[k.absolute_y_mm,k.absolute_y2_mm].map(Number);if(!y.every(Number.isFinite))continue;const at=F.y.some(q=>y.some(v=>Math.abs(v-q)<150));if(at&&m===F.inner)E.push(i);else if(!at&&m===F.eave)I.push(i)}
+ const n=Math.min(E.length,I.length);for(let q=0;q<n;q++){const a=out.get(E[q]),b=out.get(I[q]);out.set(E[q],b);out.set(I[q],a)}
+ return n}
+// The service platform of the tank, 055 КМД л.1, л.2 (У1–У9) by the КМ2 л.17 Пл1, Лм1: no view of the КМД gives its place
+// («Монтажную схему см. лист М1» has none), the answer set «У9» across the building and «У1» as a bar under the roof. The
+// place is that of the four posts Ст1 □100×5 of the КМ2 л.17 (3650 along): the platform and the stair stand on them by the
+// sizes of the sheets of the КМД. Every mark of the two sheets is in the list, 11 pieces.
+const TANK={file:/^\s*055-2026 КМД/u,half:[1825,450],sheet:n=>"055-2026 КМД л.1-2 (У1-У9). Площадка обслуживания цистерны(л17)..pdf, лист "+n,
+ rows:(()=>{const R=(...q)=>q.map(([pos,section,length_mm,count,mass_kg])=>({pos,section,length_mm,count,mass_kg})),b="Ø32×2,8",post=R(["1","□100×5",3470,1,50],["2","−130×10",190,1,1.9],["3","−130×10",130,1,1.5]),
+   side=R(["6",b,1315,5,2.7],["7",b,3885,1,7.8],["8",b,847,4,1.7],["9",b,200,1,.5],["10",b,198,1,.5],["11","−150×4",833,4,3.9],["12","−150×4",174,1,.8],["13","−150×4",198,1,.9],["14","−120×6",59,5,.3]),
+   hand=R(["1",b,715,6,1.5],["2",b,4400,1,8.9],["2а",b,100,1,.5],["3",b,562,5,1.2],["4",b,920,1,1.9],["5","−150×4",548,5,2.6],["6","−150×4",395,1,1.9],["7","−120×6",59,6,.3],["8","−Ø30×2",30,2,.5]),c=l=>l.map(q=>({...q}));
+  return{"У1":[1,55,post],"У2":[1,55,c(post)],"У3":[1,130,R(["4","[16П",3632,2,51.6],["5","[16П",928,2,13.2])],"У4":[1,52,side],"У5":[1,52,c(side)],
+   "У6":[1,17,R(["6",b,1315,2,2.7],["15",b,992,1,2],["16",b,802,1,1.6],["17",b,77,2,.5],["18","−150×4",788,1,3.7],["19","−150×4",56,2,.5],["20","−Ø30×2",30,2,.5],["14","−120×6",59,2,.3])],
+   "У7":[2,46,hand],"У8":[2,46,c(hand)],"У9":[2,140,R(["9","[16П",4325,2,61.4],["10","L75×6",928,1,6.5],["11","−230×10",200,2,3.6],["12","−100×6",220,2,1])]}})()};
+function kmdTank(payloads,imported,rowOf){
+ const F=TANK,num=v=>v==null||v===""?NaN:Number(v),bare=d=>String(d?.kmd_mark||d?.mark||"").replace(/\s+/gu,""),own=[],any=[];
+ payloads.forEach((p,i)=>{const d=p.data||{};if(d.source_section!=="КМД")return;const f=[d.parts?.sheet,d.source_file,d.source_import_doc].some(x=>F.file.test(String(x||"")));if(!f)return;any.push({i,m:bare(d),d});if(/^У[1-9]$/u.test(bare(d)))own.push({i,m:bare(d),d})});
+ if(!any.length||!rowOf("У3"))return 0;
+ // (the four posts of the КМ: of this reading or of the scheme)
+ const posts=[...payloads.map(p=>p.data),...(imported||[]).map(r=>r?.data)].filter(d=>d&&(d.source_section||"КМ")==="КМ"&&/^Ст\s*1$/u.test(String(d.mark||"").trim())&&/^КМ2\s*л\.\s*17(?!\d)/u.test(String(d.source_sheet||""))&&d.geometry_type==="column").map(d=>[num(d.absolute_x_mm),num(d.absolute_y_mm)]).filter(v=>v.every(Number.isFinite));
+ if(posts.length<4)return 0;const r=k=>{const l=posts.map(v=>v[k]);return[Math.min(...l),Math.max(...l)]},xr=r(0),yr=r(1);if(Math.abs(xr[1]-xr[0]-3600)>150||yr[1]-yr[0]>1300)return 0;
+ // (the posts of the КМ stand 1825 from the middle on the side of the end railing)
+ const X=Math.round(xr[1]-F.half[0]),Y=Math.round((yr[0]+yr[1])/2);
+ const ref=payloads.map(p=>p.data).find(d=>d&&d.axis_x&&d.axis_y&&Number.isFinite(num(d.offset_x_mm)+num(d.offset_y_mm)+num(d.absolute_x_mm)+num(d.absolute_y_mm)));if(!ref)return 0;
+ const X0=num(ref.absolute_x_mm)-num(ref.offset_x_mm),Y0=num(ref.absolute_y_mm)-num(ref.offset_y_mm),add=[],seen={};
+ const put=(m,A,B,kind)=>{const row=rowOf(m),src=own.find(o=>o.m===m)||own[0]||any[0];if(!row)return;const d=src.d,R=F.rows[m],n=seen[m]=(seen[m]||0)+1,col=kind.geometry_type==="column";
+  const nd={...d,mark:m,mark_id:String(row.id),axis_x:ref.axis_x,axis_y:ref.axis_y,absolute_x_mm:A[0],absolute_y_mm:A[1],offset_x_mm:A[0]-X0,offset_y_mm:A[1]-Y0,
+   end_axis_x:col?undefined:ref.axis_x,end_axis_y:col?undefined:ref.axis_y,absolute_x2_mm:col?undefined:B[0],absolute_y2_mm:col?undefined:B[1],end_offset_x_mm:col?undefined:B[0]-X0,end_offset_y_mm:col?undefined:B[1]-Y0,
+   absolute_mid_x_mm:undefined,absolute_mid_y_mm:undefined,mid_z_mm:undefined,z0_mm:A[2],z1_mm:B[2],end_z_mm:B[2],length_mm:Math.round(Math.hypot(B[0]-A[0],B[1]-A[1],B[2]-A[2])),
+   profile:undefined,diameter_mm:undefined,fitting_type:undefined,base:undefined,deck:undefined,joint:undefined,cuts:undefined,drill:undefined,plates:undefined,place:undefined,bevels:undefined,layout:{tank:m},v_half:undefined,split_from:undefined,
+   parts:{sheet:F.sheet(R[0]),mass_kg:R[1],weld_pct:1,rows:R[2].map(q=>({...q}))},source_import_key:"tank:"+m+":"+n,
+   param_sources:{position:"КМ2 л.17 — место площадки, 055 КМД л."+R[0]+" — размеры листа",levels:"055 КМД л.1, л.2",profile:"055 КМД л."+R[0]+" · спецификация",size:"055 КМД л."+R[0]},
+   instance_status:"computed",preliminary:false,instance_reasons:undefined,check_note:undefined,...kind};
+  add.push({...payloads[src.i],claude:false,own:true,mark:m,x:A[0],y:A[1],geometry:nd.geometry_type,prof:nd.profile_name,data:nd})};
+ const g={scheme_group:"platforms",scheme_group_label:"Площадки"},post={...g,geometry_type:"column",type_key:"post",type_name:"Стойка",mark_name:"Стойка площадки",section_type:"box",profile_name:"□100×5"},
+  rail={geometry_type:"beam",type_key:"railing",type_name:"Ограждение",mark_name:"Ограждение",scheme_group:"guards",scheme_group_label:"Ограждения",section_type:"round",profile_name:"Ø32×2,8"};
+ for(const sx of [-1,1])for(const sy of [-1,1]){const p=[X+sx*F.half[0],Y+sy*F.half[1],0];put(sx===sy?"У1":"У2",p,[p[0],p[1],3490],post)}
+ put("У3",[X-1880,Y,3570],[X+1880,Y,3570],{...g,geometry_type:"beam",type_key:"platform_beam",type_name:"Балка площадки",mark_name:"Площадка",section_type:"channel",profile_name:"[16П"});
+ put("У4",[X-1880,Y-480,4834],[X+1880,Y-480,4834],rail);put("У5",[X-1880,Y+480,4834],[X+1880,Y+480,4834],rail);put("У6",[X+1896,Y-496,4834],[X+1896,Y+496,4834],rail);
+ const a=X-1880-2174,b=X-1891;put("У7",[a-506,Y-480,202],[b+5,Y-480,4834],{...rail,mark_name:"Ограждение лестницы"});put("У8",[a-506,Y+480,202],[b+5,Y+480,4834],{...rail,mark_name:"Ограждение лестницы"});
+ put("У9",[a,Y,-90],[b,Y,3656],{geometry_type:"beam",type_key:"stair_flight",type_name:"Лестничный марш",mark_name:"Косоур",scheme_group:"stairs",scheme_group_label:"Лестницы",section_type:"channel",profile_name:"[16П"});
+ const drop=new Set(own.map(o=>o.i)),keep=payloads.filter((p,i)=>!drop.has(i));payloads.splice(0,payloads.length,...keep,...add);return add.length}
 // The level of a wall girt of the КМД by its own sheet when it is another level than that of the girt of the КМ it goes onto:
 // the В79, В86 of the 054 КМД М1.1, участок №3, at +3,610 («440» under the top of the columns) went onto the Р1 of the КМ3
 // at +3,850 — into the row of the beams В44…В50. Only a girt (a bent channel, a tube) and only a true difference: not the
@@ -686,6 +853,7 @@ function kmdAlongKm(payloads,imported,kmdOf,qtyOf){
  kmdGapFill(payloads,imported,out,qtyOf);
  // (after the gap fill — its copies keep the order of creation they had)
  kmdLatticeFill(payloads,imported,out,qtyOf);
+ kmdRoofEaves(payloads,imported,out);
  return out
 }
 // A mark of the КМД of several pieces, each a member of the КМ of one mark, with fewer pieces than the register and a
@@ -740,7 +908,8 @@ function kmdLatticeFill(payloads,imported,out,qtyOf){
   // chord, 58 kg of 177; its twin chord (same section, parallel, as long) and the lattice on one side of it at its level,
   // up to 2 m off its line in the plan, go to the mark as well (only together with the twin chord).
   const lvl=Math.abs(a[2]-a[5])<=50,side=(x,y)=>(x-a[0])*u[1]-(y-a[1])*u[0],sk0=c=>String((imported[c]?.data||{}).profile_name||(imported[c]?.data||{}).profile||"").replace(/\s+/gu,"").replace(/[хХx×*]/gu,"x");
-  imported.forEach((r,c)=>{if(c===j||used.has(c))return;const q=r?.data||{};if((q.source_section||"КМ")!=="КМ"||q.truss||normMark(q.mark||"")!==m)return;const g=seg(q);if(!g)return;
+  // (a bar of the КМ the last reading has no more — not of the lattice)
+  imported.forEach((r,c)=>{if(c===j||used.has(c))return;const q=r?.data||{};if((q.source_section||"КМ")!=="КМ"||q.truss||q.missing_in_analysis||q.instance_status==="not_found"||normMark(q.mark||"")!==m)return;const g=seg(q);if(!g)return;
    const t0=t(g[0],g[1]),t1=t(g[3],g[4]);if(Math.min(t0,t1)<-50||Math.max(t0,t1)>L+50)return;const sk=x=>String(x.profile_name||x.profile||"").replace(/\s+/gu,"").replace(/[хХx×*]/gu,"x");
    if(lvl){const s0=side(g[0],g[1]),s1=side(g[3],g[4]);if(Math.abs(g[2]-a[2])<=300&&Math.abs(g[5]-a[2])<=300&&Math.max(Math.abs(s0),Math.abs(s1))<=2000&&Math.max(Math.abs(s0),Math.abs(s1))>150&&
      (sk(q)!==sk(k)||Math.min(Math.abs(s0),Math.abs(s1))>=500&&Math.abs(s0-s1)<=50&&Math.abs(Math.abs(t1-t0)-L)<=.1*L))flat.push({c,g,kg:kgOf(q),sg:Math.sign(s0+s1)})}
@@ -829,11 +998,15 @@ function kmdRailFill(payloads,imported,out,qtyOf){
  const stretch=(k,a)=>{let t0=tOn(k,a[0],a[1]),t1=tOn(k,a[3],a[4]);if(t0>t1)[t0,t1]=[t1,t0];t0=Math.max(0,t0);t1=Math.min(k.L,t1);return t1-t0>=.85*k.L?[0,k.L]:[t0,t1]};
  const base=new Map(),low=(i,z)=>base.set(i,Math.min(base.get(i)??Infinity,z));
  for(const [i,j] of out){const k=byJ.get(j);if(!k)continue;const a=seg(payloads[i]?.data||{});take(k,k.col||!a?[0,k.L]:stretch(k,a));low(i,Math.min(k.g[2],k.g[5]))}
+ // (a post of the КМ standing on a landing under the handrail of a railing of the landing placed by its own sheet — В188,
+ // В189 of the 054 at +17,300 —: a post of that railing, not of the flight beside it)
+ const levelRails=payloads.filter(p=>p.own&&p.data?.source_section==="КМД"&&p.data.geometry_type==="beam").map(p=>lineOf(p.data)).filter(q=>q&&q.sl<.02||false);
+ const onLevel=g=>levelRails.some(({a,u,L})=>{const s=(g[0]-a[0])*u[0]+(g[1]-a[1])*u[1];return s>=-60&&s<=L+60&&Math.abs((g[0]-a[0])*u[1]-(g[1]-a[1])*u[0])<=60&&Math.abs(Math.max(g[2],g[5])-a[2])<=40});
  const along=i=>{const pl=payloads[i],d=pl.data||{},q=qOf.get(i)||lineOf(d);if(!q)return 0;const {a,L,u}=q,zAt=s=>a[2]+(a[5]-a[2])*Math.max(0,Math.min(1,s/L)),posts=[];let n=0;
   const put=(k,g)=>{const nd={...d,absolute_x_mm:g[0],absolute_y_mm:g[1],z0_mm:g[2],absolute_x2_mm:g[3],absolute_y2_mm:g[4],end_z_mm:g[5],z1_mm:g[5],rail_of_km:true};low(i,Math.min(g[2],g[5]));
    if(!out.has(i)){payloads[i]={...pl,data:nd};out.set(i,k.j)}else{payloads.push({...pl,data:{...nd,split_from:"railing "+normMark(d.mark)}});out.set(payloads.length-1,k.j)}n++};
   for(const k of kr){
-   if(k.col){if(used.has(k.j))continue;const s=(k.g[0]-a[0])*u[0]+(k.g[1]-a[1])*u[1],off=Math.abs((k.g[0]-a[0])*u[1]-(k.g[1]-a[1])*u[0]);if(off>250||s<-150||s>L+150)continue;
+   if(k.col){if(used.has(k.j)||q.sl>.2&&onLevel(k.g))continue;const s=(k.g[0]-a[0])*u[0]+(k.g[1]-a[1])*u[1],off=Math.abs((k.g[0]-a[0])*u[1]-(k.g[1]-a[1])*u[0]);if(off>250||s<-150||s>L+150)continue;
     const z=zAt(s);if(Math.min(k.g[2],k.g[5])<z-300||Math.max(k.g[2],k.g[5])>z+1500)continue;
     if(posts.some(p=>Math.hypot(p[0]-k.g[0],p[1]-k.g[1])<=30&&Math.abs(p[2]-k.g[2])<=100))continue;posts.push(k.g);take(k,[0,0]);put(k,k.g);continue}
    if(Math.abs(k.u[0]*u[1]-k.u[1]*u[0])>S15)continue;
@@ -3182,6 +3355,10 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   kmdFalseFloor(payloads,m=>(byName.get(normMark(m))||[])[0]);
   kmdDeckPlatform(payloads,m=>(byName.get(normMark(m))||[])[0]);
   kmdStepWall(payloads,m=>(byName.get(normMark(m))||[])[0]);
+  kmdTower(payloads,imported,m=>(byName.get(normMark(m))||[])[0]);
+  kmdHalfBraces(payloads);
+  kmdLowerCrosses(payloads,imported);
+  kmdTank(payloads,imported,m=>(byName.get(normMark(m))||[])[0]);
   kmdBetweenAxes(payloads,imported,frame);
   const {matchOf,taken}=matchPlaced(payloads,imported,edited);
   // A mark of the КМ written on a montage sheet of the КМД that the КМД has no sheet for — no section, length, holes or
@@ -3607,6 +3784,8 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    // (an element the sheets do not have, placed by an earlier reading and named in the set's `withdrawn` with its sheet: taken
    // off — the struts Рп1 across the gates О4/1–О4/2, О6/1–О6/2 of КМ1 л.15)
    if(withdrawnNow(before)){if(!mounted(r)&&database.deleteEntity(oid,"scheme",r.id))removed.push({id:r.id,record_type:r.record_type,title:r.title,data:before});return}
+   // (a mark of the platform at the tanks standing where an early reading guessed it, when the platform stands by its sheets)
+   if(before.source_section==="КМД"&&!mounted(r)&&!before.engineer_edited&&/^У[1-9]$/u.test(String(before.kmd_mark||before.mark||"").replace(/\s+/gu,""))&&TANK.file.test(String(before.source_file||""))&&payloads.some(p=>p.data?.layout?.tank)){if(database.deleteEntity(oid,"scheme",r.id))removed.push({id:r.id,record_type:r.record_type,title:r.title,data:before});return}
    if(kmdKept(r))return;
    if(!mounted(r)&&kmdTwinNow(before)){if(database.deleteEntity(oid,"scheme",r.id)){removed.push({id:r.id,record_type:r.record_type,title:r.title,data:before});kmdTwinGone++}return}
    if(guessGone(r)){if(database.deleteEntity(oid,"scheme",r.id))removed.push({id:r.id,record_type:r.record_type,title:r.title,data:before});return}
@@ -4186,4 +4365,4 @@ function sheetGirtOf(det){if(!det)return null;const n=v=>Number.isFinite(Number(
  const hs=v.holes.filter(h=>Array.isArray(h)&&Number.isFinite(Number(h[0]))&&!Number(h[3])).map(h=>Number(h[0])).sort((a,b)=>a-b),gs=[];
  for(const h of hs){const last=gs[gs.length-1];if(last&&h-last.hi<=400){last.hi=h;last.n++}else gs.push({lo:h,hi:h,n:1})}
  return{Ls,groups:gs.map(q=>(q.lo+q.hi)/2)}}
-module.exports={kmdDeckPlatform,kmdStepWall,trussFamilies,DECK_PLATFORM,deckPlatforms,kmdFalseFloor,falseFloorItems,withNode,nodeJoints,kmdMarkFill,kmdGapFill,kmdOwnSection,kmdTieLevels,kmdDeck,kmdRailFill,railKgm,sheetTiersOf,tierRoomOf,stepForTier,sheetSpanFit,sheetGirtOf,tierCutsOf,sameElement,markParts,createMontage,SCHEMA,SYSTEM,mergeParts,mergeMarks,sameElementKey,matchPlaced,kmdOverKm,kmdAlongKm,kmdOnKmLine,kmdOffFrame,kmdPartsInWhole,kmdByKmSpec,capPreliminary,kmdPrelimHeld,kmdPrelimSettle,sameKindOfSection,kmdBetweenAxes,kmdLatticeFill,sheetPlace,kmdSlabRails,ownGirtLevel};
+module.exports={kmdDeckPlatform,kmdStepWall,kmdTower,kmdTank,kmdHalfBraces,sheetPlace,trussFamilies,DECK_PLATFORM,deckPlatforms,kmdFalseFloor,falseFloorItems,withNode,nodeJoints,kmdMarkFill,kmdGapFill,kmdOwnSection,kmdTieLevels,kmdDeck,kmdRailFill,railKgm,sheetTiersOf,tierRoomOf,stepForTier,sheetSpanFit,sheetGirtOf,tierCutsOf,sameElement,markParts,createMontage,SCHEMA,SYSTEM,mergeParts,mergeMarks,sameElementKey,matchPlaced,kmdOverKm,kmdAlongKm,kmdOnKmLine,kmdOffFrame,kmdPartsInWhole,kmdByKmSpec,capPreliminary,kmdPrelimHeld,kmdPrelimSettle,sameKindOfSection,kmdBetweenAxes,kmdLatticeFill,sheetPlace,kmdSlabRails,ownGirtLevel};
