@@ -674,6 +674,19 @@ function kmdAnnex(payloads,imported,rowOf){
    param_sources:{...(k.param_sources||{}),position:"КМ2 л.9 — листа колонны в 055 КМД нет",levels:"КМ2 л.9, л.10"},check_note:"по КМ2, ждёт лист КМД",instance_status:"computed",preliminary:false};
   add.push({...any,claude:false,own:true,mark:m,x:q[0],y:q[1],geometry:"column",prof:d.profile_name,data:d})});
  const keep=payloads.filter(p=>!(p.data?.source_section==="КМД"&&marks.has(bare(p.data))));payloads.splice(0,payloads.length,...keep,...add);return add.length}
+// The brackets У10–У21 of the 055 КМД л.3 (the engineer «все 1579 марок расставь»): [mark, outward from the host, the places on its
+// face [x, y, its own level], the top of the shelf the pipe lies on, the side of its leg]. The plan gives the line of each
+// bracket, not the side of its leg. (У12: the sheet writes the same pipe В2 +3,685 at У11 and +3,875 at У12 — by У11 and the КМ2)
+const BRACKET_SHEET="055-2026 КМД л.3 (У10-У21). Кронштейны крепления водопровода.(л18).pdf",
+ BRACKET_KIND={"У10":[230,3],"У11":[230,4],"У12":[230,2],"У13":[410,3],"У14":[410,3],"У15":[230,2],"У16":[350,3],"У17":[350,3],"У18":[352,23],"У19":[320,4],"У20":[320,5],"У21":[320,4]},
+ BRACKETS=(()=>{const xs=(y,l)=>l.map(x=>[x,y]),ys=(x,l)=>l.map(y=>[x,y]),up=(x,y,l)=>l.map(z=>[x,y,z]),rise=(a,n)=>Array.from({length:n},(_,i)=>a+1500*i),b=[56150,57650,59150,60650,62150,63650,65150];return[
+  ["У10",[-1,0],[...ys(-9975,[31060,28570,26560,24560,22560,19650,18150]),[-9975,31420,3345],...ys(-150,[17350,12975,11875])],3845],
+  ["У10",[0,-1],xs(17647,[-9850,-8350,-6850,-5350,-3850,-2350,-850]),3845],["У10",[0,1],xs(11480,[450,1950,3450,5050]),3845],["У11",[0,1],xs(11480,[6550,7650]),3845],
+  ["У12",[0,1],[[8090,12550]],3640.5],["У13",[0,-1],up(2345,11850,[6650,8150,9790,11400,12900,14150,15650,17150,18495]),0,[-1,0]],["У14",[0,-1],[[2345,11850]],5150,[-1,0]],
+  ["У15",[1,0],[...ys(5458,[36243,34592,30789,29089,27389,25089,23589,22089,20589,19089,17889]),[5458,29940,2625.5],...ys(5501,[44357,43095,41799,40300])],3625.5],
+  ["У15",[0,-1],xs(44548,[5864,7363,8870,10369]),3535.5],["У15",[1,0],ys(11072,[47643,46144,44645]),3535.5],["У15",[0,-1],xs(5140,b),155.5],["У15",[1,0],[[55853,6380]],2755.5],
+  ["У16",[0,-1],up(66780,18192.5,rise(1850,8)),0],["У17",[0,-1],[[66780,18192.5]],350],["У18",[0,-1],[[65842,18194]],13545.5],
+  ["У19",[0,1],[[61150,6040]],11046],["У20",[0,1],xs(5510,b),11060.5],["У21",[0,1],up(65650,5510,[10050,8550,7050,5950,4950,3530]),0]]})();
 // The marks of the register no mounting scheme places (the engineer «все 1579 марок расставь»): the adjusting packs under the base plates — П59
 // of the 053 л.84 («37 колонн, из них 12 двухветвевых» — 49), У78, У79 of the 055 л.37 («02–03 ряды В, К — 4, 08–010 — 19; по оси 09 Г, К, Л — 3»);
 // the cross У82 of the rows В, К (055 л.9, М1.2 2-2), when nothing reads it; П41-1, П41-2, П108 with no sheet given — by the КМ with that note.
@@ -704,6 +717,25 @@ function kmdLoose(payloads,imported,rowOf){
   if(k)for(const [m,a,b] of [["П41-1",num(k.z0_mm),12030],["П41-2",12030,num(k.end_z_mm??k.z1_mm)]])if(!has(m))put(f3,m,[num(k.absolute_x_mm),num(k.absolute_y_mm),a],[0,0,b],{geometry_type:"column",type_key:"column",type_name:"Колонна",mark_name:"Колонна",scheme_group:"columns",scheme_group_label:"Колонны",section_type:k.section_type,profile_name:k.profile_name,profile:k.profile,base:m==="П41-1"?k.base:undefined,rotation_deg:k.rotation_deg,rotation:k.rotation,parts:undefined,kmd_by_km:true,param_sources:{position:"КМ1 — листа П41 в 053 КМД нет",levels:"КМ1, стык +12,030 — как у П34…П40",profile:"КМ1"},...note});
   const t=km.find(d=>d.truss&&/^Св4-3$/u.test(bare(d))&&Math.abs(num(d.absolute_y_mm)-30200)<60&&Math.abs(num(d.absolute_x_mm)-50150)<60);
   if(t&&!has("П108"))put(f3,"П108",[num(t.absolute_x_mm),num(t.absolute_y_mm),num(t.z0_mm)],[num(t.absolute_x2_mm),num(t.absolute_y2_mm),num(t.end_z_mm??t.z1_mm)],{geometry_type:t.geometry_type,type_key:t.type_key,type_name:t.type_name,mark_name:"Связь-ферма",scheme_group:t.scheme_group,scheme_group_label:t.scheme_group_label,section_type:t.section_type,profile_name:t.profile_name,truss:t.truss,parts:undefined,kmd_by_km:true,param_sources:{position:"КМ1, М1.10 ряд Е 07–08 — листа П108 в 053 КМД нет",levels:"КМ1",profile:"КМ1"},...note})}
+ // ---- the ties У122 at the row В (055 М1.3: 4 of them, two at each end of the roof 01–03): the sheet stops them 350 short of the eaves
+ // purlin, they stood off the ties Т1 of the КМ2 there and were left out
+ payloads.forEach(({data:d})=>{if(d?.source_section!=="КМД"||bare(d)!=="У122"||d.absolute_x2_mm==null)return;const ya=num(d.absolute_y_mm),yb=num(d.absolute_y2_mm),low=Math.min(ya,yb),xa=num(d.absolute_x_mm),xb=num(d.absolute_x2_mm);
+  if(low<12100||low>13000)return;const west=(xa+xb)/2<5050,c=[west?2550:7550,12200],m=[west?4945:5155,15200],[a,b]=ya<yb?[c,m]:[m,c];
+  Object.assign(d,{absolute_x_mm:a[0],absolute_y_mm:a[1],offset_x_mm:num(d.offset_x_mm)+a[0]-xa,offset_y_mm:num(d.offset_y_mm)+a[1]-ya,absolute_x2_mm:b[0],absolute_y2_mm:b[1],end_offset_x_mm:d.end_offset_x_mm==null?d.end_offset_x_mm:num(d.end_offset_x_mm)+b[0]-xb,end_offset_y_mm:d.end_offset_y_mm==null?d.end_offset_y_mm:num(d.end_offset_y_mm)+b[1]-yb})});
+ // ---- the brackets of the pipes, 055 л.3, by the plan М1 (ВК, АПТ): each at its line, the host face first
+ if(f5&&BRACKETS.some(b=>rowOf(b[0]))){
+  const marks=new Set(BRACKETS.map(b=>b[0])),keep=payloads.filter(p=>!(p.data?.source_section==="КМД"&&marks.has(bare(p.data))));if(keep.length<payloads.length)payloads.splice(0,payloads.length,...keep);
+  for(const [m,n,at,z,q] of BRACKETS){if(!rowOf(m))continue;const k=BRACKET_KIND[m],big=m==="У18";for(const [x,y,zz] of at){const top=zz??z;
+   put(f5,m,[x,y,top],[x+n[0]*k[0],y+n[1]*k[0],top],{geometry_type:"beam",type_key:"bracket",type_name:"Кронштейн, столик",mark_name:"Кронштейн крепления "+(/^У(?:19|2)/u.test(m)?"АПТ":"водопровода"),scheme_group:"brackets",scheme_group_label:"Кронштейны, опорные столики",section_type:big?"plate":"angle",profile_name:big?"−400×10":"L63×5",
+    layout:{bracket:{t:m,n,p:q||[Math.abs(n[1]),Math.abs(n[0])]}},mass_kmd:k[1],parts:{sheet:BRACKET_SHEET,mass_kg:k[1],rows:[]},param_sources:{position:"055 КМД л.М1 — план кронштейнов",levels:"055 КМД л.3 — отметки осей труб",profile:"055 КМД л.3 · спецификация",size:"055 КМД л.3"}})}}
+  // (what carries them and has no sheet of the КМД — the girts of the row Б, the beam of the row Г at 010 — by the КМ2, as the columns К2…К5)
+  const km=(imported||[]).map(r=>r?.data).filter(d=>d&&(d.source_section||"КМ")==="КМ"&&d.geometry_type!=="column"&&num(d.absolute_x_mm)>55000);
+  const line=d=>[num(d.absolute_x_mm),num(d.absolute_y_mm),num(d.absolute_x2_mm),num(d.absolute_y2_mm),num(d.z0_mm)],hosts=km.filter(d=>{const g=line(d),b=bare(d);
+   if(/^Р(?:р|ст)$/u.test(b)&&Math.abs(g[1]-5420)<30&&Math.abs(g[3]-5420)<30)return Math.abs(g[4]-11410)<5||g[0]>61000&&[10190,8690,7190,6090,5090,3670].some(z=>Math.abs(z-g[4])<5);
+   return b==="Б1"&&/60Ш1/u.test(String(d.profile_name||d.profile||""))&&Math.abs(g[1]-18200)<30&&Math.abs(g[3]-18200)<30});
+  hosts.forEach((k,i)=>{const m=bare(k)+" (КМ2)",d={...k,source_section:"КМД",source_file:f5.data.source_file,source_import_doc:f5.data.source_import_doc,source_sheet:undefined,work_type_id:f5.data.work_type_id,mark:m,mark_name:(/^Б/u.test(bare(k))?"Балка ":"Ригель ")+m+", листа КМД нет",kmd_mark:undefined,mark_id:undefined,status:undefined,layout:{carrier:m},kmd_by_km:true,
+    source_import_key:"carrier:"+bare(k)+":"+line(k).map(v=>Math.round(v)).join(":"),check_note:"по КМ2, ждёт лист КМД",instance_status:"computed",preliminary:false};
+   add.push({...f5,claude:false,own:true,mark:m,x:line(k)[0],y:line(k)[1],geometry:d.geometry_type,prof:d.profile_name,data:d})})}
  // (the packs last: under П41-1 too)
  for(const d of cols())if(/^П(?:[1-9]|1[0-2]|2[1-9]|3\d|4[01])(?:-[12]|$|,)/u.test(bare(d)))pack(f3,"П59",d,"053-2026 КМД л.84",8,49);
  for(const d of cols())if(/^У10[2-5]-1$/u.test(bare(d))||/^К[234]\(КМ2\)$/u.test(bare(d))&&d.layout?.annex)pack(f5,"У78",d,"055-2026 КМД л.37 (У78, У79).pdf",8,23);
@@ -3670,7 +3702,12 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
      // 1000 behind it — П25 of the 053 МС л.1.5 3-3; then the tallest)
      const off=w.fixed?Math.abs(Number(w.fixed==="x"?d.offset_x_mm:d.offset_y_mm))||0:0;
      if(!best||off<best.off-300||Math.abs(off-best.off)<=300&&hi-lo>best.h)best={j,h:hi-lo,off}});
-    if(!best)continue;usedJ.add(best.j);const mark=w.marks.sort().join(", ");
+    if(!best)continue;usedJ.add(best.j);
+    // (the whole column of the КМ from its base under the mark of its upper tier alone — the view gave «37-2», «36-2», the lower
+    // «37-1» of the 053 МС л.1.2 was lost: a tier 2 stands on a tier 1, the column is both, as П38…П40)
+    {const one=w.marks.length===1&&String(w.marks[0]).match(/^(.*)-([2-4])$/u),d=imported[best.j].data||{};
+     if(one&&Math.min(Number(d.z0_mm),Number(d.end_z_mm??d.z1_mm))<100)w.marks=Array.from({length:+one[2]},(_,i)=>one[1]+"-"+(i+1))}
+    const mark=w.marks.sort().join(", ");
     kmdCopy(imported[best.j],{mark,file:w.file,sheet:w.sheet,doc:w.file,byKm:true,wait:true});kmdByKm++;kmdByKmMarks.add(mark)}}
   const bare=m=>normMark(m).replace(/[\s\-‐‑–—]/gu,""),kmMarks=new Set(imported.filter(r=>(r.data?.source_section||"КМ")==="КМ").map(r=>bare(r.data?.mark)));
   const byKmN=new Set(byKm.map(x=>normMark(x.mark)));
