@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=271;
+ var MODEL_BUILD=272;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -14959,6 +14959,12 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
    var cached=new Set(meshGeo.values()),gone=new Set();
    allMeshes.forEach(function(m){steel.remove(m);if(!cached.has(m.geometry))gone.add(m.geometry)});gone.forEach(function(g){g.dispose()});
    allMeshes=[];plateCells.clear();platesN=0;boltList=[];flatHeadsDone=false;seatIndex=null;webGus=[];webTraps=[];cleatRibs=[];stringerHangs=[];footRibFree.clear();dataById.clear();meshesById.clear();failures=0;weldList=[];weldRun++;conventional.clear();drillCache.clear();upperCache.clear();tableUsed.clear();seatCache.clear();boltNear.clear();boltNearN=0;
+   // (what one building remembers per member, cleared for the next one: after КМД on and off again the girders at 08 took the
+   // brackets and the ends of the build with КМД — 14 members not as on a fresh build, the engineer 28.12.2026 «схема должна
+   // быть одна и та же» — `girtReach` read the turns of the columns and the tops of the last building, `branchTurn`,
+   // `seatTop`, `chordTop`, made later in a building, and the eave purlins the drops of the hung ones, `hangDrop` — the
+   // seats of П1 on К7 at 08 came 23 mm lower; `bracketed`, `endPlanes`… were never cleared)
+   purlinTops=[];[hangDrop,flangeAt,lapEnds,seatTop0,branchTurn,latticeAt,archAt,frameAt,chordTop,chordSeat,seatTop,seatEnd,ridgeCol,underFlat,seatTilt,seatPre,bracketed,braceClear,endPlanes,weldReach,stringerLevelIds,sheetCapCols,trussBlank,wnEnds,endPlateCut,endPlateSkipped,gableOut,capNotch,exOwn].forEach(function(m){m.clear()});
    labels.forEach(function(l){l.el.remove()});labels=[];
    // (the ducts of the ОВ and the tank — out of the steel, made again by this building: none of the last one left)
    shaftGroup.children.slice().forEach(function(m){shaftGroup.remove(m)});shaftList=[];tankList=[];gutterEnds=[];
@@ -26720,6 +26726,13 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
      (meshesById.get(id)||[]).forEach(function(m){var u=m.userData||{};if(u.porchPart)m.material=orderedMat(sheetMat,drawOrder(nc),0);else if(nc.ft==="trim"&&!u.stepInner&&m.material&&m.material.userData&&m.material.userData.bothSides)m.material=baseMaterial(nc)})});
     rebatchPart();pickOf=null;lit=null;paintHighlight();return true}catch(e){if(window.console)console.warn("orderLocal",e&&e.stack||e);return false}}
   function sameRefs(list){if(!P.report||!builtRefs||!list||list.length!==builtRefs.length)return false;for(var i=0;i<list.length;i++)if(list[i]!==builtRefs[i])return false;return true}
+  var memPure=typeof WeakMap==="function"?new WeakMap():null,memBuilt=typeof WeakSet==="function"?new WeakSet():null,freshN=0;
+  function freshMembers(){if(!memPure||!memBuilt||!Array.isArray(rawElems))return;var any=false;
+   var nr=rawElems.map(function(c){if(!c||typeof c!=="object")return c;if(memBuilt.has(c)&&memPure.has(c)){var t=memPure.get(c),n;try{n=JSON.parse(t)}catch(e){return c}memPure.set(n,t);any=true;return n}
+    if(!memPure.has(c))try{memPure.set(c,JSON.stringify(c))}catch(e){}return c});
+   if(any){rawElems=kmdDeckMass(kmdFlag(nr));allElems=kmdReach(kmdOwn(bodyBySheet(rawElems)));secFilter();rawElems.forEach(function(c){if(c&&typeof c==="object"&&!memPure.has(c))try{memPure.set(c,JSON.stringify(c))}catch(e){}});
+    builtRefs=(P.elements||[]).slice();try{root.setAttribute("data-fresh-members",String(++freshN))}catch(e){}}
+   rawElems.forEach(function(c){if(c&&typeof c==="object")memBuilt.add(c)})}
   function update(next){
    // (the model still being built by steps: the new members and settings wait for it — buildSteps)
    if(building){building.next=next;return}
@@ -26779,7 +26792,11 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    // качество графики падает»)
    // (where the page shows how far the building is — the exported scheme —, a rebuild after a filter goes by steps too,
    // with its bar: at once it held the page as long as the opening)
-   if(sig!==built){lastFull=true;steelLocal=false}
+   // (a whole building again — on the members as they came, not as the last building left them: it writes into them
+   // (slopedBeams a brace into a beam, __gusDrawn of the gussets), and the КМД switched on and off built 14 members
+   // otherwise than the page opened afresh — К7 по О8, П1 у 01/1, Рр, Рц по О8 —, the same scheme not the same by the
+   // hard rule of one scheme; the engineer 28.12.2026 «при выключение и включение км, ар, кмд опять долго грузится»)
+   if(sig!==built){lastFull=true;steelLocal=false;freshMembers()}
    if(sig!==built&&typeof P.onProgress==="function"){built=sig;mcBase=null;var after=function(){drew=false;slow=0;rebuiltAt=performance.now();updated()};
     // (a section switched on or off — the model of that set of sections looked for on the disk first, as at the opening)
     // (the members of a click of a section are the same members as opened — their text differs by what the opening
@@ -26940,17 +26957,50 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    var k=mcEntryKey(sig);
    // (at most 5 s: a store that does not answer is the full building)
    var late=new Promise(function(ok){setTimeout(function(){ok(null)},5000)});
-   return Promise.race([late,mcOpen().then(function(db){return new Promise(function(ok){var t=db.transaction(MC_STORE,"readonly"),r=t.objectStore(MC_STORE).get(k);r.onsuccess=function(){ok(r.result||null)};r.onerror=function(){ok(null)};t.oncomplete=function(){db.close()}})}).catch(function(){return null})])
+   return Promise.race([late,mcOpen().then(function(db){return new Promise(function(ok){var t=db.transaction(MC_STORE,"readonly"),st=t.objectStore(MC_STORE),r=st.get(k);
+    // (a model kept in parts — mcParts: the parts read in the same go, the model whole again; a part missing — the full building)
+    r.onsuccess=function(){var x=r.result||null;if(!x||!x.parts)return ok(x);var got=[],left=x.parts,bad=false;for(var j=0;j<x.parts;j++)(function(j){var q=st.get(k+"#p"+j);q.onsuccess=function(){got[j]=q.result;if(!q.result)bad=true;if(!--left)ok(bad?null:mcJoin(x,got))};q.onerror=function(){bad=true;if(!--left)ok(null)}})(j)};
+    r.onerror=function(){ok(null)};t.oncomplete=function(){db.close()}})}).catch(function(){return null})])
   }
   // (the outlines of the pieces, found by the first picture — EdgesGeometry, 0.6 s of ИР-71535 —, kept with them)
   function mcEdgesIn(entry){if(entry.geoObjs){entry.edges=entry.geoObjs.map(function(g){var x=edgeCache.get(g);return x?x.slice(0):null});delete entry.geoObjs}}
+  // A model in records of at most MC_PART bytes: the text of the model and its arrays — the arrays of the geometries (bufs)
+  // and of the outlines (edges) — in parts by their order, the model itself with their places.
+  var MC_PART=48e6;
+  function mcParts(entry){
+   var sz=function(a){return a?(a.byteLength||0):0},tot=(entry.json||"").length*2;(entry.bufs||[]).forEach(function(a){tot+=sz(a)});(entry.edges||[]).forEach(function(a){tot+=sz(a)});
+   if(tot<=MC_PART)return{main:entry,parts:[]};
+   var main={},parts=[],cur=null,n=0,add=function(kind,i,a,w){if(!cur||n+w>MC_PART&&cur.x.length){cur={x:[]};parts.push(cur);n=0}cur.x.push([kind,i,a]);n+=w};
+   Object.keys(entry).forEach(function(q){if(q!=="bufs"&&q!=="edges"&&q!=="json")main[q]=entry[q]});
+   if((entry.json||"").length*2>MC_PART/4)add("j",0,entry.json,entry.json.length*2);else main.json=entry.json;
+   (entry.bufs||[]).forEach(function(a,i){add("b",i,a,sz(a))});(entry.edges||[]).forEach(function(a,i){add("e",i,a,sz(a))});
+   main.nb=(entry.bufs||[]).length;main.ne=Array.isArray(entry.edges)?entry.edges.length:-1;main.parts=parts.length;
+   return{main:main,parts:parts}
+  }
+  function mcJoin(main,parts){
+   var x={},bufs=new Array(main.nb||0),edges=main.ne>=0?new Array(main.ne):undefined;
+   Object.keys(main).forEach(function(q){if(q!=="parts"&&q!=="nb"&&q!=="ne")x[q]=main[q]});
+   parts.forEach(function(p){(p&&p.x||[]).forEach(function(t){if(t[0]==="j")x.json=t[2];else if(t[0]==="b")bufs[t[1]]=t[2];else if(edges)edges[t[1]]=t[2]})});
+   x.bufs=bufs;if(edges)x.edges=edges;
+   if(typeof x.json!=="string")return null;for(var i=0;i<bufs.length;i++)if(bufs[i]===undefined)return null;
+   if(edges)for(var j=0;j<edges.length;j++)if(edges[j]===undefined)return null;
+   return x
+  }
   function mcSave(sig,entry,sec){
    if(!mcEnabled())return Promise.resolve(false);
    var k=mcEntryKey(sig,sec);entry.at=Date.now();mcEdgesIn(entry);
    return mcOpen().then(function(db){return new Promise(function(ok){
     var t=db.transaction(MC_STORE,"readwrite"),st=t.objectStore(MC_STORE);
     // (the newest few kept: each scheme a few tens of megabytes)
-    var keys=st.getAllKeys();keys.onsuccess=function(){var all=keys.result||[];if(all.length>=MC_KEEP){var ages=[],left=all.length;all.forEach(function(x){var g=st.get(x);g.onsuccess=function(){ages.push([x,g.result&&g.result.at||0]);if(!--left){ages.sort(function(a,b){return a[1]-b[1]});ages.slice(0,ages.length-MC_KEEP+1).forEach(function(a){st.delete(a[0])});st.put(entry,k)}}})}else st.put(entry,k)};
+    // (a model bigger than one record of the store takes — 133 MB in Chromium, the model of КМ of ИР-71535 136 MB: it was
+    // never kept, each turning of КМ/КМД/АР on and off built the whole scheme again, the engineer 28.12.2026 «при выключение и
+    // включение км, ар, кмд опять долго грузится» — in parts of at most 48 MB, mcParts; the parts go with their model)
+    var rec=mcParts(entry),put=function(){st.put(rec.main,k);rec.parts.forEach(function(x,j){st.put(x,k+"#p"+j)})};
+    var keys=st.getAllKeys();keys.onsuccess=function(){var all=(keys.result||[]).map(String),mains=all.filter(function(x){return x.indexOf("#p")<0}),
+     drop=function(x){st.delete(x);all.forEach(function(y){if(y.indexOf(x+"#p")===0)st.delete(y)})};
+     // (parts of a model kept before without them — left by an older write of the same key)
+     all.forEach(function(y){if(y.indexOf(k+"#p")===0)st.delete(y)});
+     if(mains.length>=MC_KEEP){var ages=[],left=mains.length;mains.forEach(function(x){var g=st.get(x);g.onsuccess=function(){ages.push([x,g.result&&g.result.at||0]);if(!--left){ages.sort(function(a,b){return a[1]-b[1]});ages.slice(0,ages.length-MC_KEEP+1).forEach(function(a){if(a[0]!==k)drop(a[0])});put()}}})}else put()};
     t.oncomplete=function(){db.close();ok(true)};t.onerror=t.onabort=function(){db.close();ok(false)}
    })}).catch(function(){return false})
   }

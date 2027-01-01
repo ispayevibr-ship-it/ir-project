@@ -105,7 +105,7 @@
   ".load-bar:after{content:\"\";position:absolute;top:0;bottom:0;left:0;width:40%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);animation:irLoadRun 1.3s linear infinite}",
   "@keyframes irLoadRun{from{transform:translateX(-100%)}to{transform:translateX(250%)}}@media(prefers-reduced-motion:reduce){.load-bar:after{animation:none}}",
   ".load em{flex:none;min-width:40px;text-align:right;font-style:normal;font-weight:600;font-variant-numeric:tabular-nums}.load span{display:block;margin-top:7px;color:var(--muted);font-size:12.5px;min-height:1.4em}",
-  ".fail{margin:0 0 12px;padding:10px 12px;background:#fdecea;border:1px solid #f1a9a0;border-radius:10px;font-size:13px;color:#7a1f16}.fail[hidden]{display:none}.fail b{display:block;margin-bottom:4px}.fail span{display:block;white-space:pre-wrap;overflow-wrap:anywhere}",
+  ".fail{margin:0 0 12px;padding:10px 12px;background:#fdecea;border:1px solid #f1a9a0;border-radius:10px;font-size:13px;color:#7a1f16}.fail[hidden]{display:none}.fail b{display:block;margin-bottom:4px}.fail span{display:block;white-space:pre-wrap;overflow-wrap:anywhere}.fail button{margin-top:8px;padding:6px 14px;border:0;border-radius:8px;background:#1f5fae;color:#fff;font:inherit;font-weight:600;cursor:pointer}.fail button[hidden]{display:none}",
   ".errnote{position:fixed;left:8px;right:8px;bottom:8px;z-index:40;padding:8px 36px 8px 10px;background:#fdecea;border:1px solid #f1a9a0;border-radius:10px;font-size:12.5px;color:#7a1f16;white-space:pre-wrap;overflow-wrap:anywhere}.errnote button{position:absolute;top:4px;right:6px;border:0;background:none;font-size:18px;color:#7a1f16;cursor:pointer}",
   // A phone: the page scrolls as a document and the scheme has its own height (78% of the screen, at least 420 px) —
   // the window-filling layout gave the 3D field no height in the iPhone viewer, and the scheme stayed empty.
@@ -296,7 +296,12 @@
    if(h<40&&window.parent!==window){var fe=null;try{fe=window.frameElement}catch(e){}if((fe&&!fe.getClientRects().length)||(firstPaint.n=(firstPaint.n||0)+1)<50){setTimeout(firstPaint,fe&&!fe.getClientRects().length?500:200);return}}
    if(h<40){window.__irOk=false;window.__irFail("Поле 3D-схемы получилось высотой "+Math.round(h)+" пкс (экран "+innerWidth+"×"+innerHeight+")");return}
    var cv=host.querySelector("canvas"),lost=0;
-   if(cv){cv.addEventListener("webglcontextlost",function(){clearTimeout(lost);lost=setTimeout(function(){window.__irOk=false;window.__irFail("Телефон отключил 3D-графику (WebGL): не хватило памяти")},3000)});
+   // (the graphics lost by the browser — on a computer too: «Телефон …» on a computer, the engineer 29.12.2026 «что за бред
+   // выдает, если не хватило памяти»; the device named as it is, what to do, and the button «Открыть 3D снова» — #failAgain;
+   // 10 s for the browser to give the graphics back)
+   if(cv){cv.addEventListener("webglcontextlost",function(){clearTimeout(lost);lost=setTimeout(function(){var ph=window.matchMedia&&matchMedia("(pointer:coarse)").matches&&Math.min(screen.width,screen.height)<820;
+     window.__irOk=false;window.__irFail(ph?"Телефону не хватило памяти для 3D-схемы, и он отключил 3D-графику. Закройте другие вкладки и приложения и нажмите «Открыть 3D снова».":"Видеокарте компьютера не хватило памяти для 3D-схемы, и браузер отключил 3D-графику. Закройте другие вкладки со схемами и тяжёлые программы и нажмите «Открыть 3D снова».");
+     var a=document.getElementById("failAgain");if(a)a.hidden=false},10000)});
     cv.addEventListener("webglcontextrestored",function(){clearTimeout(lost)})}
   }
   // (60 s without a step of the building while the page is seen — not 60 s in all: a large scheme on a slow phone builds
@@ -566,7 +571,7 @@
   var groups=[].concat.apply([],[...byGroup.keys()].sort(function(a,b){return byGroup.get(b).length-byGroup.get(a).length}).map(function(k){
    var list=byGroup.get(k),m=list.filter(function(c){return c.status==="mounted"}).length;
    return['<details><summary><b>'+esc(label(k))+'</b> <span>'+list.length+' шт. · смонтировано '+m+'</span></summary><div class="still-table"><table><thead><tr><th>Марка</th><th>Наименование</th><th>Оси</th><th>Низ, мм</th><th>Верх, мм</th><th>Статус</th></tr></thead><tbody>'+rows(list)+'</tbody></table></div></details>']}));
-  return'<div class="still" id="still"><div class="fail" id="fail" hidden><b>3D-схема не запустилась</b><span id="failText"></span></div><p class="still-note">Схема показана картинками: в этом окне 3D не работает. Ниже — виды схемы и все элементы по видам.</p>'+
+  return'<div class="still" id="still"><div class="fail" id="fail" hidden><b>3D-схема не запустилась</b><span id="failText"></span><button type="button" id="failAgain" hidden onclick="location.reload()">Открыть 3D снова</button></div><p class="still-note">Схема показана картинками: в этом окне 3D не работает. Ниже — виды схемы и все элементы по видам.</p>'+
    shots+'<h2>Элементы по видам</h2>'+groups.join("")+'</div>'
  }
  // The page head: scripts run (the class "js" — the 3D layout), and every error of the page is kept and shown. Before the 3D
