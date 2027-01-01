@@ -12,7 +12,7 @@
 const fs=require("node:fs"),path=require("node:path");
 
 const ROUTE=/^\/objects\/object\/\d+\/scheme$/;
-const KEEP=2,TIMEOUT=30*60e3,POLL=3e3;
+const KEEP=2,TIMEOUT=90*60e3,POLL=3e3;
 
 // What the page of the scheme tells of its model (data-model of the 3D): built and kept, taken from the disk, or not
 // to be kept — the model is where it will stay; "built" alone — still being written.
@@ -21,8 +21,14 @@ function modelDone(m){
  if(!m||m==="built")return false;
  return /kept|^disk|^link|^built:/.test(m)
 }
-// The script run in the window: data-model of the 3D in the page or in the frames of its tabs.
-const LOOK="(function(){var out='';function look(d){try{var e=d.querySelector('[data-model]');if(e)out=e.getAttribute('data-model')||'';var f=d.querySelectorAll('iframe');for(var i=0;i<f.length&&!out;i++)look(f[i].contentDocument)}catch(e){}}look(document);return out})()";
+// The script run in the window: data-model of the 3D in the page or in the frames of its tabs, and its data-prebuild —
+// «more» while the page builds the other sets of sections the engineer switched to (КМ → КМ+КМД, the engineer 02.01.2027
+// «Перестроение ускорить можем без потери качества? Если на кмд например переключаюсь … с км»): "<data-model>|more".
+const LOOK="(function(){var out='';function look(d){try{var e=d.querySelector('[data-model]');if(e)out=(e.getAttribute('data-model')||'')+(e.getAttribute('data-prebuild')==='more'?'|more':'');var f=d.querySelectorAll('iframe');for(var i=0;i<f.length&&!out;i++)look(f[i].contentDocument)}catch(e){}}look(document);return out})()";
+// Told to the page of the window the engineer takes: it builds no more and goes back to his own sections.
+const ADOPT="(function(){try{window.top.__irAdopted=true}catch(e){}function tell(d){try{d.defaultView.dispatchEvent(new d.defaultView.Event('ir-prebuild-adopt'));var f=d.querySelectorAll('iframe');for(var i=0;i<f.length;i++)tell(f[i].contentDocument)}catch(e){}}tell(document);return true})()";
+// The window is done: its model kept (modelDone) and no other set of sections left to build.
+function windowDone(v){v=String(v||"");return!/\|more$/.test(v)&&modelDone(v)}
 
 function createPrebuild({getUserDataPath,electron,token,ready,isOpen,exists,url,windowOptions,log=()=>{}}){
  const file=()=>path.join(getUserDataPath(),"scheme-prebuild.json");
@@ -40,6 +46,7 @@ function createPrebuild({getUserDataPath,electron,token,ready,isOpen,exists,url,
   r=String(r||"");
   if(!win||win.isDestroyed()||r!==route)return null;
   const w=win;win=null;route="";
+  try{w.webContents.executeJavaScript(ADOPT).catch(()=>{})}catch{}
   try{w.show();w.focus()}catch{}
   return w
  }
@@ -57,7 +64,7 @@ function createPrebuild({getUserDataPath,electron,token,ready,isOpen,exists,url,
     if(!others(w))return"program closed";
     let m="";try{m=await w.webContents.executeJavaScript(LOOK)}catch{}
     if(win!==w)return"adopted";
-    if(modelDone(m)){log("scheme prebuilt",r,m);return"done"}
+    if(windowDone(m)){log("scheme prebuilt",r,m);return"done"}
    }
    return"timeout"
   }finally{if(win===w){win=null;route="";try{if(!w.isDestroyed())w.destroy()}catch{}}}
@@ -84,4 +91,4 @@ function createPrebuild({getUserDataPath,electron,token,ready,isOpen,exists,url,
  }
  return{seen,adopt,tick,read,busy:()=>running,modelDone}
 }
-module.exports={createPrebuild,modelDone,ROUTE};
+module.exports={createPrebuild,modelDone,windowDone,ROUTE};
