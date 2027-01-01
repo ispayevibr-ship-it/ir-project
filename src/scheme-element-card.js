@@ -227,7 +227,7 @@
   // (with the «1 % на сварку» of the КМД sheet: the mass of the mark on the sheet and in the register is the parts plus
   // the weld, the model draws the parts only — П1-1 053 КМД л.1-6: parts 7 425 + 75 = 7 500 kg, the model 7 426,6 kg; the
   // engineer, 13.12.2026 «каждую марку должна соответсвовать ведомости марок весу, как по кмд»)
-  var w=num(m.mass_kg)>0?weldOf(e):null;
+  var w=num(m.mass_kg)>0?m.weld_kg!==undefined?num(m.weld_kg)>0?{kg:num(m.weld_kg),pct:1}:null:weldOf(e):null;
   if(num(m.mass_kg)>0)kg.push((kg.length?"по модели ":"масса по модели ")+kgs(num(m.mass_kg)+(w?w.kg:0))+" кг"+(w?" (с "+wr(w.pct)+" % на сварку "+wr(w.kg)+" кг)":""));
   if(kg.length)out.push(kg.join(", "));
   // (no notes of the placing — how it was put, by how much moved, «проверьте…»: kept for the checks and for Claude, not

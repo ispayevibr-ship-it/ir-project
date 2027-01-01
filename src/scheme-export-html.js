@@ -410,7 +410,8 @@
    var mid=function(o){var x=Number(o.x)||0,y=Number(o.y)||0,x2=o.x2!=null&&o.x2!==""?Number(o.x2):x,y2=o.y2!=null&&o.y2!==""?Number(o.y2):y;return[(x+x2)/2,(y+y2)/2]};
    var out=[],kmd=[];g.forEach(function(o){if(o.kmd||o.source_section==="КМД")kmd.push(o);else out.push([o])});
    var byMark=new Map();kmd.forEach(function(o){var k=String(o.mark||"");if(!byMark.has(k))byMark.set(k,[]);byMark.get(k).push(o)});
-   var done=new Set();byMark.forEach(function(list){var grp=kmdGroupsOf(list);if(!grp)return;grp.forEach(function(gi){var q=gi.map(function(n){return list[n]});q.forEach(function(o){done.add(o)});out.push(q)})});
+   // (no more records than pieces by the register: each record is a piece — the clips У37 055 КМД 16 mm apart)
+   var done=new Set();byMark.forEach(function(list){var nd=Math.max.apply(null,list.map(function(o){return Number(o.progress&&o.progress.total)||0}));if(nd>0&&list.length<=nd){list.forEach(function(o){done.add(o);out.push([o])});return}var grp=kmdGroupsOf(list);if(!grp)return;grp.forEach(function(gi){var q=gi.map(function(n){return list[n]});q.forEach(function(o){done.add(o)});out.push(q)})});
    kmd.forEach(function(o){if(done.has(o))return;var q=[o],i=0;done.add(o);
     while(i<q.length){var a=mid(q[i++]);kmd.forEach(function(b){if(done.has(b))return;var p=mid(b);if(Math.hypot(p[0]-a[0],p[1]-a[1])<=2000){done.add(b);q.push(b)}})}
     q.sort(function(a,b){return(b.geometryType==="column")-(a.geometryType==="column")});
