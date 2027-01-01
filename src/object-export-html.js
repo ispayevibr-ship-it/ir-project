@@ -1327,8 +1327,7 @@
   return {overview:copy.innerHTML,preview}
  }
 
- function chooseExportSections(keys,nav,gc){
-  const names=new Map([...nav?.querySelectorAll("button[data-key]")||[]].map(b=>[b.dataset.key,b.querySelector(".nav-label")?.textContent?.trim()||labels[b.dataset.key]||b.dataset.key]));
+ function exportOptionsStyle(){
   if(!document.getElementById("ir-export-options-style")){
    const st=document.createElement("style");st.id="ir-export-options-style";
    st.textContent=[
@@ -1352,6 +1351,10 @@
     ".ir-export-options button:focus-visible{outline:2px solid #3585c5;outline-offset:2px}"
    ].join("\n");document.head.append(st)
   }
+ }
+ function chooseExportSections(keys,nav,gc){
+  const names=new Map([...nav?.querySelectorAll("button[data-key]")||[]].map(b=>[b.dataset.key,b.querySelector(".nav-label")?.textContent?.trim()||labels[b.dataset.key]||b.dataset.key]));
+  exportOptionsStyle();
   return new Promise(resolve=>{
    const dlg=document.createElement("dialog");dlg.className="ir-export-options";
    const items=[{key:"overview",name:"Обзор объекта — сводка, ресурсы, погода"},...keys.map(key=>({key,name:names.get(key)||labels[key]||key}))];
@@ -1408,11 +1411,11 @@
  // (kind "scheme" — the montage scheme alone, the «🔗 Ссылка» button of the scheme window, 11.11.2026: its own link)
  function showReportLink(objectId,r,kind){
   const link=r&&r.link;if(!link)throw Error("Сервер не вернул ссылку");
-  const sch=kind==="scheme",what=sch?"схему":"отчёт",again=sch?"«🔗 Ссылка» на схеме":"«Поделиться ссылкой»";
-  const dlg=document.createElement("dialog");dlg.className="ir-export-options ir-export-link";
-  dlg.innerHTML='<style>dialog.ir-export-link{height:auto!important}.ir-export-link .body{padding:16px 22px;display:grid;gap:10px}.ir-export-link input{width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid #cfdde8;border-radius:8px;font:13px monospace;color:#204861;background:#f5f9fc}.ir-export-link p{margin:0;font-size:12.5px;line-height:1.5;color:#55707f}.ir-export-link .ok{color:#1e7a46;font-weight:700}.ir-export-link .danger{color:#b42318!important;border-color:#f1c4bf!important}</style>'+
-   '<div class="ir-export-options-head"><h2>'+(sch?"Монтажная схема по ссылке":"Отчёт по ссылке")+'</h2><p>'+(r.updated?(sch?"Схема обновлена":"Отчёт обновлён")+" — ссылка прежняя, отправлять заново не нужно.":"Ссылка готова — отправьте её заказчику или руководителю.")+'</p></div>'+
-   '<div class="body"><input readonly data-link-url value="'+esc(link.url)+'"><p>Открывается в браузере на компьютере и телефоне, без программы и без входа. Видит '+what+' любой, у кого есть ссылка, — только просмотр. '+(sch?"Схема — как сейчас на экране (выгрузка «HTML»); ссылка на отчёт по объекту — своя, отдельно.":"В отчёте то, что вы выбрали сейчас.")+' Чтобы обновить, снова нажмите '+again+'.</p>'+(sch&&r.same?'<p data-link-same style="margin:0;font-weight:600;color:'+(r.same.ok===false?'#b3261e':r.same.ok?'#1d7a3a':'#7a5a00')+'">'+(r.same.ok===false?'⚠ ':r.same.ok?'✓ ':'')+esc(r.same.text)+'</p>':'')+'<p data-link-note></p></div>'+
+  const sch=kind==="scheme",what=sch?"схему":"отчёт",again="«Поделиться ссылкой»";let qr="";if(sch)try{qr=window.irQr.svg(window.irQr.matrix(link.url),{border:2})}catch(_e){qr=""}
+  const dlg=document.createElement("dialog");dlg.className="ir-export-options ir-export-link";exportOptionsStyle();
+  dlg.innerHTML='<style>dialog.ir-export-options.ir-export-link{height:fit-content!important}.ir-export-link .body{padding:16px 22px;display:grid;gap:10px}.ir-export-link input{width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid #cfdde8;border-radius:8px;font:13px monospace;color:#204861;background:#f5f9fc}.ir-export-link p{margin:0;font-size:12.5px;line-height:1.5;color:#55707f}.ir-export-link .ok{color:#1e7a46;font-weight:700}.ir-export-link .danger{color:#b42318!important;border-color:#f1c4bf!important}</style>'+
+   '<div class="ir-export-options-head"><h2>'+(sch?"Монтажная схема по ссылке":"Отчёт по ссылке")+'</h2><p>'+(sch?"Наведите камеру телефона на код, схема откроется без программы.":r.updated?"Отчёт обновлён — ссылка прежняя, отправлять заново не нужно.":"Ссылка готова — отправьте её заказчику или руководителю.")+'</p></div>'+
+   '<div class="body">'+(qr?'<div data-link-qr style="width:220px;height:220px;margin:0 auto;background:#fff">'+qr.replace("<svg",'<svg style="display:block;width:220px;height:220px"')+'</div>':'')+'<input readonly data-link-url value="'+esc(link.url)+'">'+(sch?'<p>'+(r.state?esc(r.state.head+(r.state.sub?". "+r.state.sub:""))+'. ':'')+'Смотреть может любой, у кого есть ссылка. Адрес не меняется, схема по нему обновляется сама.</p>':'<p>Открывается в браузере на компьютере и телефоне, без программы и без входа. Видит '+what+' любой, у кого есть ссылка, — только просмотр. В отчёте то, что вы выбрали сейчас. Чтобы обновить, снова нажмите '+again+'.</p>')+(sch&&r.same?'<p data-link-same style="margin:0;font-weight:600;color:'+(r.same.ok===false?'#b3261e':r.same.ok?'#1d7a3a':'#7a5a00')+'">'+(r.same.ok===false?'⚠ ':r.same.ok?'✓ ':'')+esc(r.same.text)+'</p>':'')+'<p data-link-note></p></div>'+
    '<div class="ir-export-options-foot"><button type="button" class="danger" data-link-remove>Удалить ссылку</button><button type="button" data-link-open>Открыть</button><button type="button" data-link-close>Закрыть</button><button type="button" class="ir-export-save" data-link-copy>Копировать ссылку</button></div>';
   document.body.append(dlg);
   const note=dlg.querySelector("[data-link-note]"),input=dlg.querySelector("[data-link-url]");
@@ -1421,13 +1424,14 @@
   dlg.querySelector("[data-link-open]").onclick=()=>irProject.ai.invoke("ai-settings:server-open-link",{url:link.url}).catch(e=>{note.className="";note.textContent=/не ссылка на отчёт/.test(String(e&&e.message||e))?"Чтобы кнопка «Открыть» заработала, перезапустите программу после обновления. Пока можно скопировать ссылку и вставить её в браузер.":linkError(e)});
   dlg.querySelector("[data-link-close]").onclick=()=>dlg.close();
   dlg.querySelector("[data-link-remove]").onclick=async ev=>{
+   const rm=ev.currentTarget; // (after the question the event has no button any more — «Удалить ссылку» did nothing)
    if(!await irConfirm("Удалить ссылку? Она сразу перестанет открываться у всех, кому вы её отправили."))return;
-   ev.currentTarget.disabled=true;
-   try{await irProject.ai.invoke("ai-settings:server-report-unshare",{objectId,kind:sch?"scheme":undefined});note.className="";note.textContent="Ссылка удалена: "+(sch?"схема":"отчёт")+" по ней больше не открывается.";input.value="";dlg.querySelector("[data-link-copy]").disabled=true;dlg.querySelector("[data-link-open]").disabled=true}
-   catch(e){note.className="";note.textContent="Не удалено: "+linkError(e);ev.currentTarget.disabled=false}
+   rm.disabled=true;
+   try{await irProject.ai.invoke("ai-settings:server-report-unshare",{objectId,kind:sch?"scheme":undefined});note.className="";note.textContent="Ссылка удалена: "+(sch?"схема":"отчёт")+" по ней больше не открывается.";input.value="";dlg.querySelector("[data-link-copy]").disabled=true;dlg.querySelector("[data-link-open]").disabled=true;dlg.querySelector("[data-link-qr]")?.remove();if(typeof r.gone==="function")r.gone()}
+   catch(e){note.className="";note.textContent="Не удалено: "+linkError(e);rm.disabled=false}
   };
   dlg.addEventListener("close",()=>dlg.remove(),{once:true});
-  dlg.showModal();copy()
+  dlg.showModal();if(!sch)copy()
  }
  window.irReportLinkDialog=showReportLink;
  // ── the page of 18.12.2026 (src/object-report-design.js): what it needs, gathered from the object ──
