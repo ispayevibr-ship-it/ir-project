@@ -2424,7 +2424,13 @@ function arTrims(placements,spec=[],nodes=[],sketches=new Map(),steel=[],over={l
    let a=q.a,b=q.b,fe2;if(c){const e=face(c);if(Math.abs(c.line-q.b)<=Math.abs(c.line-q.a)){b=e;fe2=1}else{a=e;fe2=0}}
    if(fe2!==0)a+=70;else b-=70;if(!q.x&&c==null)b=Math.min(b,box.y1);
    const A=fe2===0?b:a,B=fe2===0?a:b;
-   put(P.joint,"trim_joint","Нащельник стыка панелей и железобетонной стены",q.x?[A,f,z]:[f,A,z],q.x?[B,f,z]:[f,B,z],[[...up,200]],"Стык сэндвич-панелей и облицовки железобетонной стены под ними",{follow:q.x?[0,1]:[1,0],...(c?{follow_end:q.x?[1,0]:[0,1]}:{})})}
+   put(P.joint,"trim_joint","Нащельник стыка панелей и железобетонной стены",q.x?[A,f,z]:[f,A,z],q.x?[B,f,z]:[f,B,z],[[...up,200]],"Стык сэндвич-панелей и облицовки железобетонной стены под ними",{follow:q.x?[0,1]:[1,0],...(c?{follow_end:q.x?[1,0]:[0,1]}:{})});
+   // (the concrete of the plan under those panels — the wall the joint is on — goes up to their foot: row В of the annex
+   // 01–03, 303 mm, was the conditional 3 m, the brackets of the water pipes of КМ2 л.18 nodes 2, 3 hung over it)
+   const foot=Math.min(...q.panels.map(w=>w.z0));
+   for(const w of placements){if(w.fitting_type!=="partition"||!w.layout?.partition)continue;const wx=Math.abs(num(w.y_mm)-num(w.y2_mm))<1;if(wx!==q.x||Math.abs(num(wx?w.y_mm:w.x_mm)-q.line)>900)continue;
+    const u=[num(wx?w.x_mm:w.y_mm),num(wx?w.x2_mm:w.y2_mm)].sort((m,n)=>m-n),z0=num(w.z0_mm);if(Math.min(u[1],q.b)-Math.max(u[0],q.a)<.9*(u[1]-u[0]))continue;
+    if(z0+num(w.diameter_mm)<foot)w.diameter_mm=Math.round(foot-z0)}}
   // the roof against those walls: under the panels standing near its edge — узел 16, elsewhere — узел 17
   for(const p of out){if(p.layout.trim!=="abutment")continue;const x=Math.abs(num(p.y_mm)-num(p.y2_mm))<1,l=x?num(p.y_mm):num(p.x_mm),m=[(num(p.x_mm)+num(p.x2_mm))/2,(num(p.y_mm)+num(p.y2_mm))/2];
    if(m[0]<box.x0-50||m[0]>box.x1+50||m[1]<box.y0-50||m[1]>box.y1+50)continue;
@@ -2604,6 +2610,14 @@ function arTrims(placements,spec=[],nodes=[],sketches=new Map(),steel=[],over={l
    if(g.b-g.a<300)return;const m=(g.in+g.o)/2,hw=Math.abs(g.o-g.in)/2+32,z=zp+2,x=g.e.x,ral=roofs.find(r=>r.ral)?.ral||"";
    const wr=walls.find(w=>w.ral)?.ral||ral,l=add("cap",wr,x?[g.a,m,z]:[m,g.a,z],x?[g.b,m,z]:[m,g.b,z],x?[[0,1,0,hw],[0,-1,0,hw]]:[[1,0,0,hw],[-1,0,0,hw]],"Парапет железобетонной стены над кровлей на "+(zp/1000).toFixed(3).replace(".",",")+" — «Линия примыкания стены выше кровли», лист "+g.e.sheet)||0;
    if(l){cap+=l;stone("cap",{parapet_mm:zp})}})}
+ // The walls of the plan along the outline of an existing block with a flat slab (the rooms of the ММА shop, КМ3 л.30, slab
+ // +4,250) are its walls and go up to its top: the wall by К/1, 345 mm, stood 3,1 m high by its gate, the water pipe of
+ // КМ2 л.18 runs along it at +3,670 on brackets with an anchor in the wall.
+ for(const e of [...steel,...placements]){const bd=e.type_key==="existing_building"&&e.layout?.building,pt=bd?.parts;if(!pt||pt.length!==1||!(num(pt[0].eaves)>0)||num(pt[0].eaves)!==num(pt[0].ridge))continue;
+  const X=[num(pt[0].a0),num(pt[0].a1)].sort((m,n)=>m-n),Y=bd.across.map(num).sort((m,n)=>m-n),[bx,by]=bd.along==="x"?[X,Y]:[Y,X],top=num(pt[0].eaves);
+  for(const w of placements){if(w.fitting_type!=="partition"||!w.layout?.partition)continue;const wx=Math.abs(num(w.y_mm)-num(w.y2_mm))<1,l=num(wx?w.y_mm:w.x_mm),u=[num(wx?w.x_mm:w.y_mm),num(wx?w.x2_mm:w.y2_mm)].sort((m,n)=>m-n),[edge,along]=wx?[by,bx]:[bx,by];
+   if(!edge.some(v=>Math.abs(v-l)<=num(w.layout.partition.thickness_mm)/2)||Math.min(u[1],along[1])-Math.max(u[0],along[0])<.6*(along[1]-along[0]))continue;
+   const z0=num(w.z0_mm);if(z0+num(w.diameter_mm)<top)w.diameter_mm=Math.round(top-z0)}}
  const stoneLen=stoneTrims();
  // The strip under and over a window on the girt (поз. 29 — п.м).
  // (drawn as a note of the отлив of its window: a strip 5 mm in the wall under the frame, inside the girt — not apart in 3D)
