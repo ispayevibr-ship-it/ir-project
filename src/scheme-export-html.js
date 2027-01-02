@@ -704,7 +704,10 @@
   var r=await Promise.all([text(scriptUrl("vendor/three/three.min.js")),text(scriptUrl("vendor/three/OrbitControls.js")),text(scriptUrl("ai-structure-types.js")),text(scriptUrl("scheme-three-view.js")),text(scriptUrl("ai-joint-catalog.js")).catch(function(){return""}),text(scriptUrl("scheme-element-card.js")).catch(function(){return""})]);
   // (the lines of comments of the program's scripts left out — a third of the 3D module: «уменьши размер схемы выгружаемой»,
   // the engineer, 03.11.2026; the code itself unchanged)
-  var bare=function(t){return String(t||"").replace(/^[ \t]*\/\/.*(?:\r?\n|$)/gm,"")};
+  // (and only if the script stays whole without them: a comment /* … */ closed on a line that began with // lost its end,
+  // the 3D of the link, the file and the report stood at 11 % «Загрузка 3D-модуля» from 01.01.2027 — the engineer 02.01.2027
+  // «ссылка все равно висит на 11%»; then the script goes with its comments)
+  var bare=function(t){var a=String(t||""),b=a.replace(/^[ \t]*\/\/.*(?:\r?\n|$)/gm,"");if(b===a)return a;try{new Function(b);return b}catch(_e){try{console.warn("IR Project: the comments of a script kept",_e&&_e.message)}catch(_e2){}return a}};
   libs.three=r[0];libs.orbit=r[1];libs.types=bare(r[2]);libs.view=bare(r[3]);libs.joints=bare(r[4]);libs.card=bare(r[5]);
   libs.sections=window.irThreeSchemeView&&window.irThreeSchemeView.sectionRows?await window.irThreeSchemeView.sectionRows().catch(function(){return[]}):[];
   libs.fasteners=window.irThreeSchemeView&&window.irThreeSchemeView.fastenerRows?await window.irThreeSchemeView.fastenerRows().catch(function(){return[]}):[];

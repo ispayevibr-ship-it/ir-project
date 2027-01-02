@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=286;
+ var MODEL_BUILD=287;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -129,7 +129,8 @@ function secSig(set){return Array.from(set||[]).map(String).filter(function(k){r
 function secUsed(oid){try{var v=JSON.parse(localStorage.getItem("irSecUsed:"+String(oid||""))||"[]");return Array.isArray(v)?v.filter(Array.isArray).map(function(a){return a.map(String)}):[]}catch(e){return[]}}
 function secUse(oid,set){try{if(!oid||/^export:/.test(String(oid))||preWin())return;var g=secSig(set),l=secUsed(oid).filter(function(a){return secSig(a)!==g});l.unshift(g?g.split(","):[]);localStorage.setItem("irSecUsed:"+String(oid),JSON.stringify(l.slice(0,4)))}catch(e){}}
 // (the window out of sight that builds the scheme beforehand, not yet taken by the engineer)
-function preWin(){try{var t=window.top;return/[?&]detached=prebuild(&|$)/.test(t.location.search)&&!t.__irAdopted}catch(e){return false}}
+// (and not told to stop by the program — the computer used again, the link or a placement wanting it: src/scheme-prebuild.js STOP)
+function preWin(){try{var t=window.top;return/[?&]detached=prebuild(&|$)/.test(t.location.search)&&!t.__irAdopted&&!t.__irPreStop}catch(e){return false}}
  function secOf(c){
   var ft=String(c&&(c.ft||c.fitting_type)||"");if(/^(panel|trim|window|door|gate)$/.test(ft))return"АР";
   // (a member of the КМ with the sheet of a КМД shipping mark — in the program the record's kmd_mark / kmd_file, in the
@@ -14164,8 +14165,9 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
      if(c.lay.existing)exClad.add(String(c.id));
      g.t=Math.max(g.t,Math.max(.04,(number(c.lay.thickness_mm)||120)/1000));g.panels.push(String(c.id));(g.spans=g.spans||[]).push({id:String(c.id),s0:s0,s1:s1,y0:y0,y1:y0+Math.max(.3,(number(c.fd)||1000)/1000)})
     }
-    else if(girtAngleOf(c))return;/* (the angle L63×5 поз. 2 of a girder lies on the girder's own outer face: not a line of the wall — the
-     // wall of row Ж at 08 went 24 mm onto the heads of П1's bolts, the panel Пс-3 into Пс-74) */
+    // (the angle L63×5 поз. 2 of a girder lies on the girder's own outer face: not a line of the wall — the
+    // wall of row Ж at 08 went 24 mm onto the heads of П1's bolts, the panel Пс-3 into Пс-74)
+    else if(girtAngleOf(c))return;
     else if(!c.ft&&c.id&&!c.truss&&FRAME[role(c)]&&["column","beam","brace","bent"].indexOf(c.geometryType)>=0)frame.push(c)
     else if(!c.ft&&c.id&&!c.truss&&["column","beam","brace"].indexOf(c.geometryType)>=0)stops.push(c)
     else if(c.ft==="panel"&&c.id&&c.lay&&c.lay.panel==="roof"){var rp=memberPoints(c);rp.w=Math.max(.3,(number(c.fd)||1000)/1000);rp.t=Math.max(40,number(c.lay.thickness_mm)||120)/1000;roofs.push(rp)}
@@ -22614,6 +22616,7 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
    preWatch=new MutationObserver(function(){var m=String(root.getAttribute("data-model")||"");
     if(/\+kept|\+not-kept|^disk|^link|^built:/.test(m)&&root.getAttribute("data-prebuild")==="more")setTimeout(prebuildNext,1500)});
    preWatch.observe(root,{attributes:true,attributeFilter:["data-model"]});
+   window.addEventListener("ir-prebuild-stop",function(){if(alive&&!building&&root.getAttribute("data-prebuild")==="more")setTimeout(prebuildNext,0)});
    window.addEventListener("ir-prebuild-adopt",function(){if(!alive)return;preDone={};root.setAttribute("data-prebuild","stopped");
     var own=secKept(P.objectId);if(secSig(own)===mcSecKey())return;
     var rest=Array.from(secOff).filter(function(k){return k!=="КМ"&&k!=="КМД"&&k!=="АР"});secOff.clear();rest.concat(own.filter(function(k){return k==="КМ"||k==="КМД"||k==="АР"})).forEach(function(k){secOff.add(k)});

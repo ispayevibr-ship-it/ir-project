@@ -211,11 +211,25 @@ function registerAll({ipcMain,getUserDataPath,safeStorage,netFetch,dialog:native
  let bakeWin=null,bakeState=null;
  // (how far the hidden page has got — the button «🔗 Ссылка» of the scheme shows the per cent, the engineer 26.12.2026
  // «ну так епт сделай чтобы я понимал»: the bar of loading of the page itself, then the packing)
- handle("ai-settings:scheme-bake-status",()=>bakeWin&&bakeState?bakeState:null);
+ handle("ai-settings:scheme-bake-status",()=>(bakeWin||bakeWaiting)&&bakeState?bakeState:null);
+ // (not at once with the placement of a scheme by the rules — both build the whole scheme and held each other, the
+ // engineer 02.01.2027 «вот идет загрузка ссылки и обновление, в итоге висит и то, и это»: the model of the link waits for
+ // the end of the placement; a placement that begins takes the model of the link away — the scheme changes after it
+ // anyway, and the link is made again from the new one. {later:true} — the window of the scheme tries again later.)
+ let bakeTurn=0,bakeWaiting=false,bakeCut=null;
+ const cancelBake=()=>{try{if(bakeWin&&!bakeWin.isDestroyed()){bakeCut=bakeWin;bakeWin.destroy()}}catch{}};
  handle("ai-settings:scheme-bake",async(e,{html}={})=>{
   if(typeof html!=="string"||html.length<1000||html.length>150e6)return{error:"Нет страницы схемы"};
   const {BrowserWindow,session}=require("electron");
   try{if(bakeWin&&!bakeWin.isDestroyed())bakeWin.destroy()}catch{}
+  const my=++bakeTurn;
+  while(rulesOn||handOn){
+   if(bakeTurn!==my||e.sender.isDestroyed())return{later:true,error:"Схема расставляется — ссылка после неё"};
+   bakeWaiting=true;bakeState={pct:0,text:"Жду конца расстановки схемы"};
+   await new Promise(ok=>setTimeout(ok,3000))}
+  if(bakeWaiting&&bakeTurn===my){bakeWaiting=false;bakeState=null}
+  if(bakeTurn!==my)return{later:true,error:"Ссылка собирается заново"};
+  try{prebuild?.hold?.()}catch{}
   const ses=session.fromPartition("ir-bake-"+Date.now().toString(36)),page=html.replace(/<head>/i,"<head><script>window.__irBakeMode=1</script>");
   ses.protocol.handle("https",req=>{let p="";try{p=new URL(req.url).pathname}catch{}
    return p==="/"&&/^https:\/\/ir\.bake\//.test(req.url)?new Response(page,{headers:{"content-type":"text/html; charset=utf-8"}}):new Response("",{status:404})});
@@ -227,7 +241,7 @@ function registerAll({ipcMain,getUserDataPath,safeStorage,netFetch,dialog:native
    await w.loadURL("https://ir.bake/");
    const t0=Date.now();
    while(Date.now()-t0<25*60e3){
-    if(w.isDestroyed())return{error:"Окно сборки модели закрыто"};
+    if(w.isDestroyed())return bakeCut===w?{later:true,error:"Схема расставляется — ссылка после неё"}:{error:"Окно сборки модели закрыто"};
     const r=await w.webContents.executeJavaScript("(function(){var b=window.__irBaked;return b?JSON.stringify({k:b.key||'',e:b.error||''}):''})()");
     if(r){const o=JSON.parse(r);if(o.e)return{error:o.e};
      // (made lighter without loss — brotli, the same arrays once, src/scheme-model-pack.js; the engineer 26.12.2026 «все
@@ -337,7 +351,7 @@ handle("ai-settings:clipboard-write",(_e,p)=>{try{const t=String(p&&p.text||""),
    // (placed already by the engineer's «Расставить сейчас» with these rules)
    while(handOn)await wait(5e3);
    if(schemePack?.placedFor?.(o.id))continue;
-   rulesOn=o.id;
+   rulesOn=o.id;cancelBake();try{prebuild?.hold?.()}catch{}
    try{const r=await replaceOff(o.id,{between:whenIdle});note(o.id,{drafts:r.drafts,created:r.created,updated:r.updated,errors:r.errors})}
    catch(error){note(o.id,{errors:[String(error?.message||error).slice(0,300)]});all=false}
    finally{rulesOn=null}
@@ -356,7 +370,7 @@ handle("ai-settings:clipboard-write",(_e,p)=>{try{const t=String(p&&p.text||""),
   token:()=>{let p={};try{p=JSON.parse(require("node:fs").readFileSync(require("node:path").join(getUserDataPath(),"ai-scheme-pack.json"),"utf8"))||{}}catch{}
    if(p.rules?.version&&p.rulesDone!==p.rules.version)return"";
    return[hotVersion(),appVersion(),p.version||0,p.appliedAt||"",p.rulesDone||"",p.dataAt||""].join("|")},
-  ready:()=>idleNow()&&!montage.busy?.()&&!rulesOn&&!handOn,
+  ready:()=>idleNow()&&!montage.busy?.()&&!rulesOn&&!handOn&&!bakeWin&&!bakeWaiting,
   isOpen:r=>{const w=ownWindows.get(r);return Boolean(w&&!w.isDestroyed())},
   exists:r=>{const id=Number((String(r).match(/object\/(\d+)/)||[])[1]);try{return database.listObjects().some(o=>Number(o.id)===id)}catch{return true}},
   url:r=>"irapp://app/src/tabs-shell.html?detached=prebuild#"+r,
@@ -378,7 +392,7 @@ handle("ai-settings:clipboard-write",(_e,p)=>{try{const t=String(p&&p.text||""),
    let ids=[];try{ids=montage.placedDrafts(objectId)}catch(_e){}
    if(!ids.length)return{...schemePack.status(objectId),note:"у объекта нет расстановки по чертежам"};
    if(!rulesOn)reloadMontage();
-   handOn=objectId;let res;try{res=await replaceOff(objectId,{})}finally{handOn=null}
+   handOn=objectId;cancelBake();try{prebuild?.hold?.()}catch{}let res;try{res=await replaceOff(objectId,{})}finally{handOn=null}
    schemePack.notePlaced(objectId,{drafts:res.drafts,created:res.created,updated:res.updated,errors:res.errors});
    return{...schemePack.status(objectId),placedNow:{created:res.created||0,updated:res.updated||0,errors:res.errors||[]}}}
   // («check-now» — the button «Обновить схему» of the window: at once, not once in 2 minutes)

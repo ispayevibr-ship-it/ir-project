@@ -3689,6 +3689,7 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
  // the views of nodes stay in the page (a file opened from the disk has no server to ask them from). The model not built —
  // the page as it was ({baked:false}).
  let fileBaking=false;
+ let bakeLater=false;
  async function bakeHtml(html,o){
   o=o||{};const kept=o.ready&&o.ready.data&&o.ready.key?o.ready:null,say=typeof o.say==="function"?o.say:()=>{},live=typeof o.live==="function"?o.live:()=>true;
   let r=kept;
@@ -3698,6 +3699,9 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
   try{r=await irProject.ai.invoke("ai-settings:scheme-bake",{html})}catch(_e){r=null}finally{stop=true}
   await tick.catch(()=>{})}
   if(!live())return null;
+  // (the scheme being placed by the rules — the model of the link after it, from the scheme as it comes out: the engineer
+  // 02.01.2027 «вот идет загрузка ссылки и обновление, в итоге висит и то, и это»)
+  if(r?.later){bakeLater=true;return null}
   if(r?.error)try{console.warn("bakeHtml",r.error)}catch(_e){}
   let out=html,baked=false,decIn=false;
   const brDec=()=>fetch(new URL("vendor/brotli/decode.js",document.baseURI)).then(x=>x.ok?x.text():"").catch(()=>"").then(t=>t&&!/<\/script/i.test(t)&&/window\.irBrotliDecode=/.test(t)?t:"");
@@ -3785,7 +3789,9 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
   try{
    const say=(p,t)=>autoLinkMark(p?p+" %":"…","Собираю схему для ссылки"+(p?" — "+p+" %":"")+(t?" · "+t:"")+". Ссылка уйдёт один раз, сразу с готовой моделью, и будет открываться за секунды");
    say(0,"");
+   bakeLater=false;
    const ready=await takeBake(data,sig),b=await bakeHtml(html,ready?{ready,say,live:()=>bakingSig===sig}:{say,live:()=>bakingSig===sig});
+   if(!b&&bakeLater){bakeLater=false;autoLinkMark("…","Схема расставляется по новым правилам — ссылка уйдёт после этого, с новой схемой");autoLinkLater();return null}
    if(!b||bakingSig!==sig)return null;
    if(b.raw&&b.raw!==ready)await keepBake(data,sig,b.raw);
    const out=b.html,baked=b.baked;
