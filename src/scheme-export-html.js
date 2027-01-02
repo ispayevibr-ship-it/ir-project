@@ -77,9 +77,9 @@
   "#panel{font-weight:600}",
   ".stage{position:relative;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;min-height:0}",
   ".stage-bar{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;padding:8px 10px;border-bottom:1px solid var(--line);background:#f8fafc}",
-  ".stage-bar .kmdnote{margin-right:auto;align-self:center;display:inline-flex;align-items:center;padding:5px 11px;border-radius:8px;border:1px solid #f3c77a;background:#fff7e6;color:#8a5300;font-size:12.5px;font-weight:700;line-height:1.25}.stage-bar .kmdnote[hidden]{display:none}",
-  "html.dark .stage-bar .kmdnote{background:#3a2a10;border-color:#7a5418;color:#fcd38a}",
-  "@media(max-width:700px){.stage-bar .kmdnote{flex:none;font-size:11px;padding:4px 8px;white-space:nowrap}}",
+  ".hx .kmdnote{margin:4px auto 0;align-self:center;justify-self:center;display:inline-flex;align-items:center;padding:5px 11px;border-radius:8px;border:1px solid #f3c77a;background:#fff7e6;color:#8a5300;font-size:12.5px;font-weight:700;line-height:1.25}.hx .kmdnote[hidden]{display:none}",
+  "html.dark .hx .kmdnote{background:#3a2a10;border-color:#7a5418;color:#fcd38a}",
+  "@media(max-width:700px){.hx .kmdnote{font-size:11px;padding:4px 8px;text-align:center}}",
   // (шторка: шапка и полоса кнопок уезжают вверх, 3D на освободившееся место, сверху язычок — вернуть; инженер 27.12.2026
   // «сделай функцию убрать эту панель, скрыть, пусть вверх уезжает, как шторка»; shutBtn, shutTab)
   ".wrap>.hx,.stage-bar{max-height:260px;transition:max-height .28s ease,padding .28s ease,border-width .28s ease,opacity .2s ease}",
@@ -127,6 +127,11 @@
   "@media(max-width:760px){.wrap>.hx{gap:2px;padding:8px 10px}.hx-co img{max-height:40px;max-width:110px}",
   " .wrap>.hx h1{font-size:13px;line-height:1.25}.hx .addr{font-size:11.5px}.hx-date{font-size:12.5px}.fx{font-size:12px;right:8px;bottom:8px}",
   " .stage-bar{flex-wrap:nowrap;justify-content:flex-start;gap:5px;padding:5px 6px}.stage-bar button,.stage-bar label{padding:6px 8px;font-size:12.5px;white-space:nowrap}.stage-bar .lbl{display:none}",
+  // (телефон, инженер 02.01.2027 «Где закрыть меню и остальные кнопки?»: плашка КМД занимала ряд, кнопки уходили за край —
+  // плашка КМД в шапке по центру под датой («И про кмд сделай в центре под датой»); полосы листаются вбок со стрелкой ›)
+  " .stage-bar{overflow-x:auto;scrollbar-width:none}.stage-bar::-webkit-scrollbar{display:none}.stage-bar>*{flex:none}",
+  " .irmore{position:sticky;right:0;margin-left:auto;flex:none;align-self:stretch;min-width:34px;border:0!important;border-radius:8px;padding:0 8px!important;font:700 20px/1 system-ui,sans-serif!important;color:#fff!important;background:#2563eb!important;box-shadow:-10px 0 12px 2px #ffffffd9;display:inline-flex;align-items:center;justify-content:center;z-index:4}",
+  " .irmore[hidden]{display:none!important}html.dark .irmore{box-shadow:-10px 0 12px 2px #161e28d9}",
   " .stage-bar #panel{margin-left:auto}#help{top:46px;right:6px;left:6px;width:auto;max-width:none}",
   " #stage3d .ir-three-toolbar{left:6px;right:6px;top:6px;min-height:0;padding:4px 5px;gap:4px;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;scrollbar-width:none;border-radius:9px;background:#ffffffe6}",
   " #stage3d .ir-three-toolbar::-webkit-scrollbar{display:none}#stage3d .ir-three-toolbar>*{flex:none}#stage3d .ir-three-views{flex-wrap:nowrap;padding:2px}",
@@ -511,6 +516,14 @@
   // «Инструкция» (was «? Помощь по 3D»; the engineer, 03.11.2026: «нормальную иконку поставь, переименуй Инструкция»): how to move through the scheme (the hints that stood under it).
   $("helpBtn").onclick=function(){$("help").hidden=!$("help").hidden};
   // (шторка — shutBtn / shutTab; после неё поле 3D сменило высоту: viewer видит это сам, телефону — новый верх поля, --st0)
+  // (телефон, инженер 02.01.2027 «Там где не видно покажи как стрелку типа листай вправо»: у полосы, что уходит за край,
+  // справа стрелка › — видна, пока есть что листать, нажатие листает вправо; полоса 3D перестраивается — стрелка ставится заново)
+  function moreOn(bar){if(!bar)return;var m=bar.querySelector(":scope>.irmore");if(!m){m=document.createElement("button");m.type="button";m.className="irmore";m.textContent="\u203A";m.title="Листать вправо";m.setAttribute("aria-label","Листать вправо");
+    m.onclick=function(e){e.stopPropagation();bar.scrollBy({left:Math.max(120,bar.clientWidth*.7),behavior:"smooth"})};bar.appendChild(m);bar.addEventListener("scroll",function(){moreSet(bar)},{passive:true})}else if(m!==bar.lastElementChild)bar.appendChild(m);moreSet(bar)}
+  function moreSet(bar){var m=bar.querySelector(":scope>.irmore");if(!m)return;var w=m.hidden?0:m.offsetWidth;m.hidden=!(bar.scrollWidth-w>bar.clientWidth+2&&bar.scrollLeft+bar.clientWidth<bar.scrollWidth-w-4)}
+  function moreAll(){if(!window.matchMedia||!matchMedia("(max-width:760px)").matches){[].forEach.call(document.querySelectorAll(".irmore"),function(m){m.hidden=true});return}
+    moreOn(document.querySelector(".stage-bar"));moreOn(document.querySelector("#stage3d .ir-three-toolbar"))}
+  setInterval(moreAll,1000);window.addEventListener("resize",moreAll);
   function shutSet(on){var w=$("wrap");if(!w)return;w.classList.toggle("shut",on);$("shutBtn").setAttribute("aria-expanded",on?"false":"true");$("shutTab").tabIndex=on?0:-1;
    setTimeout(function(){try{window.dispatchEvent(new Event("resize"))}catch(e){}},320)}
   $("shutBtn").onclick=function(){shutSet(true)};$("shutTab").onclick=function(){shutSet(false)};
@@ -608,7 +621,7 @@
    :(d.company.logo?'<div class="hx-co"><img src="'+esc(d.company.logo)+'" alt="Логотип"></div>':"");
   var head='<header class="hx">'+coHtml+
    '<h1>'+esc(d.object.name||"Объект")+'</h1>'+(d.object.address?'<div class="addr">'+PIN+esc(d.object.address)+'</div>':"")+
-   (day?'<div class="hx-date">'+esc(day)+'</div>':"")+'</header>';
+   (day?'<div class="hx-date">'+esc(day)+'</div>':"")+'<span class="kmdnote" id="kmdNote" hidden>Монтажная схема по КМД на стадии разработки</span></header>';
   // (18.11.2026, later: «IR Project» itself is the link, right on the scheme at the bottom, not a strip with a second link)
   var foot='<a class="fx" href="https://a-ts.kz/ir-project/" target="_blank" rel="noopener" title="Страница IR Project">IR Project</a>';
   var pct=s.total?Math.round(s.mounted/s.total*100):0;
@@ -621,7 +634,6 @@
   var body='<main class="wrap" id="wrap">'+head+'<div class="area"><section class="stage" id="stage"><div class="stage-bar">'+
    // (a note while the КМД layer is shown — the engineer 20.12.2026 «в монтажной схеме в кмд в 3д допиши Монтажная схема по
    // КМД на стадии разработки», «где марки и тд»; kmdNote)
-   '<span class="kmdnote" id="kmdNote" hidden>Монтажная схема по КМД на стадии разработки</span>'+
    '<label><input type="checkbox" id="labels"> Марки</label><label><input type="checkbox" id="dims"> Размеры</label>'+
    // (the background light or dark by one icon — the engineer, 06.11.2026; viewer, paintBg)
    '<button type="button" id="bgBtn" class="bgbtn" aria-pressed="false" title="Тёмный фон" aria-label="Тёмный фон"></button>'+
