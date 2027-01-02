@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=287;
+ var MODEL_BUILD=288;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -36394,6 +36394,56 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    }
    return url
   }
+  // The sheet «Монтаж по месяцам» of the work schedule (the engineer 02.01.2027, the sample of his presentation: «вот такое
+  // отображение хочу в графике», chosen «Лист по месяцам в PDF»): one picture a month from one and the same view — the
+  // members of the month orange, those mounted before slate, the rest a pale shadow behind; the axes of the grid in circles.
+  // A scene of its own over the same geometry: the model, its batches and colours are not touched. frames — [{now:[id],
+  // before:[id]}]; o.from "max" — looked at from the end of the longer side (the mounting goes from the last axis).
+  function monthShots(frames,o){
+   o=o||{};var W=o.w||2000,H=o.h||1154,out=[],ratio=renderer.getPixelRatio(),cam=new T.PerspectiveCamera(26,W/H,1,2000),sc=new T.Scene(),made=[],
+    srgb=function(m,c){m.color.setHex(c);if(T.ColorManagement&&T.ColorManagement.enabled===false&&renderer.outputColorSpace===T.SRGBColorSpace)m.color.convertSRGBToLinear();return m},mk=function(c){return srgb(new T.MeshLambertMaterial({side:T.DoubleSide}),c)},mNow=mk(0xd2600a),mWas=mk(0x6f7d8a),mGhost=srgb(new T.MeshBasicMaterial({toneMapped:false,side:T.DoubleSide}),0xe1e7ec),
+    skip=function(m){var u=m.userData||{},c=dataById.get(String(u.memberId));return!m.isMesh||m.isInstancedMesh||!m.parent||!c||!m.geometry||!m.geometry.attributes.position||u.hole||u.footing||u.anchor||u.node||u.lod||u.edges||u.building||u.floor||u.wood||m.material===concreteMat||m.material&&m.material.visible===false||c.ft==="building"||c.ft==="slab"||c.ft==="floor"||secHidden(u.memberId)};
+   try{
+    steel.updateMatrixWorld(true);var pts=[],bx=new T.Box3(),all=new T.Box3();
+    allMeshes.forEach(function(m){if(skip(m))return;var n=new T.Mesh(m.geometry,mWas);n.matrixAutoUpdate=false;n.matrix.copy(m.matrixWorld);n.matrixWorld.copy(m.matrixWorld);n.userData.id=String(m.userData.memberId);
+     if(!m.geometry.boundingBox)m.geometry.computeBoundingBox();bx.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld);if(bx.isEmpty())return;all.union(bx);
+     [0,1,2,3,4,5,6,7].forEach(function(i){pts.push(new T.Vector3(i&1?bx.max.x:bx.min.x,i&2?bx.max.y:bx.min.y,i&4?bx.max.z:bx.min.z))});sc.add(n);made.push(n)});
+    if(!made.length)return[];
+    sc.add(new T.HemisphereLight(0xffffff,0xb4bcc4,1.75));
+    // the view: from the corner of the first axis of the mounting, the side of the first letter to the front
+    var a0=toWorld(0,0,0),a1=toWorld(spanX,0,0),b1=toWorld(0,spanY,0),ex=a1.clone().sub(a0).normalize(),ey=b1.clone().sub(a0).normalize(),far=o.from==="max";
+    var dir=ex.clone().multiplyScalar(far?.8:-.8).add(ey.clone().multiplyScalar(-.9)).add(new T.Vector3(0,.58,0)).normalize();
+    var lamp=new T.DirectionalLight(0xffffff,1.35);lamp.position.copy(dir.clone().multiplyScalar(100).add(new T.Vector3(0,60,0)).add(ex.clone().multiplyScalar(far?-50:50)));sc.add(lamp);
+    var xs=axesX.filter(function(n){return gridX[n]!=null}),ys=axesY.filter(function(n){return gridY[n]!=null}),pad=5000,tags=[],lines=[];
+    xs.forEach(function(n){var x=number(gridX[n]);lines.push([toWorld(x,-pad,0),toWorld(x,spanY,0)]);tags.push([n,toWorld(x,-pad,0)])});
+    ys.forEach(function(n){var y=number(gridY[n]),xa=far?spanX+pad:-pad;lines.push([toWorld(xa,y,0),toWorld(far?0:spanX,y,0)]);tags.push([n,toWorld(xa,y,0)])});
+    tags.forEach(function(t){pts.push(t[1])});
+    // (where two bubbles meet: the ends of the grid and the axes of the parts (o.axes) stay, then the main axes, then «01/1»)
+    var need=new Set((o.axes||[]).map(String)),rank=function(n){return n===xs[0]||n===xs[xs.length-1]||n===ys[0]||n===ys[ys.length-1]?0:need.has(String(n))?1:/\//.test(n)?3:2};
+    tags.sort(function(a,b){return rank(a[0])-rank(b[0])});
+    // framed by what is drawn: the camera moved and drawn off until all of it fills the picture
+    var tgt=all.getCenter(new T.Vector3()),dist=all.getSize(new T.Vector3()).length()*2,right=new T.Vector3(),up=new T.Vector3(),q=new T.Vector3(),mx=.95;
+    var put=function(){cam.position.copy(tgt).addScaledVector(dir,dist);cam.near=Math.max(1,dist/20);cam.far=dist*4;cam.lookAt(tgt);cam.updateProjectionMatrix();cam.updateMatrixWorld()};
+    for(var k=0;k<8;k++){put();var x0=9,x1=-9,y0=9,y1=-9;pts.forEach(function(p){q.copy(p).project(cam);if(q.x<x0)x0=q.x;if(q.x>x1)x1=q.x;if(q.y<y0)y0=q.y;if(q.y>y1)y1=q.y});
+     var hh=Math.tan(cam.fov*Math.PI/360)*dist;right.setFromMatrixColumn(cam.matrixWorld,0);up.setFromMatrixColumn(cam.matrixWorld,1);
+     tgt.addScaledVector(right,(x0+x1)/2*hh*cam.aspect).addScaledVector(up,(y0+y1)/2*hh);dist*=Math.max((x1-x0)/2,(y1-y0)/2)/mx}
+    put();renderer.setPixelRatio(1);renderer.setSize(W,H,false);renderer.setClearColor(0xffffff,0);var auto=renderer.autoClear,tone=renderer.toneMapping;renderer.autoClear=false;renderer.toneMapping=T.NoToneMapping;
+    var at=function(p){q.copy(p).project(cam);return[(q.x*.5+.5)*W,(-q.y*.5+.5)*H]},R=W/72;
+    try{(frames||[]).forEach(function(f){
+     var now=new Set((f.now||[]).map(String)),was=new Set((f.before||[]).map(String));
+     made.forEach(function(n){n.material=mGhost;n.visible=!now.has(n.userData.id)&&!was.has(n.userData.id)});
+     renderer.clear(true,true,true);renderer.render(sc,cam);renderer.clearDepth();
+     made.forEach(function(n){n.visible=!n.visible;n.material=now.has(n.userData.id)?mNow:mWas});renderer.render(sc,cam);
+     var c=document.createElement("canvas");c.width=W;c.height=H;var g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,W,H);
+     g.strokeStyle="#dde3e8";g.lineWidth=W/1400;lines.forEach(function(l){var a=at(l[0]),b=at(l[1]);g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke()});
+     g.drawImage(renderer.domElement,0,0,W,H);
+     var taken=[];g.textAlign="center";g.textBaseline="middle";g.font="700 "+Math.round(R*.95)+"px Inter,'Segoe UI',Arial,sans-serif";
+     tags.forEach(function(t){var a=at(t[1]);if(taken.some(function(z){return Math.hypot(z[0]-a[0],z[1]-a[1])<R*2.1}))return;taken.push(a);var name=String(t[0]).replace(/^[ОO](?=\d)/,"0"),hw=Math.max(R,g.measureText(name).width/2+R*.45);
+      g.beginPath();g.ellipse(a[0],a[1],hw,R,0,0,Math.PI*2);g.fillStyle="#fff";g.fill();g.strokeStyle="#7b8894";g.lineWidth=W/1000;g.stroke();g.fillStyle="#26323d";g.fillText(name,a[0],a[1]+R*.06)});
+     out.push(c.toDataURL("image/jpeg",.9))})}finally{renderer.autoClear=auto;renderer.toneMapping=tone}
+   }finally{[mNow,mWas,mGhost].forEach(function(m){m.dispose()});renderer.setPixelRatio(ratio);resize();invalidate()}
+   return out
+  }
   // The bolts as the check of the model takes them (scripts/check-3d-clashes.js, «метиз только в отверстии пакета»): the
   // middle of the pack, the axis toward the head, the shank's diameter, the pack, how far the head (with its washer) and the
   // nuts (with theirs) reach past it, across how wide.
@@ -36409,7 +36459,7 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    try{out.parts=e.enc(derivedParts)}catch(x){out.parts="!"}
    return JSON.stringify(out).replace(/,"id":\d+/g,"").replace(/\{"R":\d+\}/g,'"R"').replace(/\{"MT":\d+\}/g,'"MT"').replace(/\{"G":\d+\}/g,'"G"').replace(/\{"T":"[A-Za-z0-9]+","b":\d+\}/g,'"B"')
   }
-  return{host:host,key:key,root:root,bolts:boltsForCheck,update:update,metalDetail:function(){var d=[];metalOf(d);return d},setSpecs:function(r){specList=Array.isArray(r)?r:[];specAsked=true;metalRows=null;if(metalEl&&!metalEl.hidden)metalPaint()},modelText:modelText,camAt:function(){return camera.position.toArray().concat(controls.target.toArray())},formPreview:formPreview,pickInfo:pickInfo,trimFix:trimFix,setDragWhole:setDragWhole,dragWhole:function(){return dragWhole},setPanelMode:setPanelMode,panelMode:function(){return panelMode},setPairMode:setPairMode,editStart:editStart,editSave:editSave,editCancel:editCancel,editUndo:editUndo,editRedo:editRedo,moveBy:moveBy,selection:function(){return multiIds()},multiClear:function(){multiClear()},selectionAdd:function(id){multiToggle(id);return multiIds()},selectionClear:function(){multiClear();return 0},editInfo:function(){return editSess?{n:editSess.pending.length,undo:editSess.steps.length,redo:editSess.redo.length,at:editSess.steps.length?editSess.steps[editSess.steps.length-1].at:0}:{n:0,undo:0,redo:0,at:0}},editMode:function(){return editSess?editSess.kind:""},liftOver:liftOver,trimChecks:function(l){return trimChecks(l)},trimRigid:function(close){return trimRigid(close)},trimOverlap:function(){return trimOverlap()},wallTopsNext:function(){var n=wallTopsToNext(true);return{closed:wallTopsNextN,left:n,list:wallTopsNextList.slice()}},panelPlane:function(){return panelPlane2()},trimEnds:function(){return{n:(trimEndsN||[0,0,0]).slice(),list:(trimEndsList||[]).slice()}},abutOff:function(){return abutOffList.slice()},trimSeat:function(again){if(again)trimSeat(null,true);var t=trimSeatList||{};return{float:(t.float||[]).slice(),buried:(t.buried||[]).slice(),hidden:(t.hidden||[]).slice(),moved:(t.moved||[]).slice()}},trimJoins:function(){trimJoins();return trimJoinN},trimLayers:function(){return trimLayers()},rebuild:rebuildAsked,focus:focus,look:look,startCopy:startCopy,startPlacement:startPlacement,nodes:nodeList,openNode:openNode,snapshots:snapshots,modelPrint:modelPrint,heroShot:heroShot,card:card,lightPart:lightPart,
+  return{host:host,key:key,root:root,bolts:boltsForCheck,monthShots:monthShots,update:update,metalDetail:function(){var d=[];metalOf(d);return d},setSpecs:function(r){specList=Array.isArray(r)?r:[];specAsked=true;metalRows=null;if(metalEl&&!metalEl.hidden)metalPaint()},modelText:modelText,camAt:function(){return camera.position.toArray().concat(controls.target.toArray())},formPreview:formPreview,pickInfo:pickInfo,trimFix:trimFix,setDragWhole:setDragWhole,dragWhole:function(){return dragWhole},setPanelMode:setPanelMode,panelMode:function(){return panelMode},setPairMode:setPairMode,editStart:editStart,editSave:editSave,editCancel:editCancel,editUndo:editUndo,editRedo:editRedo,moveBy:moveBy,selection:function(){return multiIds()},multiClear:function(){multiClear()},selectionAdd:function(id){multiToggle(id);return multiIds()},selectionClear:function(){multiClear();return 0},editInfo:function(){return editSess?{n:editSess.pending.length,undo:editSess.steps.length,redo:editSess.redo.length,at:editSess.steps.length?editSess.steps[editSess.steps.length-1].at:0}:{n:0,undo:0,redo:0,at:0}},editMode:function(){return editSess?editSess.kind:""},liftOver:liftOver,trimChecks:function(l){return trimChecks(l)},trimRigid:function(close){return trimRigid(close)},trimOverlap:function(){return trimOverlap()},wallTopsNext:function(){var n=wallTopsToNext(true);return{closed:wallTopsNextN,left:n,list:wallTopsNextList.slice()}},panelPlane:function(){return panelPlane2()},trimEnds:function(){return{n:(trimEndsN||[0,0,0]).slice(),list:(trimEndsList||[]).slice()}},abutOff:function(){return abutOffList.slice()},trimSeat:function(again){if(again)trimSeat(null,true);var t=trimSeatList||{};return{float:(t.float||[]).slice(),buried:(t.buried||[]).slice(),hidden:(t.hidden||[]).slice(),moved:(t.moved||[]).slice()}},trimJoins:function(){trimJoins();return trimJoinN},trimLayers:function(){return trimLayers()},rebuild:rebuildAsked,focus:focus,look:look,startCopy:startCopy,startPlacement:startPlacement,nodes:nodeList,openNode:openNode,snapshots:snapshots,modelPrint:modelPrint,heroShot:heroShot,card:card,lightPart:lightPart,
    dispose:function(){
     cameraMemory[memoryKey]={position:camera.position.clone(),target:controls.target.clone(),up:camera.up.clone()};
     alive=false;clearExplode();cancelCopy();cancelPlacement();if(raf)cancelAnimationFrame(raf);if(awayTimer)clearTimeout(awayTimer);
@@ -36450,6 +36500,7 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
   snapshots:function(){return call("snapshots")||[]},
   modelPrint:function(){return call("modelPrint")||null},
   heroShot:function(w,h,o){return call("heroShot",w,h,o)||""},
+  monthShots:function(f,o){return call("monthShots",f,o)||[]},
   modelText:function(){return call("modelText")||""},
   camAt:function(){return call("camAt")||null},
   formPreview:function(p){return call("formPreview",p)},

@@ -266,5 +266,5 @@
   if(result&&typeof window.irProjectNotice==="function")window.irProjectNotice("График работ сохранён в Excel.","success");
   return result
  }
- window.irScheduleHtml={save,savePdf,build,saveExcel,excelModel};
+ window.irScheduleHtml={save,savePdf,build,saveExcel,excelModel,askSigner,companyLogo,fileSafe};
 })();
