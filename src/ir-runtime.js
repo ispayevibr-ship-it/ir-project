@@ -3763,6 +3763,20 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
   const out={sig,ok:s2.ok,text:s2.text};try{localStorage.setItem(autoLinkKey(data.objectId)+".same",JSON.stringify(out))}catch(_e){}
   return out
  }
+ // (the window's model changed in place since it was built whole — a member changed by the placement by the rules, added,
+ // renamed — or taken from the disk, and the page of the link, always built whole, differs from it: the window builds its
+ // scheme whole once more and compares again; only what still differs is said — the engineer 02.01.2027 «по ссылке
+ // отличается от программы элементов: 166 (П88-1 04/И, П89-1 05/И …)»)
+ let wholeSig="";
+ async function wholeAgain(data,sig){
+  const v=window.irThreeSchemeView;let mine=null;try{mine=v?.modelPrint?.()||null}catch(_e){mine=null}
+  if(!mine||wholeSig===sig||!(mine.local||/^(disk|link|server)/.test(String(mine.from||""))))return;
+  wholeSig=sig;if(!v.fullRebuild||!v.fullRebuild())return;
+  autoLinkMark("…","Схема в окне собиралась по частям — перестраиваю её целиком для сверки со ссылкой",false);
+  for(let i=0;i<900;i++){await new Promise(ok=>setTimeout(ok,2000));let m=null;try{m=v.modelPrint()}catch(_e){}if(m&&!m.local&&!/^(disk|link|server)/.test(String(m.from||"")))break}
+  const same=sameAgain(data,sig,null);
+  autoLinkMark(same&&same.ok===false?"⚠":"✓","Схема по ссылке отправлена"+autoLinkWhen(data.objectId)+(same?". "+same.text:""),false,{same})
+ }
  function printCompare(page,data){
   let mine=null;try{mine=window.irThreeSchemeView?.modelPrint?.()||null}catch(_e){mine=null}
   if(!page)return{ok:null,text:"сверка с программой не сделана: страница ссылки не дала модель"};
@@ -3782,6 +3796,32 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
  }
  // (the report of the object asks it — src/object-export-html.js)
  window.irSchemeBake=async(html,o)=>{while(bakingSig||fileBaking){if(bakingSig&&o?.say)o.say(parseInt(autoLinkLast?.[0],10)||0,"");await new Promise(ok=>setTimeout(ok,1500))}fileBaking=true;try{const sig=o?.kept&&o.data?await schemeDigest(o.data):"",b=await bakeHtml(html,{...o,ready:sig?await takeBake(o.data,sig):null});if(sig&&b?.raw)await keepBake(o.data,sig,b.raw);if(b&&b.baked)b.same=printCompare(b.print,o?.data);return b}finally{fileBaking=false}};
+ // The ready models of the other sets of sections beside the link (the engineer 02.01.2027 «Да, сделать» on «Положить в
+ // ссылку готовые модели для КМ+КМД, КМ+АР и всех разделов?», «Да, правь сервер»): after the link went with its model, the
+ // program opens that page out of sight once more, switches the sections there as a viewer's click does, packs each model
+ // built and puts them to the record of the link on the server (ai-settings:scheme-bake-more); a viewer's click of a
+ // section then downloads the ready model instead of building minutes. Once for a scheme (…".more" = its digest); the
+ // scheme being placed by the rules or the link made anew — later.
+ let linkMore="",moreSig="";
+ const MORE_SETS=[["АР"],["КМД"],[],["КМД","АР"]];
+ async function bakeMore(data,html,sig){
+  const id=data?.objectId;if(!id||!html||!sig||moreSig===sig)return;
+  try{if(localStorage.getItem(autoLinkKey(id)+".more")===sig)return}catch(_e){}
+  // (at most three tries for a scheme that does not come out — not a window out of sight every minute)
+  let tries=0;try{const t=String(localStorage.getItem(autoLinkKey(id)+".moreTry")||"").split("|");tries=t[0]===sig?Number(t[1])||0:0}catch(_e){}
+  if(tries>=3)return;
+  const own=JSON.stringify([...(data.secOff||[])].map(String).filter(k=>k==="КМ"||k==="КМД"||k==="АР").sort());
+  const sets=MORE_SETS.filter(a=>JSON.stringify([...a].sort())!==own);
+  moreSig=sig;linkMore="готовлю модели других разделов";paintLink();
+  let r=null;
+  try{r=await irProject.ai.invoke("ai-settings:scheme-bake-more",{html,objectId:id,sets})}catch(e){r={error:String(e?.message||e)}}
+  finally{if(moreSig===sig)moreSig=""}
+  if(r?.later){linkMore="";paintLink();autoLinkLater();return}
+  try{localStorage.setItem(autoLinkKey(id)+".moreTry",sig+"|"+(tries+1))}catch(_e){}
+  if(r?.error){linkMore="модели других разделов не готовы: "+(typeof irErrText==="function"?irErrText(r.error):r.error);try{console.warn("bakeMore",r.error)}catch(_e){}paintLink();return}
+  try{localStorage.setItem(autoLinkKey(id)+".more",sig)}catch(_e){}
+  linkMore=r?.n?"готовы модели других разделов: "+r.n:"";paintLink()
+ }
  async function sendLink(data,html,sig){
   const id=data?.objectId;if(!id||!html||!sig)return null;
   while(fileBaking)await new Promise(ok=>setTimeout(ok,1500));
@@ -3798,9 +3838,11 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
    autoLinkMark("…","Отправляю схему по ссылке"+(baked?" с готовой моделью":"")+"…");
    const res=await irProject.ai.invoke("ai-settings:server-report-share",{objectId:id,objectName:data.object.name,label:data.object.short||data.object.name,title:"Монтажная схема, "+(data.object.name||"Объект"),html:out,kind:"scheme"});
    const same=printCompare(b.print,data);
+   if(same.ok===false)setTimeout(()=>{wholeAgain(data,sig).catch(()=>{})},0);
    pagePrint={sig,print:b.print};try{localStorage.setItem(autoLinkKey(id)+".print",JSON.stringify(pagePrint))}catch(_e){}
    try{localStorage.setItem(autoLinkKey(id),sig);localStorage.setItem(autoLinkKey(id)+".at",new Date().toISOString());localStorage.setItem(autoLinkKey(id)+".baked",baked?sig:"");localStorage.setItem(autoLinkKey(id)+".same",JSON.stringify({sig,ok:same.ok,text:same.text}))}catch(_e){}
    autoLinkMark(same.ok===false?"⚠":"✓",(baked?"Схема по ссылке обновлена, с готовой моделью — открывается за секунды":"Схема по ссылке обновлена, но готовая модель не собралась — по ссылке схема строится сама, несколько минут")+autoLinkWhen(id)+". "+same.text,false,{same,slow:!baked});
+   if(baked&&res?.link)setTimeout(()=>{bakeMore(data,out,sig).catch(()=>{})},0);
    return res
   }finally{if(bakingSig===sig)bakingSig=""}
  }
@@ -3819,9 +3861,12 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
     // (not compared yet — sections switched off in the window, the window still building —: compared again with the kept
     // print of the page, without sending the link once more)
     same=sameAgain(data,sig,same);
+    if(same&&same.ok===false)setTimeout(()=>{wholeAgain(data,sig).catch(()=>{})},0);
     autoLinkMark(same&&same.ok===false?"⚠":"✓","Схема по ссылке отправлена с тех же данных и того же кода 3D"+autoLinkWhen(data.objectId)+(same?". "+same.text:""),false,{same});
     // (sent before the ready model was put into the link — once more with it)
     let baked="";try{baked=localStorage.getItem(autoLinkKey(data.objectId)+".baked")||""}catch(_e){}
+    if(baked===sig&&bakingSig!==sig&&!moreSig&&localStorage.getItem(autoLinkKey(data.objectId)+".more")!==sig){const ready=await takeBake(data,sig);
+     if(ready){const b=await bakeHtml(await window.irSchemeHtmlExport.build(data),{ready});if(b?.baked)bakeMore(data,b.html,sig).catch(()=>{})}}
     if(baked!==sig&&bakingSig!==sig&&!(localStorage.getItem(autoLinkKey(data.objectId)+".tried")===sig)){try{localStorage.setItem(autoLinkKey(data.objectId)+".tried",sig)}catch(_e){}
      await sendLink(data,await window.irSchemeHtmlExport.build(data),sig)}
     // (sent by 1.12.728: the print of the page was not kept, and its comparison said «on the former code» wrongly — sent
@@ -3854,7 +3899,7 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
   if(sign==="?")return{k:"",head:day?"Схема по ссылке от "+day:"Ссылка на схему",sub:day?"Проверяю, изменилась ли схема":"",hint:""};
   if(m?.fail)return{k:"warn",head:"Ссылка не обновилась",sub:[String(m.fail).replace(/\.$/,"").replace(/^./,x=>x.toUpperCase()),open].filter(Boolean).join(". "),act:"again",hint};
   if(m?.same?.ok===false){const n=(/элементов: (\d+)/.exec(m.same.text)||[])[1]||"";return{k:"warn",head:"По ссылке есть отличия"+(n?": "+n:""),sub:day?"Отправлена в "+day:"",act:"diff",hint}}
-  if(sign==="✓")return{k:"ok",head:"Ссылка обновлена "+(/^\d\d\.\d\d в/.test(day)?day:"в "+day),sub:m?.slow?"Готовая модель не собралась, открывается дольше":m?.same?.ok?"То же, что в программе":"Отправлена последняя схема",hint};
+  if(sign==="✓")return{k:"ok",head:"Ссылка обновлена "+(/^\d\d\.\d\d в/.test(day)?day:"в "+day),sub:(m?.slow?"Готовая модель не собралась, открывается дольше":m?.same?.ok?"То же, что в программе":"Отправлена последняя схема")+(linkMore?". "+linkMore:""),hint};
   const pct=parseInt(sign,10)||0;return{k:"wait",head:(day?"Ссылка обновляется":"Ссылка готовится")+(pct?", "+pct+" %":""),sub:day?"Пока открывается схема от "+day:"",pct,hint}
  }
  function paintLink(){

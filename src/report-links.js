@@ -74,10 +74,23 @@ function createReportLinks({account}){
   else r=await acc().upload("report_links",{...fields,author:u.id,object_rid:Number(objectId),slug:slugMake(),path:pathMake(name,k),...(k==="scheme"?{kind:k}:{})},null,null,file);
   return{link:view(r),updated:Boolean(old),size:gz.length}
  }
+ // The ready models of the other sets of sections of the link of the scheme (the engineer 02.01.2027 «Да, сделать», «Да,
+ // правь сервер»): the files «models» of its record, all at once — the ones of before go (their scheme is not this one);
+ // the page asks one by its name (?live=model&k=<name>, pb_hooks/ir_report_links.pb.js). A server without the field
+ // (not updated yet) keeps none — said so.
+ async function models({objectId,kind,models}={}){
+  me();const r=await find(objectId,kind||"scheme");if(!r)throw Error("Ссылки на схему ещё нет");
+  const files=(Array.isArray(models)?models:[]).filter(m=>m&&/^m[a-z0-9]{6,30}$/.test(String(m.file||""))&&Buffer.isBuffer(m.buffer)&&m.buffer.length>16&&m.buffer.length<58e6).slice(0,8).map(m=>({field:"models",name:m.file+".bin",buffer:m.buffer}));
+  if(!files.length)return{n:0,kept:0};
+  const x=await acc().upload(`report_links/records/${r.id}`,{},null,null,files,"PATCH");
+  const kept=Array.isArray(x?.models)?x.models.length:0;
+  if(!kept)throw Error("Сервер компании ещё не обновлён для готовых моделей ссылки — скажите администратору");
+  return{n:files.length,kept}
+ }
  async function remove({objectId,kind}={}){
   me();const r=await find(objectId,kind);if(!r)return{link:null};
   await acc().api(`/api/collections/report_links/records/${r.id}`,{method:"DELETE"});return{link:null,removed:true}
  }
- return{info,share,remove}
+ return{info,share,remove,models}
 }
 module.exports={createReportLinks,reportHost,namePart,pathMake};

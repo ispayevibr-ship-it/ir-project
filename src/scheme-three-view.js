@@ -22614,7 +22614,7 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
    if(preWatch||!root||!preWin())return;
    var left=secUsed(P.objectId).some(function(a){return secSig(a)!==mcSecKey()});root.setAttribute("data-prebuild",left?"more":"done");if(!left)return;
    preWatch=new MutationObserver(function(){var m=String(root.getAttribute("data-model")||"");
-    if(/\+kept|\+not-kept|^disk|^link|^built:/.test(m)&&root.getAttribute("data-prebuild")==="more")setTimeout(prebuildNext,1500)});
+    if(/\+kept|\+not-kept|^disk|^link|^server|^built:/.test(m)&&root.getAttribute("data-prebuild")==="more")setTimeout(prebuildNext,1500)});
    preWatch.observe(root,{attributes:true,attributeFilter:["data-model"]});
    window.addEventListener("ir-prebuild-stop",function(){if(alive&&!building&&root.getAttribute("data-prebuild")==="more")setTimeout(prebuildNext,0)});
    window.addEventListener("ir-prebuild-adopt",function(){if(!alive)return;preDone={};root.setAttribute("data-prebuild","stopped");
@@ -22623,9 +22623,21 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
     paintSecs();secTurn=true;update(Object.assign({},P,{elements:rawElems}));secTurn=false;paintSum()})}
   // The switches of the sections of the drawings (secOf): a chip each, with its count; off — struck through, its members
   // not built. Only when the scheme has members of more than one section.
+  // (the window of the program that makes the ready models of the link for the other sets of sections — ai-settings:
+  //  scheme-bake-more: the page opened with the model of the link, then each set switched as a click on the chips
+  //  switches it — the same path a viewer's click takes —, built and packed under the key the viewer's click asks
+  //  (mcBakeOut). "same" — that set builds nothing new; "busy" — still building)
+  function bakeSecHook(){
+   if(!window.__irBakeMode||window.__irBakeSec)return;
+   window.__irBakeSec=function(off){
+    if(!alive)return"gone";if(building)return"busy";
+    var want=secSig(off||[]);if(want===mcSecKey())return"same";
+    var rest=Array.from(secOff).filter(function(k){return k!=="КМ"&&k!=="КМД"&&k!=="АР"});secOff.clear();rest.concat(want?want.split(","):[]).forEach(function(k){secOff.add(k)});
+    window.__irBaked=null;paintSecs();secTurn=true;update(Object.assign({},P,{elements:rawElems}));secTurn=false;paintSum();
+    return building?"built":"same"}}
   function paintSecs(){
    var box=root&&root.querySelector("#irThreeSecs");if(!box)return;
-   prebuildWatch();
+   prebuildWatch();bakeSecHook();
    var m={};allElems.forEach(function(c){var k=secOf(c);m[k]=(m[k]||0)+1});
    // (the КМД by pieces of its marks, not by records: a two-branch column — two branches and 31 bars of the lattice —
    // is 1, a railing or a flight of one mark 1; the button gave 2028 at 429 marks — the engineer, 11.12.2026 «откуда
@@ -29615,6 +29627,11 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
   // (the engineer, 09.11.2026: «смотрел прогон, нажал на крестик и отчет опять пишет загрузка»). There the same members
   // in the same order are the same scheme; in the program — by their text, as before.
   var builtRefs=null,builtFixKey="[]",builtTexts=null,appliedFixes=[],unsavedFixes=[],forceBuild=false;
+  // (the model changed in place since its whole building — a member added, changed, renamed, dropped, restyled by itself: the
+  // print says so, and the window of the program builds it whole again when the page of the link differs from it — the
+  // page is always built whole; the engineer 02.01.2027 «по ссылке отличается от программы элементов: 166 (П88-1 04/И …)»)
+  var localSince=false;
+  function fullRebuild(){if(!alive||building)return false;built="";builtRefs=null;forceBuild=true;try{update(P)}catch(e){return false}return true}
   // (the key by the ends as written, not as stopped on the model — fixStop keeps them in lo0/hi0: the same list from the page
   // looked like another one, and the whole scheme was built again; and «↶ Отменить» was never local)
   function fixKeyOf(f){f=f||{};var r=function(v){return v===undefined||v===null||v===""?"":Math.round(number(v))};return[String(f.action||""),String(f.member_id||""),r(f.x),r(f.y),r(f.z),r(f.lo0!==undefined?f.lo0:f.lo),r(f.hi0!==undefined?f.hi0:f.hi),r(f.dx),r(f.dy),r(f.dz),String(f.member2||"")].join("|")}
@@ -29729,13 +29746,13 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    // from the signature: nothing changed, nothing built — the page drawn again rebuilt the whole scheme)
    if(sig!==built&&fixKey===prevFix&&prevTexts&&Array.isArray(P.elements)&&P.elements.length===prevTexts.size&&P.elements.every(function(n){var w=n&&n.id!=null&&prevTexts.get(String(n.id));return w&&sameAs(w,n)})){built=sig;root.setAttribute("data-same",String(P.elements.length))}
    looseN=[];
-   if(sig!==built&&fixKey===prevFix&&memberBuilder){var added=addedOnly(prevTexts,P.elements);if(added&&added.length&&!needsNodes(added)&&addLocal(added)){if(added.some(isSteelRec))steelLocal=true;built=sig;root.setAttribute("data-added",String(added.length));if(looseN.length)try{restyle(looseN);rebatchPart()}catch(e){}}}
+   if(sig!==built&&fixKey===prevFix&&memberBuilder){var added=addedOnly(prevTexts,P.elements);if(added&&added.length&&!needsNodes(added)&&addLocal(added)){if(added.some(isSteelRec))steelLocal=true;built=sig;localSince=true;root.setAttribute("data-added",String(added.length));if(looseN.length)try{restyle(looseN);rebatchPart()}catch(e){}}}
    looseN=[];
-   if(sig!==built&&fixKey===prevFix){var rn=renamedOnly(prevTexts,P.elements);if(rn&&rn.size&&renameLocal(rn)){built=sig;root.setAttribute("data-renamed",String(rn.size))}}
-   if(sig!==built&&fixKey===prevFix){var ord=orderOnly(prevTexts,P.elements);if(ord&&ord.length&&orderLocal(ord)){built=sig;root.setAttribute("data-order-local",String(ord.length))}}
-   if(sig!==built&&fixKey===prevFix){var gone=removedOnly(prevTexts,P.elements);if(gone&&gone.length){gone.forEach(dropMember);built=sig;try{if(looseN.length)restyle(looseN);rebatchPart()}catch(e){}pickOf=null;lit=null;try{paintHighlight()}catch(e){}root.setAttribute("data-dropped",String(gone.length))}}
-   if(sig!==built&&fixKey===prevFix){var lz=looseOnly(prevTexts,P.elements);if(lz){try{restyle(lz);rebatchPart()}catch(e){}built=sig;pickOf=null;lit=null;try{paintHighlight()}catch(e){}root.setAttribute("data-restyled",String(lz.length))}}
-   if(sig!==built&&fixKey===prevFix&&memberBuilder){var ch=changedOnly(prevTexts,P.elements);if(ch&&needsNodes(ch.out)){root.setAttribute("data-changed-nodes",String(ch.out.length));ch=null}if(ch){if(ch.out.some(isSteelRec))steelLocal=true;ch.out.forEach(function(n){dropMember(n.id)});if(addLocal(ch.out)){var chIds=new Set(ch.out.map(function(n){return String(n.id)}));(appliedFixes||[]).forEach(function(f){if(chIds.has(String(f.member_id||""))||f.member2&&chIds.has(String(f.member2)))try{fixStop(f);applyFix(f)}catch(e){}});try{if(ch.loose.length)restyle(ch.loose);rebatchPart()}catch(e){}built=sig;root.setAttribute("data-changed-local",String(ch.out.length))}}}
+   if(sig!==built&&fixKey===prevFix){var rn=renamedOnly(prevTexts,P.elements);if(rn&&rn.size&&renameLocal(rn)){built=sig;localSince=true;root.setAttribute("data-renamed",String(rn.size))}}
+   if(sig!==built&&fixKey===prevFix){var ord=orderOnly(prevTexts,P.elements);if(ord&&ord.length&&orderLocal(ord)){built=sig;localSince=true;root.setAttribute("data-order-local",String(ord.length))}}
+   if(sig!==built&&fixKey===prevFix){var gone=removedOnly(prevTexts,P.elements);if(gone&&gone.length){gone.forEach(dropMember);built=sig;try{if(looseN.length)restyle(looseN);rebatchPart()}catch(e){}pickOf=null;lit=null;try{paintHighlight()}catch(e){}localSince=true;root.setAttribute("data-dropped",String(gone.length))}}
+   if(sig!==built&&fixKey===prevFix){var lz=looseOnly(prevTexts,P.elements);if(lz){try{restyle(lz);rebatchPart()}catch(e){}built=sig;pickOf=null;lit=null;try{paintHighlight()}catch(e){}localSince=true;root.setAttribute("data-restyled",String(lz.length))}}
+   if(sig!==built&&fixKey===prevFix&&memberBuilder){var ch=changedOnly(prevTexts,P.elements);if(ch&&needsNodes(ch.out)){root.setAttribute("data-changed-nodes",String(ch.out.length));ch=null}if(ch){if(ch.out.some(isSteelRec))steelLocal=true;ch.out.forEach(function(n){dropMember(n.id)});if(addLocal(ch.out)){var chIds=new Set(ch.out.map(function(n){return String(n.id)}));(appliedFixes||[]).forEach(function(f){if(chIds.has(String(f.member_id||""))||f.member2&&chIds.has(String(f.member2)))try{fixStop(f);applyFix(f)}catch(e){}});try{if(ch.loose.length)restyle(ch.loose);rebatchPart()}catch(e){}built=sig;localSince=true;root.setAttribute("data-changed-local",String(ch.out.length))}}}
    // (the time of a rebuild is not the time of a picture: three kinds of members switched off on the legend — three
    // rebuilds of over 0.4 s — took the window for a slow one, and it went over to the simplified drawing for good, without
    // smoothing and with fewer pixels — the engineer, 03.11.2026: «когда виды конструкций начинаешь отключать, как будто
@@ -29746,12 +29763,12 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    // (slopedBeams a brace into a beam, __gusDrawn of the gussets), and the КМД switched on and off built 14 members
    // otherwise than the page opened afresh — К7 по О8, П1 у 01/1, Рр, Рц по О8 —, the same scheme not the same by the
    // hard rule of one scheme; the engineer 28.12.2026 «при выключение и включение км, ар, кмд опять долго грузится»)
-   if(sig!==built){lastFull=true;steelLocal=false;freshMembers()}
+   if(sig!==built){lastFull=true;steelLocal=false;localSince=false;freshMembers()}
    if(sig!==built&&typeof P.onProgress==="function"){built=sig;mcBase=null;var after=function(){drew=false;slow=0;rebuiltAt=performance.now();updated()};
     // (a section switched on or off — the model of that set of sections looked for on the disk first, as at the opening)
     // (the members of a click of a section are the same members as opened — their text differs by what the opening
     // wrote into them, so the model is kept and looked for under the text of the members as opened: mcOpenSig)
-    if(mcEnabled()&&secTurn&&mcOpenSig&&prevBuilt===mcOpenFor){secTurn=false;mcOpenFor=built;building={next:null};try{P.onProgress(.02,"Модель с диска")}catch(e){}mcSigFor=mcOpenSig;
+    if((mcEnabled()||mcRemoteOk())&&secTurn&&mcOpenSig&&prevBuilt===mcOpenFor){secTurn=false;mcOpenFor=built;building={next:null};try{P.onProgress(.02,"Модель с диска")}catch(e){}mcSigFor=mcOpenSig;
      mcLoad(mcOpenSig).then(function(entry){if(alive)buildSteps(byCreation(P.elements),after,entry||null)})}
     else{if(!secTurn){mcOpenSig=sig;mcOpenFor=sig}else mcOpenSig=null;secTurn=false;mcSigFor=null;buildSteps(byCreation(P.elements),after,mcEnabled()?null:undefined)}
     return}
@@ -29864,6 +29881,10 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    return n}
   function mcUnpack(b64,enc){
    var bin=atob(String(b64||"").replace(/\s+/g,"")),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+   return mcUnpackBytes(u,enc)
+  }
+  function mcUnpackBytes(u,enc){
+   if(u.byteOffset||u.byteLength!==u.buffer.byteLength)u=u.slice();
    var got=enc==="br1"||enc==="br2"?Promise.resolve().then(function(){var o=window.irBrotliDecode(new Int8Array(u.buffer));return o.byteOffset%8||o.byteLength!==o.buffer.byteLength?o.slice().buffer:o.buffer}):new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
    return got.then(function(buf){
     var dv=new DataView(buf),hl=dv.getUint32(0,true),dec=new TextDecoder(),head=JSON.parse(dec.decode(new Uint8Array(buf,4,hl))),at=4+hl,pad=function(n){return(8-n%8)%8};
@@ -29891,7 +29912,7 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    // the model: posterEl; the engineer 27.12.2026 «Сделай» on «сразу показывать картинку здания, пока собирается 3D»)
    var pic=null,bg=null;try{renderer.render(scene,camera);var cv=renderer.domElement;pic=cv.toDataURL("image/webp",.82);if(!/^data:image\/webp/.test(pic))pic=cv.toDataURL("image/jpeg",.85);if(pic.length<8000)pic=null;bg=scene.background&&scene.background.isColor?"#"+scene.background.getHexString():null}catch(e){pic=null}
    var print=null;try{print=modelPrint()}catch(e){print=null}
-   try{var k=mcEntryKey(sig,sec);mcPack(snap).then(function(b){window.__irBaked={key:k,data:b,poster:pic,bg:bg,print:print,encs:["br1","br2"]}},function(e){window.__irBaked={error:String(e&&e.message||e)}})}catch(e){window.__irBaked={error:String(e&&e.message||e)}}
+   try{var k=mcEntryKey(sig,sec);mcPack(snap).then(function(b){window.__irBaked={key:k,file:mcFile(k),sec:sec==null?mcSecKey():sec,data:b,poster:pic,bg:bg,print:print,encs:["br1","br2"]}},function(e){window.__irBaked={error:String(e&&e.message||e)}})}catch(e){window.__irBaked={error:String(e&&e.message||e)}}
   }
   // One scheme everywhere — the program, the link, the file, the report (hard rule of the engineer 27.12.2026 «СДЕЛАЙ
   // ЖЕСТКОЕ ПРАВИЛО, ЧТО В СХЕМЕ ЧТО ПО ССЫЛКЕ, ЧТО В ВЫГРУЗКЕ. СХЕМА ДОЛЖНА БЫТЬ ОДНА И ТАЖЕ!»): the print of the model
@@ -29917,11 +29938,36 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    var bs={};(boltList||[]).forEach(function(b){if(!b||!b.at)return;var k=String(b.id==null?"":b.id),s=[Math.round(b.at.x*10),Math.round(b.at.y*10),Math.round(b.at.z*10),Math.round((b.d||0)*10)].join(",");(bs[k]=bs[k]||[]).push(s)});
    Object.keys(bs).forEach(function(k){var l=bs[k].sort(),h=txt(l.join(";"),2166136261);per[k]=(per[k]||"")+"|b"+h.toString(36)});
    var all=Object.keys(per).sort(),H=2166136261;all.forEach(function(k){H=txt(k+"="+per[k]+";",H)});
-   return{code:mcCodeKey(),sec:mcSecKey(),n:n,bolts:(boltList||[]).length,h:H.toString(36),per:per}
+   return{code:mcCodeKey(),sec:mcSecKey(),n:n,bolts:(boltList||[]).length,h:H.toString(36),per:per,local:localSince,from:String(root&&root.getAttribute("data-model")||"")}
+  }
+  // The ready models of the other sets of sections, kept on the server beside the page of the link (the engineer 02.01.2027
+  // «Да, сделать» on «Положить в ссылку готовые модели для КМ+КМД, КМ+АР и всех разделов?», «Да, правь сервер»): the
+  // program builds them after the link is sent (ai-settings:scheme-bake-more) and puts them to the record of the link; a
+  // click of a section asks the one of its key — ?live=model&k=<file>, pb_hooks/ir_report_links.pb.js — only then, so
+  // the first opening downloads no more than before. The same key as the model in the page: the same code of the 3D, the
+  // same members, the same sections shown — else not found, and the page builds as before. The file: the way it is packed
+  // ("br1"/"br2"), a line feed, the packed model.
+  function mcFile(k){return"m"+mcHash(k).toString(36)+mcHash(k,5381).toString(36)+String(k.length%1296).padStart(2,"0")}
+  var mcRemoteGot={};
+  function mcRemoteOk(){
+   try{return!window.__irBakeMode&&typeof fetch==="function"&&typeof window.irBrotliDecode==="function"&&!!document.getElementById("ir-model")&&/^https?:/i.test(String(document.baseURI||location.href))}catch(e){return false}
+  }
+  function mcRemote(sig){
+   if(!mcRemoteOk())return Promise.resolve(null);
+   var k=mcEntryKey(sig),f=mcFile(k);if(mcRemoteGot[f]===false)return Promise.resolve(null);
+   var u;try{u=new URL("?live=model&k="+f,String(document.baseURI||location.href)).href}catch(e){return Promise.resolve(null)}
+   try{P.onProgress(.03,"Готовая модель с сервера")}catch(e){}
+   return fetch(u,{cache:"no-store"}).then(function(r){return r.ok?r.arrayBuffer():null}).then(function(buf){
+    if(!buf||buf.byteLength<16){mcRemoteGot[f]=false;return null}
+    var u8=new Uint8Array(buf),nl=-1;for(var i=0;i<8&&i<u8.length;i++)if(u8[i]===10){nl=i;break}
+    var enc=nl>0?String.fromCharCode.apply(null,Array.from(u8.subarray(0,nl))):"";if(enc!=="br1"&&enc!=="br2"){mcRemoteGot[f]=false;return null}
+    return mcUnpackBytes(u8.subarray(nl+1),enc).then(function(x){if(x){x.remote=true;mcRemoteGot[f]=true}return x})
+   }).catch(function(e){if(window.console)console.warn("ir-model remote",e);return null})
   }
   function mcLoad(sig){
-   var bk=mcBakedFor(sig);if(bk)return bk.then(function(x){return x||(mcEnabled()?mcLoadDisk(sig):null)});
-   return mcLoadDisk(sig)
+   var bk=mcBakedFor(sig),disk=function(){return(mcEnabled()?mcLoadDisk(sig):Promise.resolve(null)).then(function(x){return x||mcRemote(sig)})};
+   if(bk)return bk.then(function(x){return x||disk()});
+   return disk()
   }
   function mcLoadDisk(sig){
    if(!mcEnabled())return Promise.resolve(null);
@@ -30179,7 +30225,7 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    var total=0,did=0,k,sigNow=mcSigFor||built,secNow=mcSecKey(),zpot=BUILD_W.cut,zfill=function(ms){var a=zpot*(1-Math.exp(-Math.max(0,ms)/22000));zpot-=a;return a};for(k in BUILD_W)total+=BUILD_W[k];
    var queue=[{w:BUILD_W.prepare,text:cached?"Модель с диска":"Примыкания и узлы элементов",run:function(){
     var b0=cached&&cached.v===3&&(mcEnabled()||cached.baked)?mcMemberText(list):null;
-    if(cached&&mcRestore(list,cached)){memberBuilder=makeBuildOne(mcLazyHost());did+=BUILD_W.members+BUILD_W.seats+BUILD_W.after;mcFrom=cached.baked?"link":cached.v===3?"disk2":"disk";mcTwo=cached.v===3;if(mcTwo){mcBase={list:list,before:b0};mcSavedSig=built}
+    if(cached&&mcRestore(list,cached)){memberBuilder=makeBuildOne(mcLazyHost());did+=BUILD_W.members+BUILD_W.seats+BUILD_W.after;mcFrom=cached.remote?"server":cached.baked?"link":cached.v===3?"disk2":"disk";mcTwo=cached.v===3;if(mcTwo){mcBase={list:list,before:b0};mcSavedSig=built}
      return}
     mcFrom="built";var digest=typeof window.__irModelDigest==="function",before=digest||cached!==undefined&&mcEnabled()?mcMemberText(list):null,sub=[];buildMembers(list,sub);
     if(before&&cached!==undefined&&mcEnabled()){mc2Due={list:list,before:before};mcBase={list:list,before:before}}
@@ -36459,7 +36505,7 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    try{out.parts=e.enc(derivedParts)}catch(x){out.parts="!"}
    return JSON.stringify(out).replace(/,"id":\d+/g,"").replace(/\{"R":\d+\}/g,'"R"').replace(/\{"MT":\d+\}/g,'"MT"').replace(/\{"G":\d+\}/g,'"G"').replace(/\{"T":"[A-Za-z0-9]+","b":\d+\}/g,'"B"')
   }
-  return{host:host,key:key,root:root,bolts:boltsForCheck,monthShots:monthShots,update:update,metalDetail:function(){var d=[];metalOf(d);return d},setSpecs:function(r){specList=Array.isArray(r)?r:[];specAsked=true;metalRows=null;if(metalEl&&!metalEl.hidden)metalPaint()},modelText:modelText,camAt:function(){return camera.position.toArray().concat(controls.target.toArray())},formPreview:formPreview,pickInfo:pickInfo,trimFix:trimFix,setDragWhole:setDragWhole,dragWhole:function(){return dragWhole},setPanelMode:setPanelMode,panelMode:function(){return panelMode},setPairMode:setPairMode,editStart:editStart,editSave:editSave,editCancel:editCancel,editUndo:editUndo,editRedo:editRedo,moveBy:moveBy,selection:function(){return multiIds()},multiClear:function(){multiClear()},selectionAdd:function(id){multiToggle(id);return multiIds()},selectionClear:function(){multiClear();return 0},editInfo:function(){return editSess?{n:editSess.pending.length,undo:editSess.steps.length,redo:editSess.redo.length,at:editSess.steps.length?editSess.steps[editSess.steps.length-1].at:0}:{n:0,undo:0,redo:0,at:0}},editMode:function(){return editSess?editSess.kind:""},liftOver:liftOver,trimChecks:function(l){return trimChecks(l)},trimRigid:function(close){return trimRigid(close)},trimOverlap:function(){return trimOverlap()},wallTopsNext:function(){var n=wallTopsToNext(true);return{closed:wallTopsNextN,left:n,list:wallTopsNextList.slice()}},panelPlane:function(){return panelPlane2()},trimEnds:function(){return{n:(trimEndsN||[0,0,0]).slice(),list:(trimEndsList||[]).slice()}},abutOff:function(){return abutOffList.slice()},trimSeat:function(again){if(again)trimSeat(null,true);var t=trimSeatList||{};return{float:(t.float||[]).slice(),buried:(t.buried||[]).slice(),hidden:(t.hidden||[]).slice(),moved:(t.moved||[]).slice()}},trimJoins:function(){trimJoins();return trimJoinN},trimLayers:function(){return trimLayers()},rebuild:rebuildAsked,focus:focus,look:look,startCopy:startCopy,startPlacement:startPlacement,nodes:nodeList,openNode:openNode,snapshots:snapshots,modelPrint:modelPrint,heroShot:heroShot,card:card,lightPart:lightPart,
+  return{host:host,key:key,root:root,bolts:boltsForCheck,monthShots:monthShots,update:update,fullRebuild:fullRebuild,metalDetail:function(){var d=[];metalOf(d);return d},setSpecs:function(r){specList=Array.isArray(r)?r:[];specAsked=true;metalRows=null;if(metalEl&&!metalEl.hidden)metalPaint()},modelText:modelText,camAt:function(){return camera.position.toArray().concat(controls.target.toArray())},formPreview:formPreview,pickInfo:pickInfo,trimFix:trimFix,setDragWhole:setDragWhole,dragWhole:function(){return dragWhole},setPanelMode:setPanelMode,panelMode:function(){return panelMode},setPairMode:setPairMode,editStart:editStart,editSave:editSave,editCancel:editCancel,editUndo:editUndo,editRedo:editRedo,moveBy:moveBy,selection:function(){return multiIds()},multiClear:function(){multiClear()},selectionAdd:function(id){multiToggle(id);return multiIds()},selectionClear:function(){multiClear();return 0},editInfo:function(){return editSess?{n:editSess.pending.length,undo:editSess.steps.length,redo:editSess.redo.length,at:editSess.steps.length?editSess.steps[editSess.steps.length-1].at:0}:{n:0,undo:0,redo:0,at:0}},editMode:function(){return editSess?editSess.kind:""},liftOver:liftOver,trimChecks:function(l){return trimChecks(l)},trimRigid:function(close){return trimRigid(close)},trimOverlap:function(){return trimOverlap()},wallTopsNext:function(){var n=wallTopsToNext(true);return{closed:wallTopsNextN,left:n,list:wallTopsNextList.slice()}},panelPlane:function(){return panelPlane2()},trimEnds:function(){return{n:(trimEndsN||[0,0,0]).slice(),list:(trimEndsList||[]).slice()}},abutOff:function(){return abutOffList.slice()},trimSeat:function(again){if(again)trimSeat(null,true);var t=trimSeatList||{};return{float:(t.float||[]).slice(),buried:(t.buried||[]).slice(),hidden:(t.hidden||[]).slice(),moved:(t.moved||[]).slice()}},trimJoins:function(){trimJoins();return trimJoinN},trimLayers:function(){return trimLayers()},rebuild:rebuildAsked,focus:focus,look:look,startCopy:startCopy,startPlacement:startPlacement,nodes:nodeList,openNode:openNode,snapshots:snapshots,modelPrint:modelPrint,heroShot:heroShot,card:card,lightPart:lightPart,
    dispose:function(){
     cameraMemory[memoryKey]={position:camera.position.clone(),target:controls.target.clone(),up:camera.up.clone()};
     alive=false;clearExplode();cancelCopy();cancelPlacement();if(raf)cancelAnimationFrame(raf);if(awayTimer)clearTimeout(awayTimer);
@@ -36499,6 +36545,7 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
   lightPart:function(pos){return call("lightPart",pos)},
   snapshots:function(){return call("snapshots")||[]},
   modelPrint:function(){return call("modelPrint")||null},
+  fullRebuild:function(){return Boolean(call("fullRebuild"))},
   heroShot:function(w,h,o){return call("heroShot",w,h,o)||""},
   monthShots:function(f,o){return call("monthShots",f,o)||[]},
   modelText:function(){return call("modelText")||""},

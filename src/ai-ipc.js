@@ -267,6 +267,58 @@ function registerAll({ipcMain,getUserDataPath,safeStorage,netFetch,dialog:native
   }catch(error){return{error:String(error?.message||error)}}
   finally{try{if(!w.isDestroyed())w.destroy()}catch{}if(bakeWin===w){bakeWin=null;bakeState=null}try{ses.protocol.unhandle("https")}catch{}try{await ses.clearStorageData()}catch{}}
  });
+ // The ready models of the other sets of sections for the link (the engineer 02.01.2027 «Да, сделать» on «Положить в
+ // ссылку готовые модели для КМ+КМД, КМ+АР и всех разделов?», «Да, правь сервер»): the page of the link as it went — with
+ // its own model — opened out of sight once more; each set of sections switched there as a viewer's click switches it
+ // (window.__irBakeSec in scheme-three-view.js), the model built is packed as the model of the page and the whole lot put
+ // to the record of the link (report-links.js models) — a click of a section on the link takes it from the server. The
+ // same window as the model of the link (bakeWin): a placement by the rules takes it away, a new link closes it.
+ handle("ai-settings:scheme-bake-more",async(e,{html,objectId,sets}={})=>{
+  if(typeof html!=="string"||html.length<1000||html.length>150e6||html.indexOf('id="ir-model"')<0)return{error:"Нет страницы схемы с готовой моделью"};
+  const list=(Array.isArray(sets)?sets:[]).filter(Array.isArray).slice(0,6).map(a=>a.map(String).filter(k=>k==="КМ"||k==="КМД"||k==="АР"));
+  if(!list.length)return{n:0};
+  if(bakeWin&&!bakeWin.isDestroyed()||bakeWaiting||rulesOn||handOn)return{later:true,error:"Занято — позже"};
+  const {BrowserWindow,session}=require("electron"),my=++bakeTurn,sleep=ms=>new Promise(ok=>setTimeout(ok,ms));
+  try{prebuild?.hold?.()}catch{}
+  const ses=session.fromPartition("ir-bake-"+Date.now().toString(36)),page=html.replace(/<head>/i,"<head><script>window.__irBakeMode=1</script>");
+  ses.protocol.handle("https",req=>{let p="";try{p=new URL(req.url).pathname}catch{}
+   return p==="/"&&/^https:\/\/ir\.bake\//.test(req.url)?new Response(page,{headers:{"content-type":"text/html; charset=utf-8"}}):new Response("",{status:404})});
+  const w=new BrowserWindow({show:false,width:1400,height:900,webPreferences:{session:ses,contextIsolation:true,nodeIntegration:false,spellcheck:false,backgroundThrottling:false},paintWhenInitiallyHidden:true});
+  bakeWin=w;bakeState={pct:0,text:"Готовлю модели других разделов для ссылки"};
+  try{const opener=BrowserWindow.fromWebContents(e.sender);if(opener)opener.once("closed",()=>{try{if(!w.isDestroyed())w.destroy()}catch{}})}catch{}
+  const gone=()=>w.isDestroyed()||bakeTurn!==my;
+  const js=t=>w.webContents.executeJavaScript(t);
+  const out=[];
+  try{
+   await w.loadURL("https://ir.bake/");
+   // (the page opened — from its own model)
+   let t0=Date.now(),open=false;
+   while(Date.now()-t0<15*60e3){if(gone())return{later:true,error:"Ссылка собирается заново"};
+    const m=await js("(function(){var r=document.querySelector('[data-model]');return r&&typeof window.__irBakeSec==='function'?String(r.getAttribute('data-model')||''):''})()").catch(()=>"");
+    if(/^(link|disk|built)/.test(m)){open=true;break}await sleep(2000)}
+   if(!open)return{error:"Страница ссылки не открылась за 15 минут"};
+   for(let i=0;i<list.length;i++){
+    const name=["КМ","КМД","АР"].filter(k=>!list[i].includes(k)).join("+")||"без разделов";
+    let r="busy";t0=Date.now();
+    while(r==="busy"&&Date.now()-t0<10*60e3){if(gone())return{later:true,error:"Ссылка собирается заново"};r=await js("window.__irBakeSec("+JSON.stringify(list[i])+")").catch(()=>"gone");if(r==="busy")await sleep(2000)}
+    if(r!=="built")continue;
+    t0=Date.now();let got=null;
+    while(Date.now()-t0<25*60e3){if(gone())return{later:true,error:"Ссылка собирается заново"};
+     const q=await js("(function(){var b=window.__irBaked;if(b)return JSON.stringify({k:b.key||'',f:b.file||'',e:b.error||'',n:Array.isArray(b.encs)&&b.encs.indexOf('br2')>=0});var p=document.getElementById('irLoadPct');return 'p'+(p?p.textContent:'')})()").catch(()=>"");
+     if(q&&q[0]==="{"){got=JSON.parse(q);break}
+     const n=parseInt(String(q).slice(1),10)||0;if(bakeWin===w)bakeState={pct:Math.round((i+Math.min(97,n)/100)/list.length*95),text:"Готовлю модель «"+name+"» для ссылки"};
+     await sleep(2000)}
+    if(!got||got.e||!got.k||!/^m[a-z0-9]{6,30}$/.test(got.f))continue;
+    const gz=await js("window.__irBaked.data");
+    try{const b=await require("./scheme-model-pack").pack(gz,{normals:got.n===true});
+     out.push({file:got.f,key:got.k,name,buffer:Buffer.concat([Buffer.from(b.enc+"\n"),Buffer.from(String(b.data),"base64")])})}catch(err){try{console.warn("scheme-bake-more",err)}catch{}}
+   }
+  }catch(error){return{error:String(error?.message||error)}}
+  finally{try{if(!w.isDestroyed())w.destroy()}catch{}if(bakeWin===w){bakeWin=null;bakeState=null}try{ses.protocol.unhandle("https")}catch{}try{await ses.clearStorageData()}catch{}}
+  if(!out.length)return{n:0};
+  try{const r=await reportLinks.models({objectId,kind:"scheme",models:out});return{n:out.length,names:out.map(x=>x.name),size:out.reduce((a,x)=>a+x.buffer.length,0),kept:r?.kept||0}}
+  catch(error){return{error:String(error?.message||error)}}
+ });
  // The data of the page of the link lighter (src/scheme-model-pack.js lightPack): the views of nodes from the server when
  // opened, the rest by brotli; an error — the page goes as it was.
  handle("ai-settings:scheme-pack-light",async(_e,{packed,keepCrops}={})=>{
