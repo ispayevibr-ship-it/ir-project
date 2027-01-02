@@ -503,6 +503,10 @@ handle("ai-montage:journal-add",(_e,{objectId,elementId,comment,objectName,actio
  handle("ai-knowledge:remove",(_e,{id}={})=>{const r=knowledge.remove(id);github.schedule("обучение инженера");return r});
  handle("ai-knowledge:add-type",(_e,type={})=>{const r=knowledge.addType(type);github.schedule("новый вид конструкции");return r});
  handle("ai-diag:info",()=>({version:hotVersion(),startedAt,file:__filename}));
+ // A note of the program for finding a fault without asking the engineer (02.01.2027 «как это все задолбало»): written to
+ // <userData>/diag/<name>, read on his computer — the scheme of the window differing from the link (scheme-page.js diffNote).
+ handle("ai-diag:write",(_e,{name,text}={})=>{const n=String(name||"");if(!/^[a-z0-9-]{1,60}\.json$/.test(n)||typeof text!=="string"||text.length>30e6)return false;
+  try{const fs=require("node:fs"),path=require("node:path"),dir=path.join(getUserDataPath(),"diag");fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,n),text);return true}catch{return false}});
  handle("ai-github:info",()=>github.info());
  handle("ai-github:set",(e,v={})=>{if(v.token!==undefined||v.repo!==undefined||v.branch!==undefined||v.auto!==undefined)checkAdmin(e);return github.set(v)});
  handle("ai-github:clear-token",e=>{checkAdmin(e);return github.clearToken()});

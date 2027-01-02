@@ -3777,6 +3777,17 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
   const same=sameAgain(data,sig,null);
   autoLinkMark(same&&same.ok===false?"⚠":"✓","Схема по ссылке отправлена"+autoLinkWhen(data.objectId)+(same?". "+same.text:""),false,{same})
  }
+ // (what differs, written for finding the fault on the engineer's computer without asking him — <userData>/diag/
+ // scheme-diff-<object>.json: for the first members that differ, the part of the print (the pieces, «|d» the details of the
+ // nodes, «|b» the bolts) in the window and in the page, the fields of the record the page does not get, the record and
+ // what the page got; the engineer 02.01.2027 «что за бред», «как это все задолбало»)
+ function diffNote(data,mine,page,diff){
+  try{const rec=new Map(records().map(c=>[String(c.id),c])),ex=new Map((data?.elements||[]).map(e=>[String(e.id),e]));
+   const items=diff.slice(0,40).map(id=>{const r=rec.get(id)||null,e=ex.get(id)||null;
+    return{id,mark:String(e?.mark||r?.mark||""),win:mine.per?.[id]||null,page:page.per?.[id]||null,miss:r?Object.keys(r).filter(k=>r[k]!=null&&r[k]!==""&&!(e&&k in e)):[],rec:r,exp:e}});
+   const text=JSON.stringify({at:new Date().toISOString(),object:String(data?.objectId||""),code:mine.code,codePage:page.code,sec:mine.sec,n:diff.length,win:{n:mine.n,bolts:mine.bolts,h:mine.h,from:mine.from,local:mine.local},page:{n:page.n,bolts:page.bolts,h:page.h},ids:diff.slice(0,2000),items});
+   irProject.ai.invoke("ai-settings:diag-write",{name:"scheme-diff-"+String(data?.objectId||"x").replace(/[^a-z0-9-]/gi,"")+".json",text}).catch(()=>{})}catch(_e){}
+ }
  function printCompare(page,data){
   let mine=null;try{mine=window.irThreeSchemeView?.modelPrint?.()||null}catch(_e){mine=null}
   if(!page)return{ok:null,text:"сверка с программой не сделана: страница ссылки не дала модель"};
@@ -3789,6 +3800,7 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
   const a=mine.per||{},b=page.per||{},ids=new Set([...Object.keys(a),...Object.keys(b)]),diff=[];
   for(const id of ids)if(a[id]!==b[id])diff.push(id);
   if(!diff.length)return{ok:true,text:"сверка: по ссылке та же модель, что в программе — элементов "+mine.n+", болтов "+mine.bolts+", отличий 0",diff};
+  diffNote(data,mine,page,diff);
   const byId=new Map((data?.elements||[]).map(e=>[String(e.id),e])),name=id=>{const e=byId.get(id);if(!e)return"№"+id;const ax=[e.axisX,e.axisY].filter(Boolean).map(a=>(window.irSchemeElementCard?.axName||String)(a)).join("/");return String(e.mark||"элемент")+(ax?" "+ax:"")};
   const shown=[...new Set(diff.slice(0,40).map(name))].slice(0,6).join(", ");
   try{console.warn("IR Project: scheme of the link differs from the program",diff.slice(0,200))}catch(_e){}
@@ -3889,6 +3901,9 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
  function autoLinkWhen(id){let at="";try{at=localStorage.getItem(autoLinkKey(id)+".at")||""}catch(_e){}const d=at?new Date(at):null;return d&&!isNaN(d)?" — "+d.toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):""}
  // (the state of the link in words at the left of the row — the engineer 01.01.2027 chose «3А: одна общая строка»; the long
  // text of before stays in the hint of the mouse)
+ // (the difference in plain words — the engineer 02.01.2027 «ничего не понимаю», «что за бред»)
+ const diffWords=t=>{const n=(/элементов: (\d+)/.exec(t)||[])[1]||"",who=(/\((.+?)( …)?\)/.exec(t)||[])[1]||"";
+  return n?"Схема по ссылке собрана заново и отличается от схемы в этом окне в "+n+" элементах"+(who?" ("+who+")":"")+". Вам ничего делать не нужно: что отличается, программа записала сама, это разберут по записи.":t};
  function autoLinkMark(sign,text,again,more){if(!again)autoLinkLast=[sign,text,more||null];paintLink()}
  const linkDay=()=>{let at="";try{at=localStorage.getItem(autoLinkKey(oid)+".at")||""}catch(_e){}const d=at?new Date(at):null;if(!d||isNaN(d))return"";
   const t=d.toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});return(d.toDateString()===new Date().toDateString()?"":d.toLocaleDateString("ru-RU",{day:"2-digit",month:"2-digit"})+" в ")+t};
@@ -3907,7 +3922,7 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
   box.className="scheme-link-state"+(st.k?" "+st.k:"");box.title=st.hint||"";
   const html="<i></i><span><b>"+esc(st.head)+"</b>"+(st.sub?"<small>"+esc(st.sub)+"</small>":"")+"</span>"+(st.act?'<button type="button" data-link-act="'+st.act+'" data-view-control>'+(st.act==="again"?"Повторить":"Что отличается")+"</button>":"")+(st.k==="wait"?'<u><s style="width:'+(st.pct||2)+'%"></s></u>':"");
   if(box.dataset.html!==html){box.dataset.html=html;box.innerHTML=html;
-   box.querySelector("[data-link-act]")?.addEventListener("click",()=>{if(st.act==="diff")alert(String(autoLinkLast?.[2]?.same?.text||""));else{autoLinkMark("…","Отправляю схему по ссылке");autoLinkNow()}})}
+   box.querySelector("[data-link-act]")?.addEventListener("click",()=>{if(st.act==="diff")alert(diffWords(String(autoLinkLast?.[2]?.same?.text||"")));else{autoLinkMark("…","Отправляю схему по ссылке");autoLinkNow()}})}
   const b=document.getElementById("schemeShareLink");if(b&&!b.classList.contains("done"))b.textContent=linkClickWait&&st.k==="wait"&&!st.sub?"Делаю ссылку…":st.k==="none"?"Сделать ссылку":"Скопировать ссылку"
  }
  let pickerCollator=null;
