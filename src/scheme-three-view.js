@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=291;
+ var MODEL_BUILD=292;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -29694,7 +29694,13 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
      elems=elems.map(function(e){return String(e.id)===id?nc:e});porchRecs=porchRecs.map(function(e){return String(e.id)===id?nc:e});
      (meshesById.get(id)||[]).forEach(function(m){var u=m.userData||{};if(u.porchPart)m.material=orderedMat(sheetMat,drawOrder(nc),0);else if(nc.ft==="trim"&&!u.stepInner&&m.material&&m.material.userData&&m.material.userData.bothSides)m.material=baseMaterial(nc)})});
     rebatchPart();pickOf=null;lit=null;paintHighlight();return true}catch(e){if(window.console)console.warn("orderLocal",e&&e.stack||e);return false}}
-  function sameRefs(list){if(!P.report||!builtRefs||!list||list.length!==builtRefs.length)return false;for(var i=0;i<list.length;i++)if(list[i]!==builtRefs[i])return false;return true}
+  // (the page of the link gives a few members as other objects than the ones it was built of — the same but for what the
+  // building wrote into them, "__gusDrawn" —: the first press on a member there built the whole scheme anew, 100 s of
+  // «72 % Узлы», the engineer 02.01.2027 «что за бред»; such a member, the same in all but the "__" keys, is the same)
+  function pureText(o){try{return JSON.stringify(o,function(k,v){return k.charAt(0)==="_"&&k.charAt(1)==="_"?undefined:v})}catch(e){return"?"}}
+  function sameRefs(list){if(!P.report||!builtRefs||!list||list.length!==builtRefs.length)return false;var odd=[];for(var i=0;i<list.length;i++)if(list[i]!==builtRefs[i]){odd.push(i);if(odd.length>400)return false}
+   if(!odd.length)return true;for(var j=0;j<odd.length;j++){var a=list[odd[j]],b=builtRefs[odd[j]];if(!a||!b||typeof a!=="object"||typeof b!=="object"||String(a.id)!==String(b.id)||pureText(a)!==pureText(b))return false}
+   builtRefs=list.slice();return true}
   var memPure=typeof WeakMap==="function"?new WeakMap():null,memBuilt=typeof WeakSet==="function"?new WeakSet():null,freshN=0;
   function freshMembers(){if(!memPure||!memBuilt||!Array.isArray(rawElems))return;var any=false;
    var nr=rawElems.map(function(c){if(!c||typeof c!=="object")return c;if(memBuilt.has(c)&&memPure.has(c)){var t=memPure.get(c),n;try{n=JSON.parse(t)}catch(e){return c}memPure.set(n,t);any=true;return n}

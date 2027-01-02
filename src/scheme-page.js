@@ -1360,7 +1360,7 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
   window.irThreeSchemeView.render(box,{
    objectId:oid,axesX:[...axesX],axesY:[...axesY],spanX,spanY,gridDirX,gridDirY,
    gridX:Object.fromEntries(axisXPos),gridY:Object.fromEntries(axisYPos),
-   elements:members.map(c=>({...c,scheme_group:recordMarkGroup(c).key,role:recordRole(c),work:recordWorkId(c)||(frameMode?"":String(activeWorkId||""))})),
+   elements:members.map(c=>({...c,...schemeElement(c,null),id:c.id,draft:c.draft,draft_doc:c.draft_doc,scheme_group:recordMarkGroup(c).key,role:recordRole(c),work:recordWorkId(c)||(frameMode?"":String(activeWorkId||""))})),
    // (the work types with their names: the page «Ведомость металла» of the 3D — a tab to each, beside its specification КМ)
    // (one key: a second «works» further down, with the short title only, took its place — the tab of 054 stood «КМД» with
    // no code, the tabs КМ found no specification, «По КМ — нет» — the engineer, 09.12.2026, «у кмд нет шифра», «где
@@ -1413,22 +1413,15 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
 
  // The scheme as one HTML file for viewing without the program (src/scheme-export-html.js): what is on the screen now
  // — this scheme, its grid and elements with their kinds, sections, statuses and the marks register; no editing.
- async function exportSchemeData(){
-  await loadMountDays();
-  // (a member whose work type is no longer in the object — deleted or its id left from an old placement — goes as
-  // «Без вида работ», not as «Вид работ 12» that the object has not: the engineer, 06.11.2026 «почему выводятся виды
-  // работ которых нет?»)
-  // Only the work types the scheme is on for («Нужна монтажная схема»), as the list «Вид работ» of the program: a member
-  // whose mark is also listed under another work type of the object (delivery, painting — the same mark name) went to
-  // the filter as that work type, which has no scheme (the engineer, 06.11.2026: «так и показывает лишние виды работ»).
-  // Such a member goes to the scheme work type its mark name has there, or to the only one when there is one.
-  const liveWorks=new Map(enabledWorks().map(w=>[w.id,{...w.data,work_type:w.name,project_code:w.code}])),onlyWork=liveWorks.size===1?[...liveWorks.keys()][0]:"",
-   workOf=c=>{const w=recordWorkId(c);if(w&&liveWorks.has(w))return w;const named=(marksByName.get(norm(c?.mark))||[]).map(m=>String(m.work_type_id||"")).filter(id=>liveWorks.has(id));return named.length&&named.every(id=>id===named[0])?named[0]:onlyWork};
-  const list=records().map(c=>{const p={...c,...coord(c)},g=recordMarkGroup(c),lm=linkedMark(c),pr=markProgress(lm),name=String(lm?.name||"").trim()||String(c.mark_name||""),day=mountDay(lm,pr);
+ // One member as the 3D draws it — the same object in the window of the program, in the page of the link and in the exported
+ // scheme (the hard rule of one scheme): the window gave the 3D the record as it is, without the section and the profile
+ // the export works out («Сварной −25×500, −20×400», «[16П»), and the stairs В167–В181, П12-2, П139, П142 were built
+ // otherwise than by the link — 151 members, the engineer 02.01.2027 «ничего не понимаю», «что за бред»
+ function schemeElement(c,workOf){const p={...c,...coord(c)},g=recordMarkGroup(c),lm=linkedMark(c),pr=markProgress(lm),name=String(lm?.name||"").trim()||String(c.mark_name||""),day=mountDay(lm,pr);
    return{id:String(c.id),mark:String(c.mark||""),mark_name:name,title:String(name||c.title||""),type_name:String(c.type_name||FITTING_LABEL[p.ft]||geometryLabel(p.geometryType)),
     section:sectionShown(p),profile:profileShown(p),status:effectiveStatus(c),...dlvFields(c),scheme_group:g.key,role:recordRole(c),axisX:p.axisX,axisY:p.axisY,axisText:axisText(p),
     x:p.x,y:p.y,x2:p.x2,y2:p.y2,z0:p.z0,z1:p.z1,z2:p.z2,mx:p.mx,my:p.my,mz:p.mz,r:p.r,ri:p.ri,open:p.open,sa:p.sa,sw:p.sw,cr:p.cr,lay:p.lay,ft:p.ft,fd:p.fd,geometryType:p.geometryType,
-    progress:pr&&pr.total>0?pr:null,...liveKeys(c,lm,pr),draft:false,draft_doc:srcOf(c).doc,work:workOf(c),
+    progress:pr&&pr.total>0?pr:null,...liveKeys(c,lm,pr),draft:false,draft_doc:srcOf(c).doc,work:workOf?workOf(c):"",
     // What the 3D draws a member by: its rolled section, a truss or a lattice column, the base, the joint and the nodes of
     // the drawings — without them the exported scheme showed conventional sections, trusses as beams and no bolts.
     profile_name:String(c.profile_name||""),profile_standard:String(c.profile_standard||""),section_type:String(c.section_type||""),type_key:String(c.type_key||""),
@@ -1442,7 +1435,20 @@ const fittingSection=c=>c.ft==="flight"||c.ft==="ladder"||c.ft==="deck"?(c.fd>0?
     pdf_new:c.pdf_new&&typeof c.pdf_new==="object"?c.pdf_new:undefined,check_note:c.check_note?String(c.check_note):undefined,manual:c.import_batch||c.ft==="porch_part"?undefined:true,
     engineer_confirmed:c.engineer_confirmed&&typeof c.engineer_confirmed==="object"?c.engineer_confirmed:undefined,engineer_edited:c.engineer_edited?true:undefined,
     // The top of the card as in the report of 21.10.2026: the day of mounting, the sheet, the mass of the КМД.
-    status_date:day.date||undefined,status_more:day.more||undefined,sheet:sheetOfRecord(c)||undefined,mass_kmd:markMass(c,lm)||undefined}});
+    status_date:day.date||undefined,status_more:day.more||undefined,sheet:sheetOfRecord(c)||undefined,mass_kmd:markMass(c,lm)||undefined}
+ }
+ async function exportSchemeData(){
+  await loadMountDays();
+  // (a member whose work type is no longer in the object — deleted or its id left from an old placement — goes as
+  // «Без вида работ», not as «Вид работ 12» that the object has not: the engineer, 06.11.2026 «почему выводятся виды
+  // работ которых нет?»)
+  // Only the work types the scheme is on for («Нужна монтажная схема»), as the list «Вид работ» of the program: a member
+  // whose mark is also listed under another work type of the object (delivery, painting — the same mark name) went to
+  // the filter as that work type, which has no scheme (the engineer, 06.11.2026: «так и показывает лишние виды работ»).
+  // Such a member goes to the scheme work type its mark name has there, or to the only one when there is one.
+  const liveWorks=new Map(enabledWorks().map(w=>[w.id,{...w.data,work_type:w.name,project_code:w.code}])),onlyWork=liveWorks.size===1?[...liveWorks.keys()][0]:"",
+   workOf=c=>{const w=recordWorkId(c);if(w&&liveWorks.has(w))return w;const named=(marksByName.get(norm(c?.mark))||[]).map(m=>String(m.work_type_id||"")).filter(id=>liveWorks.has(id));return named.length&&named.every(id=>id===named[0])?named[0]:onlyWork};
+  const list=records().map(c=>schemeElement(c,workOf));
   if(!list.length)return null;
   const counts=new Map();for(const c of list){const g=counts.get(c.scheme_group)||{key:c.scheme_group,label:recordMarkGroup(records().find(r=>String(r.id)===c.id)).label,count:0};g.count++;counts.set(c.scheme_group,g)}
   // All the work types together: the exported page can show each apart, as the scheme does.
