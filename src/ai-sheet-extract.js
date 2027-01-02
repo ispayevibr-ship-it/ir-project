@@ -575,7 +575,9 @@ function elementTable(texts){
 // and the mass of the mark. Groups end with "1% на сварку"; "обратно К1" takes the profile of К1.
 // The I-beam sign comes from a symbol font as "}" or "ｴ": "} 30Ш2" is I30Ш2; the channel sign of the same fonts as «~»:
 // «~ 12» is [12, the angle sign as «{»: «{ 50х5» is L50х5.
-const ROLLED=/двутавр|швеллер|уголок|труба|^Тр\s*\.|^Гн|[□▢]\s*\d|^∟|^L\s*\d|^\[|^~\s*\d{1,2}(?:[УПАЭЛС]|\s|$)|^\{\s*\d{2,3}\s*[хx×]\s*\d|^I\s*\d|ｴ|^[}]?\s*\d{2}[БКШМП]\d?$|^Св\.?\s*I?\s*\d{2}\s*[БКШ]/iu;
+// (an expanded sheet «ПВ510х2380» — the decks В167–В172 054 КМД л.19–34: the section of the row was left empty, the card
+// said «сечение не прочитано» — the engineer, 02.01.2027)
+const ROLLED=/двутавр|швеллер|уголок|труба|^Тр\s*\.|^Гн|[□▢]\s*\d|^∟|^L\s*\d|^\[|^~\s*\d{1,2}(?:[УПАЭЛС]|\s|$)|^\{\s*\d{2,3}\s*[хx×]\s*\d|^I\s*\d|ｴ|^[}]?\s*\d{2}[БКШМП]\d?$|^Св\.?\s*I?\s*\d{2}\s*[БКШ]|^ПВ\s*\d{3}(?!\d)/iu;
 const LOOK={T:"Т",p:"р",P:"Р",x:"х",X:"Х",H:"Н",K:"К",M:"М",a:"а",e:"е",o:"о",c:"с",B:"В",C:"С",y:"у"};
 const cyr=str=>String(str).replace(/(^|[^A-Za-z])([A-Za-z]{1,3})(?=[\d.\s]|$)/g,(m,pre,w)=>pre+(w==="L"||w==="I"?w:[...w].map(c=>LOOK[c]||c).join("")));
 // OCR digits of the italic in a size: «&» is 4, «О» 0, «б» 6, «З» 3 («Тр.1&0х&» is Тр.140х4); «Сварной двутавр 50ШС2»,

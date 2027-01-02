@@ -684,7 +684,7 @@ const BRACKET_SHEET="055-2026 КМД л.3 (У10-У21). Кронштейны кр
   ["У10",[0,-1],xs(17647,[-9850,-8350,-6850,-5350,-3850,-2350,-850]),3845],["У10",[0,1],xs(11480,[450,1950,3450,5050]),3845],["У11",[0,1],xs(11480,[6550,7650]),3845],
   ["У12",[0,1],[[8090,12550]],3640.5],["У13",[0,-1],up(2345,11850,[6650,8150,9790,11400,12900,14150,15650,17150,18495]),0,[-1,0]],["У14",[0,-1],[[2345,11850]],5150,[-1,0]],
   ["У15",[1,0],[...ys(5458,[36243,34592,30789,29089,27389,25089,23589,22089,20589,19089,17889]),[5458,29940,2625.5],...ys(5501,[44357,43095,41799,40300])],3625.5],
-  ["У15",[0,-1],xs(44548,[5864,7363,8870,10369]),3535.5],["У15",[1,0],ys(11072,[47643,46144,44645]),3535.5],["У15",[0,-1],xs(5140,b),155.5],["У15",[1,0],[[55853,6380]],2755.5],
+  ["У15",[0,-1],xs(44480,[5864,7363,8870,10369]),3535.5],["У15",[1,0],ys(11085,[47643,46144,44645]),3535.5],["У15",[0,-1],xs(5140,b),155.5],["У15",[1,0],[[55853,6380]],2755.5],
   ["У16",[0,-1],up(66780,18192.5,rise(1850,8)),0],["У17",[0,-1],[[66780,18192.5]],350],["У18",[0,-1],[[65842,18194]],13545.5],
   ["У19",[0,1],[[61150,6040]],11046],["У20",[0,1],xs(5510,b),11060.5],["У21",[0,1],up(65650,5510,[10050,8550,7050,5950,4950,3530]),0]]})();
 // The marks of the register no mounting scheme places (the engineer «все 1579 марок расставь»): the adjusting packs under the base plates — П59
@@ -716,7 +716,20 @@ function kmdLoose(payloads,imported,rowOf){
   const k=km.find(d=>d.geometry_type==="column"&&/^К6$/u.test(bare(d))&&near(d,54150,30200,60));
   if(k)for(const [m,a,b] of [["П41-1",num(k.z0_mm),12030],["П41-2",12030,num(k.end_z_mm??k.z1_mm)]])if(!has(m))put(f3,m,[num(k.absolute_x_mm),num(k.absolute_y_mm),a],[0,0,b],{geometry_type:"column",type_key:"column",type_name:"Колонна",mark_name:"Колонна",scheme_group:"columns",scheme_group_label:"Колонны",section_type:k.section_type,profile_name:k.profile_name,profile:k.profile,base:m==="П41-1"?k.base:undefined,rotation_deg:k.rotation_deg,rotation:k.rotation,parts:undefined,kmd_by_km:true,param_sources:{position:"КМ1 — листа П41 в 053 КМД нет",levels:"КМ1, стык +12,030 — как у П34…П40",profile:"КМ1"},...note});
   const t=km.find(d=>d.truss&&/^Св4-3$/u.test(bare(d))&&Math.abs(num(d.absolute_y_mm)-30200)<60&&Math.abs(num(d.absolute_x_mm)-50150)<60);
-  if(t&&!has("П108"))put(f3,"П108",[num(t.absolute_x_mm),num(t.absolute_y_mm),num(t.z0_mm)],[num(t.absolute_x2_mm),num(t.absolute_y2_mm),num(t.end_z_mm??t.z1_mm)],{geometry_type:t.geometry_type,type_key:t.type_key,type_name:t.type_name,mark_name:"Связь-ферма",scheme_group:t.scheme_group,scheme_group_label:t.scheme_group_label,section_type:t.section_type,profile_name:t.profile_name,truss:t.truss,parts:undefined,kmd_by_km:true,param_sources:{position:"КМ1, М1.10 ряд Е 07–08 — листа П108 в 053 КМД нет",levels:"КМ1",profile:"КМ1"},...note})}
+  if(t&&!has("П108"))put(f3,"П108",[num(t.absolute_x_mm),num(t.absolute_y_mm),num(t.z0_mm)],[num(t.absolute_x2_mm),num(t.absolute_y2_mm),num(t.end_z_mm??t.z1_mm)],{geometry_type:t.geometry_type,type_key:t.type_key,type_name:t.type_name,mark_name:"Связь-ферма",scheme_group:t.scheme_group,scheme_group_label:t.scheme_group_label,section_type:t.section_type,profile_name:t.profile_name,truss:t.truss,parts:undefined,kmd_by_km:true,param_sources:{position:"КМ1, М1.10 ряд Е 07–08 — листа П108 в 053 КМД нет",levels:"КМ1",profile:"КМ1"},...note})
+  // the columns of the 3rd tier at the axis 07 (the engineer, 02.01.2027, П111 at 07/Б: «пустые отверстия»): no sheet and no row of the
+  // register, but the caps of П4-2, П8-2, П12-2 and the ends of the trusses there are drilled for them — by the КМ1 К1, К2, as their
+  // mirror at the axis 04 (`layout.as` — the mark of the twin's sheet 3D draws them by)
+  const own=[...payloads.map(p=>p.data),...(imported||[]).map(r=>r?.data)].filter(d=>d&&d.source_section==="КМД"&&d.geometry_type==="column");
+  for(const [as,twin,under,m,y,z0,z1] of [["П4-3","П3-3","П4-2","К1 (КМ1)",5950,18815,21200],["П8-3","П7-3","П8-2","К1 (КМ1)",54450,18815,21200],["П12-3","П11-3","П12-2","К2 (КМ1)",30200,23785,26380]]){
+   const k=own.find(d=>bare(d)===twin&&near(d,14150,y,60)),u=own.find(d=>bare(d)===under&&near(d,50150,y,60));if(!k||!u||has(as))continue;
+   const x=num(u.absolute_x_mm),yy=num(u.absolute_y_mm),d={...k,...none,profile:k.profile,profile_name:k.profile_name,source_file:f3.data.source_file,source_import_doc:f3.data.source_import_doc,source_sheet:undefined,work_type_id:f3.data.work_type_id,mark:m,mark_name:"Колонна "+m+", листа КМД нет",kmd_mark:undefined,mark_id:undefined,status:undefined,kmd_copy:undefined,kmd_of:undefined,km_mark:undefined,kmd_sheet:undefined,kmd_file:undefined,kmd_doc:undefined,km_sheet:undefined,km_doc:undefined,position:undefined,import_batch:f3.data.import_batch,
+    axis_x:ref.axis_x,axis_y:ref.axis_y,absolute_x_mm:x,absolute_y_mm:yy,offset_x_mm:x-X0,offset_y_mm:yy-Y0,z0_mm:z0,z1_mm:z1,end_z_mm:z1,length_mm:undefined,mass_kmd:undefined,parts:undefined,layout:{as},kmd_by_km:true,source_import_key:"tier3-col:"+as,instance_status:"computed",preliminary:false,
+    param_sources:{position:"КМ1 "+m.slice(0,2)+" — листа верхней колонны в 053 КМД нет",levels:"КМ1, отверстия "+under,profile:"КМ1",size:"по "+twin+", зеркально"},...note};
+   // (`import_batch` — of this placement: with none the next placement did not know them and added them again)
+   for(const q in d)if(d[q]===undefined)delete d[q];
+   add.push({...f3,claude:false,own:true,mark:m,x,y:yy,geometry:"column",prof:d.profile_name,data:d})}
+ }
  // ---- the ties У122 at the row В (055 М1.3: 4 of them, two at each end of the roof 01–03): the sheet stops them 350 short of the eaves
  // purlin, they stood off the ties Т1 of the КМ2 there and were left out
  payloads.forEach(({data:d})=>{if(d?.source_section!=="КМД"||bare(d)!=="У122"||d.absolute_x2_mm==null)return;const ya=num(d.absolute_y_mm),yb=num(d.absolute_y2_mm),low=Math.min(ya,yb),xa=num(d.absolute_x_mm),xb=num(d.absolute_x2_mm);
@@ -925,7 +938,9 @@ function kmdAlongKm(payloads,imported,kmdOf,qtyOf){
  // (a column of Claude beside a piece of the same mark read off a sheet within 1.5 m — at the place of that piece: Claude's
  // «У105-1» 055 at 03/К by the axis О3 9 150 took the К5 of the КМ1 (П31's) instead of the К1 of the КМ2 at 8 100 the
  // МС put it on, and П31-1 was cut to +10,400…+12,050 under it)
- const sheetCols=payloads.filter(q=>q.data.source_section==="КМД"&&!q.claude&&q.data.geometry_type==="column"),kmdCols=payloads.filter(q=>q.data.source_section==="КМД"&&q.data.geometry_type==="column");
+ // (not the upper tier drawn by the К1, К2 of the КМ1 with no sheet, `tier3-col` — it stands over П8-2, it is no column of
+ // other letters in its place: П8-2 was not put on the К1 and stood twice, 02.01.2027)
+ const noT3=q=>!/^tier3-col:/u.test(String(q.data.source_import_key||"")),sheetCols=payloads.filter(q=>q.data.source_section==="КМД"&&!q.claude&&q.data.geometry_type==="column"&&noT3(q)),kmdCols=payloads.filter(q=>q.data.source_section==="КМД"&&q.data.geometry_type==="column"&&noT3(q));
  payloads.forEach((pl,i)=>{const d=pl.data;if(pl.own||d.source_section!=="КМД"||kmdOf.has(i)||out.has(i)||d.geometry_type!=="column")return;
   // (a detail of a node — the shim packs У79 «Регулировочный пакет» 80×80 of the 055 Claude gives as a point at 09/Г, 09/К,
   // 09/Л — is no column: with the answers of Claude placed again, 25.12.2026, they took the columns К5, Ст1 of the КМ there
@@ -3494,6 +3509,13 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
   {const wVol=workVol;
    const refOf=new Map(kmRefOf);for(const i of kmRef){const d=payloads[i].data,k=bareR(d.mark),sh=String(d.source_file||d.source_document||"").replace(/\.pdf$/iu,"").trim();if(!sh)continue;
     const v=wVol(d.work_type_id)||volumeOfName(d.source_document||"");const o=refOf.get(k)||{sheets:new Set(),works:new Set(),vols:new Set()};o.sheets.add(sh);if(v)(o.vols=o.vols||new Set()).add(v);refOf.set(k,o)}
+   // (and the sheet of the runway of 21.12.2026 gives its own marks — П114…П119, П166…П175, no assembly sheet and no row
+   // in the register yet: no «Бкр1» read on it, nothing of the runway in the КМД layer. Until their sheets come the runway
+   // of the КМД is the one of the КМ volume its stamp and its nodes name, «по …-КМ1», «КМ1-9» — `runwayRef`)
+   for(const pg of data.pages||[]){if(!/монтаж/iu.test(String(pg.docType||""))||!/КМД/u.test(String(pg.docType||"")))continue;
+    const t=[...(pg.schemes||[]).map(x=>x&&x.title),...(pg.context?.titles||[])].join(" ");if(!/элементов\s+крановых\s+путей/iu.test(t))continue;
+    const v=volumeOfName(String(pg.context?.text||""));if(!v)continue;const sh=String(pg.sourceName||"").replace(/\.pdf$/iu,"").replace(/\s+/gu," ").trim();
+    for(const k of ["Бкр1","Р1","У1","Сгк1"].map(bareR)){const o=refOf.get(k)||{sheets:new Set(),works:new Set(),vols:new Set()};if(!o.sheets.size)o.sheets.add(sh);(o.vols=o.vols||new Set()).add(v);refOf.set(k,o)}}
    kmdRefOf=refOf}
   const kmdOf=kmdOverKm(payloads,imported,matchOf,taken);
   kmdDeck(payloads,imported);

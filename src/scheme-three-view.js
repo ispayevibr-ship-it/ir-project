@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=293;
+ var MODEL_BUILD=295;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -1929,7 +1929,42 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
   function tintOf(paint,base){var b=Array.isArray(base)?base[0]:base,k=paint.uuid+"|"+(b?b.uuid:""),t=tintMats.get(k);
    if(!t){t=paint.clone();t.transparent=false;t.opacity=1;t.depthWrite=true;t.depthTest=true;t.polygonOffset=true;t.polygonOffsetFactor=b&&b.polygonOffset?number(b.polygonOffsetFactor):0;t.polygonOffsetUnits=(b&&b.polygonOffset?number(b.polygonOffsetUnits):0)-4;t.userData={tintBase:base};tintMats.set(k,t)}
    var sd=b?b.side:T.FrontSide;if(t.side!==sd){t.side=sd;t.needsUpdate=true}return t}
-  function matOf(m){return m.__tint&&!tintOff?tintOf(m.__tint,m.material):m.material}
+  function matOf(m){var t=m.__tint&&!tintOff?tintOf(m.__tint,m.material):m.material,d=pvDir(m);return d?pvOf(t,d):t}
+  // ---- The expanded metal sheet, ПВ (ПВЛ), by its own look (the engineer, 02.01.2027: «это пвл» with its photo, «пв не просто
+  // лист, а я тебе показал как выглядит просечка»): openings in staggered rows between the strands, seen through — every
+  // deck, landing and step of ПВ of the model, КМД and КМ, in the program, by the link and in the file (one code draws
+  // them). The body of the piece stays the sheet it was — the checks, the supports, the mass and the click go by it; only
+  // the picture leaves the openings out, point by point by the place in the model, so it costs no triangles (half a
+  // thousand openings a square metre). The cell of ПВ 510 — 110 mm along, 32 mm across (24,7 kg/m² of a sheet 5 mm with the
+  // feed of 10). Far off, where an opening is less than a point of the screen, the sheet is whole and darker.
+  var pvMats=new Map();
+  function isPV(s){return/(^|[^А-ЯЁа-яёA-Za-z])ПВЛ?\s*[-–−]?\s*\d{3}/.test(String(s||""))}
+  // 0 — not of ПВ; 1 — its openings along x of the plan, 2 — across
+  function pvDir(m){var u=m.userData,g=m.geometry;if(!u||!g||u.edges||u.grating||u.bolt||u.nut||u.washer||u.anchor||u.hole||u.footing||u.weld)return 0;
+   if(m.__pvg===g&&m.__pvp===u.part)return m.__pvd;
+   var c=u.part?null:dataById.get(String(u.memberId)),yes=u.part?isPV(u.part.s):Boolean(c&&(u.deckPiece||u.body||u.sheetBody)&&isPV(c.profile_name||c.profileName)),d=0;
+   if(yes){if(!g.boundingBox)g.computeBoundingBox();m.updateWorldMatrix(true,false);var b=g.boundingBox.clone().applyMatrix4(m.matrixWorld),x=b.max.x-b.min.x,z=b.max.z-b.min.z;
+    // (a narrow piece, a step — the openings along it; a deck — across its length, as the sheet is drawn out)
+    d=Math.min(x,z)<.5?(x>=z?1:2):(x>=z?2:1)}
+   m.__pvg=g;m.__pvp=u.part;m.__pvd=d;return d}
+  function pvOf(base,d){var b=Array.isArray(base)?base[0]:base;if(!b||!b.isMeshStandardMaterial)return base;
+   var k=b.uuid+"|"+d,t=pvMats.get(k),sig=[b.side,b.userData&&b.userData.look,b.transparent,b.envMap?b.envMap.uuid:"",b.polygonOffset,b.polygonOffsetUnits].join();
+   if(!t){t=new T.MeshStandardMaterial();t.onBeforeCompile=function(sh){pvShader(sh,d)};t.customProgramCacheKey=function(){return"pv"+d};pvMats.set(k,t)}
+   if(t.__sig!==sig){t.copy(b);t.__sig=sig;t.needsUpdate=true}else{t.color.copy(b.color);t.opacity=b.opacity;t.emissive.copy(b.emissive);t.emissiveIntensity=b.emissiveIntensity}
+   return t}
+  function pvShader(sh,d){
+   sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying vec3 vPv;").replace("#include <project_vertex>",["#include <project_vertex>","{vec4 pvw=vec4(transformed,1.0);",
+    "#ifdef USE_BATCHING","pvw=batchingMatrix*pvw;","#endif","#ifdef USE_INSTANCING","pvw=instanceMatrix*pvw;","#endif","vPv=(modelMatrix*pvw).xyz;}"].join("\n"));
+   // the strands: a row every 16 mm, each bent to the one beside it in turn — flat at the knots, sloped between them
+   sh.fragmentShader=sh.fragmentShader.replace("#include <common>",["#include <common>","varying vec3 vPv;",
+    "float pvBend(float u){float f=abs(fract(u)-0.5)*4.0-1.0;return clamp(f*1.9,-1.0,1.0);}",
+    "vec2 pvStrand(vec2 p){float r=p.y/0.016,i0=floor(r),best=9.0,sd=0.0;float b=pvBend(p.x/0.11);",
+    "for(int i=-1;i<=2;i++){float n=i0+float(i),s=mod(n,2.0)<0.5?1.0:-1.0,e=r-(n+s*b*0.36);if(abs(e)<abs(best)){best=e;sd=e;}}return vec2(abs(best),sd);}"].join("\n"))
+    .replace("#include <color_fragment>",["#include <color_fragment>",
+    "{vec3 pn=normalize(cross(dFdx(vPv),dFdy(vPv)));vec2 q="+(d===1?"vPv.xz":"vPv.zx")+";float px=fwidth(q.y)/0.016;",
+    // (the edge of a sheet, 5 mm — whole)
+    "if(abs(pn.y)>0.3){vec2 s=pvStrand(q);float far=smoothstep(0.3,0.9,px),w=mix(0.26,1.0,far);if(s.x>w)discard;",
+    "diffuseColor.rgb*=mix(0.76+0.3*clamp(s.y/0.26,-1.0,1.0),0.74,far);}}"].join("\n"))}
   // The pieces lit now (litWant by paintHighlight, capPick by the card of a cap or a drain): only those that changed go to
   // their other set, the rest of the picture is not touched; nothing changed — nothing done.
   function applyTints(){
@@ -9844,7 +9879,7 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
    })
   }
   var masonryPart=new Set(),masonryCapN=0,facingN=0;
-  var masonryN=0,ductPieces=[],ductN=0,ductMat=null,grilleMat=null,shaftList=[],shaftN=0,capNotch=new Map(),tankList=[],tankN=0,tankMat=null,cradleMat=null;
+  var masonryN=0,ductPieces=[],ductN=0,ductMat=null,grilleMat=null,shaftList=[],shaftN=0,capNotch=new Map(),tankList=[],tankN=0,tankMat=null,cradleMat=null,hostWallMat=null;
   // The pipes and ducts through the openings of the АР (the engineer, 11.11.2026: «Если где то выходят трубы, дымовые и
   // тд, все прорисуй»): the АР gives only their holes — «Отверстие ОВ 700 х 1000(h). отм. низа +2,900» on the views of
   // the walls, «Отверстие ОВ 900 х 900» on the plans of the roof (lay.holes of the panels); the duct itself is of the
@@ -13347,7 +13382,7 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
   // near the camera only (small). A deck whose profile names a sheet (−6, лист 4, t=5, Риф.5, Ромб, Чеч) stays plain.
   var gratingMat=new T.MeshBasicMaterial({color:0x2f353c,side:T.DoubleSide});
   function isGrating(c){var s=String(c.profile_name||c.profileName||"").trim();
-   return!(/риф|ромб|чеч|лист|^t\s*=/i.test(s)||/^[−-]?\s*\d+(?:[.,]\d+)?\s*(?:мм)?$/.test(s))}
+   return!(isPV(s)||/риф|ромб|чеч|лист|^t\s*=/i.test(s)||/^[−-]?\s*\d+(?:[.,]\d+)?\s*(?:мм)?$/.test(s))}
   // (r: the piece in the deck — [from, to] along it, [from, to] across it from its edge, m; its strips in the frame of the
   // piece: x across, z along, on its top)
   function gratingOn(piece,r,t,id){
@@ -14275,9 +14310,15 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
     var reach=function(out,lim){return reachOf(g,out,lim)};
     // (the girts' side, unless the wall on their outer face would stand in a column farther out — row К of the annex
     // О1–О3: its column К1 600 mm past the girts of the shop — then as by the members within 9 m)
+    // (the girts of a КМД in the plane of the panels itself, less than half their width off it — 054 В79–В88 гн.[160×80×5 of the
+    // partition К 01–03: the offset does not tell the side, and the members within 9 m put Пс-112 behind the columns В63, В64,
+    // 430 mm off the girts — the panels on the face of the girts away from the columns they stand on; 02.01.2027)
+    var kmdOut=0,kmdLim=0;(function(){var side=[0,0],n=0;fit.forEach(function(f){if(secOf(f.c)!=="КМД")return;var o=f.mid.dot(g.n)-g.d,s=f.mid.dot(g.u);if(s<g.s0-.5||s>g.s1+.5||f.y1<g.y0||f.y0>g.y1)return;
+      if(f.col){if(Math.abs(o)>.15&&Math.abs(o)<.5)side[o>0?0:1]++;return}var dv=f.b.clone().sub(f.a),ln=dv.length();if(ln<.5||Math.abs(dv.y)>.05||Math.abs(dv.dot(g.n))/ln>.2||Math.abs(o)>.1)return;n++;kmdLim=Math.max(kmdLim,Math.abs(o))});
+     if(n>2&&!side[0]!==!side[1])kmdOut=side[0]?-1:1})();
     var out=0,need=0;
-    if(girt[0]!==girt[1]&&(!girt[0]||!girt[1])){var go=girt[0]?1:-1,gr=reach(go,girt[0]?girt[2]:girt[3]);if(!gr.clash){out=go;need=gr.need}}
-    if(!out){if(!byNear)return;out=byNear;need=reach(out,null).need}
+    if(!kmdOut&&girt[0]!==girt[1]&&(!girt[0]||!girt[1])){var go=girt[0]?1:-1,gr=reach(go,girt[0]?girt[2]:girt[3]);if(!gr.clash){out=go;need=gr.need}}
+    if(!out){if(!byNear&&!kmdOut)return;out=kmdOut||byNear;need=reach(out,kmdOut?kmdLim:null).need}
     // (the panels on the wall of the existing building — lay.existing, АР ч.1 л.10 by the axis 01, the gate В-4: on the side
     // away from the block of that building, past the frame of the opening — by the members within 9 m they went into the
     // block, out of sight; `data-existing-clad`)
@@ -16120,7 +16161,7 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
       keepPart(weldBead(P(-1),P(1),{wa:up,wb:n.clone().multiplyScalar(j),s:5}),id)})})});
    return posts}
   function tubeEnds(){
-   var nE=0,nV=0,nW=0,left=0,noAt=[],V3=T.Vector3,byId=new Map();
+   var nE=0,nV=0,nW=0,nO=0,left=0,noAt=[],V3=T.Vector3,byId=new Map();
    var tubes=[];meshesById.forEach(function(l,id){var c=dataById.get(id);if(!c||c.ft)return;var s=sectionOf(c.profile_name||c.profileName,c.profile_standard);if(!s||s.shape!=="box")return;var col=c.geometryType==="column";
     l.forEach(function(m){if(!m||!m.isMesh||!m.parent||!m.userData.body||m.userData.tubeCut||!m.geometry)return;m.updateWorldMatrix(true,false);if(!m.geometry.boundingBox)m.geometry.computeBoundingBox();
      var g=m.geometry.boundingBox;if(Math.abs(g.max.x-g.min.x-s.b/1000)>.0015||Math.abs(g.max.y-g.min.y-s.h/1000)>.0015)return;
@@ -16128,12 +16169,28 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
    if(!tubes.length)return;
    var cell=new Map(),C=2,K=function(x,z){return Math.floor(x/C)+","+Math.floor(z/C)};
    tubes.forEach(function(t){for(var x=Math.floor(t.b.min.x/C);x<=Math.floor(t.b.max.x/C);x++)for(var z=Math.floor(t.b.min.z/C);z<=Math.floor(t.b.max.z/C);z++){var k=x+","+z;if(!cell.has(k))cell.set(k,[]);cell.get(k).push(t)}});
+   var real=function(t){return realGeometry(T,meshGeo,t.s)};
+   // (a girder drawn by its КМД sheet has its cut already — half the height of the tube left at the seat, 055 КМД л.50 У133…У137:
+   // the head is in the open, its bolts stay. The engineer, 02.01.2027: «Отверстия есть и сварка почему то? Разве не болты должны
+   // быть?» — the overall box of such a tube is whole, so the bolts of all the sheet girders went and welds came instead.)
+   // (and only on a part of another member: a seat that is not in the scheme holds no bolt)
+   var steelAt=null,e1o=null,two=null,onOther=function(b){if(!steelAt){steelAt=[];allMeshes.forEach(function(m){var w=m.userData;if(!m.parent||!m.isMesh||!m.geometry||!m.geometry.attributes.position||!w||w.memberId==null||w.edges||w.weld||w.bolt||w.nut||w.washer||w.hole)return;steelAt.push([String(w.memberId),new T.Box3().setFromObject(m),m])})}
+    var e=b.axis.clone().multiplyScalar(.045),q=new T.Box3().setFromPoints([b.at.clone().add(e),b.at.clone().sub(e)]).expandByScalar(.003),id=String(b.id);if(!e1o){e1o=new T.Raycaster();e1o.near=0;e1o.far=.09;two=new T.MeshBasicMaterial({side:T.DoubleSide})}
+    var n=b.axis.clone().normalize(),s1=(Math.abs(n.x)>.7?new T.Vector3(0,1,0):new T.Vector3(1,0,0)).cross(n).normalize(),s2=n.clone().cross(s1);
+    return steelAt.some(function(w){if(w[0]===id||!w[1].intersectsBox(q))return false;var m=w[2],k=new T.Mesh(m.geometry,two);k.matrixWorld.copy(m.matrixWorld);
+     return[0,1,2,3].some(function(i){e1o.set(b.at.clone().sub(e).addScaledVector(i%2?s1:s2,i>1?.016:-.016),n);var h=[];k.raycast(e1o,h);return h.length>0})})};
+   var openAt=function(t,p,u,sg){if(t.m.geometry===real(t))return false;
+    if(!t.tri){var ge=t.m.geometry,q=ge.attributes.position,ix=ge.index,n=ix?ix.count:q.count;t.tri=[];for(var i=0;i<n;i++){var j=ix?ix.getX(i):i;t.tri.push(q.getX(j),q.getY(j),q.getZ(j))}}
+    var v=u==="x"?1:0,w=u==="x"?0:1,P=[p.x,p.y,p.z],R=t.tri;
+    for(i=0;i<R.length;i+=9){var a0=R[i+v]-P[v],a2=R[i+2]-P[2],b0=R[i+3+v]-P[v],b2=R[i+5]-P[2],c0=R[i+6+v]-P[v],c2=R[i+8]-P[2],s0=b0*c2-b2*c0,s1=c0*a2-c2*a0,s2=a0*b2-a2*b0,S=s0+s1+s2;
+     if(Math.abs(S)<1e-12||!((s0>=0&&s1>=0&&s2>=0)||(s0<=0&&s1<=0&&s2<=0)))continue;
+     if(((R[i+w]*s0+R[i+3+w]*s1+R[i+6+w]*s2)/S-P[w])*sg>.004)return false}
+    return true};
    // (the bolts with the head or the nut inside a tube, by the wall they go through)
    boltList.forEach(function(b){var q=boltEnds(b),l=cell.get(K(b.at.x,b.at.z));if(!l)return;l.some(function(t){return[q.a,q.e].some(function(P){var p=P.clone().applyMatrix4(t.inv),hx=t.s.b/2000-t.s.s/1000,hy=t.s.h/2000-t.s.s/1000,cx=(t.g.min.x+t.g.max.x)/2,cy=(t.g.min.y+t.g.max.y)/2;
      if(Math.abs(p.x-cx)>hx||Math.abs(p.y-cy)>hy||p.z<t.g.min.z||p.z>t.g.max.z)return false;
-     var a=b.at.clone().applyMatrix4(t.inv),ax=b.axis.clone().transformDirection(t.inv);if((Math.abs(ax.z)>.7)!==t.col)return false;var u=Math.abs(ax.x)>Math.abs(ax.y)?"x":"y",sg=(a[u]-(u==="x"?cx:cy))>0?-1:1;
+     var a=b.at.clone().applyMatrix4(t.inv),ax=b.axis.clone().transformDirection(t.inv);if((Math.abs(ax.z)>.7)!==t.col)return false;var u=Math.abs(ax.x)>Math.abs(ax.y)?"x":"y",sg=(a[u]-(u==="x"?cx:cy))>0?-1:1;if(!t.col&&openAt(t,p,u,sg)&&onOther(b)){nO++;return true}
      (t.hits=t.hits||[]).push({b:b,z:(a.z-t.g.min.z)*t.L,u:u,sg:sg});return true})})});
-   var real=function(t){return realGeometry(T,meshGeo,t.s)};
    // (two girders meeting on one bracket: the end of each 25 mm off the axis of the column — КМ1 л.29 узлы 2…6, л.30 узел 12,
    // л.31 узел 18, КМ2 л.15 узел 9; 30 mm by КМ2 л.14 узел 2 — `bracket.gap_mm`. They ran to one point, end on end.)
    var nG=0,endW=new Map(),wK=function(p){return Math.round(p.x*5)+","+Math.round(p.y*5)+","+Math.round(p.z*5)};
@@ -16167,7 +16224,7 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
      var P=new V3((t.g.min.x+t.g.max.x)/2,(t.g.min.y+t.g.max.y)/2,t.g.min.z+z/t.L).applyMatrix4(t.m.matrixWorld);if(m.parent)m.parent.worldToLocal(P);m.position.copy(P);m.updateMatrixWorld(true)};
     if(e0)capAt(e0+.003,0);if(e1)capAt(Lm-e1-.003,Lm);vs.forEach(function(v){capAt(v.c-v.w-.003);capAt(v.c+v.w+.003)})});
    if(gone.size)boltList=boltList.filter(function(b){return!gone.has(b)});
-   try{root.setAttribute("data-tube-open",nE+"/"+nV+"/"+nW+"/"+(left+onPosts)+"/"+nP);root.setAttribute("data-tube-gap",String(nG));root.setAttribute("data-tube-welded",noAt.join(","))}catch(e){}
+   try{root.setAttribute("data-tube-open",nE+"/"+nV+"/"+nW+"/"+(left+onPosts)+"/"+nP);root.setAttribute("data-tube-gap",String(nG));root.setAttribute("data-tube-sheet-open",String(nO));root.setAttribute("data-tube-welded",noAt.join(","))}catch(e){}
   }
   // The sheet −6 set inside a tube, of its inner contour.
   function tubeCapGeometry(s){return shared("tcap:"+[s.h,s.b,s.s,s.r||0].join(":"),function(){var a=s.b/2000-s.s/1000-.0005,b=s.h/2000-s.s/1000-.0005,r=Math.max(0,Math.min(number(s.r)/1000,a,b)-s.s/1000),sh=new T.Shape();
@@ -17354,7 +17411,8 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
    parts.forEach(function(m){keepPart(m,id)});
    // (no conditional footing under a base its sheet sets on a floor — base.on: the stands of a false floor on the floor
    // −0,100 of КМ3 л.49, «конструкция пола условно не показана»; a metre of concrete under each was not drawn there)
-   if(number(c.z0)>300||b.on)return true;
+   // (a base on the grout of a foundation of the set КЖ — the frame of 054 КМД В56–В67 — has it: the engineer, 02.01.2027)
+   if(number(c.z0)>300||b.on&&!/раздел КЖ/i.test(String(b.on)))return true;
    var fw=fr.pl+.3,fd=fr.pc+.3,fh=1,foot=new T.Mesh(shared("footing:"+fw.toFixed(3)+":"+fd.toFixed(3),function(){return new T.BoxGeometry(fw,fh,fd)}),concreteMat);
    foot.position.copy(o);foot.position.y-=fh/2;foot.quaternion.setFromAxisAngle(boltY,branchTurn.get(id)||0);foot.visible=showDetails;
    foot.userData.memberId=id;foot.userData.fixed=true;foot.userData.footing=true;steel.add(foot);allMeshes.push(foot);pedestals.push(foot);
@@ -19002,6 +19060,11 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
      "П107":{L:4830,z:[24005,26265],low:["11",125,10,360],up:["12",110,8,340],br:["13",469,268],sub:["14",476,121,1208],mid:["15","−16×430×840",[[-420,23935],[420,23935],[420,24242],[305,24365],[-305,24365],[-420,24242]]],
       top:["16","−10×400×537",[[90,25910],[90,26330],[490,26330],[490,25970],[324,25793]],10],bot:["17","−16×470×490",[[90,23935],[560,23935],[560,24105],[466,24355],[400,24425],[90,24195]]],pl:["18","−16×120×300",-60,60],
       su:["9",[1269,2415,3560],26200],sl:["10",[1269,3560],23945]},
+     // (П108 has no sheet: by the КМ1 as the others of the row, the gussets of its neighbour П107; `far` — the plates of the
+     // column of the axis 08-1000, which has none either)
+     "П108":{L:4000,z:[24005,26265],far:1,low:["",125,10,360],up:["",110,8,340],br:["",469,268],sub:["",476,121,1000],mid:["","−16×430×840",[[-420,23935],[420,23935],[420,24242],[305,24365],[-305,24365],[-420,24242]]],
+      top:["","−10×400×537",[[90,25910],[90,26330],[490,26330],[490,25970],[324,25793]],10],bot:["","−16×470×490",[[90,23935],[560,23935],[560,24105],[466,24355],[400,24425],[90,24195]]],pl:["","−16×120×300",-60,60],
+      su:["",[1000,2000,3000],26200],sl:["",[1060,2940],23945]},
      "П105":{L:6000,z:[18980,21170],low:["1",125,10,360],up:["2",110,8,530],br:["3",430,341],sub:["4",454,117,1500],mid:["5","−16×400×920",[[-460,18910],[460,18910],[460,19185],[366,19310],[-366,19310],[-460,19185]]],
       top:["6","−16×561×620",[[90,20840],[90,21215],[530,21215],[530,21300],[710,21300],[710,21012],[403,20739]]],bot:["7","−16×441×480",[[90,18910],[570,18910],[570,19138],[415,19351],[90,19193]]],pl:["8","−16×140×300",-30,110],
       su:["9",[1000,2000,3000,4000,5000],21150],sl:["10",[1561,4440],18920]}},
@@ -19140,7 +19203,7 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
      [1354,3670,6330,8670,11330,13646].forEach(function(x){solid(c,"12","прокладка","−14×80×200",xf,[[box(-8,26130,8,26330),x-40,x+40]])});[1551,2500,3450,6550,7500,8450,11550,12500,13450].forEach(function(x){solid(c,"13","прокладка","−14×80×180",xf,[[box(-8,23945,8,24125),x-40,x+40]])});
      [2500,7500,12500].forEach(function(x){solid(c,"11","фасонка узла","−16×510×880",at(x),[[[[-316,25820],[316,25820],[440,25953],[440,26330],[-440,26330],[-440,25953]],-8,8]])});
      // the ends: on the web of the column
-     [1,-1].forEach(function(s){var xe=s>0?x0:x0+L,N=s>0?X:neg(X),fr={O:[xe,yR,0],A:Y,B:Z,N:N},gs={O:[xe,yR,0],A:N,B:Z,N:Y},zl=[23895,24015,24115,24215,24375],on=colAt(xe,/^П(9|10|11)-3$/);
+     [1,-1].forEach(function(s){var xe=s>0?x0:x0+L,N=s>0?X:neg(X),fr={O:[xe,yR,0],A:Y,B:Z,N:N},gs={O:[xe,yR,0],A:N,B:Z,N:Y},zl=[23895,24015,24115,24215,24375],on=colAt(xe,/^П(9|1[0-2])-3$/);
        solid(c,"7","прокладка опорная","−5×220×600",fr,[[box(-110,23835,110,24435),10,15,hs(zs(zl),30)]]);solid(c,"6","опорное ребро фермы","−30×220×635",fr,[[box(-110,23815,110,24450),15,45,hs(zs(zl),27)]]);
        solid(c,"8","фасонка узла","−16×515×645",gs,[[[[45,23825],[560,23935],[560,24317],[421,24470],[45,24450]],-8,8]]);
        solid(c,"9","фасонка верхнего пояса","−16×350×350",gs,[[[[355,25985],[560,25985],[705,26130],[705,26335],[355,26335]],-8,8,hs([[415,26265],[415,26045]],30)]]);
@@ -19214,12 +19277,13 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
        solid(c,q.pl[0],"фасонка подкоса",q.pl[1],{O:[e+s*h/2,yp,m],A:b.u,B:b.v,N:Y},[[box(-50,-Math.max(q.pl[3],q.pl[2]*-1),250,Math.min(q.pl[3],-q.pl[2])),-8,8]]);
        var up=[0,80,160].reduce(function(a,d){return a.concat([[150,zt-d],[210,zt-d]])},[]),dn=[0,80,160].reduce(function(a,d){return a.concat([[150,zb+d],[210,zb+d],[270,zb+d]])},[]);
        solid(c,q.top[0],"фасонка узла",q.top[1],gs,[[q.top[2],th?-8:-8,th?2:8,hs(up,23)]]);solid(c,q.bot[0],"фасонка узла",q.bot[1],gs,[[q.bot[2],-8,8,hs(dn,23)]]);
+       if(q.far&&s<0){var cf=colAt(e,/^П41-2$/);if(!cf)return;strip(new Set([String(cf.id),String(c.id)]),function(m,u){return/^фасонка колонны под (нижний|верхний) пояс связи$/.test(nameOfPart(u))&&Math.abs(span(m).c.y*1000-25100)<1500});[["−10×260×300",box(12.5,26045,260,26325),-18,up],["−16×320×350",box(12.5,23915,320,24225),-24,dn]].forEach(function(v){solid(cf,"","фасонка фермы",v[0],gs,[[v[1],v[2],-8,hs(v[3],23)]])})}
        up.forEach(function(p){bolt(c,[e+s*p[0],yp+(mid?th?-8:-5:-o*-5),p[1]],Y,th?20:26,20,lo)});dn.forEach(function(p){bolt(c,[e+s*p[0],yp+(mid?-8:o*8),p[1]],Y,32,20,lo)})})});
    // ---- the ends of the half-trusses
    half.forEach(function(c){var e=F.ends.find(function(e){return e.re.test(mk(c))}),x=number(c.x),s=(number(c.y)+number(c.y2))/2<yR?-1:1,id=String(c.id),D=K.dv(0,s,0).normalize(),C=toWorld(x,yR,0),at=function(v){return(v.x-C.x)*D.x+(v.z-C.z)*D.z},near=function(v){var a=at(v);return a>-.1&&a<.95},bar=/^(верхний пояс|нижний пояс|раскос|стойка|прокладка)$/;
      if(!(meshesById.get(id)||[]).some(function(m){return m.parent&&near(span(m).c)}))return;n[3]++;
      strip(new Set([id]),function(m,u){return near(span(m).c)&&!bar.test(nameOfPart(u))});off(new Set([id]),function(b){return near(b.at)});
-     var f=e.face,O=[x,yR,0],fl={O:O,A:X,B:Z,N:[0,s,0]},gs={O:O,A:[0,s,0],B:Z,N:X},post=f===201,on=post?sub.some(function(c){return Math.abs(number(c.x)-x)<14000||Math.abs(number(c.x2)-x)<14000}):colAt(x,f===225?/^П(9|10|11)-3$/:/^П(32|41)-2$/);
+     var f=e.face,O=[x,yR,0],fl={O:O,A:X,B:Z,N:[0,s,0]},gs={O:O,A:[0,s,0],B:Z,N:X},post=f===201,on=post?sub.some(function(c){return Math.abs(number(c.x)-x)<14000||Math.abs(number(c.x2)-x)<14000}):colAt(x,f===225?/^П(9|1[0-2])-3$/:/^П(32|41)-2$/);
      solid(c,e.p12,"прокладка опорная","−6×220×530",fl,[[box(-110,e.z[0],110,e.z[1]),f,f+6,hs(zs(e.h),30)]]);solid(c,e.p11,"опорное ребро фермы","−25×220×550",fl,[[box(-110,e.z[0],110,e.z[1]),f+6,f+31,hs(zs(e.h),27)]]);
      solid(c,e.g,"фасонка узла",e.gs,gs,[[e.go,-8,8]]);solid(c,e.t,"фасонка верхнего пояса",e.ts,gs,[[e.to,-8,8,hs(e.hz.map(function(z){return[e.hl,z]}),30)]]);
      e.hz.forEach(function(z){solid(c,"23","шайба","−10×90×90",gs,[[box(e.hl-45,z-45,e.hl+45,z+45),8,18,[round(e.hl,z,27)]]]);if(on)bolt(c,[x-3,yR+s*e.hl,z],X,42,24,hi)});
@@ -19290,7 +19354,7 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
   }
   // The eaves of the rows Б and Л at the 3rd tier by the sheets 053 КМД л.68, 69, 80, 81 (the columns П1-3…П7-3), л.86, 87 (the
   // sub-trusses П110…П113) and л.48.1, 49.1 (the ends of the half-trusses П87-1…П92-1 on them).
-  var SHEET_EAVE={cols:[["П3",14150,1,-1,"a"],["П1",29150,1,1,"b"],["П2",35150,1,-1,"b"],["П7",14150,-1,-1,"a"],["П5",29150,-1,1,"c"],["П6",35150,-1,-1,"c"]],y:{1:5949.5,"-1":54450.5},yp:{1:5946,"-1":54454},
+  var SHEET_EAVE={cols:[["П3",14150,1,-1,"a"],["П1",29150,1,1,"b"],["П2",35150,1,-1,"b"],["П7",14150,-1,-1,"a"],["П5",29150,-1,1,"c"],["П6",35150,-1,-1,"c"],["П4",50150,1,1,"a"],["П8",50150,-1,1,"a"]],y:{1:5949.5,"-1":54450.5},yp:{1:5946,"-1":54454},
    g:{a:{s5:"−10×250×434",o5:[[8,20795],[150,20795],[258,20950],[258,21228],[8,21228]],s12:"−16×320×635",o12:[[28,18845],[328,18845],[328,19195],[150,19480],[8,19480],[8,18865]]},
       b:{s5:"−10×262×434",o5:[[8,20795],[250,20795],[270,20815],[270,21208],[250,21228],[8,21228]],s12:"−16×322×635",o12:[[28,18845],[330,18845],[330,19480],[8,19480],[8,18865]]},
       c:{s5:"−10×250×434",o5:[[8,20795],[258,20795],[258,21228],[8,21228]],s12:"−16×320×635",o12:[[28,18845],[328,18845],[328,19480],[8,19480],[8,18865]]}},
@@ -19303,7 +19367,7 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
     hi={cls:"8.8",high:true,nuts:2,washers:2},n=[0,0,0],off=function(ids,f){boltList=boltList.filter(function(b){return!(ids.has(String(b.id))&&(!f||f(b)))})},
     bare=function(c){if(K.bodyOf(String(c.id)).length)return;(meshesById.get(String(c.id))||[]).forEach(function(q){if(q.parent&&q.isMesh&&q.userData&&q.userData.body)q.userData.part=null})},
     fresh=function(c){var s=new Set([String(c.id)]);bare(c);strip(s);(meshesById.get(String(c.id))||[]).slice().forEach(function(m){if(m.parent&&m.userData&&m.userData.asmGus)dropPiece(m)});off(s);return c},zs=function(l,d){return l.reduce(function(a,z){return a.concat([[-60+(d||0),z],[60+(d||0),z]])},[])},
-    colAt=function(x,s,re){return live.find(function(c){return c.geometryType==="column"&&Math.abs(number(c.x)-x)<20&&Math.abs(number(c.y)-F.y[s])<20&&re.test(mk(c))})},t3=/^П[1-7]-3$/,
+    colAt=function(x,s,re){return live.find(function(c){return c.geometryType==="column"&&Math.abs(number(c.x)-x)<20&&Math.abs(number(c.y)-F.y[s])<20&&re.test(mk(c))})},t3=/^П[1-8]-3$/,
     sub=live.filter(function(c){return c.truss&&/^П11[0-3]$/.test(mk(c))&&Math.abs(number(c.y2)-number(c.y))<30&&Math.abs(Math.abs(number(c.x2)-number(c.x))-15000)<60});
    var zc=function(a){return zA+k*a};
    // ---- the columns of the 3rd tier
@@ -19599,7 +19663,7 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
       [21008,21228].forEach(function(z){solid(c,"23","шайба","−10×90×90",gs,[[box(455,z-45,545,z+45),-18,-8,[round(500,z,27)]]]);bolt(c,[q.x+r.q.sb*3,q.y+q.s*500,z],AC,42,24,hi)});
       zs(zt).forEach(function(v){bolt(c,[q.x+v[0],q.y+q.s*353,v[1]],IN,56,24,hi)});
       (meshesById.get(id)||[]).forEach(function(m){var u=m.userData;if(!m.parent||!u||u.edges||!/^нижний пояс$/.test(nameOfPart(u))||!m.geometry)return;t0.startAt(m,C,D,.473)});n[1]++})});
-   var lo={cls:"5.8",nuts:2,washers:2},row=cols[0].q.y,s0=-cols[0].q.s,OUT=[0,s0,0],/* out of the hall */bare=function(c){if(K.bodyOf(String(c.id)).length)return;(meshesById.get(String(c.id))||[]).forEach(function(q){if(q.parent&&q.isMesh&&q.userData&&q.userData.body)q.userData.part=null})},
+   var ref9=0,lo={cls:"5.8",nuts:2,washers:2},row=cols[0].q.y,s0=-cols[0].q.s,OUT=[0,s0,0],/* out of the hall */bare=function(c){if(K.bodyOf(String(c.id)).length)return;(meshesById.get(String(c.id))||[]).forEach(function(q){if(q.parent&&q.isMesh&&q.userData&&q.userData.body)q.userData.part=null})},
     fresh=function(list){var s=new Set(list.map(function(c){return String(c.id)}));list.forEach(bare);strip(s);off(s);return list},inRow=function(c){return Math.abs(number(c.y)-row)<260},
     at3=function(z){return z.reduce(function(a,v){return a.concat([[150,v],[210,v]])},[])};
    // ---- the columns of the row beside them: П7-2, П8-2 and the foot and the gussets of П7-3
@@ -19641,7 +19705,7 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
      var cs=function(z){return z.reduce(function(a,v){return a.concat([[150,v],[210,v],[270,v]])},[])};
      q.g.forEach(function(g){var mid=g[2]===2,rt=g[2]===1,fr={O:mid?add(O,X,h):rt?add(O,X,q.L):O,A:rt?neg(X):X,B:Z,N:OUT},top=g[3][0][1]>2e4,hl=mid?[]:top?at3([21170,21090,21010]):cs([18980,19060,19140]);
        solid(c,g[0],"фасонка узла",g[1],fr,[[g[3],-8,8,hs(hl,23)]]);
-       if(!mid&&q.col[g[2]])hl.forEach(function(p){bolt(c,[fr.O[0]+fr.A[0]*p[0],yp-s0*(top?5:8),p[1]],OUT,top?26:32,20,lo)})})});
+       if(!mid&&(q.col[g[2]]||live.some(function(k){return k.geometryType==="column"&&/^П[1-8]-3$/.test(mk(k))&&inRow(k)&&Math.abs(number(k.x)-fr.O[0])<20})))hl.forEach(function(p){bolt(c,[fr.O[0]+fr.A[0]*p[0],yp-s0*(top?5:8),p[1]],OUT,top?26:32,20,lo)})})});
    // ---- the braces «V» of the row
    F.vee.forEach(function(q){var l0=by(q.m,function(c){return inRow(c)&&Math.abs(number(c.x)-q.x)<(q.sp?3300:2600)&&Math.abs(number(c.x2)-q.x)<(q.sp?3300:2600)});if(l0.length!==2)return;
      var of=function(x){return l0.find(function(c){return Math.abs(number(c.x)-x)<260||Math.abs(number(c.x2)-x)<260})},yp=row+200*s0;if(!of(q.legs[0][1])||!of(q.legs[1][1]))return;fresh(l0);n[6]++;
@@ -19763,7 +19827,18 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
        h.forEach(function(p){bolt(c,[p[0],O[1],p[1]],OUT,23,20,lo)});
        if(o.cr&&!i)[0,580,3000,3580].forEach(function(t,j){var u=q[1]+o.cr+t,k=j%2?210:90;solid(c,"14","фасонка под решётку","−10×250×300",{O:O,A:X,B:neg(OUT),N:Z},[[[[u,87.5],[u,247.5],[u+k,337.5],[u+300,247.5],[u+300,87.5]],z-10.5,z-.5]])});
        if(q[4]&&!i){var ov=[];for(var j=0;j<8;j++)ov.push(oval(xm-315+90*j,z+75,27,60));solid(c,q[5]?q[5][2]:"10","фасонка под связь","−16×150×960",{O:O,A:X,B:Z,N:OUT},[[box(xm-480,z,xm+480,z+150),-24.5,-8.5,ov]])}
-       /* only where the sheet has it: П17, not П16 */if(q[5]&&q[5][3]&&!i){var hh=[];[0,1,2,3].forEach(function(j){[-1,1].forEach(function(k){hh.push([k*(288.5+38*j),117+32*j])})});solid(c,"9","фасонка горизонтальной связи","−260×10×980",{O:[xm,O[1]-87.5*s0,z],A:X,B:neg(OUT),N:Z},[[box(-490,0,490,260),-11,-1,hs(hh,23)]])}})});
+       /* only where the sheet has it: П17, not П16 */if(q[5]&&q[5][3]&&!i){var hh=[];[0,1,2,3].forEach(function(j){[-1,1].forEach(function(k){hh.push([k*(288.5+38*j),117+32*j])})});solid(c,"9","фасонка горизонтальной связи","−260×10×980",{O:[xm,O[1]-87.5*s0,z],A:X,B:neg(OUT),N:Z},[[box(-490,0,490,260),-11,-1,hs(hh,23)]]);
+         // (the brace Сгк1 of the runway under it, shown by the КМ1: on the holes of this plate — its own plate of the КМ node went
+         // through it with two bolts beside the holes. Moved along the runway onto the line of the four holes, 288,5 of the middle)
+         allElems.forEach(function(g){if(!kmdRefOn(g)||!/^Сгк\s?1$/.test(String(g.mark||""))||Math.abs(number(g.z0)-z)>160)return;var id=String(g.id);
+          if(![[g.x,g.y],[g.x2,g.y2]].some(function(e){return Math.abs(number(e[0])-xm)<60&&Math.abs(number(e[1])-O[1])<60}))return;
+          var y9=O[1]-87.5*s0,at=function(v){return[v.x*1000-xm,(63200-v.z*1000-y9)*-s0,v.y*1000-z]},in9=function(q){return Math.abs(q[0])<560&&q[1]>-40&&q[1]<330&&Math.abs(q[2])<60},
+           nb=boltList.filter(function(b){return String(b.id)===id&&in9(at(b.at))}).map(function(b){return at(b.at)});if(nb.length<2)return;
+          nb.sort(function(a,b){return a[1]-b[1]});var p=nb[0],q=nb[nb.length-1],k=p[0]<0?-1:1,du=q[1]-p[1]>10?k*288.5-(p[0]+(q[0]-p[0])*(117-p[1])/(q[1]-p[1])):NaN;if(!(Math.abs(du)<150))return;
+          var mv=[],out=[];allMeshes.forEach(function(m){var u=m.userData;if(!u||!m.parent||String(u.memberId)!==id)return;if(!u.edges&&!u.body&&m.geometry){var bb=new T.Box3().setFromObject(m);if(!bb.isEmpty()&&bb.max.y-bb.min.y<.02&&in9(at(bb.getCenter(new T.Vector3())))){out.push(m);return}}if(!m.parent.isMesh)mv.push(m)});
+          out.forEach(dropPiece);mv.forEach(function(m){m.position.x+=du/1000;m.updateMatrixWorld(true)});
+          boltList=boltList.filter(function(b){if(String(b.id)!==id)return true;if(in9(at(b.at)))return false;b.at.x+=du/1000;return true});
+          for(var j=0;j<4;j++)bolt(g,[xm+k*(288.5+38*j),y9-s0*(117+32*j),z-9.5],Z,17,20,lo);ref9++})}})});try{root.setAttribute("data-runway-holes",String(ref9))}catch(e){}
    seatIndex=null;return n.concat(K.bolts).join("/")
   }
   // The braces of the roof П68–П86 by their sheets (053 КМД л.41, 43–47) at the nodes of М1.11: every brace goes from a node of
@@ -19923,12 +19998,14 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
      var P=add(F.O,U,l);solid(c,/^П(68|69|70)$/.test(m)?"12":f[0],"фасонка связи",f[1],{O:P,A:neg(S),B:neg(AC),N:N},[[shape(170,30,f[2],f[3],f[4],f[5],f[6],f[7]),16,32,hs([90,160,300,370].map(function(b){return[170,b]}),27)]]);
      [90,160,300,370].forEach(function(b){bolt(c,add(add(add(P,S,-170),AC,-b),N,16),N,32,24,hi);n[3]++});
      // ---- the plates of the nodes, once for the braces of a node
-     var So=S[1]>0?S:neg(S),four=function(h,l){return hs(l.reduce(function(a,b){return a.concat([[h,b],[h,-b],[-h,b],[-h,-b]])},[]),27)},key=Math.round(r.fx/40)+"/"+r.fy;
-     if(!once[key]){once[key]=1;n[1]++;solid(c,"-","пластина узла под прогоном","−460×16×860",{O:P,A:So,B:X,N:N},[[box(-230,-430,230,430),0,16,four(170,[90,160,300,370])]])}
+     var So=S[1]>0?S:neg(S),
+       // (the holes only where a brace comes: the corners of the plate by the braces of its node, `So` — to the greater y)
+       four=function(h,l,x,y){var q=[];all.forEach(function(o){var near=Math.abs(o.x-x)<20&&Math.abs(o.y-y)<20,far=Math.abs(o.fx-x)<20&&Math.abs(o.fy-y)<20;if(!near&&!far)return;var a=[(near?o.fy-o.y:o.y-o.fy)>0?1:-1,near?o.sx:-o.sx];if(!q.some(function(p){return p[0]===a[0]&&p[1]===a[1]}))q.push(a)});return hs(l.reduce(function(a,b){return a.concat(q.map(function(p){return[p[0]*h,p[1]*b]}))},[]),27)},key=Math.round(r.fx/40)+"/"+r.fy;
+     if(!once[key]){once[key]=1;n[1]++;solid(c,"-","пластина узла под прогоном","−460×16×860",{O:P,A:So,B:X,N:N},[[box(-230,-430,230,430),0,16,four(170,[90,160,300,370],r.fx,r.fy)]])}
      key=r.x+":"+r.y;if(once[key])return;once[key]=1;
-     if(truss){n[2]++;solid(c,"-","пластина узла под прогоном","−460×16×870",{O:F.O,A:So,B:X,N:N},[[box(-230,-435,230,435),0,16,four(170,rows)]]);under.push([r.x,r.y,[[F.O,N]]]);return}
+     if(truss){n[2]++;solid(c,"-","пластина узла под прогоном","−460×16×870",{O:F.O,A:So,B:X,N:N},[[box(-230,-435,230,435),0,16,four(170,rows,r.x,r.y)]]);under.push([r.x,r.y,[[F.O,N]]]);return}
      // (beside the covers of the field joint of the chord)
-     if(q[3]===200){n[2]++;[1,-1].filter(function(s){return all.some(function(o){return o.x===r.x&&o.y===r.y&&o.sx===s})}).forEach(function(s){solid(c,"-","пластина узла под прогоном","−415×16×460",{O:F.O,A:So,B:[s,0,0],N:N},[[box(-230,190,230,605),0,16,hs(rows.reduce(function(a,b){return a.concat([[170,b],[-170,b]])},[]),27)]])});under.push([r.x,r.y,[[F.O,N]]]);return}
+     if(q[3]===200){n[2]++;[1,-1].filter(function(s){return all.some(function(o){return o.x===r.x&&o.y===r.y&&o.sx===s})}).forEach(function(s){solid(c,"-","пластина узла под прогоном","−415×16×460",{O:F.O,A:So,B:[s,0,0],N:N},[[box(-230,190,230,605),0,16,hs(rows.reduce(function(a,b){return a.concat([170,-170].filter(function(h){return all.some(function(o){return o.x===r.x&&o.y===r.y&&o.sx===s&&(o.fy>o.y)===(h>0)})}).map(function(h){return[h,b]}))},[]),27)]])});under.push([r.x,r.y,[[F.O,N]]]);return}
      sheetRoofPlate(R,K,t0,r,{edge:edge(r),end:end(r),post:post(r),rows:rows,h:q[2],c0:c0,sn:sn,col:col,n:n,under:under})});
    n.push(sheetRoofUnder(under));
    seatIndex=null;return n.concat(K.bolts).join("/")
@@ -20213,7 +20290,7 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
   // The tools of the nodes drawn by their sheets on top of sheetKit: the bodies of several frames, the cleaning of a node, the
   // holes of a row and of a line.
   function sheetTools(K){
-   var live=(elems||[]).filter(function(c){return c&&isKmdRec(c)&&meshesById.has(String(c.id))}),mk=function(c){return String(c&&(c.kmd_mark||c.mark)||"").replace(/\s+/g,"")},by=function(m,f){return live.filter(function(c){return mk(c)===m&&(!f||f(c))})},
+   var live=(elems||[]).filter(function(c){return c&&isKmdRec(c)&&meshesById.has(String(c.id))}),/* (`lay.as` — a column with no sheet of its own, by the КМ: the sheet of its twin) */mk=function(c){return String(c&&(c.lay&&c.lay.as||c.kmd_mark||c.mark)||"").replace(/\s+/g,"")},by=function(m,f){return live.filter(function(c){return mk(c)===m&&(!f||f(c))})},
     round=function(x,y,d){var o=[];for(var i=0;i<16;i++){var t=i*Math.PI/8;o.push([x+d/2*Math.cos(t),y+d/2*Math.sin(t)])}return o},
     // an oval `w` wide, `l` long along the first axis of the outline (`up` — along the second one)
     oval=function(x,y,w,l,up){var o=[];for(var i=0;i<16;i++){var t=(i+.5)*Math.PI/8,u=w/2*Math.cos(t)+(Math.cos(t)>0?1:-1)*(l-w)/2,v=w/2*Math.sin(t);o.push(up?[x-v,y+u]:[x+u,y+v])}return o},
@@ -20224,7 +20301,7 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
      list.slice(1).forEach(function(q){var s=K.shape(q[0],q[1]);s.geo.applyMatrix4(new T.Matrix4().compose(s.o,s.q,new T.Vector3(1,1,1)).premultiply(inv));take(s.geo);s.geo.dispose()});
      var g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(arr.position,3));g.setAttribute("normal",new T.Float32BufferAttribute(arr.normal,3));g.setAttribute("uv",new T.Float32BufferAttribute(arr.uv,2));m.geometry.dispose&&m.geometry.dispose();m.geometry=g;return true};
    // what the КМ nodes and the readings left: all of `all`, of the rest — by the test
-   var strip=function(ids,test){var l=[];allMeshes.forEach(function(m){var u=m.userData;if(!u||!m.parent||u.edges)return;if((u.body||u.deckPiece)&&!u.part)return;if(!(ids.has(String(u.memberId))||ids.has(String(u.sheetCleat||""))||ids.has(String(u.cleatOn||""))))return;if(test&&!test(m,u))return;l.push(m)});l.forEach(dropPiece)};
+   var strip=function(ids,test){var l=[];allMeshes.forEach(function(m){var u=m.userData;if(!u||!m.parent||u.edges)return;if((u.body||u.deckPiece)&&!u.part)return;if(!(ids.has(String(u.memberId))||ids.has(String(u.sheetCleat||""))||ids.has(String(u.cleatOn||""))))return;if(u.footing||u.concrete)return;if(test&&!test(m,u))return;l.push(m)});l.forEach(dropPiece)};
    var posOf=function(u){return String(u.pos!=null?u.pos:"")},nameOfPart=function(u){return String(u.part&&u.part.n||"")};
    // the box of a mesh in the millimetres of the scheme
    var P0=toWorld(0,0,0),span=function(m){var b=new T.Box3().setFromObject(m);return{z:[(b.min.y-P0.y)*1000,(b.max.y-P0.y)*1000],y:[b.min.z,b.max.z],x:[b.min.x,b.max.x],c:b.getCenter(new T.Vector3())}};
@@ -20721,8 +20798,10 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
    var K=W.K,box=K.box,P0=W.t0.P0,list=[[168,1250,1300],[169,2400,1330],[170,2400,2100],[171,2400,2140],[172,2400,2190],[167,2380,970]],T0=22,skip=new Set(),decks=[];
    W.all.forEach(function(c){var n=+(/^В(\d+)/.exec(W.t0.mk(c))||[])[1];if(n<167||n>172)return;skip.add(String(c.id));decks.push([c,list.filter(function(q){return q[0]===n})[0]])});
    W.t0.strip(skip,null);boltList=boltList.filter(function(b){return!skip.has(String(b.id))});
+   // (М1.4, platform +16,100: 2190, 2140, 2140, 2100 with 10 between them make the 8600 between the columns, from the end of В172)
+   var yAt=new Map();decks.filter(function(q){return q[1][0]===172}).forEach(function(q){var mid=function(c){return(number(c.y)+number(c.y2))/2},z=number(q[0].z0),e=mid(q[0])+q[1][2]/2;decks.filter(function(r){return r[1][0]>=170&&r[1][0]<=171&&Math.abs(number(r[0].z0)-z)<5&&mid(r[0])>mid(q[0])}).sort(function(a,b){return mid(a[0])-mid(b[0])}).some(function(r){var y=e+10+r[1][2]/2;if(Math.abs(y-mid(r[0]))>40)return true;yAt.set(String(r[0].id),y);e=y+r[1][2]/2})});
    var ids=new Set((elems||[]).filter(function(c){return c&&isKmdRec(c)&&!skip.has(String(c.id))}).map(function(c){return String(c.id)})),ms=allMeshes.filter(function(m){var u=m.userData;return m.parent&&m.isMesh&&m.geometry&&u&&!u.edges&&ids.has(String(u.memberId!=null?u.memberId:""))}),v=[new T.Vector3(),new T.Vector3(),new T.Vector3()],bb=new T.Box3();
-   decks.forEach(function(q){var c=q[0],l=q[1],cx=(number(c.x)+number(c.x2))/2,cy=(number(c.y)+number(c.y2))/2,z=number(c.z0);if(l[0]===168)cx=50550+625;var R=[cx-l[1]/2,cy-l[2]/2,cx+l[1]/2,cy+l[2]/2],z1=(z+.8)/1000+P0.y,z2=(z+T0-.8)/1000+P0.y,cut=[];
+   decks.forEach(function(q){var c=q[0],l=q[1],cx=(number(c.x)+number(c.x2))/2,cy=yAt.has(String(c.id))?yAt.get(String(c.id)):(number(c.y)+number(c.y2))/2,z=number(c.z0);if(l[0]===168)cx=50550+625;var R=[cx-l[1]/2,cy-l[2]/2,cx+l[1]/2,cy+l[2]/2],z1=(z+.8)/1000+P0.y,z2=(z+T0-.8)/1000+P0.y,cut=[];
      var A=K.pt([R[0],R[1],z]),B=K.pt([R[2],R[3],z+T0]),D=new T.Box3().setFromPoints([A,B]);D.min.y=z1;D.max.y=z2;
      var X0=K.pt([0,0,0]),back=function(b){var a=[(b.min.x-X0.x)*1000,(b.max.x-X0.x)*1000],e=K.dv(0,1,0).z>0?[(b.min.z-X0.z)*1000,(b.max.z-X0.z)*1000]:[(X0.z-b.max.z)*1000,(X0.z-b.min.z)*1000],s=K.dv(0,1,0).length()*1000;return[a[0]/s/1,e[0]/s/1,a[1]/s/1,e[1]/s/1]};
      ms.forEach(function(m){bb.setFromObject(m);if(!bb.intersectsBox(D))return;var g=m.geometry,p=g.attributes.position,ix=g.index,n=ix?ix.count:p.count,o=new T.Box3();
@@ -21037,6 +21116,22 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
     var g=new T.Mesh(new T.BoxGeometry((pl.x[1]-pl.x[0]-10)/1000,.0999,(pl.y[1]-pl.y[0]-10)/1000),f0.m.material);g.position.copy(K.pt([(pl.x[0]+pl.x[1])/2,(pl.y[0]+pl.y[1])/2,zb-50]));g.userData.memberId=String(pl.c.id);g.userData.fixed=true;g.userData.footing=true;g.userData.grout=true;steel.add(g);allMeshes.push(g);(meshesById.get(String(pl.c.id))||meshesById.set(String(pl.c.id),[]).get(String(pl.c.id))).push(g);n[2]++});
    seatIndex=null;sheetPackN=n;try{root.setAttribute("data-sheet-packs",n.join("/"))}catch(e){}
   }
+  // Every КМД column of the ground stands on its foundation (the engineer, 02.01.2027: «фундаментов нет»): a column of no base of
+  // a sheet — the posts У1, У2 of the tank platform on the embedded parts of КЖ-3 (КМ2 л.17), the door post В90 — has one of its
+  // own size. The posts В94 of the false floor stand on the floor −0,100 (КМ3 л.49, not drawn). n: made / on the floor / without.
+  function kmdFootings(){
+   var K=sheetKit(0,0),t0=sheetTools(K),n=[0,0,0],has=new Set();
+   allMeshes.forEach(function(m){var u=m.userData;if(u&&u.footing&&m.parent)has.add(String(u.memberId))});
+   t0.live.forEach(function(c){if(c.geometryType!=="column"||c.source_section!=="КМД"||number(c.z0)>10)return;
+    var own=(meshesById.get(String(c.id))||[]).filter(function(m){var u=m.userData;return m.parent&&u&&!u.edges&&m.geometry&&!u.anchor&&!u.weld});
+    if(!own.length||has.has(String(c.id)))return;
+    if(c.base&&c.base.on||/^В94$/.test(String(c.kmd_mark||c.mark||""))){n[1]++;return}
+    var b=new T.Box3();own.forEach(function(m){b.union(new T.Box3().setFromObject(m))});
+    if(!(b.max.x>b.min.x&&b.max.x-b.min.x<2&&b.max.z-b.min.z<2)){n[2]++;return}
+    var g=new T.Mesh(new T.BoxGeometry(b.max.x-b.min.x+.3,1,b.max.z-b.min.z+.3),concreteMat),id=String(c.id);g.position.set((b.min.x+b.max.x)/2,b.min.y-.5,(b.min.z+b.max.z)/2);
+    g.userData.memberId=id;g.userData.fixed=true;g.userData.footing=true;steel.add(g);allMeshes.push(g);meshesById.get(id).push(g);pedestals.push(g);n[0]++});
+   try{root.setAttribute("data-kmd-foots",n.join("/"))}catch(e){}
+  }
   // The brackets of the pipes У10–У21 (055 л.3): ∟63×5 on the host, a second one out from it; «u» — out from the face of the host, «v» — up from
   // the shelf the pipe lies on, «n» — along the pipe. `in` — the level angle lies in the upright one (its end cut 10×10 for the fillet), else back
   // to back with it; `v` — the upright angle; `h` — the level ones [position, length, its top, holes: «s» — of the shelf, «w» — of the leg]; `a` — anchors LSI 12×150.
@@ -21067,11 +21162,14 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
     })});
    try{root.setAttribute("data-carrier-tidy",n.join("/"))}catch(e){}
   }
+  // (on the partitions К 01–03 and 03 К–Л the face is the outer face of the girts of the 054 КМД plus the panel 120 — a record placed
+  // before 02.01.2027 stood in the panel)
+  function bracketAt(c){var x=number(c.x),y=number(c.y),q=c.lay&&c.lay.bracket;if(q&&q.t==="У15"){if(Math.abs(y-44548)<1)y=44480;if(Math.abs(x-11072)<1)x=11085}return[x,y]}
   function sheetBrackets(){
    sheetBracketN=null;try{root.setAttribute("data-sheet-brackets","0")}catch(e){}
    var K=sheetKit(0,0),t0=sheetTools(K),n=[0,0,0],Z=K.Z,add=K.add,box=K.box,solid=K.solid,all=t0.live.filter(function(c){return c.lay&&c.lay.bracket});if(!all.length)return;
    var ids=new Set(all.map(function(c){return String(c.id)}));t0.strip(ids);boltList=boltList.filter(function(b){return!ids.has(String(b.id))});
-   all.forEach(function(c){var q=c.lay.bracket,k=SHEET_BRACKETS[q.t],U=[q.n[0],q.n[1],0],P=[q.p[0],q.p[1],0],O=[number(c.x),number(c.y),number(c.z0)];
+   all.forEach(function(c){var q=c.lay.bracket,k=SHEET_BRACKETS[q.t],U=[q.n[0],q.n[1],0],P=[q.p[0],q.p[1],0],O=bracketAt(c).concat(number(c.z0));
     if(q.t==="У18"){
      // (the plates stand on the bottom flange of the beam of the row Г, welded to its web: 222 and 258 by the sheet, its slope)
      var b=t0.live.find(function(e){return e.lay&&e.lay.carrier&&/^Б1/.test(t0.mk(e))}),zf=function(x){if(!b)return O[2]-(x<O[0]?232:268);var x1=number(b.x),x2=number(b.x2),z1=number(b.z0),z2=number(b.z2!=null?b.z2:b.z1),s=(z2-z1)/(x2-x1);return z1+(x-x1)*s-273.5*Math.hypot(1,s)};
@@ -21087,6 +21185,77 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
     solid(c,k.p,"уголок","∟63×5×"+(k.v[1]-k.v[0]),{O:O,A:P,B:Z,N:U},[[box(legA[0],k.v[0],legA[1],k.v[1]),0,5,hs]]);solid(c,k.p,"уголок","∟63×5×"+(k.v[1]-k.v[0]),fv,[[box(5,k.v[0],63,k.v[1]),-5,0]]);n[1]++;
     (k.a||[]).forEach(function(v){sheetAnchor(c,K.pt(add(add(add(O,P,-35),U,5),Z,v)),12,150,K.dv(U[0],U[1],0));n[2]++})});
    seatIndex=null;sheetBracketN=n;try{root.setAttribute("data-sheet-brackets",n.join("/"))}catch(e){}
+  }
+  // The crane runway of КМ1 (Бкр1, Р1, У1, Сгк1 — `kmd_ref`) drawn with the КМД: its parts were made for the members of the КМ,
+  // here they meet the members of the КМД sheets — `runwayFit`, data-runway-fit:
+  // 1) Сгк1 over the plates «14» of П120…П135 (053 КМД л.31 — no holes in them, the bar is welded on): the gusset of the КМ node
+  //    and its bolts go; 2) the angles and plates at the column +15,600: onto both faces of the flange of the КМД column (22 mm,
+  //    the КМ had 20), the gusset between the flanges up to its inner face, the bolts through 5 + flange + 5; 3) the gusset
+  //    at +13,280 cut round the plate «13» of the column's sheet, its edge 46 mm past the bolts; 4) the stop У1 through the
+  //    platform +16,100: the deck cut 5 mm round it, the angle of the platform split at its web; 5) the gusset of the truss on
+  //    the column of the КМ with no КМД sheet: short of the bars of П108; 6) the bolts of П94, П95 at the joint with the bent
+  //    plate: through everything lying there (the node plate of П85 too).
+  function runwayFit(){var n=[0,0,0,0,0,0],eps=.0002;
+   var obbOf=function(m){if(!m.geometry.boundingBox)m.geometry.computeBoundingBox();m.updateMatrixWorld(true);var lb=m.geometry.boundingBox,e=m.matrixWorld.elements,c=lb.getCenter(new T.Vector3()).applyMatrix4(m.matrixWorld),h=lb.getSize(new T.Vector3()).multiplyScalar(.5),ax=[],hx=[];
+     [[e[0],e[1],e[2]],[e[4],e[5],e[6]],[e[8],e[9],e[10]]].forEach(function(v,i){var a=new T.Vector3(v[0],v[1],v[2]),l=a.length();if(l<1e-9){a.set(i===0?1:0,i===1?1:0,i===2?1:0);l=0}else a.divideScalar(l);ax.push(a);hx.push(h.getComponent(i)*l)});return{c:c,a:ax,h:hx}};
+   var depth=function(A,B){var d=B.c.clone().sub(A.c),axes=A.a.concat(B.a),best=1e9;
+    A.a.forEach(function(a){B.a.forEach(function(b){var x=a.clone().cross(b);if(x.lengthSq()>1e-8)axes.push(x.normalize())})});
+    for(var i=0;i<axes.length;i++){var L=axes[i],ra=0,rb=0;for(var k=0;k<3;k++){ra+=A.h[k]*Math.abs(A.a[k].dot(L));rb+=B.h[k]*Math.abs(B.a[k].dot(L))}var o=ra+rb-Math.abs(d.dot(L));if(o<best)best=o;if(best<=.0015)return best}return best};
+    var nm=function(u){var q=u&&u.part;return q&&typeof q==="object"?String(q.n||""):String(q||"")},live=function(m){var u=m.userData;return m.parent&&m.isMesh&&m.geometry&&u&&!u.edges&&!u.weld&&!u.bolt&&!u.nut&&!u.washer&&!u.seam&&!u.tag&&!u.hole};
+    var of=function(id){return(meshesById.get(String(id))||[]).filter(live)},box=function(m){m.updateMatrixWorld(true);return new T.Box3().setFromObject(m,true)},V=function(x,y,z){return new T.Vector3(x,y,z)};
+    var put=function(m,l){l=l.filter(function(g){if(!g)return false;g.computeBoundingBox();var z=g.boundingBox.getSize(new T.Vector3()).toArray().sort(function(a,b){return a-b});return z[1]>.01});if(!l.length){dropPiece(m);return}
+     l.forEach(function(g,i){var k=m;if(i){k=new T.Mesh(g,m.material);k.userData=Object.assign({},m.userData);k.castShadow=m.castShadow;k.receiveShadow=m.receiveShadow;allMeshes.push(k);var id=String(k.userData.memberId);(meshesById.get(id)||meshesById.set(id,[]).get(id)).push(k);if(!k.userData.small&&rayTargets.indexOf(m)>=0)rayTargets.push(k)}
+      else{m.parent.remove(m);m.geometry=g;m.position.set(0,0,0);m.quaternion.identity();m.scale.set(1,1,1)}
+      steel.add(k);k.updateMatrixWorld(true);delete k.userData.sphere});seatIndex=null};
+    // (a level plate round the box b, with its own clearance already)
+    var notch=function(m,b){var X=V(1,0,0),Z=V(0,0,1),x=V(-1,0,0),z=V(0,0,-1),sx=[[x,-b.min.x],[X,b.max.x]];put(m,[[[X,b.min.x]],[[x,-b.max.x]],sx.concat([[Z,b.min.z]]),sx.concat([[z,-b.max.z]])].map(function(pl){return planesKeep(m,pl)}))};
+    var hit=function(a,b,e){var q=a.clone().intersect(b);if(q.isEmpty())return false;var z=q.getSize(new T.Vector3());return Math.min(z.x,z.y,z.z)>(e||.0015)};
+    var ref=[],stops=[],kmd=[];elems.forEach(function(c){var id=String(c.id||"");if(!id||!dataById.has(id))return;var mk=String(c.mark||"");if(kmdRefOn(c)){if(/^Сгк\s?1$/.test(mk))ref.push(id);else if(/^У\s?1$/.test(mk))stops.push(id)}if(isKmdRec(c))kmd.push(c)});
+    var p14=[],p13=[],cols=[];if(ref.length)kmd.forEach(function(c){var id=String(c.id);if(c.geometryType==="column"){var bd=of(id).filter(function(m){return m.userData.body&&!m.userData.part}).map(box),t=null;bd.forEach(function(b){t=t?t.union(b):b.clone()});if(t&&t.max.y>13&&t.min.y<16)cols.push({id:id,b:t,ms:of(id).filter(function(m){return m.userData.body&&!m.userData.part})})}
+     of(id).forEach(function(m){var k=nm(m.userData);if(k==="фасонка под решётку")p14.push(box(m));else if(c.geometryType==="column"&&k==="пластина"){var b=box(m);if(b.max.y>13.2&&b.min.y<13.35)p13.push(b)}})});
+    ref.forEach(function(id){var ms=of(id),bb=null;ms.forEach(function(m){var b=box(m);bb=bb?bb.union(b):b});if(!bb)return;
+     var near=p14.filter(function(b){return b.clone().expandByScalar(.02).intersectsBox(bb)});
+     if(near.length){ms.forEach(function(m){if(m.userData.body||!m.userData.gusset)return;var b=box(m);if(near.some(function(q){return hit(b,q)})){dropPiece(m);n[0]++}});
+      boltList=boltList.filter(function(q){return String(q.id)!==id||!near.some(function(b){return b.clone().expandByScalar(.03).containsPoint(q.at)})})}
+     var an=of(id).filter(function(m){return/^(уголок крепления к колонне|планка t16)/.test(nm(m.userData))});
+     if(an.length){var ab=null;an.forEach(function(m){var b=box(m);ab=ab?ab.union(b):b});var cc=ab.getCenter(new T.Vector3()),col=cols.filter(function(q){return q.b.min.x<cc.x+.05&&q.b.max.x>cc.x-.05&&q.b.min.y<cc.y&&q.b.max.y>cc.y&&q.b.min.z<ab.max.z&&q.b.max.z>ab.min.z})[0];
+      if(col){var s=Math.abs(col.b.max.z-cc.z)<Math.abs(col.b.min.z-cc.z)?1:-1,F=s>0?col.b.max.z*s:col.b.min.z*s,I=-1e9,v=V(0,0,0);
+       col.ms.forEach(function(m){var P=m.geometry.attributes.position;m.updateMatrixWorld(true);for(var i=0;i<P.count;i++){var z=v.fromBufferAttribute(P,i).applyMatrix4(m.matrixWorld).z*s;if(z<F-.006&&z>F-.06)I=Math.max(I,z)}});
+       if(I>-1e8){var tf=F-I,inn=[],out=[],at=function(m){var b=box(m);return s>0?[b.min.z,b.max.z]:[-b.max.z,-b.min.z]};an.forEach(function(m){var e=at(m);((e[0]+e[1])/2<I+tf/2?inn:out).push(m)});
+        var mv=function(l,d){if(Math.abs(d)>1e-5&&Math.abs(d)<.02)l.forEach(function(m){var w=m.getWorldPosition(new T.Vector3());w.z+=s*d;m.parent.worldToLocal(w);m.position.copy(w);m.updateMatrixWorld(true);delete m.userData.sphere;n[1]++})};
+        if(inn.length)mv(inn,I-Math.max.apply(null,inn.map(function(m){return at(m)[1]})));if(out.length)mv(out,F-Math.min.apply(null,out.map(function(m){return at(m)[0]})));
+        of(id).forEach(function(m){if(!/^фасонка t16 между полками/.test(nm(m.userData)))return;if(at(m)[1]>I+1e-5){put(m,[planesKeep(m,[[V(0,0,s),I]])]);n[1]++}});
+        boltList.forEach(function(q){if(String(q.id)!==id||Math.abs(q.axis.z)<.9||Math.abs(q.at.z*s-(F+I)/2)>.03||Math.abs(q.at.y-cc.y)>.2)return;q.at.z=s*(F+I)/2;q.grip=tf+.01;n[1]++});
+        // (the flange has the hole of its own sheet: the cleats and the bolt stand at it)
+        var hb=new T.Box3(),bq=boltList.filter(function(q){return String(q.id)===id&&Math.abs(q.axis.z)>.9&&Math.abs(q.at.z*s-(F+I)/2)<.001&&Math.abs(q.at.y-cc.y)<.2});
+        if(bq.length===1){col.ms.forEach(function(m){var P=m.geometry.attributes.position;for(var i=0;i<P.count;i++){v.fromBufferAttribute(P,i).applyMatrix4(m.matrixWorld);if(Math.abs(v.z*s-I)<.0006&&Math.hypot(v.x-bq[0].at.x,v.y-bq[0].at.y)<.035)hb.expandByPoint(v)}});
+         if(!hb.isEmpty()){var hw=hb.max.x-hb.min.x,hh=hb.max.y-hb.min.y,hx=(hb.min.x+hb.max.x)/2-bq[0].at.x;if(hw>.018&&hw<.031&&Math.abs(hw-hh)<.002&&Math.abs(hx)>.0005&&Math.abs(hx)<.025){
+          an.forEach(function(m){var w=m.getWorldPosition(new T.Vector3());w.x+=hx;m.parent.worldToLocal(w);m.position.copy(w);m.updateMatrixWorld(true);delete m.userData.sphere});bq[0].at.x+=hx;n[1]++}}}}}}
+     of(id).forEach(function(m){if(m.userData.body||!m.userData.gusset)return;var b=box(m);if(b.max.y<13.2||b.min.y>13.35||b.max.y-b.min.y>.03)return;
+      // (an edge cut through its own bolt, the gusset at П1-2, П2-2: 46 mm past it again)
+      boltList.forEach(function(q){if(String(q.id)!==id||Math.abs(q.axis.y)<.9||q.at.x<b.min.x||q.at.x>b.max.x||q.at.z<b.min.z-.015||q.at.z>b.max.z+.015)return;[1,-1].forEach(function(s){var e=s>0?b.max.z:b.min.z;if(s*(e-q.at.z)>.012)return;
+        m.updateMatrixWorld(true);var g=m.geometry.clone().applyMatrix4(m.matrixWorld),P=g.attributes.position;for(var i=0;i<P.count;i++)if(Math.abs(P.getZ(i)-e)<.0005)P.setZ(i,q.at.z+s*.0456);P.needsUpdate=true;g.computeBoundingBox();g.computeBoundingSphere();put(m,[g]);b=box(m);n[2]++})});
+      p13.forEach(function(q){if(!m.parent||!hit(box(m),q))return;notch(m,q.clone().expandByScalar(.001));n[2]++})})});
+    stops.forEach(function(id){var bd=of(id).filter(function(m){return m.userData.body&&!m.userData.part});if(!bd.length)return;var b=null,v=V(0,0,0);bd.forEach(function(m){var q=box(m);b=b?b.union(q):q});
+     var zc=(b.min.z+b.max.z)/2,tw=1;bd.forEach(function(m){var P=m.geometry.attributes.position;for(var i=0;i<P.count;i++)tw=Math.min(tw,Math.abs(v.fromBufferAttribute(P,i).applyMatrix4(m.matrixWorld).z-zc))});
+     kmd.forEach(function(c){of(c.id).forEach(function(m){var u=m.userData;if(!u.body&&!u.deckPiece&&!u.sheetBody)return;var q=box(m);if(!hit(q,b))return;
+      if(u.deckPiece||c.ft==="deck"){notch(m,b.clone().expandByScalar(.005));n[3]++;return}
+      if(c.geometryType==="column"||!/^L/.test(String(c.profile||""))||!(tw>.002&&tw<.02)||depth(obbOf(m),{c:V((b.min.x+b.max.x)/2,(b.min.y+b.max.y)/2,zc),a:[V(1,0,0),V(0,1,0),V(0,0,1)],h:[(b.max.x-b.min.x)/2-.03,(b.max.y-b.min.y)/2,tw]})<=.0015)return;
+      if(q.min.z>zc-.1||q.max.z<zc+.1)return;put(m,[planesKeep(m,[[V(0,0,1),zc-tw-eps]]),planesKeep(m,[[V(0,0,-1),-(zc+tw+eps)]])]);n[3]++})})});
+    kmd.forEach(function(c){if(!/\(КМ\d/.test(String(c.mark||""))||c.geometryType!=="column")return;var gs=of(c.id).filter(function(m){return nm(m.userData)==="фасонка фермы"});if(!gs.length)return;
+     var gb=null;gs.forEach(function(m){var b=box(m);gb=gb?gb.union(b):b});var bars=[];kmd.forEach(function(k){if(k===c||!/^П108/.test(String(k.mark||"")))return;of(k.id).forEach(function(m){if(/^(раскос|подкос)$/.test(nm(m.userData))&&box(m).intersectsBox(gb))bars.push(m)})});
+     gs.forEach(function(m){bars.forEach(function(r){if(!m.parent)return;var o=obbOf(r);if(!box(r).intersectsBox(box(m))||depth(obbOf(m),o)<=.0015)return;var g0=m.geometry.index?m.geometry.toNonIndexed():m.geometry,P=g0.attributes.position,pts=[],best=null;for(var i=0;i<P.count;i++)pts.push(V(0,0,0).fromBufferAttribute(P,i).applyMatrix4(m.matrixWorld));
+       o.a.forEach(function(ax,k){[1,-1].forEach(function(sg){var w=ax.clone().multiplyScalar(sg),c2=w.dot(o.c)+o.h[k]+.0005,lo=1e9,hi=-1e9;pts.forEach(function(q){var t=w.dot(q);lo=Math.min(lo,t);hi=Math.max(hi,t)});if(hi-lo<.03)return;var f=(hi-Math.max(c2,lo))/(hi-lo);if(!best||f>best.f)best={n:w,c:c2,f:f}})});
+       if(best&&best.f>.6){put(m,[planesKeep(m,[[best.n.clone().negate(),-best.c]])]);n[4]++}})})});
+    // (the pack at a bolt: what its axis and a ring round it meet, one on another with no more than 2 mm between)
+    var rc=new T.Raycaster(),two=new T.MeshBasicMaterial({side:T.DoubleSide});
+    boltList.forEach(function(q){var c=dataById.get(String(q.id));if(!c||!/^П9[45]-[12]$/.test(String(c.mark||""))||Math.abs(q.at.x-54.24)>.003||Math.abs(q.axis.y)<.9)return;var ax=q.axis,e1=V(1,0,0),e2=ax.clone().cross(e1).normalize(),iv=[];
+     var nb=new T.Box3().setFromCenterAndSize(q.at,V(.12,.16,.12));allMeshes.forEach(function(m){if(!live(m)||!dataById.has(String(m.userData.memberId)))return;var rb=m.geometry.boundingBox;if(!box(m).intersectsBox(nb))return;
+      for(var i=0;i<9;i++){var o=q.at.clone();if(i)o.add(e1.clone().multiplyScalar(.0165*Math.cos(i*Math.PI/4))).add(e2.clone().multiplyScalar(.0165*Math.sin(i*Math.PI/4)));rc.set(o.addScaledVector(ax,-.08),ax);rc.near=0;rc.far=.16;var w=new T.Mesh(m.geometry,two);w.matrixAutoUpdate=false;w.matrixWorld.copy(m.matrixWorld);
+       var h=[];w.raycast(rc,h);h=h.map(function(z){return z.distance-.08}).sort(function(a,b){return a-b}).filter(function(z,k,a){return !k||z-a[k-1]>1e-5});for(var j=0;j+1<h.length;j+=2)if(h[j+1]-h[j]<.045)iv.push([h[j],h[j+1]])}});
+     iv.sort(function(a,b){return a[0]-b[0]});var run=null,got=null;iv.forEach(function(r){if(run&&r[0]<=run[1]+.002)run[1]=Math.max(run[1],r[1]);else{if(run&&run[0]<.002&&run[1]>-.002)got=got||run;run=r.slice()}});if(run&&run[0]<.002&&run[1]>-.002)got=got||run;
+     if(!got||got[1]-got[0]>.07)return;var d=(got[0]+got[1])/2,g=got[1]-got[0];if(Math.abs(d)<.0002&&Math.abs(g-q.grip)<.0004)return;q.at.addScaledVector(ax,d);q.grip=g;n[5]++});
+    root.setAttribute("data-runway-fit",n.join("/"))
   }
   // A КМД column with no sheet (П41-2 — by the К6 of the КМ1): one gusset at each node of the braces — that of the sheets of the braces; the
   // conditional ones at the web with their ribs, where they stand in it, go.
@@ -21333,7 +21502,9 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
     for(var i=0;i<axes.length;i++){var L=axes[i],ra=0,rb=0;for(var k=0;k<3;k++){ra+=A.h[k]*Math.abs(A.a[k].dot(L));rb+=B.h[k]*Math.abs(B.a[k].dot(L))}var o=ra+rb-Math.abs(d.dot(L));if(o<best)best=o;if(best<=.0015)return best}return best};
    var bx=new T.Box3(),boxes=mine.map(function(m){return{m:m,b:new T.Box3().setFromObject(m),o:obbOf(m)}}),all=new T.Box3();boxes.forEach(function(q){all.union(q.b)});
    var others=[],asmG=[];allMeshes.forEach(function(m){var u=m.userData;if(u&&u.asmGus&&m.parent){asmG.push(m);return}if(!u||u.kmd||!m.parent||!m.geometry||!m.isMesh||u.bolt||u.nut||u.washer||u.weld||u.edges||u.seam||u.screw||u.anchor||u.wood)return;
-    var c=dataById.get(String(u.memberId));if(!c||(c.ft||"")!=="")return;bx.setFromObject(m);if(!bx.intersectsBox(all))return;others.push({m:m,b:bx.clone(),id:String(u.memberId)})});
+    // (the КМ stands in its own layer: with АР on and КМ off it is built and hidden, and the base plates, traverses and washers
+    // of the КМД columns went for the same parts of the hidden КМ — bases without plates, packs without grout, 02.01.2027)
+    var c=dataById.get(String(u.memberId));if(!c||(c.ft||"")!==""||c.source_section==="КМ"&&!isKmdRec(c))return;bx.setFromObject(m);if(!bx.intersectsBox(all))return;others.push({m:m,b:bx.clone(),id:String(u.memberId)})});
    var DERIVED_NM=/^(фасонка связи|фасонка связи у стенки|фасонка узла|опорный лист прогона|опорное ребро фермы|опорный столик фермы|опорный фланец верхнего пояса|лист узла|ребро у фасонки связи)$/;
    // (a gusset of a column's sheet laid flat on a flange of the column and out past its edges — «6» −500×20 1050 of П33-1
    // 053 КМД л.26-29 1050 across the flange 670 wide, 274 mm in the air; «5», «7», «9» −570×16 of П9-2…П12-2, «11», «12» of
@@ -22316,7 +22487,7 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
   // (more — the steps of the building of the scheme: each part its own step; without it all at once)
   function buildNodes(more){
    var go=more?function(f){more.push({w:0,text:"Узлы",run:f})}:function(f){f()};
-   go(function(){clearNodes();if(mcTwo&&mcDerived)return;twinParts();sheetCleats()});go(function(m2){if(!(mcTwo&&mcDerived))kmdDupes(m2)});go(function(){if(mcTwo&&mcDerived)return;sheetDeckNodes();sheetBraceNodes();sheetGuards();sheetWallNodes();sheetTopNodes();sheetTrussU();sheetBaseU()});go(function(){if(!(mcTwo&&mcDerived))sheetTower()});go(function(){if(!(mcTwo&&mcDerived))sheetTank()});go(function(){if(!(mcTwo&&mcDerived))sheetFrameNodes()});go(function(){if(!(mcTwo&&mcDerived))sheetCrosses()});go(function(){if(!(mcTwo&&mcDerived))sheetBay56()});go(function(){if(!(mcTwo&&mcDerived))sheetLattice()});go(function(){if(!(mcTwo&&mcDerived))sheetAnnex()});go(function(){if(!(mcTwo&&mcDerived))sheetPacks()});go(function(){if(!(mcTwo&&mcDerived))sheetBrackets()});go(function(){if(!(mcTwo&&mcDerived))sheetHeadNodes()});go(function(){if(!(mcTwo&&mcDerived))carrierTidy()});go(function(){if(!(mcTwo&&mcDerived))loneGussets()});go(function(){if(!(mcTwo&&mcDerived))ridgeLow()});go(function(){if(!(mcTwo&&mcDerived))capLift()});go(function(){if(!(mcTwo&&mcDerived))tubeLegClear()});go(function(){if(!(mcTwo&&mcDerived))ribBraceBack()});go(function(){if(!(mcTwo&&mcDerived))sheetTowerDecks()});go(function(){
+   go(function(){clearNodes();if(mcTwo&&mcDerived)return;twinParts();sheetCleats()});go(function(m2){if(!(mcTwo&&mcDerived))kmdDupes(m2)});go(function(){if(mcTwo&&mcDerived)return;sheetDeckNodes();sheetBraceNodes();sheetGuards();sheetWallNodes();sheetTopNodes();sheetTrussU();sheetBaseU()});go(function(){if(!(mcTwo&&mcDerived))sheetTower()});go(function(){if(!(mcTwo&&mcDerived))sheetTank()});go(function(){if(!(mcTwo&&mcDerived))sheetFrameNodes()});go(function(){if(!(mcTwo&&mcDerived))sheetCrosses()});go(function(){if(!(mcTwo&&mcDerived))sheetBay56()});go(function(){if(!(mcTwo&&mcDerived))sheetLattice()});go(function(){if(!(mcTwo&&mcDerived))sheetAnnex()});go(function(){if(!(mcTwo&&mcDerived)){sheetPacks();kmdFootings()}});go(function(){if(!(mcTwo&&mcDerived))sheetBrackets()});go(function(){if(!(mcTwo&&mcDerived))sheetHeadNodes()});go(function(){if(!(mcTwo&&mcDerived))carrierTidy()});go(function(){if(!(mcTwo&&mcDerived))loneGussets()});go(function(){if(!(mcTwo&&mcDerived))ridgeLow()});go(function(){if(!(mcTwo&&mcDerived))capLift()});go(function(){if(!(mcTwo&&mcDerived))tubeLegClear()});go(function(){if(!(mcTwo&&mcDerived))ribBraceBack()});go(function(){if(!(mcTwo&&mcDerived))sheetTowerDecks()});go(function(){if(!(mcTwo&&mcDerived))runwayFit()});go(function(){
    if(!(mcTwo&&mcDerived))platesInside();ribOffN=0;nodes=computeNodes();
    nodeIndex();
    nodes.forEach(function(n){
@@ -22324,7 +22495,7 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
     var mesh=new T.Mesh(n.fix==="bolt"?nodeGeo:weldNodeGeo,nodeMaterial(n.status==="mounted"?"mounted":n.fix));
     mesh.position.copy(toWorld(n.x,n.y,n.z));mesh.renderOrder=6;mesh.userData.node=n;
     helpers.add(mesh);nodeMeshes.push(mesh);n.mesh=mesh;
-    var d=nodeDetail(n);if(d)details.push({group:d,node:n})
+    layerNodes(n).forEach(function(q){var d=nodeDetail(q);if(d)details.push({group:d,node:q})})
    });
    mergeDetails();
    boltsOf=null;nearCells=null;
@@ -22384,6 +22555,18 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
      if(P.some(function(Q){var r=Q.clone().sub(bx.o),x=r.dot(bx.X),y=r.dot(bx.Y),u=r.dot(bx.U);return x>bx.x0+.0015&&x<bx.x1-.0015&&y>bx.y0+.0015&&y<bx.y1-.0015&&u>bx.s0+.0015&&u<bx.s1-.0015}))return true}
     return false})
   }
+  // A base where the column of the КМ and the column of the КМД of the same place stand, each in its own layer: the anchors
+  // of each — the node gave them to the first, the КМ one, and with the КМ hidden (АР on, КМ off) the bases of П8-1, П29-1,
+  // П30-1… stood without anchors (the engineer, 02.01.2027, «фундаментов нет»).
+  function layerNodes(n){
+   // (and two columns of the КМД whose feet are within one node, 450 mm — П33-1 and У103-1, П26-1, П22-1 and the post of its
+   // gate: the anchors of each, not of the first only)
+   if(n.kind!=="base")return[n];var isD=function(m){return m.c.source_section==="КМД"},foot=function(m){return m.c.geometryType==="column"&&m.role==="низ"};
+   var D=[];n.members.forEach(function(m){if(foot(m)&&isD(m)&&D.indexOf(m.c)<0)D.push(m.c)});
+   var K=n.members.some(function(m){return foot(m)&&!isD(m)});if(D.length+(K?1:0)<2)return[n];
+   return(K?[Object.assign({},n,{members:n.members.filter(function(m){return!isD(m)})})]:[]).concat(D.map(function(c,i){
+    return Object.assign({},n,{members:n.members.filter(function(m){return isD(m)&&(m.c===c||i===0&&!foot(m)&&D.indexOf(m.c)<0)})})}))
+  }
   function nodeDetail(n){
    if(n.kind!=="base"&&n.kind!=="top")return null;
    // (the base of the column whose foot is there — a node of the top of one column and of the foot of another standing
@@ -22396,7 +22579,9 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
    if(n.kind==="base"){
     // Anchors as the base sheet gives them (number and diameter); without it four conditional ones. The plate itself is
     // drawn with the frame (seen from any distance), see baseParts.
-    var bs=baseSize(col.c),cnt=plateless.has(String(col.c.id))||sheetFoot(col.c)?0:bs.cnt,dia=bs.dia,side=bs.side,step=bs.step,pd=bs.pd;
+    // (baseFrame, not drawnBase — that one draws the base anew; sheetFoot — no conditional anchors where the column stands by a plate of its sheet; a base drawn with its traverses
+    // has the anchors of the base scheme: П22-1, П23-1, П26-1…П28-1, П33-1 stood without them, 02.01.2027)
+    var bs=baseSize(col.c),cnt=plateless.has(String(col.c.id))||sheetFoot(col.c)&&!baseFrame(col.c)?0:bs.cnt,dia=bs.dia,side=bs.side,step=bs.step,pd=bs.pd;
     // (a conditional base turned as its column and its plate are — rotation_deg, a branch toward the other —: the door
     // posts Ст1 гн.[160×80×5 at 90°, КМ3 л.27, л.29: unturned, the anchors stood 20 mm out past the plate and the ribs
     // 40 mm off the faces of the post, in the bottom girder Р3 coming to it)
@@ -28020,12 +28205,17 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
       if(A.some(function(e){return B.some(function(o){return Math.hypot(e[0]-o[0],e[1]-o[1],e[2]-o[2])<=60})})){join(i,a);pieceLineN++}}}}
    return rs.map(function(_,k){return root(k)})
   }
+  // A whole truss drawn as one member of the parts it is delivered by is as many marks of the register as it has parts
+  // (У124 = У124-1…-8, У125 055 КМД л.34-36, л.38-40; counted as one each, 14 marks less than the register).
+  function wholeParts(rs){var k=1;rs.forEach(function(q){var p=q.parts||q.spec,w=p&&p.whole_of;if(Array.isArray(w)&&w.length>k&&w.every(function(m){return String(m).indexOf(String(q.mark)+"-")===0}))k=w.length});return k}
   function kmdPieceCount(list){
    var by=new Map(),n=0;
    // (a record of the КМД layer standing by its own place of the МС — the halves of the cross П18, П102, П140 053, no copy
    // of a member of the КМ, no `kmd` — is of its mark's pieces as well: four halves of one cross counted as four)
-   list.forEach(function(c){if(!c||secOf(c)!=="КМД")return;if(!c.mark){n++;return}var k=String(c.mark);if(!by.has(k))by.set(k,[]);by.get(k).push(c)});
-   by.forEach(function(rs){var nd=regNeed(rs),grp=nd>0&&rs.length<=nd?null:kmdGroupsOf(rs);if(grp){n+=grp.length;return}n+=new Set(pieceSets(rs)).size});
+   // (a column or a beam standing in the КМД layer by the КМ, its КМД sheet not given — «К3 (КМ2)» — is no mark of the
+   // КМД: 31 of 1618 at 1579 of the register — the engineer, 02.01.2027 «почему марок 1519 а на схеме 1618»)
+   list.forEach(function(c){if(!c||secOf(c)!=="КМД"||/\(КМ\s?\d?\)/.test(String(c.mark||"")))return;if(!c.mark){n++;return}var k=String(c.mark);if(!by.has(k))by.set(k,[]);by.get(k).push(c)});
+   by.forEach(function(rs){var nd=regNeed(rs),grp=nd>0&&rs.length<=nd?null:kmdGroupsOf(rs);var k=wholeParts(rs);if(grp){n+=grp.length*k;return}n+=new Set(pieceSets(rs)).size*k});
    return n
   }
   try{window.irSchemePieces=function(l){return kmdPieceCount(l)+l.filter(function(c){return c&&secOf(c)!=="КМД"}).length}}catch(e){}
@@ -28131,10 +28321,13 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
   var KG_BLANK=/^(?:Риф\.)?[−-](\d+(?:[.,]\d+)?)[×xх](\d+(?:[.,]\d+)?)[×xх](\d+(?:[.,]\d+)?)/,KG_PV=/^ПВ\s*510[×xх](\d+)[×xх](\d+)/;
   function kmdKg(ids){
    var c0=dataById.get(ids[0]);if(!c0||!inKmd(c0))return null;
-   var f=function(x){return number(String(x).replace(",","."))},lists=[],an={pl:[],ro:[],pos:{}},step=1,marks=String(c0.mark||"").replace(/\s/g,"").split(",");
+   var f=function(x){return number(String(x).replace(",","."))},lists=[],an={pl:[],ro:[],pos:{}},step=1,weldKg=null,marks=String(c0.mark||"").replace(/\s/g,"").split(",");
    marks.forEach(function(m){var o=sheetKgOf(m,false);if(o)lists.push(o)});
-   ids.some(function(k){var c=dataById.get(k),rs=c&&c.parts&&Array.isArray(c.parts.rows)?c.parts.rows:null;if(!rs||!rs.length)return false;
-    rs.forEach(function(r){var L=number(r.length_mm),n=number(r.count)||1,a=number(r.all_kg),u=number(r.mass_kg),s=String(r.section||""),m=/^\s*[−-]\s*(\d+(?:[.,]\d+)?)\s*[xх×*]\s*(\d+(?:[.,]\d+)?)/.exec(s);if(a>0){if(Math.abs(a*2%2-1)<.01)step=.5;u=a/n}if(!(u>0)&&L>0&&!/^\s*[−-]/.test(s))u=(massPerMetre(s.replace(/^∟/,"L").replace(/х/g,"×"),"")||0)*L/1000;if(!(u>0)||!(L>0))return;
+   // (the rows as the sheet prints them, where the reading took them wrong or not at all — the brackets У10…У21 of two angles
+   // weighed 2 kg of 3: specOf of the card)
+   ids.some(function(k){var c=dataById.get(k),EC=typeof window!=="undefined"&&window.irSchemeElementCard,sp=c&&EC&&EC.specOf?EC.specOf(c):null,rs=sp&&sp.fixed?sp.rows:c&&c.parts&&Array.isArray(c.parts.rows)?c.parts.rows:null;if(!rs||!rs.length)return false;if(sp&&sp.fixed&&sp.weld_kg!=null)weldKg=Number(sp.weld_kg);
+    rs.forEach(function(r){var L=number(r.length_mm),n=number(r.count)||1,a=number(r.all_kg),u=number(r.mass_kg),s=String(r.section||""),m=/^\s*[−-]\s*(\d+(?:[.,]\d+)?)\s*[xх×*]\s*(\d+(?:[.,]\d+)?)/.exec(s);if(a>0&&sp&&sp.fixed&&u>0){}else if(a>0){if(Math.abs(a*2%2-1)<.01)step=.5;u=a/n}if(!(u>0)&&L>0&&!/^\s*[−-]/.test(s))u=(massPerMetre(s.replace(/^∟/,"L").replace(/х/g,"×"),"")||0)*L/1000;if(!(u>0)||!(L>0))return;
+     var pv=/^ПВ\s*510\s*[xх×]\s*(\d+)/.exec(s);if(pv){an.pl.push({k:[20.5,f(pv[1]),L].sort(function(x,y){return x-y}),u:u,p:String(r.pos)});return}
      if(m){var q={k:[f(m[1]),f(m[2]),L].sort(function(x,y){return x-y}),u:u,p:String(r.pos)};q.b=q.k[0]*q.k[1]*q.k[2]*7.85e-6;if(u<.3*q.b||u>1.05*q.b)return;an.pl.push(q)}else if(!/^\s*[−-]/.test(s)&&r.pos!=null&&r.pos!=="")an.ro.push({L:L,u:u,p:String(r.pos),n:n})});return true});
    lists.push(an);marks.forEach(function(m){var o=sheetKgOf(m,true);if(o)lists.push(o)});
    var rows={},add=function(key,kg){rows[key]=(rows[key]||0)+kg},groups={};
@@ -28180,7 +28373,7 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
    // (054 КМД sheets 1–18, В1…В111: the rows of thin pipes and every row of a railing are written to a tenth; sheets 33, 34 and 055 — to a whole kg, 0,1 is «1»)
    var sum=0,raw=0,own=marks.length&&marks.every(function(m){return!!(sheetKgOf(m,false)||sheetKgOf(m,true))&&/^В\d+$/.test(m)&&+m.slice(1)<=111}),rail=own&&ids.some(function(k){var q=dataById.get(k)||{};return q.type_key==="railing"||/огражд/i.test(String(q.mark_name||q.title||""))});
    Object.keys(rows).forEach(function(k){var w=rows[k],st=rail||own&&/\|Ø/.test(k)?.1:step;raw+=w;sum+=w>0?Math.max(st,Math.round(w/st)*st):0});
-   return{kg:sum,raw:raw,weld:Math.round(raw*.01),rows:rows}
+   return{kg:sum,raw:raw,weld:weldKg===null?Math.round(raw*.01):weldKg,rows:rows}
   }
   // The length of a part along its own axis, mm.
   function axisLength(m){
@@ -30254,7 +30447,7 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
     {w:BUILD_W.nodes,text:"Узлы",run:buildNodes},
     {w:BUILD_W.parts,text:"Детали узлов",run:function(){if(!(mcTwo&&mcDerived))deriveParts();
      // (the model kept after the cut: only what is outside the pieces of the scheme made again)
-     if(mcTwo){mcTwo=false;try{shaftDucts()}catch(e){}try{tankUnder()}catch(e){}try{buildingTexts()}catch(e){}try{companySign()}catch(e){}applyBackground();
+     if(mcTwo){mcTwo=false;try{shaftDucts()}catch(e){}try{tankUnder()}catch(e){}try{hostWalls()}catch(e){}try{buildingTexts()}catch(e){}try{companySign()}catch(e){}applyBackground();
       // (the marks of the passes as they were — the nodes made again found the plates already inside: data-plate-inside)
       (mc2Attrs||[]).forEach(function(a){if(a[0]!=="data-prebuild")root.setAttribute(a[0],a[1])});mc2Attrs=null;return}
      var sub=[];lowerGround(sub);sub.push({w:0,text:"Обрезка сэндвича и фасонок",run:applyBackground});queue.unshift.apply(queue,sub)}},
@@ -34029,12 +34222,55 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    try{root.setAttribute("data-rail-slab",JSON.stringify(slabs))}catch(e){}
    try{root.setAttribute("data-tank",String(tankN))}catch(e){}
   }
+  // The concrete walls the pipe brackets are anchored to (У10, У11, У15 of the 055 КМД л.3, Крв1, Крв2 of the КМ2 л.18): walls
+  // and partitions of the building, no steel — with the АР off the brackets hung over nothing (the engineer, 02.01.2027
+  // «кронштейны почему в воздухе висят?»). Conditional: see-through grey, no mark, no weight, out of the check of the
+  // clashes; hidden with its brackets. Lines, doors and heights by the plan of КМ2 л.18 and АР ч.1 л.10: `f` — the face the
+  // brackets stand on and its way out, `b` — the other face, `r` — the runs along it, `h` — the top, `d` — the doors
+  // [from, to, top], `w` — how far off a wall of sandwich panels of the АР is the same wall. Where the АР draws the wall
+  // itself, only what is missing above it. (The row Б: to the foot of the panels, +2,000.)
+  function hostWalls(){
+   var HOST_WALLS=[{k:"x",f:-9975,o:-1,b:-9727,h:4250,r:[[17650,20106],[22104,24957],[25956,27455],[28454,29449],[30952,34106]]},{k:"y",f:17647,o:-1,b:17849,h:4250,r:[[-9727,-151]],d:[[-6726,-5727,2100]]},
+    {k:"x",f:-150,o:-1,b:48,h:4250,r:[[11101,13222],[17181,17849]]},{k:"y",f:11480,o:1,b:11182,h:8270,r:[[149,8980]],d:[[3841,4840,2100]]},
+    {k:"x",f:5458,o:1,b:5200,h:4250,r:[[17849,36549]],d:[[20948,21952,2200],[25300,27002,2200],[31371,34372,2800]]},{k:"x",f:5501,o:1,b:5261,h:4050,r:[[36922,44469]],d:[[36922,39922,2300],[43271,44270,2100]]},
+    {k:"y",f:44480,o:-1,b:44600,h:4120,r:[[3170,11085]],panel:1},{k:"x",f:11085,o:1,b:10965,h:4100,r:[[44600,49465]],panel:1},
+    {k:"y",f:5140,o:-1,b:5333,h:2000,r:[[54988,67130]],w:1},{k:"x",f:55853,o:1,b:55592,h:3600,r:[[5678,13911]]}],hostWallN=[0,0];
+   shaftGroup.children.slice().forEach(function(m){if(m.userData.hostWall){shaftGroup.remove(m);m.geometry.dispose()}});
+   var br=elems.filter(function(c){return c.id!=null&&(c.lay&&c.lay.bracket||/^Крв/.test(String(c.mark||"")))});try{root.setAttribute("data-host-walls","0/0")}catch(e){}if(!br.length)return;
+   var own=new Set(br.filter(function(c){return!(c.lay&&c.lay.bracket)||/^У1[015]$/.test(c.lay.bracket.t)}).map(function(c){return String(c.id)})),sb=null,steelBoxes=function(){if(sb)return sb;sb=[];var take=function(m,id){var u=m.userData||{};if(!m.isMesh||m.isInstancedMesh||m.isBatchedMesh||!m.geometry||!m.geometry.attributes||u.footing||u.anchor||u.weld||u.seam||u.edges||u.hole||u.lod||u.node||u.shell||u.duct||id==null||own.has(String(id)))return;var c=dataById.get(String(id));if(!c||secOf(c)==="АР")return;
+     m.updateWorldMatrix(true,false);var b=new T.Box3().setFromObject(m);if(!b.isEmpty()&&b.min.y<8.3)sb.push(b)};allMeshes.forEach(function(m){if(m.parent)take(m,m.userData&&m.userData.memberId)});details.forEach(function(d){if(d.group)d.group.traverse(function(m){take(m,m.userData.memberId!=null?m.userData.memberId:d.id)})});return sb};
+   var ar=[];elems.forEach(function(c){var l=c.lay||{};if(c.ft==="existing_building"&&l.building){(l.building.parts||[]).forEach(function(p){var X=[Math.min(p.a0,p.a1),Math.max(p.a0,p.a1)],Y=(l.building.across||[]).slice().sort(function(a,b){return a-b});if(Y.length<2)return;if(l.building.along!=="x"){var q=X;X=Y;Y=q}ar.push({x:X,y:Y,top:number(p.eaves),all:1})});return}
+    var x=[number(c.x),number(c.x2)].sort(function(a,b){return a-b}),y=[number(c.y),number(c.y2)].sort(function(a,b){return a-b}),pan=c.ft==="sandwich_wall"||l.panel==="wall",t=number(l.partition&&l.partition.thickness_mm||l.thickness_mm)/2;
+    if(!(l.partition&&!l.partition.off)&&!pan)return;var k=x[1]-x[0]<1?"x":y[1]-y[0]<1?"y":"";if(!k)return;ar.push({k:k,pan:pan,at:(k==="x"?x:y)[0],t:t,x:x,y:y,top:number(c.z0)+number(c.fd)})});
+   HOST_WALLS.forEach(function(W){
+    // (the partitions К 01–03 and 03 К–Л: the brackets of КМ2 alone stand on the face by КМ2, the panel goes with them)
+    if(W.panel){var nf=function(c,tol){var a=bracketAt(c)[W.k==="x"?0:1],b=bracketAt(c)[W.k==="x"?1:0];return Math.abs(a-W.f)<tol&&b>W.r[0][0]-130&&b<W.r[0][1]+130&&number(c.z0)<W.h?a:null};
+     if(!br.some(function(c){return c.lay&&c.lay.bracket&&nf(c,20)!=null})){var q=br.map(function(c){return nf(c,80)}).filter(function(a){return a!=null});if(q.length){var sh=(W.o>0?Math.min:Math.max).apply(null,q)-W.f;W.f+=sh;W.b+=sh}}}
+    var lo=Math.min(W.f,W.b),hi=Math.max(W.f,W.b),mid=(lo+hi)/2,al=W.k==="x"?"y":"x",inRun=function(v){return W.r.some(function(r){return v>r[0]-130&&v<r[1]+130})};
+    var hosts=br.filter(function(c){return[bracketAt(c).concat(c.z0),[c.x2,c.y2,c.z1]].some(function(p){var a=number(p[W.k==="x"?0:1]),b=number(p[W.k==="x"?1:0]);return Math.abs(a-W.f)<20&&inRun(b)&&number(p[2])<W.h+50})}).map(function(c){return String(c.id)});if(!hosts.length)return;
+    /* (the plinth of row Б: the АР stands it back on the girts, the brackets keep their place — the wall up to them) */
+    var near=W.w?[]:ar.filter(function(a){return a.all?mid>a[W.k][0]&&mid<a[W.k][1]:a.k===W.k&&Math.abs(a.at-mid)<(hi-lo)/2+(a.pan?(W.panel?400:0):a.t)});
+    // (round the steel standing in it or going through it: no concrete drawn over metal)
+    var P0=W.k==="x"?toWorld(lo,W.r[0][0],0):toWorld(W.r[0][0],lo,0),P1=W.k==="x"?toWorld(hi,W.r[W.r.length-1][1],W.h):toWorld(W.r[W.r.length-1][1],hi,W.h),all=new T.Box3().setFromPoints([P0,P1]).expandByScalar(-.002),back=function(b){var q=W.k==="x"?[(Y-b.max.z)*1000,(Y-b.min.z)*1000]:[b.min.x*1000,b.max.x*1000];return[q[0]-5,q[1]+5,b.min.y*1000-5,b.max.y*1000+5]};
+    var st=steelBoxes().filter(function(b){return b.intersectsBox(all)}).map(back);
+    W.r.forEach(function(r){var cuts=[r[0],r[1]];(W.d||[]).forEach(function(d){cuts.push(d[0],d[1])});near.forEach(function(a){cuts.push(a[al][0],a[al][1])});st.forEach(function(a){cuts.push(a[0],a[1])});
+     cuts=cuts.filter(function(v){return v>=r[0]&&v<=r[1]}).sort(function(a,b){return a-b});var cells=[];
+     for(var i=0;i+1<cuts.length;i++){var a=cuts[i],b=cuts[i+1],m=(a+b)/2,z=0;if(b-a<1)continue;(W.d||[]).forEach(function(d){if(m>d[0]&&m<d[1])z=Math.max(z,d[2])});near.forEach(function(q){if(m>q[al][0]&&m<q[al][1])z=Math.max(z,q.top)});
+      var at=z,put=function(t){if(t-at<(at>0&&near.length?200:50))return;var l=cells.filter(function(l){return Math.abs(l[1]-a)<1.5&&Math.abs(l[2]-at)<1&&Math.abs(l[3]-t)<1})[0];if(l)l[1]=b;else cells.push([a,b,at,t])};
+      st.filter(function(q){return m>q[0]&&m<q[1]}).sort(function(p,q){return p[2]-q[2]}).forEach(function(q){put(Math.min(q[2],W.h));at=Math.max(at,q[3])});put(W.h)}
+     cells.forEach(function(q){var A=W.k==="x"?toWorld(lo,q[0],q[2]):toWorld(q[0],lo,q[2]),B=W.k==="x"?toWorld(hi,q[1],q[3]):toWorld(q[1],hi,q[3]);
+      if(!hostWallMat)hostWallMat=new T.MeshStandardMaterial({color:0x9aa0a6,metalness:0,roughness:.95,transparent:true,opacity:.45,depthWrite:false});
+      var m=new T.Mesh(new T.BoxGeometry(Math.abs(B.x-A.x),Math.abs(B.y-A.y),Math.abs(B.z-A.z)),hostWallMat);m.position.copy(A).add(B).multiplyScalar(.5);m.userData.hostWall=true;m.userData.footing=true;m.userData.fixed=true;m.userData.hosts=hosts;
+      m.userData.title="Стена здания (условно, по КМ2 л.18) — не металл схемы";m.visible=!hosts.every(secHidden);m.updateMatrixWorld(true);shaftGroup.add(m);hostWallN[1]++})});
+    hostWallN[0]+=hosts.length});
+   try{root.setAttribute("data-host-walls",hostWallN.join("/"))}catch(e){}
+  }
   var shaftOpenN=0;
   function shaftDucts(){
    // (by the group itself, not by the list: the list comes back empty from the disk while the ducts of the last building
    // stay in the group — after switching the КМ off they stood alone on the grid, and every building added one more set,
    // the engineer 26.12.2026 «после отключения км остается, хотя раньше не было»)
-   shaftGroup.children.slice().forEach(function(m){if(!m.userData.tank)shaftGroup.remove(m)});shaftList.forEach(function(m){if(m.parent)m.parent.remove(m)});shaftList=[];shaftN=0;shaftOpenN=0;
+   shaftGroup.children.slice().forEach(function(m){if(!m.userData.tank&&!m.userData.hostWall)shaftGroup.remove(m)});shaftList.forEach(function(m){if(m.parent)m.parent.remove(m)});shaftList=[];shaftN=0;shaftOpenN=0;
    var re=/^Кронштейн (Кр\d+), ряд ([А-ЯЁ]\d*), шахта (\d+) у X=(\d+), отм, ([+\-\d,]+) — (консоль|вертикаль)/,G=new Map(),bb=new T.Box3();
    elems.forEach(function(c){var m=re.exec(nameOf(c));if(!m||!c.id)return;var k=m[2]+"|"+m[4],g=G.get(k);if(!g)G.set(k,g={N:number(m[3])/1000,cons:[],verts:[]});
     var ms=(meshesById.get(String(c.id))||[]).filter(function(q){return q.isMesh&&q.parent&&!(q.userData||{}).edges});if(!ms.length)return;
@@ -34510,6 +34746,7 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    // (every mesh of the model, not only the members' list)
    // (and the details of the bases and caps of the nodes — kept apart, drawn merged: mergeDetails)
    try{shaftDucts()}catch(e){if(window.console)console.warn("shaftDucts",e&&e.stack||e)}
+   try{hostWalls()}catch(e){if(window.console)console.warn("hostWalls",e&&e.stack||e)}
    var anchorBoxes=[];
    var every=new Set(allMeshes);scene.traverse(function(m){if(m.isMesh)every.add(m)});details.forEach(function(d){if(d.node)d.group.traverse(function(m){if(m.isMesh)every.add(m)})});
    var inAll=new Set(allMeshes);every.forEach(function(m){if(!inAll.has(m)&&dataById.get(String((m.userData||{}).memberId))&&dataById.get(String(m.userData.memberId)).ft==="panel")return;
@@ -36554,7 +36791,7 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
     window.removeEventListener("blur",releaseKeys);
     controls.dispose();clearNodes();clearCallouts();partMats.forEach(function(m){m.dispose()});nodeGeo.dispose();weldNodeGeo.dispose();nodeMats.forEach(function(m){m.dispose()});boltMat.dispose();plateMat.dispose();concreteMat.dispose();craneMat.dispose();[stripeMat,yellowMat,railMat,deckMat,guardMat].forEach(function(m){m.dispose()});hoistMat.dispose();wheelMat.dispose();glassMat.dispose();openingGlass.dispose();hardwareMat.dispose();silverMat.dispose();fixedMats.forEach(function(m){m.dispose()});boltMats["8.8"].dispose();boltMats["5.8"].dispose();washerMats["8.8"].dispose();washerMats["5.8"].dispose();boltPickMat.dispose();
     meshGeo.forEach(function(g){g.dispose()});mats.forEach(function(m){m.dispose()});if(metalEnv)metalEnv.dispose();shellMats.forEach(function(m){m.dispose()});roofMats.forEach(function(m){m.dispose()});
-    tintMats.forEach(function(m){m.dispose()});tintMats.clear();tinted.clear();litWant.clear();capPick=[];if(chronDayMat)chronDayMat.dispose();[selectedMat,selEdgeMat,hoverEdgeMat,axisMaterial,dimMaterial,floorMaterial,darkFloorMaterial,markerMat,pointMat,previewMat].forEach(function(m){m.dispose()});
+    tintMats.forEach(function(m){m.dispose()});tintMats.clear();pvMats.forEach(function(m){m.dispose()});pvMats.clear();tinted.clear();litWant.clear();capPick=[];if(chronDayMat)chronDayMat.dispose();[selectedMat,selEdgeMat,hoverEdgeMat,axisMaterial,dimMaterial,floorMaterial,darkFloorMaterial,markerMat,pointMat,previewMat].forEach(function(m){m.dispose()});
     var cached=new Set(meshGeo.values());
     [scene,steel].forEach(function(top){top.traverse(function(obj){if(obj.geometry&&obj.geometry.dispose&&!cached.has(obj.geometry))obj.geometry.dispose()})});
     renderer.dispose();renderer.forceContextLoss?.();
