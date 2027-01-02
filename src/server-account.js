@@ -156,10 +156,16 @@ function normalizeRoles(cfg){
  return{roles,people}
 }
 // Уровень на сервере по правам роли: администратор; может заводить объекты — pto; что-то изменяет — foreman; иначе гость.
+// Права программы и мобильного чата раздельно (инженер 02.01.2027 «в программе одни права, в чате другие права … утренний
+// отчёт выгрузить не мог»): роль, которая в программе ничего не изменяет, но в «Мобильном чате» вносит (утренний доклад,
+// отчёт, накладная, табель…) — тоже «прораб» на сервере, иначе сервер и чат считали её гостем.
+const MOBILE_WRITE=["morning","report","voice","rphoto","photos","delivery","expense","timesheet","aact","certs"];
 function levelOf(r){
  if(r.id==="admin")return"admin";
+ if(r.id==="guest")return"guest";
  if(r.actions?.create)return"pto";
  if(SECTIONS.some(s=>r.sections?.[s.key]==="edit"))return"foreman";
+ if(r.mobile?.chat!==false&&MOBILE_WRITE.some(k=>r.mobile?.[k]===true))return"foreman";
  return"guest"
 }
 
@@ -479,7 +485,7 @@ function createServerAccount({getUserDataPath,safeStorage,fetch,mail,objects,app
    const t=String(titles[u.id]||"").replace(/\s+/g," ").trim().slice(0,60);if(!t||u.role==="admin")continue;
    if(roleOf(u.id,u.role,cfg).id!=="guest")continue;
    let r=roles.find(x=>x.name.trim().toLowerCase()===t.toLowerCase());
-   if(!r){if(roles.length>=ROLES_MAX)continue;r={id:"r"+crypto.randomBytes(5).toString("hex"),name:t,sections:{...guest.sections},actions:{...guest.actions}};roles.push(r)}
+   if(!r){if(roles.length>=ROLES_MAX)continue;r={id:"r"+crypto.randomBytes(5).toString("hex"),name:t,sections:{...guest.sections},actions:{...guest.actions},mobile:{...guest.mobile}};roles.push(r)}
    if(r.id==="guest"||people[u.id]===r.id)continue;
    people[u.id]=r.id;changed=true
   }
