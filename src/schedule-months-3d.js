@@ -12,7 +12,35 @@
 (()=>{
  const M=()=>window.irScheduleMonths,esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const arr=v=>Array.isArray(v)?v:[],axName=n=>String(n).replace(/^[ОO](?=\d)/,"0"),next=k=>{const y=+k.slice(0,4),m=+k.slice(5,7);return m===12?(y+1)+"-01":y+"-"+String(m+1).padStart(2,"0")};
- const CSS=".m3{width:min(1700px,98vw);max-width:98vw;height:96vh;max-height:96vh;padding:0;overflow:hidden}.m3[open]{display:flex;flex-direction:column}.m3-top,.m3-bot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px}.m3-top h2{margin:0 6px 0 0;font-size:18px}.m3 button{min-height:36px;margin:0;padding:6px 12px;border:1px solid #d3dde6;border-radius:8px;background:#fff;color:#1c2833;font:600 13px/1.2 inherit;font-family:inherit;cursor:pointer}.m3 button:hover{background:#f2f6f9}.m3 button:disabled{opacity:.5;cursor:default}.m3 button.on{background:#d2600a;border-color:#d2600a;color:#fff}.m3 button.tool.on{background:#1769e0;border-color:#1769e0}.m3 button.primary{background:#1769e0;border-color:#1769e0;color:#fff}.m3-months{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 10px}.m3-months button{display:flex;flex-direction:column;gap:2px;align-items:flex-start}.m3-months small{font-weight:500;font-size:12px;font-variant-numeric:tabular-nums}.m3 select{width:auto;min-height:36px;margin:0;padding:4px 8px;font-size:13px}.m3-v{position:relative;flex:1;min-height:0;background:#fff;border-block:1px solid #dce5eb;overflow:hidden;touch-action:none;user-select:none}.m3-v canvas{display:block}.m3-v.fr{cursor:crosshair}.m3-ax{position:absolute;left:0;top:0;min-width:22px;height:22px;margin:-11px 0 0 -11px;padding:0 4px;box-sizing:border-box;border:1px solid #7b8894;border-radius:11px;background:#fff;color:#26323d;font:700 11px/20px Inter,'Segoe UI',sans-serif;text-align:center;pointer-events:none}.m3-fr{position:absolute;border:1.5px solid #1769e0;background:rgba(23,105,224,.1);pointer-events:none}.m3-fr.x{border-style:dashed;border-color:#159b65;background:rgba(21,155,101,.1)}.m3-tip{position:absolute;max-width:320px;padding:5px 9px;border-radius:7px;background:#1c2833;color:#fff;font-size:12px;line-height:1.35;pointer-events:none;white-space:pre-line}.m3-wait{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font-weight:600;padding:20px;background:#fff}.m3-key{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:#566573}.m3-key i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}.m3-say{font-size:13px;font-weight:600}.m3-say.bad{color:#c0392b}.m3-gap{flex:1}.m3-secs{display:inline-flex;gap:4px;margin-right:8px}";
+ const CSS=`.m3.m3{width:calc(100vw - 24px);max-width:1900px;height:calc(100vh - 24px);max-height:none;margin:auto;padding:0;overflow:hidden;border-radius:16px;color:#1c2833;font:500 13px/1.35 Inter,'Segoe UI',Arial,sans-serif}
+.m3.m3[open]{display:grid;grid-template:56px minmax(0,1fr)/236px minmax(0,1fr)}
+.m3.m3 button{box-sizing:border-box;width:auto;min-width:0;min-height:0;height:32px;margin:0;padding:0 12px;border:0;border-radius:8px;background:transparent;box-shadow:none;color:#3c4a57;font:600 13px/1 Inter,'Segoe UI',Arial,sans-serif;letter-spacing:0;white-space:nowrap;cursor:pointer;transition:background .12s,color .12s}
+.m3.m3 button:hover{background:#eef2f6}.m3.m3 button:focus-visible{outline:2px solid #1769e0;outline-offset:1px}.m3.m3 button:disabled{opacity:.4;cursor:default;background:transparent}
+.m3-head{grid-column:1/-1;display:flex;align-items:center;gap:16px;padding:0 12px 0 18px;border-bottom:1px solid #e3e9ee;background:#fff}
+.m3.m3 .m3-head h2{margin:0;font:700 16px/1.2 Inter,'Segoe UI',Arial,sans-serif;white-space:nowrap}
+.m3-secs{display:flex;align-items:center;gap:8px;color:#6b7885;white-space:nowrap}
+.m3-seg{display:inline-flex;gap:2px;padding:3px;border-radius:10px;background:#eef2f6}
+.m3.m3 .m3-seg button{height:28px;padding:0 13px;border-radius:7px}.m3.m3 .m3-seg button:hover{background:#dfe6ec}
+.m3.m3 .m3-seg button.on{background:#1769e0;color:#fff}.m3.m3 .m3-seg button:disabled{background:transparent}
+.m3-gap{flex:1}.m3.m3 .m3-save{height:36px;padding:0 20px;background:#1769e0;color:#fff}.m3.m3 .m3-save:hover{background:#1259c2}.m3.m3 .m3-save:disabled{background:#e3e9ee;color:#8a97a3;opacity:1}
+.m3.m3 .m3-x{width:36px;height:36px;padding:0;font-size:20px;font-weight:400;color:#6b7885}
+.m3-side{display:flex;flex-direction:column;min-height:0;border-right:1px solid #e3e9ee;background:#fff}
+.m3-months{flex:1;min-height:0;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:2px}
+.m3.m3 .m3-months button{flex:none;display:grid;grid-template-columns:10px 1fr;gap:3px 10px;align-items:center;width:100%;height:auto;min-height:46px;padding:7px 10px;text-align:left;border-radius:10px;font-size:13.5px;line-height:1.25}
+.m3-months button>i{width:10px;height:10px;border-radius:3px}.m3-months small{grid-column:2;font-weight:500;font-size:12px;line-height:1.3;color:#6b7885;white-space:normal;font-variant-numeric:tabular-nums}
+.m3.m3 .m3-months button.on{background:#fdf0e6;color:#b04f06}.m3-months button.on small{color:#b04f06}
+.m3.m3 .m3-months button.m3-more{display:block;min-height:34px;padding:0 10px 0 30px;color:#1769e0;font-size:13px}
+.m3-none{margin:0 10px 10px;padding:9px 12px;border-radius:10px;background:#f3f6f8;color:#566573;font-size:12px;line-height:1.4}.m3-none b{display:block;color:#1c2833;font-size:13px;font-variant-numeric:tabular-nums}.m3-none.bad{background:#fdeeec}.m3-none.bad b{color:#c0392b}
+.m3-more2{display:flex;flex-direction:column;padding:6px 10px 10px;border-top:1px solid #e3e9ee}.m3.m3 .m3-more2 button{text-align:left;padding:0 10px}
+.m3-v{position:relative;min-width:0;min-height:0;background:#fff;overflow:hidden;touch-action:none;user-select:none}.m3-v canvas{display:block}.m3-v.fr{cursor:crosshair}
+.m3-bar{position:absolute;z-index:3;left:12px;right:12px;top:12px;display:flex;flex-wrap:wrap;gap:8px;pointer-events:none}.m3-bar>*{pointer-events:auto;background:#fff!important;box-shadow:0 1px 2px rgba(20,35,50,.1),0 4px 14px rgba(20,35,50,.1)}
+.m3.m3 .m3-bar .m3-seg button.on[data-off="1"]{background:#c0392b}
+.m3-key{position:absolute;z-index:2;left:12px;bottom:10px;display:flex;flex-wrap:wrap;gap:4px 14px;padding:5px 10px;border-radius:8px;background:rgba(255,255,255,.9);font-size:12px;color:#566573;pointer-events:none}.m3-key i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.m3-say{position:absolute;z-index:4;left:50%;bottom:44px;transform:translateX(-50%);max-width:80%;padding:9px 16px;border-radius:10px;background:#1c2833;color:#fff;font-weight:600;pointer-events:none}.m3-say:empty{display:none}.m3-say.bad{background:#c0392b}
+.m3-ax{position:absolute;left:0;top:0;min-width:22px;height:22px;margin:-11px 0 0 -11px;padding:0 4px;box-sizing:border-box;border:1px solid #9aa6b1;border-radius:11px;background:#fff;color:#26323d;font:700 11px/20px Inter,'Segoe UI',sans-serif;text-align:center;pointer-events:none}
+.m3-fr{position:absolute;border:1.5px solid #1769e0;background:rgba(23,105,224,.1);pointer-events:none}.m3-fr.x{border-style:dashed;border-color:#159b65;background:rgba(21,155,101,.1)}
+.m3-tip{position:absolute;z-index:5;max-width:300px;padding:8px 11px;border-radius:9px;background:#1c2833;color:#fff;font-size:12px;line-height:1.4;pointer-events:none;white-space:pre-line}
+.m3-wait{position:absolute;z-index:6;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;font-weight:600;padding:20px;background:#fff}.m3-wait i{display:block;width:240px;height:5px;border-radius:3px;background:#e3e9ee;overflow:hidden}.m3-wait i b{display:block;height:100%;width:0;border-radius:3px;background:#1769e0;transition:width .3s}`;
 
  // ── the scheme in its own small 3D: pick under the pointer, members in a frame, the states
  function view(box,P,on){
@@ -54,34 +82,56 @@
   framing(false);return api
  }
 
+ // the parts of several sections as one; each model may have its own beginning of coordinates — put together by the first axis
+ function join(l){
+  if(l.length<2)return l[0];const A=l[0],pos=new Float32Array(l.reduce((a,p)=>a+p.pos.length,0)),idx=new Uint32Array(l.reduce((a,p)=>a+p.idx.length,0)),out={pos,idx,ids:[],spans:[],ends:{},axes:A.axes,dir:A.dir};let v=0,n=0;
+  for(const p of l){
+   const b=p.axes.find(x=>x.name===A.axes[0]?.name&&x.x===A.axes[0].x),d=b?A.axes[0].a.map((c,i)=>c-b.a[i]):[0,0,0],mv=e=>[e[0]+d[0],e[1]+d[1],e[2]+d[2]],base=v/3;
+   if(d.some(c=>Math.abs(c)>1e-6))for(let i=0;i<p.pos.length;i++)pos[v+i]=p.pos[i]+d[i%3];else pos.set(p.pos,v);
+   for(let i=0;i<p.idx.length;i++)idx[n+i]=p.idx[i]+base;p.ids.forEach((id,i)=>{out.ids.push(id);out.spans.push([p.spans[i][0]+base,p.spans[i][1]+base])});
+   for(const id in p.ends)out.ends[id]=[mv(p.ends[id][0]),mv(p.ends[id][1])];v+=p.pos.length;n+=p.idx.length}
+  return out
+ }
+
  /* ctx as in irScheduleMonths.prepare(), and today, canEdit */
  async function open(ctx){
   if(!document.getElementById("m3Css")){const s=document.createElement("style");s.id="m3Css";s.textContent=CSS;document.head.appendChild(s)}
   const S=M(),dlg=document.createElement("dialog");dlg.className="schedule-dialog m3";
-  dlg.innerHTML='<div class="m3-top"><h2>Месяцы на схеме</h2><span class="m3-secs"></span>'+(ctx.canEdit?'<button type="button" class="tool" data-frame title="Обвести рамкой: слева направо — что целиком внутри, справа налево — и что задето. Поворот — правой кнопкой">▭ Рамка</button><button type="button" class="tool" data-off title="Щелчок и рамка снимают отметку">Снять</button><select data-kind title="Что отмечать рамкой и щелчком"><option value="">Всё</option><option value="frame">Каркас</option><option value="fahwerk">Фахверк</option><option value="outer">Лестницы, площадки, ограждения</option><option value="panel">Панели, фасонки, окна, ворота</option></select><button type="button" data-undo disabled>↶ Отменить</button><button type="button" data-clear>Очистить всё</button><button type="button" data-auto title="Разделить программой по осям и срокам">По осям и срокам…</button>':"")+'<span class="m3-gap"></span><button type="button" data-x aria-label="Закрыть">×</button></div><div class="m3-months"></div><div class="m3-v"><div class="m3-wait">Читаю монтажную схему…</div></div><div class="m3-bot"><div class="m3-key"><span><i style="background:#db660d"></i>выбранный месяц</span><span><i style="background:#758594"></i>смонтировано раньше</span><span><i style="background:#bdd1e6"></i>следующие месяцы</span><span><i style="background:#dde5eb"></i>не отмечено</span></div><span class="m3-say" role="status"></span><span class="m3-gap"></span>'+(ctx.canEdit?'<button type="button" class="primary" data-save disabled>Сохранить</button>':"")+'</div>';
-  document.body.appendChild(dlg);const $=q=>dlg.querySelector(q),box=$(".m3-v"),wait=$(".m3-wait"),say=(t,bad)=>{const s=$(".m3-say");s.textContent=t||"";s.classList.toggle("bad",Boolean(bad))};
+  const seg=(name,l)=>'<div class="m3-seg" role="group" aria-label="'+name+'">'+l.map(x=>'<button type="button" '+x[0]+' title="'+esc(x[2])+'">'+x[1]+'</button>').join("")+'</div>';
+  dlg.innerHTML='<div class="m3-head"><h2>Месяцы на схеме</h2><div class="m3-secs"><span>Показывать</span><div class="m3-seg" data-steel><button type="button" disabled>КМ</button><button type="button" disabled>КМД</button></div><div class="m3-seg" data-ar><button type="button" disabled>АР</button></div></div><span class="m3-gap"></span>'+(ctx.canEdit?'<button type="button" data-undo disabled title="Ctrl+Z">↶ Отменить</button><button type="button" class="m3-save" data-save disabled>Сохранить</button>':"")+'<button type="button" class="m3-x" data-x aria-label="Закрыть" title="Закрыть">×</button></div>'+
+   '<aside class="m3-side"><div class="m3-months"></div><div class="m3-none" hidden></div>'+(ctx.canEdit?'<div class="m3-more2"><button type="button" data-auto title="Разделить программой по осям и срокам">По осям и срокам…</button><button type="button" data-clear title="Снять все отметки, кроме смонтированного">Очистить всё</button></div>':"")+'</aside>'+
+   '<div class="m3-v">'+(ctx.canEdit?'<div class="m3-bar">'+seg("Действие",[['data-off="0"',"Отметить","Отнести к выбранному месяцу"],['data-off="1"',"Снять","Снять отметку месяца"]])+seg("Способ",[['data-frame="0"',"Щелчком","По одному элементу. Поворот — левой кнопкой"],['data-frame="1"',"Рамкой","Слева направо — что целиком внутри, справа налево — и что задето. Поворот — правой кнопкой"]])+'<div class="m3-seg" role="group" aria-label="Что отмечать" data-kinds></div></div>':"")+
+   '<div class="m3-key"><span><i style="background:#db660d"></i>выбранный месяц</span><span><i style="background:#758594"></i>раньше</span><span><i style="background:#bdd1e6"></i>позже</span><span><i style="background:#dde5eb"></i>не отмечено</span></div><div class="m3-say" role="status"></div><div class="m3-wait"><span></span><i><b></b></i></div></div>';
+  document.body.appendChild(dlg);const $=q=>dlg.querySelector(q),box=$(".m3-v"),wait=$(".m3-wait"),say=(t,bad)=>{const s=$(".m3-say");clearTimeout(say.t);s.textContent=t||"";s.classList.toggle("bad",Boolean(bad));if(t&&!bad)say.t=setTimeout(()=>{s.textContent=""},3500)},waiting=t=>{wait.firstChild.textContent=t;const q=/(\d+) %/.exec(t),bar=wait.querySelector("i");bar.style.visibility=q?"":"hidden";if(q)bar.firstChild.style.width=q[1]+"%"};
   let V=null,dirty=false,tip=null;
   const close=async()=>{if(dirty&&typeof window.irConfirm==="function"&&!await window.irConfirm("Отметки не сохранены. Закрыть без сохранения?"))return;try{V?.dispose()}catch{}try{dlg.close()}catch{}dlg.remove()};
   $("[data-x]").onclick=close;dlg.addEventListener("cancel",e=>{e.preventDefault();close()});dlg.showModal();
-  let over=null,L=null,list=[],mine=new Map(),byId=new Map(),undo=[],now=S.mKey(ctx.today),off=false,lo=now,hi=now,busy=false;
+  let over=null,L=null,list=[],mine=new Map(),byId=new Map(),undo=[],now=S.mKey(ctx.today),off=false,kind="",lo=now,hi=now,busy=false;
   const own=new Set(),parts0=new Map();
   // the scheme of the chosen sections: read, built, shown with its months
   const load=async()=>{
-   busy=true;if(!wait.isConnected)box.appendChild(wait);wait.textContent="Читаю монтажную схему…";
+   busy=true;if(!wait.isConnected)box.appendChild(wait);waiting("Читаю монтажную схему…");
    try{
-    const P=await S.prepare({...ctx,data:L?.P.D},null,over),q=S.months(P,ctx.today),layers=new Set(q.list.map(m=>m.layer)),key=[...layers].sort().join();
-    let parts=parts0.get(key);if(!parts){parts=await S.withModel(P.D,layers,t=>{wait.textContent=t+"…"},async X=>X.monthParts({from:P.from}));if(!parts||!parts.ids.length)throw Error("3D-схема пустая");parts0.clear();parts0.set(key,parts)}
+    const P=await S.prepare({...ctx,data:L?.P.D},null,over),q=S.months(P,ctx.today),layers=[...new Set(q.list.map(m=>m.layer))].sort(),got=[];
+    // each section is built once and kept while the window is open: a switch back is at once, steel with the АР — two quick builds
+    for(const[i,k]of layers.entries()){let one=parts0.get(k);if(!one){one=await S.withModel(P.D,new Set([k]),t=>waiting((layers.length>1?k+" ("+(i+1)+" из "+layers.length+"). ":"")+t+"…"),async X=>X.monthParts({from:P.from}));if(!one||!one.ids.length)throw Error("3D-схема пустая: "+k);parts0.set(k,one)}if(!dlg.isConnected)return;got.push(one)}
+    const parts=join(got);
     if(!dlg.isConnected)return;try{V?.dispose()}catch{}wait.remove();
     if(!over)Object.keys(P.kept||{}).forEach(k=>own.add(k));over={show:P.show,manual:{...(P.kept||{})}};L={P,works:q.works};list=q.list;byId=new Map(list.map(m=>[m.id,m]));undo=[];
     mine=new Map();q.R.months.forEach(m=>m.ids.forEach(id=>mine.set(id,m.key)));lo=first();hi=lastM();if(now<lo)now=lo;if(now>hi)now=hi;
     const fr=V&&V.frame;V=view(box,parts,{click:id=>give([id],true),frame:ids=>give(ids,false),tip:showTip});if(fr)V.framing(true);paint();dlg.__m3={V,mine:()=>mine,list:()=>list,P}
-   }catch(e){if(dlg.isConnected){wait.textContent="Не получилось: "+String(e&&e.message||e);if(!wait.isConnected)box.appendChild(wait)}}finally{busy=false}};
+   }catch(e){if(dlg.isConnected){waiting("Не получилось: "+String(e&&e.message||e));if(!wait.isConnected)box.appendChild(wait)}}finally{busy=false}};
   const keep=()=>{for(const k of new Set(list.map(m=>m.layer)))if(own.has(k))over.manual[k]=S.packMarks(list.filter(m=>m.layer===k),mine)};
-  const secs=()=>{$(".m3-secs").innerHTML=L.P.secs.map(k=>'<button type="button" class="tool'+(L.P.show.includes(k)?" on":"")+'" data-sec="'+esc(k)+'" aria-pressed="'+L.P.show.includes(k)+'" title="Показывать '+esc(k)+' на схеме и в выгрузках">'+esc(k)+'</button>').join("");
+  const secs=()=>{
+   const btn=(k,t)=>{const has=L.P.secs.includes(k),on=L.P.show.includes(k);return'<button type="button" data-sec="'+esc(k)+'"'+(on?' class="on"':"")+' aria-pressed="'+on+'"'+(has?"":" disabled")+' title="'+(has?t:"На монтажной схеме этого раздела нет")+'">'+esc(k)+'</button>'};
+   $("[data-steel]").innerHTML=btn("КМ","Металл по КМ — на схеме, в графике и выгрузках")+btn("КМД","Металл по КМД — на схеме, в графике и выгрузках");$("[data-ar]").innerHTML=btn("АР","Панели, фасонки, окна, ворота — отдельно или вместе с металлом");
    dlg.querySelectorAll("[data-sec]").forEach(b=>b.onclick=async()=>{if(busy)return;const k=b.dataset.sec;let w=L.P.show.slice();
     // the КМ and the КМД are one and the same steel: one of the two
-    if(w.includes(k)){if(w.length===1)return;w=w.filter(x=>x!==k)}else{if(k==="КМ"||k==="КМД")w=w.filter(x=>x!=="КМ"&&x!=="КМД");w.push(k)}
-    keep();over={...over,show:w};dirty=true;await load()})};
+    if(w.includes(k)){if(w.length===1){say("Должен быть выбран хотя бы один раздел");return}w=w.filter(x=>x!==k)}else{if(k==="КМ"||k==="КМД")w=w.filter(x=>x!=="КМ"&&x!=="КМД");w.push(k)}
+    keep();over={...over,show:w};dirty=true;await load()});
+   const box2=$("[data-kinds]");if(box2){const have=new Set(list.map(m=>m.kind)),l=[["","Всё"],["frame","Каркас"],["fahwerk","Фахверк"],["outer","Лестницы, площадки"],["panel","Панели, окна"]].filter(x=>!x[0]||have.has(x[0]));if(kind&&!have.has(kind))kind="";box2.hidden=l.length<3;box2.style.display=l.length<3?"none":"";
+    box2.innerHTML=l.map(x=>'<button type="button" data-kind="'+x[0]+'"'+(x[0]===kind?' class="on"':"")+'>'+x[1]+'</button>').join("");box2.querySelectorAll("button").forEach(b=>b.onclick=()=>{kind=b.dataset.kind;secs()})}
+   dlg.querySelectorAll("[data-off]").forEach(b=>b.classList.toggle("on",(b.dataset.off==="1")===off));dlg.querySelectorAll("[data-frame]").forEach(b=>b.classList.toggle("on",(b.dataset.frame==="1")===Boolean(V&&V.frame)))};
   const first=()=>{const k=[...mine.values(),S.mKey(Math.min(...L.works.map(r=>r.start)))].sort()[0];return k},lastM=()=>[...mine.values(),S.mKey(Math.max(ctx.today,...L.works.map(r=>r.end)))].sort().pop();
   function showTip(id,p){if(tip){tip.remove();tip=null}const m=id&&byId.get(id);if(!m)return;tip=document.createElement("div");tip.className="m3-tip";const k=mine.get(id);tip.textContent=[[m.mark,m.name].filter(Boolean).join(" · "),m.profile,m.t>.0005?S.byText({[m.u]:m.t}):"",m.day!==null?"смонтировано"+(m.day?" "+new Date(m.day).toLocaleDateString("ru-RU",{timeZone:"UTC"}):""):k?S.mName(k):"не отмечено"].filter(Boolean).join("\n");box.appendChild(tip);tip.style.left=Math.min(p[0]+14,box.clientWidth-tip.offsetWidth-4)+"px";tip.style.top=Math.min(p[1]+14,box.clientHeight-tip.offsetHeight-4)+"px"}
   const paint=()=>{
@@ -89,13 +139,14 @@
    V.states(id=>{if(!byId.has(id))return 4;const k=mine.get(id);return!k?0:k===now?1:k<now?2:3});
    const t=new Map(),none={};let n=0;for(const m of list){const k=mine.get(m.id);let o=none;if(k){o=t.get(k);if(!o)t.set(k,o={})}else n++;o[m.u]=(o[m.u]||0)+m.t}
    const keys=[];for(let k=lo;k<=hi&&keys.length<60;k=next(k))keys.push(k);
-   $(".m3-months").innerHTML=keys.map(k=>'<button type="button" data-m="'+k+'"'+(k===now?' class="on" aria-pressed="true"':"")+'>'+esc(S.mName(k))+'<small>'+esc((Object.values(t.get(k)||{}).some(v=>v>.0005)?S.byText(t.get(k)):"—"))+'</small></button>').join("")+(ctx.canEdit?'<button type="button" data-more title="Добавить месяц">＋</button>':"");
+   const sc=$(".m3-months"),top=sc.scrollTop;
+   sc.innerHTML=keys.map(k=>'<button type="button" data-m="'+k+'"'+(k===now?' class="on" aria-pressed="true"':"")+'><i style="background:'+(k===now?"#db660d":k<now?"#758594":"#bdd1e6")+'"></i><span>'+esc(S.mName(k))+'</span><small>'+esc((Object.values(t.get(k)||{}).some(v=>v>.0005)?S.byText(t.get(k)):"—"))+'</small></button>').join("")+(ctx.canEdit?'<button type="button" class="m3-more" data-more>+ Добавить месяц</button>':"");sc.scrollTop=top;
    dlg.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{now=b.dataset.m;say("");paint()});const mo=$("[data-more]");if(mo)mo.onclick=()=>{hi=next(hi);now=hi;paint()};
-   if(n)say("Не отмечено: "+S.byText(none)+", элементов: "+n,true);else if($(".m3-say").textContent.startsWith("Не отмечено"))say("");
+   const no=$(".m3-none");no.hidden=!list.length;no.classList.toggle("bad",n>0);no.innerHTML=n?'Не отмечено<b>'+esc(S.byText(none))+'</b>элементов: '+n:"Отмечено всё";
    if(ctx.canEdit){$("[data-undo]").disabled=!undo.length;$("[data-save]").disabled=!dirty}
   };
   function give(ids,one){
-   if(!ctx.canEdit||busy)return;const kind=$("[data-kind]").value,step=[];let fixed=0;
+   if(!ctx.canEdit||busy)return;const step=[];let fixed=0;
    for(const id of ids){const m=byId.get(id);if(!m||kind&&m.kind!==kind)continue;if(m.day!==null){fixed++;continue}const was=mine.get(id);
     // a frame does not take what is already given to an earlier month; a click does; a second click takes the mark off
     let to=off||one&&was===now?undefined:now;if(!one&&!off&&was&&was<now)continue;if(!off&&now<S.mKey(ctx.today))to=was;if(was===to)continue;step.push([id,was]);if(to)mine.set(id,to);else mine.delete(id)}
@@ -103,15 +154,15 @@
    if(!step.length){if(fixed&&one)say("Уже смонтировано по отчёту — месяц не меняется");else if(!off&&now<S.mKey(ctx.today))say("Прошедший месяц — только то, что смонтировано по отчётам")}
   }
   if(ctx.canEdit){
-   $("[data-frame]").onclick=e=>{V.framing(!V.frame);e.currentTarget.classList.toggle("on",V.frame)};$("[data-off]").onclick=e=>{off=!off;e.currentTarget.classList.toggle("on",off)};
+   dlg.querySelectorAll("[data-frame]").forEach(b=>b.onclick=()=>{if(!V)return;V.framing(b.dataset.frame==="1");secs()});dlg.querySelectorAll("[data-off]").forEach(b=>b.onclick=()=>{off=b.dataset.off==="1";if(L)secs()});
    const back=()=>{const s=undo.pop();if(!s)return;s.forEach(([id,k])=>{if(k)mine.set(id,k);else mine.delete(id)});dirty=true;paint()};$("[data-undo]").onclick=back;
    dlg.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.code==="KeyZ"){e.preventDefault();back()}});
-   $("[data-clear]").onclick=()=>{const s=[];for(const m of list)if(m.day===null&&mine.has(m.id)){s.push([m.id,mine.get(m.id)]);mine.delete(m.id)}if(s.length){s.forEach(([id])=>own.add(byId.get(id).layer));undo.push(s);dirty=true}paint()};
+   $("[data-clear]").onclick=()=>{if(busy)return;const s=[];for(const m of list)if(m.day===null&&mine.has(m.id)){s.push([m.id,mine.get(m.id)]);mine.delete(m.id)}if(s.length){s.forEach(([id])=>own.add(byId.get(id).layer));undo.push(s);dirty=true}paint()};
    $("[data-auto]").onclick=async()=>{if(busy)return;if(!await S.openParts({...ctx,data:L.P.D},over))return;own.clear();over=null;dirty=false;await load()};
    $("[data-save]").onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{
     keep();const rec=arr(await ctx.metaApi.list()).find(r=>r.record_type===S.META)||null,d=rec?.data||{},manual={};own.forEach(k=>{if(over.manual[k])manual[k]=over.manual[k]});
     const data={...d,entity_type:S.META,stages:arr(d.stages),show:L.P.show,from:L.P.from,manual},payload={record_type:S.META,title:"Участки монтажа",data};
-    if(rec)await ctx.metaApi.update(rec.id,payload);else await ctx.metaApi.create(payload);dirty=false;paint();if(!$(".m3-say").textContent)say("Сохранено")
+    if(rec)await ctx.metaApi.update(rec.id,payload);else await ctx.metaApi.create(payload);dirty=false;paint();say("Сохранено")
    }catch(err){say("Не сохранилось: "+String(err&&err.message||err),true);b.disabled=false}}
   }
   await load()

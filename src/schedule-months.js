@@ -140,7 +140,7 @@
  const norm=v=>String(v??"").trim().toLowerCase().replace(/\s+/g," ");
  /* The rows of the schedule as build() and the dialog take them, from the records of the object: the plan as the page of the
   * schedule counts it (own volume of the row, else the marks register, else the preliminary one), the months of the reports. */
- function rowsOf(o){
+ function rowsOf(o,rest){
   const WN=typeof window!=="undefined"&&window.irWorkNames,label=v=>WN?.format?.(v,"mount")||String(v??"");
   const markT=r=>{const d=r?.data||{},raw=d.total_value??d.total_volume;return raw!=null&&String(raw).trim()!==""?num(raw):num(d.qty??d.count)*num(d.unit_volume??d.volume_one)};
   const cat=arr(o.workTypes).map(w=>{const d=w.data||{};return{id:String(w.id),name:d.work_type||w.title||"",code:String(d.project_code||"").trim(),code2:String(d.project_code_2||"").trim(),unit:d.unit||"",service:d.accounting_type==="service"||norm(d.unit)==="услуга",planned:num(d.planned_volume??d.plan_volume),prelim:num(d.preliminary_volume)}});
@@ -152,9 +152,13 @@
    for(const w of arr(d.items||d.works)){const m=find(w.work_type_id,w.work_type||w.type,w.project_code||w.code);if(!m||w.accounting_type==="service"||w.is_service===true)continue;
     const raw=w.volume??w.total_volume,q=num(w.qty??w.count??w.quantity),uv=num(w.unit_volume??w.volume_one),bare=String(w.mark_id||w.mark||"").trim()?0:q,v=raw!=null&&String(raw).trim()!==""?num(raw)||bare:uv?q*uv:bare;
     if(v>0){const f=facts.get(m.id)||{};f[day]=(f[day]||0)+v;facts.set(m.id,f)}}}
+  // the other mounting works of the object (rest): no row of their own in the schedule — prepare() gives them the term and the
+  // volume of the row of the same steel (КМ ↔ КМД), so every section of the scheme can be shown
+  if(rest){const used=new Set(arr(o.schedule).filter(r=>r?.data?.external!==true).map(r=>{const d=r.data||{};return find(d.work_type_id,d.work_type||r.title,d.project_code)?.id}));
+   return cat.filter(c=>!used.has(c.id)&&!c.service&&c.unit&&!/изготов/i.test(c.name)).map(c=>{const km=/(?:КМД|КМ|АР)\s*\d*$/i.exec(c.code);return{id:c.id,row:"",extra:true,code:c.code,code2:c.code2,label:[label(c.name||"—"),c.code,c.code2].filter(Boolean).join(" · "),short:km?km[0]:c.code,unit:c.unit,plan:sums.get(c.id)||c.planned||c.prelim,facts:facts.get(c.id)||{}}})}
   return arr(o.schedule).filter(r=>r?.data?.external!==true).map(r=>{const d=r.data||{},m=find(d.work_type_id,d.work_type||r.title,d.project_code);if(!m||m.service)return null;
    const code=String(d.project_code||m.code||""),km=/(?:КМД|КМ|АР)\s*\d*$/i.exec(code),own=num(d.plan_volume);
-   return{id:m.id,row:String(r.id),label:[label(d.work_type||r.title||m.name||"—"),code,m.code2].filter(Boolean).join(" · "),short:km?km[0]:code,unit:m.unit||d.unit||"",start:ms(d.start_date),end:ms(d.end_date),plan:own>0?own:(sums.get(m.id)||m.planned||m.prelim),facts:facts.get(m.id)||{}}
+   return{id:m.id,row:String(r.id),code,code2:m.code2,label:[label(d.work_type||r.title||m.name||"—"),code,m.code2].filter(Boolean).join(" · "),short:km?km[0]:code,unit:m.unit||d.unit||"",start:ms(d.start_date),end:ms(d.end_date),plan:own>0?own:(sums.get(m.id)||m.planned||m.prelim),facts:facts.get(m.id)||{}}
   }).filter(x=>x&&!/изготов/i.test(x.label))
  }
  const markTons=marks=>arr(marks).map(r=>{const d=r?.data||{},raw=d.total_value??d.total_volume;return{id:r.id,t:raw!=null&&String(raw).trim()!==""?num(raw):num(d.qty??d.count)*num(d.unit_volume??d.volume_one)}});
@@ -165,7 +169,7 @@
   const host=document.createElement("div");host.style.cssText="position:fixed;left:-20000px;top:0;width:1600px;height:1000px;pointer-events:none";document.body.appendChild(host);
   try{
    const cl=x=>{try{return structuredClone(x)}catch{return JSON.parse(JSON.stringify(x))}},els=cl(arr(D.elements).filter(Boolean));
-   await new Promise((ok,no)=>{const t=setTimeout(()=>no(Error("3D-схема строилась дольше 6 минут")),360000);
+   await new Promise((ok,no)=>{const t=setTimeout(()=>no(Error("3D-схема строилась дольше 15 минут")),900000);
     V.render(host,{objectId:D.objectId,axesX:D.axesX,axesY:D.axesY,spanX:D.spanX,spanY:D.spanY,gridDirX:D.gridDirX,gridDirY:D.gridDirY,gridX:D.gridX,gridY:D.gridY,elements:els,selected:"",
      maxZ:els.reduce((m,c)=>Math.max(m,num(c.z0),num(c.z2),num(c.mz)),0),colorMode:"status",showLabels:false,showDimensions:false,background:"light",canEdit:false,marks:[],report:true,company:null,specs:D.specs||[],
      trimFixes:cl(arr(D.trimFixes)),removedTrims:cl(D.removedTrims||[]),works:D.works||[],work:D.work||"",secForce:["КМ","КМД","АР"].filter(k=>!layers.has(k)),
@@ -200,6 +204,25 @@
  // the status, the waybills and the percents do not change the picture: what is mounted comes with the frames
  const SKIP=["status","status_date","progress","instance_status","dlv","delivery_more","mounted_at","mounted_date","mass_kmd","check_note"];
  const calm=c=>{if(!c)return c;const o={...c};for(const k of SKIP)delete o[k];return o};
+ /* A work of the scheme without its own row in the schedule («и как выбрать км показывать или кмд? или ар?», 02.01.2027 — his
+  * schedule has the rows of the КМД alone): the КМ takes the volume, the term and the reports of the rows of its КМД, the КМД —
+  * its share of the row of its КМ; the АР — its register and the term of the whole schedule. picked — only some rows are
+  * exported: steel without a row among them is left out. */
+ function restOf(D,own,rest,picked){
+  if(!rest.length)return[];
+  const el=new Map(),sec=new Map();for(const e of arr(D.elements))if(e){const w=String(e.work||"");el.set(String(e.id),w);if(!sec.has(w))sec.set(w,layerOf(e))}
+  const link=new Map();for(const e of arr(D.elements))if(e&&e.kmd_of){const a=String(e.work||""),b=el.get(String(e.kmd_of));if(b&&a!==b){const k=a+"|"+b;link.set(k,(link.get(k)||0)+1)}}
+  const isOf=(kmd,km)=>kmd.code2&&km.code?norm(kmd.code2)===norm(km.code):(link.get(kmd.id+"|"+km.id)||0)>0,out=[],lo=Math.min(...own.map(r=>r.start)),hi=Math.max(...own.map(r=>r.end));
+  for(const r of rest){
+   const s=sec.get(String(r.id)),pair=s==="КМ"?"КМД":s==="КМД"?"КМ":"",tw=pair?own.filter(o=>sec.get(String(o.id))===pair&&unitOf(o.unit)===unitOf(r.unit)&&(s==="КМ"?isOf(o,r):isOf(r,o))):[];
+   if(!tw.length){if(r.plan>0&&!(picked&&pair))out.push({...r,start:lo,end:hi});continue}
+   let plan=0,facts={};const add=(o,k)=>{plan+=o.plan*k;for(const[m,v]of Object.entries(o.facts||{}))facts[m]=(facts[m]||0)+v*k};
+   if(s==="КМ")tw.forEach(o=>add(o,1));
+   else{const all=rest.filter(q=>sec.get(String(q.id))==="КМД"&&isOf(q,tw[0])),sum=all.reduce((a,q)=>a+num(q.plan),0);add(tw[0],all.length<2?1:sum>0?num(r.plan)/sum:1/all.length)}
+   out.push({...r,plan,facts,start:Math.min(...tw.map(o=>o.start)),end:Math.max(...tw.map(o=>o.end)),twins:tw.map(o=>String(o.id))})
+  }
+  return out.filter(r=>r.plan>0)
+ }
  /* Everything the months are counted from. ctx: {oid, rows (rowsOf), marks (markTons), metaApi, data (the scheme, if the
   * caller has it)}; pick — ids of the work types to take, null — all. Throws a plain reason when there is nothing to show. */
  async function prepare(ctx,pick,over){
@@ -210,18 +233,20 @@
   const [D,rec]=await Promise.all([ctx.data||window.irSchemePage(ctx.oid,{exportData:true}),ctx.metaApi.list().catch(()=>[]).then(l=>arr(l).find(r=>r.record_type===META)||null)]);
   if(!D||!arr(D.elements).length)throw Error("на монтажной схеме нет элементов");
   await window.irThreeSchemeView?.loadSections?.().catch?.(()=>null);
-  const have=new Set(D.elements.map(e=>String(e?.work||""))),use=rows.filter(r=>have.has(String(r.id)));
+  const have=new Set(D.elements.map(e=>String(e?.work||""))),own=rows.filter(r=>have.has(String(r.id))),use=own.concat(own.length?restOf(D,own,arr(ctx.rest).filter(r=>have.has(String(r.id))),ctx.picked):[]);
   if(!use.length)throw Error("элементов этих работ на монтажной схеме нет");
   const marks=new Map(arr(ctx.marks).map(m=>[String(m.id),num(m.t)])),V=window.irThreeSchemeView;
   const massOf=e=>{try{const k=num(V?.massPerMetre?.(e.profile_name||e.profile));return k*Math.hypot(num(e.x2)-num(e.x),num(e.y2)-num(e.y),num(e.z2)-num(e.z0))/1000}catch{return 0}};
   const kept=rec?.data||{};
   // the КМ and the КМД of one and the same steel, both in the schedule: one layer, else the tonnage would be counted twice
   const layer=id=>{const e=D.elements.find(x=>String(x?.work||"")===String(id));return e?layerOf(e):""};
-  const secOf=new Map(use.map(r=>[String(r.id),layer(r.id)])),secs=["КМ","КМД","АР"].filter(k=>[...secOf.values()].includes(k));[...secOf.values()].forEach(k=>{if(!secs.includes(k))secs.push(k)});
+  const real=new Set(own.map(r=>layer(r.id))),secOf=new Map(use.map(r=>[String(r.id),layer(r.id)])),secs=["КМ","КМД","АР"].filter(k=>[...secOf.values()].includes(k));[...secOf.values()].forEach(k=>{if(!secs.includes(k))secs.push(k)});
   // what is shown — chosen by the engineer in the window of the months («выбор км, кмд или ар и тд», 02.01.2027)
-  let show=arr(over?over.show:kept.show).filter(k=>secs.includes(k));if(show.includes("КМ")&&show.includes("КМД"))show=show.filter(k=>k!=="КМД");if(!show.length)show=[secs[0]];
+  let show=arr(over?over.show:kept.show).filter(k=>secs.includes(k));if(show.includes("КМ")&&show.includes("КМД"))show=show.filter(k=>k!=="КМД");if(!show.length)show=[secs.find(k=>real.has(k))||secs[0]];
   const on=new Set(use.filter(r=>show.includes(secOf.get(String(r.id)))).map(r=>String(r.id))),man=over?over.manual:kept.manual;
-  return{D,rec,use,marks,massOf,on,secs,show,secOf,kept:man&&typeof man==="object"?man:null,from:kept.from==="max"?"max":"min",stages:arr(kept.stages).map(s=>({...s}))}
+  // the parts given for the row of the same steel serve its other section too
+  const stages=arr(kept.stages).map(s=>({...s}));for(const r of use)if(r.twins&&!stages.some(s=>String(s.work)===String(r.id)))stages.push(...stages.filter(s=>r.twins.includes(String(s.work))).map(s=>({...s,work:String(r.id)})));
+  return{D,rec,use,marks,massOf,on,secs,show,secOf,kept:man&&typeof man==="object"?man:null,from:kept.from==="max"?"max":"min",stages}
  }
  /* The members shown, their parts and months: the marks of the engineer, where a section has none of its own — those of the
   * other section of the same steel (КМД by its КМ member and back), else the parts and the terms. */
@@ -250,7 +275,7 @@
   try{sig=hash(JSON.stringify([D.elements.map(calm),D.trimFixes||[],D.removedTrims||[],D.axesX,D.axesY,D.gridX,D.gridY,[...layers].sort(),R.months.map(m=>m.ids),from,axes,SHOT_W])+"|"+String(V?.render)+"|"+String(V?.monthShots))}catch{}
   if(sig){const k=await db("readonly",st=>st.get(key));if(k&&k.sig===sig&&arr(k.img).length===frames.length)img=k.img}
   if(!img){img=await shots(D,frames,layers,from,say,axes);if(sig)db("readwrite",st=>{st.put({sig,img,at:Date.now()},key);return null})}
-  return{months:R.months.map((m,i)=>({key:m.key,name:mName(m.key),t:m.t,text:m.text,pct:i===R.months.length-1?100:Math.round(m.pct*10)/10,img:img[i]})),total:R.total,totalText:byText(R.totals),none:R.none.n?R.none.t:0,noneText:R.none.n?byText(R.none.by):"",show:P.show,today:ctx.today,w:SHOT_W,h:SHOT_H}
+  return{months:R.months.map((m,i)=>({key:m.key,name:mName(m.key),t:m.t,text:m.text,pct:i===R.months.length-1&&!R.none.n?100:Math.min(R.none.n?99.9:100,Math.round(m.pct*10)/10),img:img[i]})),total:R.total,totalText:byText(R.totals),none:R.none.n?R.none.t:0,noneText:R.none.n?byText(R.none.by):"",show:P.show,today:ctx.today,w:SHOT_W,h:SHOT_H}
  }
  const DCSS=".mm-dlg{width:min(1180px,96vw);max-width:96vw;max-height:94vh;overflow:auto}.mm-dlg form{display:flex;flex-direction:column;gap:12px}.mm-works{display:flex;flex-wrap:wrap;gap:6px 18px}.mm-works label,.mm-opt label{display:flex;align-items:center;gap:7px;margin:0;font-weight:600}.mm-works input,.mm-opt input{width:auto;min-height:0;margin:0}"+
   ".mm-tw{overflow-x:auto}.mm-t{width:100%;border-collapse:collapse;font-size:13px}.mm-t th{text-align:left;font-weight:700;padding:4px;white-space:nowrap}.mm-t td{padding:3px 4px;vertical-align:middle}.mm-t input,.mm-t select{width:100%;min-width:64px;min-height:34px;margin:0;padding:4px 6px;font-size:13px}.mm-t td:first-child input{min-width:170px}.mm-t input[type=date]{min-width:126px}.mm-t .n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.mm-t button{min-width:32px;padding:4px 8px}.mm-opt button{min-height:34px;padding:6px 12px;border:1px solid #d3dde6;border-radius:8px;background:#fff;color:inherit;font:inherit;font-size:13px;font-weight:600;cursor:pointer}.mm-opt button:hover{background:#f2f6f9}"+
@@ -293,5 +318,5 @@
   const save=async()=>{const data={...(rec?.data||{}),entity_type:META,stages,works:[...on],show:P.show,from,manual:null},payload={record_type:META,title:"Участки монтажа",data};rec=rec?{...rec,...(await ctx.metaApi.update(rec.id,payload)||{}),data}:{...(await ctx.metaApi.create(payload)||payload),data}};
   const sv=$("[data-save]");if(sv){sv.hidden=false;sv.onclick=async()=>{if(stages.some(s=>!ready(s))){say("Проверьте сроки участков: у каждого нужны начало и окончание.",true);return}if(P.kept&&typeof window.irConfirm==="function"&&!await window.irConfirm("Отметки месяцев на схеме заменятся разбивкой по участкам. Продолжить?"))return;sv.disabled=true;try{await save();saved=true;close()}catch(e){say("Не сохранилось: "+String(e&&e.message||e),true)}finally{sv.disabled=false}}}
  }
- window.irScheduleMonths={openParts,prepare,months,byText,unitOf,withModel,packMarks,readMarks,build,rowsOf,markTons,members,plan,propose,META,tn,mName,mKey,layerOf}
+ window.irScheduleMonths={openParts,restOf,prepare,months,byText,unitOf,withModel,packMarks,readMarks,build,rowsOf,markTons,members,plan,propose,META,tn,mName,mKey,layerOf}
 })();

@@ -2416,9 +2416,9 @@
    let hero3d="";if(schemeData){await bar.step(.8,"Картинка объекта для шапки отчёта");let hp=-1;hero3d=await heroPicture(schemeData,v=>{const n=Math.round(Math.max(0,Math.min(1,v))*100);if(n!==hp&&n%5===0){hp=n;bar.step(.8+.07*n/100,"Картинка объекта для шапки отчёта — "+n+" %")}}).catch(e=>{console.warn("Object HTML: hero picture",e);return""})}
    // the 3D scheme by months inside the chart of the schedule (the engineer, 02.01.2027: «и в выгруженном отчёте тоже»)
    let schemeMonths=null;if(keys.includes("schedule")&&window.irScheduleMonths?.build)try{
-    const SM=window.irScheduleMonths,nd=new Date(),msRows=SM.rowsOf({schedule:rows.schedule||[],workTypes:supporting[0],marks:supporting[2],reports:supporting[1]});
+    const SM=window.irScheduleMonths,nd=new Date(),msOf={schedule:rows.schedule||[],workTypes:supporting[0],marks:supporting[2],reports:supporting[1]},msRows=SM.rowsOf(msOf);
     if(msRows.length){await bar.step(.87,"График работ — схема по месяцам");
-     schemeMonths=await SM.build({oid:id,today:Date.UTC(nd.getFullYear(),nd.getMonth(),nd.getDate()),rows:msRows,marks:SM.markTons(supporting[2]),metaApi:api.section("object-meta"),data:schemeData},null,t=>bar.step(.87,"График работ — "+t.toLowerCase()));
+     schemeMonths=await SM.build({oid:id,today:Date.UTC(nd.getFullYear(),nd.getMonth(),nd.getDate()),rows:msRows,rest:SM.rowsOf(msOf,true),marks:SM.markTons(supporting[2]),metaApi:api.section("object-meta"),data:schemeData},null,t=>bar.step(.87,"График работ — "+t.toLowerCase()));
      schemeMonths.date=nd.getFullYear()+"-"+String(nd.getMonth()+1).padStart(2,"0")+"-"+String(nd.getDate()).padStart(2,"0")}
    }catch(e){console.warn("Object HTML: the scheme by months",e);schemeMonths=null}
    await bar.step(.88,"Сборка страниц отчёта");
