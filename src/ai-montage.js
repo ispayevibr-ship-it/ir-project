@@ -3879,6 +3879,9 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    return withdrawn.some(b=>normMark(b.mark)===normMark(d.mark||"")&&Math.abs(a[2]-Number(b.z0))<=300&&
     [[a[0],a[1],a[3],a[4]],[a[3],a[4],a[0],a[1]]].some(s=>near([s[0],s[1]],[Number(b.x),Number(b.y)])&&near([s[2],s[3]],[Number(b.x2),Number(b.y2)])))};
   const twinGone=new Map();
+  const checkedLv=d=>(d.source_section||"КМ")==="КМ"&&!d.kmd_copy&&d.param_sources?.levels==="проверено инженером"&&String(d.param_sources.position||"");
+  const checkedNow=new Set(payloads.map(p=>checkedLv(p.data)).filter(Boolean)),skippedNow=new Set([...(plan.skipped||[]).map(x=>normMark(x.mark)),...notInRegister.map(m=>normMark(m))]);
+  const checkedGone=d=>{const k=checkedLv(d);return Boolean(k)&&checkedNow.has(k)&&!d.engineer_edited&&!skippedNow.has(normMark(d.mark||""))};
   const needOther=new Set((plan.skipped||[]).filter(x=>/^Нужен раздел/u.test(String(x.reason||""))).map(x=>normMark(x.mark)));
   // (a member of the КМД left «нет в новом анализе» with a member of the same mark of this reading on its very line, from
   // either end: the same member placed twice — the braces В17, В18, В158 of the platforms 054 КМД М1.3, М1.5 stood two on
@@ -3917,6 +3920,10 @@ function createMontage({database,documents,drafts,renderer,engine,knowledge=null
    if(!mounted(r)&&twinNow(before)){if(database.deleteEntity(oid,"scheme",r.id)){removed.push({id:r.id,record_type:r.record_type,title:r.title,data:before});twinGone.set(String(r.id),before)}return}
    // An element the plan could not place for want of another section (the АР switched off: «Нужен раздел АР»): kept as it is.
    if(needOther.has(normMark(before.mark))&&(before.source_section||"КМ")==="КМ")return;
+   // (an element of the checked scheme itself, which its corrected version no longer has at this place, not mounted, not his:
+   // it goes, as the АР of the base above — 107 girts Рр, posts «а», struts Рпк1 moved to their sheets in pack №662 stood pale
+   // beside the new ones, metal through metal 160, 02.01.2027)
+   if(checkedGone(before)){if(!mounted(r)&&database.deleteEntity(oid,"scheme",r.id))removed.push({id:r.id,record_type:r.record_type,title:r.title,data:before});else if(mounted(r)&&before.missing_in_analysis)stillMissing.push(before.mark||r.title);if(!mounted(r)||before.missing_in_analysis)return}
    // An opening of the АР read again and left out only because the register has no row of its mark: the reading has it.
    if(before.source_section==="АР"&&notInRegister.some(m=>normMark(m)===normMark(before.mark)))return;
    // (a brace left from an earlier reading takes the kind its name says, not the one that reading gave it — the horizontal

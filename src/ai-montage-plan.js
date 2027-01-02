@@ -3179,9 +3179,11 @@ function buildPlan(draft,ai=null,heights={},opts={}){
    // A size taken from the view where several numbers could be it: the element is «неоднозначно».
    const vague=cat?.length_mm>300&&cat.length_ambiguous?" (размер вида неоднозначен: "+cat.length_ambiguous.join(" или ")+")":"";
    // (a trim of the АР standing up a corner or the side of an opening — arTrims: plumb, its ends one over the other)
+   // (nor a plumb member of a verified scheme — the 143 upright brackets Крв of the pipes, КМ1 л.37 and КМ2 л.18, lay aslant
+   // 1 m aside, through the beams Бп1 and the columns К7 — pack №662 on the engineer's own data, 02.01.2027)
    // (nor a funnel of the plan of the roof: a point of it — eleven stood pale «Концы совпали — поставлен условно»)
    if(!point&&pl.fitting_type==="funnel"&&Math.hypot(x2-x,y2-y)<1)x2=x+Math.max(100,Number(pl.diameter_mm)||150);
-   if(!point&&Math.hypot(x2-x,y2-y)<1&&!(pl.fitting_type==="trim"&&Math.abs(z1-z0)>=100)){x2=x+(cat?.length_mm>300?cat.length_mm:1000);guess.push("Концы совпали — поставлен условно"+vague+", проверьте")}
+   if(!point&&Math.hypot(x2-x,y2-y)<1&&!(pl.fitting_type==="trim"&&Math.abs(z1-z0)>=100)&&!(c.scheme.kind==="verified"&&Math.abs(z1-z0)>=50)){x2=x+(cat?.length_mm>300?cat.length_mm:1000);guess.push("Концы совпали — поставлен условно"+vague+", проверьте")}
    if(point&&z1<=z0){z1=z0+(cat?.length_mm>300?cat.length_mm:3000);guess.push("Верх не выше низа — высота условная"+vague+", проверьте")}
    const type=typeFor(pl,geometry,opts.typeOfMark);
    const group=pl.scheme_group&&GROUPS[pl.scheme_group]?pl.scheme_group:type?type.group:geometry==="shell"?"tanks":groupFor(pl.mark,geometry);
@@ -4168,6 +4170,12 @@ function deckFrames(elements,only){
   const strucOf=e=>String(e.name||"").split(/\s+—\s+|,\s/)[0].trim(),deckOf=new Map();
   for(const d of decks)if(d.profile&&!deckOf.has(strucOf(d)))deckOf.set(strucOf(d),d.profile);
   for(const r of rects){
+   // (the edge of the deck stops at the leg of an angle standing on the same beam — Кс1 L75×6 of the stringers at the
+   // platform +16,100, КМ3 л.24: the grating ran 3 mm into it)
+   for(const e of elements){const q=/^L\s*(\d+)/u.exec(String(e.profile||""));if(!q||e.fitting_type||e.x2_mm==null||Math.abs(e.z0_mm-e.z1_mm)>5)continue;const s=Number(q[1])/2;if(!(e.z0_mm-s<L.top&&e.z0_mm+s>L.top))continue;
+    const ax=Math.abs(e.y_mm-e.y2_mm)<=5?["x_mm","x2_mm","y_mm","x0","x1","y0","y1"]:Math.abs(e.x_mm-e.x2_mm)<=5?["y_mm","y2_mm","x_mm","y0","y1","x0","x1"]:null;if(!ax)continue;
+    if(Math.max(e[ax[0]],e[ax[1]])<=r[ax[3]]||Math.min(e[ax[0]],e[ax[1]])>=r[ax[4]])continue;const c=e[ax[2]];
+    if(c>r[ax[6]]&&c-s<r[ax[6]]&&c-s>r[ax[6]]-10)r[ax[6]]=Math.floor(c-s)-1;else if(c<r[ax[5]]&&c+s>r[ax[5]]&&c+s<r[ax[5]]+10)r[ax[5]]=Math.ceil(c+s)+1}
    const w=r.x1-r.x0,h=r.y1-r.y0,alongX=w>=h,src=r.b,group=src.group==="stairs"?"stairs":"platforms",dp=String(src.deck||deckOf.get(strucOf(src))||"");
    const name=String(src.name||"Площадка").replace(/\s+—.*$/,"").replace(/,\s*площадка$/,"")+(group==="stairs"?", площадка — настил":" — настил");
    added.push({...src,key:(src.key||"deck")+"-n"+added.length,mark:"Настил",name,type_key:group==="stairs"?"stair_landing":"platform",type_name:group==="stairs"?"Площадка лестницы":"Площадка",

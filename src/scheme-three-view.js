@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=288;
+ var MODEL_BUILD=289;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -14110,8 +14110,10 @@ function byCreation(list){if(!Array.isArray(list))return list;list=insideOther(s
   // the axis А), the 3D moves the wall out onto the outer face of its girts (wallLines — the panels at А−375…−495), the back
   // row stood in the panels. The whole porch moves out with the wall: its back row 5 mm off the outer face of the panels,
   // the wall not cut about it. porchShift — element id → shift (world).
+  // (a mark of several structures takes the name of the register — Б1, Ст1 of the porches read «Ходовой мостик…»; the name on
+  // the sheet, name_other, tells the porch: Б1 of Кр2 stayed 113 mm behind its porch, 02.01.2027)
   var porchShift=new Map(),porchMovedN=0,porchInWallN=0;
-  function porchKey(c){var m=/^\s*Крыльцо\s+(Кр\s*\d+(?:\s*\([^)]*\))?)/i.exec(String(c.mark_name||c.title||""));return m&&!c.ft?m[1].replace(/\s+/g," "):null}
+  function porchKey(c){var m=/^\s*Крыльцо\s+(Кр\s*\d+(?:\s*\([^)]*\))?)/i.exec(String(c.mark_name||c.title||""))||/^\s*Крыльцо\s+(Кр\s*\d+(?:\s*\([^)]*\))?)/i.exec(String(c.param_sources&&c.param_sources.name_other||""));return m&&!c.ft?m[1].replace(/\s+/g," "):null}
   function porchWithWall(list){
    // (the data of the porch itself moved — its base plates, footings, nodes read the plan points; the first plan points
    // kept, so a rebuild moves it from them again)
