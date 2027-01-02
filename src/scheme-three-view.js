@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=292;
+ var MODEL_BUILD=293;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -30036,6 +30036,8 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
   // or a material once, the vectors and boxes of three.js by their numbers, an object met twice — once (the same object
   // again where it was the same). Anything else (a function, a node of the page, a light) — the model is not kept.
   function MCFail(what){this.what=what}
+  // (Object.prototype of another frame: its own prototype is none and its constructor is that frame's Object)
+  function plainOther(pr){try{return Object.getPrototypeOf(pr)===null&&typeof pr.constructor==="function"&&pr.constructor.name==="Object"&&pr.constructor.prototype===pr&&Object.prototype.toString.call(pr)==="[object Object]"}catch(e){return false}}
   function mcEncoder(list,two){
    var elIdx=new Map(),meshIdx=new Map(),geos=[],geoIdx=new Map(),matsOut=[],matIdx=new Map(),bufs=[],refs=new Map(),named=new Map(),keyed=new Map();
    list.forEach(function(c,i){elIdx.set(c,i)});allMeshes.forEach(function(m,i){meshIdx.set(m,i)});
@@ -30103,9 +30105,13 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
     var r=refs.get(v);if(r!==undefined)return{R:r};
     var id=refs.size;refs.set(v,id);
     if(Array.isArray(v))return{A:v.map(enc),id:id};
-    if(v instanceof Map){var mo=[];v.forEach(function(x,k){mo.push([enc(k),enc(x)])});return{MP:mo,id:id}}
-    if(v instanceof Set){var so=[];v.forEach(function(x){so.push(enc(x))});return{ST:so,id:id}}
-    var pr=Object.getPrototypeOf(v);if(pr!==Object.prototype&&pr!==null)throw new MCFail("class "+(v.constructor&&v.constructor.name));
+    // (the records of the program come from the frame of the program's window, not from the frame of the scheme: a plain
+    // object, a Map or a Set of another frame is one as well — the model of the window was never kept on the disk,
+    // «built:class Object (dataById)», and every opening built the whole scheme anew, the engineer 02.01.2027)
+    var tag=Object.prototype.toString.call(v);
+    if(v instanceof Map||tag==="[object Map]"){var mo=[];v.forEach(function(x,k){mo.push([enc(k),enc(x)])});return{MP:mo,id:id}}
+    if(v instanceof Set||tag==="[object Set]"){var so=[];v.forEach(function(x){so.push(enc(x))});return{ST:so,id:id}}
+    var pr=Object.getPrototypeOf(v);if(pr!==Object.prototype&&pr!==null&&!plainOther(pr))throw new MCFail("class "+(v.constructor&&v.constructor.name));
     var oo={};Object.keys(v).forEach(function(k){oo[k]=enc(v[k])});return{O:oo,id:id}
    }
    var e0={fns:0,enc:enc,geoOf:geoOf,matOf:matOf,geos:geos,mats:matsOut,bufs:bufs,objs:function(){var o=[];geoIdx.forEach(function(i,g){o[i]=g});return o}};return e0
