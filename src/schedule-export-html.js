@@ -58,6 +58,8 @@
   ".sx-g-bar em{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:10.5px;font-weight:800;color:var(--ink);text-shadow:0 0 3px var(--card)}",
   ".sx-g-fc{position:absolute;top:21px;height:0;border-top:2px dashed var(--bad)}.sx-g-fc i{position:absolute;right:-5px;top:-6px;width:10px;height:10px;border-radius:50%;background:var(--bad)}",
   ".sx-g-today{position:absolute;top:0;bottom:0;width:0;border-left:2px solid var(--today);z-index:2}.sx-g-today-l{position:absolute;top:23px;transform:translateX(-50%);background:var(--today);color:#fff;font-size:10px;font-weight:800;padding:1px 6px;border-radius:6px;white-space:nowrap;z-index:3}",
+  ".sx-mg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 14px;margin:0 0 16px}.sx-mg figure{margin:0;min-width:0;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:#fff;color:#183b56;break-inside:avoid}.sx-mg img{display:block;width:100%;height:auto}.sx-mg figcaption{display:flex;flex-wrap:wrap;justify-content:center;gap:0 8px;padding:5px 6px 7px;border-top:1px solid #e3eaf0;font-size:12.5px;text-align:center}.sx-mg figcaption span{color:#6b8399}.sx-mg em,.sx-g-mt{font-style:normal;font-weight:800;color:#c85a08}html.ir-dark .sx-g-mt{color:#ff9d52}",
+  ".sx-ml{margin:0 0 10px}.sx-g-mt{position:absolute;top:0;bottom:0;display:flex;align-items:center;justify-content:center;font-size:11px;white-space:nowrap}",
   ".sx-legend{display:flex;flex-wrap:wrap;gap:16px;margin-top:12px;color:var(--muted);font-size:11.5px}.sx-legend span{display:inline-flex;align-items:center;gap:6px}.sx-legend i{display:inline-block;width:18px;height:10px;border-radius:3px}",
   ".sx-tw{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:12px}th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}",
   "th{color:var(--muted);font-size:11px;font-weight:700;background:var(--soft);white-space:nowrap}td.n{text-align:right;white-space:nowrap}td.c{white-space:nowrap}td.cd{min-width:90px;max-width:150px;overflow-wrap:anywhere}td b{font-weight:700}td.cd strong,.sx-g-label strong{font-weight:800;color:var(--ink)}td small{display:block;color:var(--muted);font-size:11px;margin-top:2px}",
@@ -72,8 +74,8 @@
   ".sx-empty{padding:30px;text-align:center;color:var(--muted)}",
   ".sx-sign{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 18px;font-size:13px}.sx-sign i{font-style:normal;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.4px}.sx-sign b{font-weight:700}.sx-sign .ln{flex:1 1 140px;max-width:220px;border-bottom:1px solid var(--muted);height:18px}",
   ".sx-foot{max-width:1280px;margin:0 auto;padding:0 20px 24px;color:var(--muted);font-size:11px;text-align:right}",
-  "@media screen and (max-width:820px){.sx-sum{grid-template-columns:repeat(2,minmax(0,1fr))}.sx-g{grid-template-columns:42% 1fr}main{padding:12px 8px}.sx-card{padding:10px}.sx-top-in{flex-wrap:wrap;gap:9px;padding:7px 10px}.sx-logo{max-height:26px;max-width:90px}.sx-name{flex-basis:calc(100% - 140px)}.sx-date{order:3;padding:5px 11px;font-size:12px}.sx-lang{margin-left:auto}}",
-  "@media print{@page{size:A4 landscape;margin:8mm}html,body,html.ir-dark,html.ir-dark body{background:#fff!important}.sx-top{position:static;box-shadow:none}.sx-btn{display:none!important}main{max-width:none;padding:0}.sx-card{box-shadow:none;break-inside:auto}.sx-m{box-shadow:none;break-inside:avoid}.sx-tw{overflow:visible}tr{break-inside:avoid}thead{display:table-header-group}h2{break-after:avoid}.sx-g-label,.sx-g-bar,.sx-g-months,.sx-g-corner{break-inside:avoid}main{padding-top:5mm!important}td .sx-ext{font-size:10px;overflow-wrap:normal;word-break:normal}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}"
+  "@media screen and (max-width:820px){.sx-mg{grid-template-columns:1fr 1fr;gap:8px}.sx-sum{grid-template-columns:repeat(2,minmax(0,1fr))}.sx-g{grid-template-columns:42% 1fr}main{padding:12px 8px}.sx-card{padding:10px}.sx-top-in{flex-wrap:wrap;gap:9px;padding:7px 10px}.sx-logo{max-height:26px;max-width:90px}.sx-name{flex-basis:calc(100% - 140px)}.sx-date{order:3;padding:5px 11px;font-size:12px}.sx-lang{margin-left:auto}}",
+  "@media print{@page{size:A4 landscape;margin:8mm}html,body,html.ir-dark,html.ir-dark body{background:#fff!important}.sx-top{position:static;box-shadow:none}.sx-btn{display:none!important}main{max-width:none;padding:0}.sx-card{box-shadow:none;break-inside:auto}.sx-brk{break-before:page}.sx-mg{gap:3mm 4mm;margin-bottom:3mm}.sx-mg img{height:43mm;object-fit:contain}.sx-mg figcaption{padding:3px 6px 4px}.sx-ml{margin-bottom:5px;break-before:avoid}.sx-m{box-shadow:none;break-inside:avoid}.sx-tw{overflow:visible}tr{break-inside:avoid}thead{display:table-header-group}h2{break-after:avoid}.sx-g-label,.sx-g-bar,.sx-g-months,.sx-g-corner{break-inside:avoid}main{padding-top:5mm!important}td .sx-ext{font-size:10px;overflow-wrap:normal;word-break:normal}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}"
  ].join("\n");
 
  // («Под флагом генподрядчика» — по настройке объекта, раздел «schedule»: src/contractor-flag.js, инженер 11.12.2026)
@@ -96,16 +98,26 @@
   const lo=Date.UTC(a.getUTCFullYear(),a.getUTCMonth(),1),hi=Date.UTC(b.getUTCFullYear(),b.getUTCMonth()+1,1);
   return{lo,hi}
  }
- function gantt(items,today){
+ // the 3D scheme by months (src/schedule-months.js) inside the chart: the pictures over the bars, the tonnage in a row under its months
+ const tn3=v=>{const [a,b]=(Math.round(num(v)*1000)/1000).toFixed(3).split(".");return a.replace(/\B(?=(\d{3})+(?!\d))/g,"\u00a0")+","+b+"\u00a0т"};
+ function monthPics(M){
+  if(!M||!M.months||!M.months.length)return"";
+  const n=M.months.length,c=n===1?1:n===2||n===4?2:n>9?4:3;
+  return'<div class="sx-mg"'+(c===3?"":' style="grid-template-columns:repeat('+c+',minmax(0,1fr))"')+'>'+M.months.map(m=>'<figure><img src="'+esc(m.img)+'" alt="'+esc(m.name)+'"><figcaption><b>'+esc(m.name)+'</b><em>'+esc(tn3(m.t))+'</em><span>всего '+esc(pct(m.pct))+'</span></figcaption></figure>').join("")+'</div>'+
+   '<div class="sx-legend sx-ml"><span><i style="background:#d2600a"></i>Монтаж месяца</span><span><i style="background:#6f7d8a"></i>Смонтировано ранее</span><span><i style="background:#e1e7ec"></i>Ещё не смонтировано</span>'+(M.none>.0005?'<span>Без участка: '+esc(tn3(M.none))+'</span>':"")+'</div>'
+ }
+ // brk — in print from a new page: the pictures do not fit under what stands above
+ function gantt(items,today,M,brk){
   const timed=items.filter(x=>x.start!=null&&x.end!=null&&x.end>=x.start);
-  if(!timed.length)return"";
-  const {lo,hi}=range(timed,today),span=hi-lo,pos=ms=>Math.max(0,Math.min(100,(ms-lo)/span*100));
+  if(!timed.length)return M?'<section class="sx-card'+(M&&brk?" sx-brk":"")+'"><h2>Диаграмма графика</h2>'+monthPics(M)+'</section>':"";
+  const {lo,hi}=range(M&&M.months.length?timed.concat([{start:Date.parse(M.months[0].key+"-01T00:00:00Z"),end:Date.parse(M.months[M.months.length-1].key+"-01T00:00:00Z")}]):timed,today),span=hi-lo,pos=ms=>Math.max(0,Math.min(100,(ms-lo)/span*100));
   const months=[];for(let d=new Date(lo);d.getTime()<hi;d=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1)))months.push(d.getTime());
   const showYear=new Date(lo).getUTCFullYear()!==new Date(hi-1).getUTCFullYear();
   const monthHtml=months.map((m,i)=>{const next=months[i+1]||hi,d=new Date(m);return'<div class="sx-g-month" style="left:'+pos(m).toFixed(3)+'%;width:'+(pos(next)-pos(m)).toFixed(3)+'%">'+MONTHS[d.getUTCMonth()]+(showYear||d.getUTCMonth()===0||i===0?" "+d.getUTCFullYear():"")+'</div>'}).join("");
   const grid=months.slice(1).map(m=>'<div class="sx-g-grid" style="left:'+pos(m).toFixed(3)+'%"></div>').join("");
   const todayIn=today>=lo&&today<hi;
   const todayLine=todayIn?'<div class="sx-g-today" style="left:'+pos(today).toFixed(3)+'%"></div>':"";
+  const tons=M&&M.months.length?'<div class="sx-g-label"><b>Монтаж по месяцам, т</b><span>всего '+esc(tn3(M.total))+'</span></div><div class="sx-g-track">'+grid+M.months.map(m=>{const a=Date.parse(m.key+"-01T00:00:00Z"),d=new Date(a),b=Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1);return'<div class="sx-g-mt" style="left:'+pos(a).toFixed(3)+'%;width:'+(pos(b)-pos(a)).toFixed(3)+'%">'+esc(tn3(m.t).replace("\u00a0т",""))+'</div>'}).join("")+'</div>':"";
   const rows=timed.map((x,i)=>{
    const a=x.a||{},l=pos(x.start),r=pos(x.end+DAY),w=Math.max(.4,r-l);
    const fill=x.service?(a.completed?100:0):num(a.factPct);
@@ -116,7 +128,7 @@
     '<div class="sx-g-track'+(x.external?' ext':'')+' tone-'+esc(a.tone||"neutral")+'">'+grid+todayLine+
     '<div class="sx-g-bar" style="left:'+l.toFixed(3)+'%;width:'+w.toFixed(3)+'%" title="'+esc(tip)+'"><div class="sx-g-fact" style="width:'+fill.toFixed(2)+'%"></div><em>'+esc(label)+'</em></div>'+fc+'</div>'
   }).join("");
-  return'<section class="sx-card"><h2>Диаграмма графика</h2><div class="sx-g"><div class="sx-g-corner"></div><div class="sx-g-months">'+monthHtml+(todayIn?'<div class="sx-g-today-l" style="left:'+pos(today).toFixed(3)+'%">Сегодня</div>':"")+'</div>'+rows+'</div>'+
+  return'<section class="sx-card'+(M&&brk?" sx-brk":"")+'"><h2>Диаграмма графика</h2>'+monthPics(M)+'<div class="sx-g"><div class="sx-g-corner"></div><div class="sx-g-months">'+monthHtml+(todayIn?'<div class="sx-g-today-l" style="left:'+pos(today).toFixed(3)+'%">Сегодня</div>':"")+'</div>'+tons+rows+'</div>'+
    '<div class="sx-legend"><span><i style="background:var(--plan);border:1px solid var(--planb)"></i>Плановый срок</span><span><i style="background:var(--good)"></i>Выполнено — по графику</span><span><i style="background:var(--warn)"></i>Есть риск</span><span><i style="background:var(--bad)"></i>Отставание / срок истёк</span><span><i style="border-top:2px dashed var(--bad);height:0;border-radius:0"></i>Прогноз окончания позже срока</span>'+(todayIn?'<span><i style="width:2px;height:12px;background:var(--today)"></i>Сегодня, '+esc(fmtMs(today))+'</span>':"")+'</div></section>'
  }
  function table(items){
@@ -200,7 +212,7 @@
    (o.kk?'<button type="button" class="sx-btn sx-lang" id="ir-export-lang" title="Қазақша" aria-label="Қазақша" aria-pressed="false" lang="kk">ҚАЗ</button>':"")+
    '<button type="button" class="sx-btn" id="ir-export-theme" title="Тёмная тема" aria-label="Тёмная тема" aria-pressed="false">'+MOON+'</button></div></header>';
   const note=String(o.comment||"").trim(),noteHtml=note?'<section class="sx-card sx-note"><h2>Комментарий к графику</h2><div class="sx-note-t">'+esc(note)+'</div></section>':"";
-  const content=items.length?summaries(items,today,company.name)+noteHtml+gantt(items,today)+table(items):noteHtml+'<section class="sx-card"><div class="sx-empty">График работ пока не заполнен</div></section>';
+  const content=items.length?summaries(items,today,company.name)+noteHtml+gantt(items,today,o.months,Boolean(note)||items.some(x=>x.external)||(o.months?.months?.length||0)>6)+table(items):noteHtml+'<section class="sx-card"><div class="sx-empty">График работ пока не заполнен</div></section>';
   const body=bar+'<main><h1>График работ</h1><p class="sx-sub">'+(company.name?esc(company.name)+" · ":"")+'План, факт, темп выполнения и прогноз по срокам на '+esc(dateText)+'г.</p>'+content+signHtml(o.signer)+'</main>'+
    '<div class="sx-foot"><span>Выгружено из IR Project</span> <span>'+esc(new Date().toLocaleString("ru-RU"))+'</span> · <span>Только для просмотра</span></div>';
   const scripts='<script nonce="'+nonce+'">(function(){var b=document.getElementById("ir-export-theme"),k='+JSON.stringify(THEME_KEY)+',moon='+JSON.stringify(MOON)+',sun='+JSON.stringify(SUN)+';'+
@@ -223,7 +235,7 @@
   const company=await companyLogo(o.object&&o.object.id);
   const kk=window.irReportKk&&typeof window.irReportKk.runtime==="function"?window.irReportKk:null;
   const today=o.today??(()=>{const d=new Date();return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())})();
-  const html=build({...o,today,company,kk,signer});
+  const months=typeof o.months==="function"?await o.months():o.months;const html=build({...o,months,today,company,kk,signer});
   const object=o.object||{},name=fileSafe(object.short_name||object.name||"Объект");
   const fileName=["График работ",fileSafe(company.name||""),name].map(x=>x.replace(/[.\s]+$/,"")).filter(Boolean).join(". ")+".html";
   const result=await irProject.reportExport.html(html,fileName);
@@ -237,14 +249,14 @@
   const company=await companyLogo(o.object&&o.object.id);
   const kk=window.irReportKk&&typeof window.irReportKk.runtime==="function"?window.irReportKk:null;
   const today=o.today??(()=>{const d=new Date();return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())})();
-  const html=build({...o,today,company,kk,signer});
+  const months=typeof o.months==="function"?await o.months():o.months;const html=build({...o,months,today,company,kk,signer});
   const object=o.object||{},name=fileSafe(object.short_name||object.name||"Объект");
   const fileName=["График работ",fileSafe(company.name||""),name].map(x=>x.replace(/[.\s]+$/,"")).filter(Boolean).join(". ");
   const result=await irProject.ai.invoke("ai-documents:exec-export",{format:"pdf",name:fileName,html});
   if(result&&typeof window.irProjectNotice==="function")window.irProjectNotice("График работ сохранён в PDF (А4, альбом).","success");
   return result
  }
- // Excel без диаграмм: разделы «Монтаж» и «Изготовление», сроки и объёмы (src/schedule-excel.js — канал ai-settings:schedule-excel)
+ // Excel: разделы «Монтаж» и «Изготовление», сроки и объёмы (src/schedule-excel.js — канал ai-settings:schedule-excel)
  function excelModel(o,company,signer){
   const items=o.items||[],today=o.today,iso=ms=>ms==null?"":new Date(ms).toISOString().slice(0,10);
   const r2=v=>{const n=Number(v);return Number.isFinite(n)?Math.round(n*100)/100:null},r1=v=>{const n=Number(v);return Number.isFinite(n)?Math.round(n*10)/10:null};
@@ -262,7 +274,8 @@
   const today=o.today??(()=>{const d=new Date();return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())})();
   const object=o.object||{},name=fileSafe(object.short_name||object.name||"Объект");
   const fileName=["График работ",fileSafe(company.name||""),name].map(x=>x.replace(/[.\s]+$/,"")).filter(Boolean).join(". ");
-  const result=await irProject.ai.invoke("ai-settings:schedule-excel",{...excelModel({...o,today},company,signer),fileName});
+  const months=typeof o.months==="function"?await o.months():o.months;
+  const result=await irProject.ai.invoke("ai-settings:schedule-excel",{...excelModel({...o,today,months:null},company,signer),months:months||null,fileName});
   if(result&&typeof window.irProjectNotice==="function")window.irProjectNotice("График работ сохранён в Excel.","success");
   return result
  }

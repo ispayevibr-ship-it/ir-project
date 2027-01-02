@@ -1,18 +1,21 @@
 "use strict";
 /*
- * «Монтаж по месяцам» of the work schedule (the engineer, 02.01.2027, by the sample of his presentation: «вот такое
- * отображение хочу в графике, чтобы показывало прям на схеме» → chosen «Лист по месяцам в PDF»). The schedule row has one
- * start and one end for a whole work type, so the parts of the building are given here — «участки»: the work type, the axes,
- * the kind of steel, the dates. Every member of the 3D scheme takes its part by its place, then its month; the sheet is one
- * picture of the scheme a month (monthShots in scheme-three-view.js) with the tonnage. Rules:
+ * The scheme by months inside the work schedule (the engineer, 02.01.2027: «вот такое отображение хочу в графике, чтобы
+ * показывало прям на схеме» → «я хотел это встроить в график сам, а не отдельно показывать», «в html, в pdf», «в эксель
+ * если можно», «и в выгруженном отчёте тоже»). The exports of the schedule (src/schedule-export-html.js, schedule-excel.js)
+ * and the report of the object (src/object-report-design.js) take the pictures from build(): one picture of the 3D scheme a
+ * month (monthShots in scheme-three-view.js) with its tonnage. The schedule row has one start and one end for a whole work
+ * type, so the parts of the building are given in the dialog «Участки»: the work type, the axes, the kind of steel, the dates
+ * (not given — proposed by the axes and the terms of the rows). Rules:
  *  - the tonnage of a work type is the plan of its row of the schedule, shared among its members by the marks register;
  *  - a mounted member stands in the month it was mounted (daily reports), the rest — by the plan, from today on;
  *  - a part whose term has passed: what is not mounted goes to the current month;
  *  - a member in no part is not coloured, its tonnage is named apart — never hidden.
- * The parts are kept in the object: object-meta «schedule_stages». Loaded with the exports (index.html, data-lazy="export").
+ * The parts are kept in the object: object-meta «schedule_stages»; the pictures — on this computer (IndexedDB) till the
+ * scheme, the parts or the months change. Loaded with the exports (index.html, data-lazy="export").
  */
 (()=>{
- const DAY=86400000,META="schedule_stages",EDGE=600;
+ const DAY=86400000,META="schedule_stages",EDGE=600,SHOT_W=1400,SHOT_H=808;
  const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const arr=v=>Array.isArray(v)?v:[],num=v=>{const n=Number(String(v??"").replace(/\s/g,"").replace(",","."));return Number.isFinite(n)?n:0};
  const MONTHS=["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"];
@@ -125,30 +128,27 @@
   return out
  }
 
- const CSS=[
-  ".mm-page{font:400 12px/1.35 Inter,'Segoe UI',Arial,sans-serif;color:#1c2833;background:#fff;box-sizing:border-box;height:192mm;display:flex;flex-direction:column;overflow:hidden;break-after:page}",
-  ".mm-page:last-child{break-after:auto}.mm-page *{box-sizing:border-box}",
-  ".mm-h{display:flex;align-items:center;gap:5mm;padding-bottom:3mm;border-bottom:.4mm solid #d3dbe2}.mm-h img{max-height:11mm;max-width:42mm;object-fit:contain}.mm-h div{flex:1;min-width:0}",
-  ".mm-h b{display:block;font-size:17px;line-height:1.2}.mm-h span{color:#566573}.mm-h strong{font-size:17px;color:#c85a08;white-space:nowrap;text-align:right}.mm-h strong small{display:block;font-size:11px;font-weight:400;color:#566573}",
-  ".mm-g{flex:1;min-height:0;display:grid;gap:3mm 4mm;padding:3mm 0}.mm-g figure{margin:0;min-width:0;min-height:0;display:flex;flex-direction:column}.mm-g img{flex:1;min-height:0;width:100%;object-fit:contain}",
-  ".mm-g figcaption{text-align:center;font-size:13px;white-space:nowrap}.mm-g em{font-style:normal;font-weight:700;color:#c85a08}",
-  ".mm-f{display:flex;flex-wrap:wrap;gap:2mm 6mm;align-items:center;padding-top:2mm;border-top:.3mm solid #d3dbe2;font-size:11px;color:#3b4a57}.mm-f i{display:inline-block;width:3.2mm;height:3.2mm;border-radius:.6mm;margin-right:1.5mm;vertical-align:-.4mm}.mm-f .mm-s{margin-left:auto}"
- ].join("\n");
- /* The sheets: up to 6 months on one in 3 × 2, 7–9 in 3 × 3, 10–12 in 4 × 3, more — on the next sheet. */
- function sheets(o){
-  const M=o.months,per=M.length<=12?M.length:12,pages=[];for(let i=0;i<M.length;i+=per)pages.push(M.slice(i,i+per));
-  const s=o.signer||{},c=o.company||{},last=M[M.length-1];
-  const sign=s.fio?'<span class="mm-s">'+esc([s.position,s.fio].filter(Boolean).join(" "))+' · '+esc(dm(o.today))+'г.</span>':'<span class="mm-s">'+esc(dm(o.today))+'г.</span>';
-  return pages.map(p=>{const cols=p.length<=3?p.length:p.length===4?2:p.length<=9?3:4,rows=Math.ceil(p.length/cols);
-   return'<section class="mm-page"><div class="mm-h">'+(c.logo?'<img src="'+esc(c.logo)+'" alt="">':"")+'<div><b>Монтаж по месяцам</b><span>'+esc([o.objectName,c.name].filter(Boolean).join(" · "))+'</span></div><strong>'+esc(tn(o.total))+'<small>до '+esc(dm(o.end))+'г.</small></strong></div>'+
-    '<div class="mm-g" style="grid-template-columns:repeat('+cols+',minmax(0,1fr));grid-template-rows:repeat('+rows+',minmax(0,1fr))">'+
-    p.map(m=>'<figure><img src="'+esc(m.img)+'" alt=""><figcaption><b>'+esc(mName(m.key))+'</b> &nbsp;<em>'+esc(tn(m.t))+'</em> &nbsp;всего '+esc(m===last?"100\u00a0%":pct(m.pct))+'</figcaption></figure>').join("")+'</div>'+
-    '<div class="mm-f"><span><i style="background:#d2600a"></i>монтаж месяца</span><span><i style="background:#6f7d8a"></i>смонтировано ранее</span><span><i style="background:#e1e7ec"></i>ещё не смонтировано</span>'+
-    (o.none>.0005?'<span>Без участка: '+esc(tn(o.none))+'</span>':"")+sign+'</div></section>'}).join("")
+ const norm=v=>String(v??"").trim().toLowerCase().replace(/\s+/g," ");
+ /* The rows of the schedule as build() and the dialog take them, from the records of the object: the plan as the page of the
+  * schedule counts it (own volume of the row, else the marks register, else the preliminary one), the months of the reports. */
+ function rowsOf(o){
+  const WN=typeof window!=="undefined"&&window.irWorkNames,label=v=>WN?.format?.(v,"mount")||String(v??"");
+  const markT=r=>{const d=r?.data||{},raw=d.total_value??d.total_volume;return raw!=null&&String(raw).trim()!==""?num(raw):num(d.qty??d.count)*num(d.unit_volume??d.volume_one)};
+  const cat=arr(o.workTypes).map(w=>{const d=w.data||{};return{id:String(w.id),name:d.work_type||w.title||"",code:String(d.project_code||"").trim(),code2:String(d.project_code_2||"").trim(),unit:d.unit||"",service:d.accounting_type==="service"||norm(d.unit)==="услуга",planned:num(d.planned_volume??d.plan_volume),prelim:num(d.preliminary_volume)}});
+  const find=(id,name,code)=>{const same=(x,y)=>!x||!y||norm(x)===norm(y),c=cat.find(x=>x.id===String(id||""));if(c&&same(c.name,name)&&same(c.code,code))return c;
+   const one=l=>l.length===1?l[0]:null;return cat.find(x=>norm(x.name)===norm(name)&&norm(x.code)===norm(code))||(code?one(cat.filter(x=>norm(x.code)===norm(code))):null)||(name?one(cat.filter(x=>norm(x.name)===norm(name))):null)};
+  const sums=new Map(),facts=new Map();
+  for(const r of arr(o.marks)){const d=r.data||{},m=find(d.work_type_id,d.work_type,d.project_code);if(m)sums.set(m.id,(sums.get(m.id)||0)+markT(r))}
+  for(const r of arr(o.reports)){const d=r.data||r,day=String(d.date||d.report_date||"").slice(0,7);if(!/^\d{4}-\d\d$/.test(day))continue;
+   for(const w of arr(d.items||d.works)){const m=find(w.work_type_id,w.work_type||w.type,w.project_code||w.code);if(!m||w.accounting_type==="service"||w.is_service===true)continue;
+    const raw=w.volume??w.total_volume,q=num(w.qty??w.count??w.quantity),uv=num(w.unit_volume??w.volume_one),bare=String(w.mark_id||w.mark||"").trim()?0:q,v=raw!=null&&String(raw).trim()!==""?num(raw)||bare:uv?q*uv:bare;
+    if(v>0){const f=facts.get(m.id)||{};f[day]=(f[day]||0)+v;facts.set(m.id,f)}}}
+  return arr(o.schedule).filter(r=>r?.data?.external!==true).map(r=>{const d=r.data||{},m=find(d.work_type_id,d.work_type||r.title,d.project_code);if(!m||m.service)return null;
+   const code=String(d.project_code||m.code||""),km=/(?:КМД|КМ|АР)\s*\d*$/i.exec(code),own=num(d.plan_volume);
+   return{id:m.id,row:String(r.id),label:[label(d.work_type||r.title||m.name||"—"),code,m.code2].filter(Boolean).join(" · "),short:km?km[0]:code,unit:m.unit||d.unit||"",start:ms(d.start_date),end:ms(d.end_date),plan:own>0?own:(sums.get(m.id)||m.planned||m.prelim),facts:facts.get(m.id)||{}}
+  }).filter(x=>x&&!/изготов/i.test(x.label))
  }
- const page=body=>'<!doctype html><html lang="ru"><head><meta charset="UTF-8"><title>Монтаж по месяцам</title><style>@page{size:A4 landscape;margin:8mm}html,body{margin:0;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}'+CSS+'</style></head><body>'+body+'</body></html>';
- // the sheet in front of the whole schedule, in one PDF
- const withSchedule=(html,body)=>{const i=html.lastIndexOf("</style></head><body>");if(i<0)throw Error("страница графика не собралась");const cut="</style></head><body>";return html.slice(0,i)+CSS+cut+body+html.slice(i+cut.length)};
+ const markTons=marks=>arr(marks).map(r=>{const d=r?.data||{},raw=d.total_value??d.total_volume;return{id:r.id,t:raw!=null&&String(raw).trim()!==""?num(raw):num(d.qty??d.count)*num(d.unit_volume??d.volume_one)}});
 
  async function shots(D,frames,layers,from,say,axes){
   const V=window.irThreeSchemeView;if(!V?.monthShots)throw Error("3D-схема старой версии — нажмите «Обновить схему» и повторите");
@@ -161,42 +161,66 @@
      trimFixes:cl(arr(D.trimFixes)),removedTrims:cl(D.removedTrims||[]),works:D.works||[],work:D.work||"",secForce:["КМ","КМД","АР"].filter(k=>!layers.has(k)),
      onFirstPaint:()=>{clearTimeout(t);ok()},onProgress:v=>say("Строю 3D-схему — "+Math.round(Math.max(0,Math.min(1,num(v)))*100)+" %")})});
    await new Promise(r=>setTimeout(r,400));say("Делаю картинки по месяцам");await new Promise(r=>setTimeout(r,30));
-   const out=V.monthShots(frames,{from,axes});if(!out||out.length!==frames.length)throw Error("картинки схемы не получились");return out
+   const out=V.monthShots(frames,{from,axes,w:SHOT_W,h:SHOT_H});if(!out||out.length!==frames.length)throw Error("картинки схемы не получились");return out
   }finally{try{V.dispose()}catch{}host.remove()}
  }
 
+
+ const DB="ir-month-shots",ST="m";
+ const hash=t=>{let a=2166136261,b=5381;for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b,33)^c}return(a>>>0).toString(36)+"."+(b>>>0).toString(36)+"."+t.length};
+ const db=(mode,fn)=>new Promise(ok=>{const t=setTimeout(()=>ok(null),4000),end=v=>{clearTimeout(t);ok(v)};try{const r=indexedDB.open(DB,1);r.onupgradeneeded=()=>r.result.createObjectStore(ST);r.onerror=r.onblocked=()=>end(null);
+  r.onsuccess=()=>{const d=r.result;try{const x=d.transaction(ST,mode),q=fn(x.objectStore(ST));x.oncomplete=()=>{d.close();end(q&&q.result||null)};x.onerror=x.onabort=()=>{d.close();end(null)}}catch{d.close();end(null)}}}catch{end(null)}});
+ // the status, the waybills and the percents do not change the picture: what is mounted comes with the frames
+ const SKIP=["status","status_date","progress","instance_status","dlv","delivery_more","mounted_at","mounted_date","mass_kmd","check_note"];
+ const calm=c=>{if(!c)return c;const o={...c};for(const k of SKIP)delete o[k];return o};
+ /* Everything the months are counted from. ctx: {oid, rows (rowsOf), marks (markTons), metaApi, data (the scheme, if the
+  * caller has it)}; pick — ids of the work types to take, null — all. Throws a plain reason when there is nothing to show. */
+ async function prepare(ctx,pick){
+  const rows=arr(ctx.rows).filter(r=>isTon(r.unit)&&r.plan>0&&r.start!=null&&r.end!=null&&(!pick||pick.has(String(r.id))));
+  if(!rows.length)throw Error("в графике нет строк монтажа в тоннах со сроками и объёмом");
+  if(typeof window.irLazy==="function")await window.irLazy("scheme");
+  if(!ctx.data&&typeof window.irSchemePage!=="function")throw Error("монтажная схема недоступна");
+  const [D,rec]=await Promise.all([ctx.data||window.irSchemePage(ctx.oid,{exportData:true}),ctx.metaApi.list().catch(()=>[]).then(l=>arr(l).find(r=>r.record_type===META)||null)]);
+  if(!D||!arr(D.elements).length)throw Error("на монтажной схеме нет элементов");
+  await window.irThreeSchemeView?.loadSections?.().catch?.(()=>null);
+  const have=new Set(D.elements.map(e=>String(e?.work||""))),use=rows.filter(r=>have.has(String(r.id)));
+  if(!use.length)throw Error("элементов этих работ на монтажной схеме нет");
+  const marks=new Map(arr(ctx.marks).map(m=>[String(m.id),num(m.t)])),V=window.irThreeSchemeView;
+  const massOf=e=>{try{const k=num(V?.massPerMetre?.(e.profile_name||e.profile));return k*Math.hypot(num(e.x2)-num(e.x),num(e.y2)-num(e.y),num(e.z2)-num(e.z0))/1000}catch{return 0}};
+  const kept=rec?.data||{};
+  // the КМ and the КМД of one and the same steel, both in the schedule: one layer, else the tonnage would be counted twice
+  const layer=id=>{const e=D.elements.find(x=>String(x?.work||"")===String(id));return e?layerOf(e):""};
+  const on=new Set(arr(kept.works).map(String).filter(id=>use.some(r=>String(r.id)===id)));
+  if(!on.size){const km=use.filter(r=>layer(r.id)==="КМ");(km.length?km:use).forEach(r=>on.add(String(r.id)))}
+  return{D,rec,use,marks,massOf,on,from:kept.from==="max"?"max":"min",stages:arr(kept.stages).map(s=>({...s}))}
+ }
+ /* The months with their pictures for the exports: {months:[{key, name, t, pct, img}], total, none, today, w, h}. */
+ async function build(ctx,pick,say){
+  say=say||(()=>{});say("Читаю монтажную схему");
+  const P=await prepare(ctx,pick),{D,on,from}=P,works=P.use.filter(r=>on.has(String(r.id))),list=members(D,works,P.marks,P.massOf).list;
+  const auto=!P.stages.length,stages=auto?propose(D,works,list,from):P.stages,R=plan(D,list,stages,ctx.today,from);
+  if(!R.months.length)throw Error("к участкам не подошёл ни один элемент схемы");
+  const before=[],frames=R.months.map(m=>{const f={now:m.ids,before:before.slice()};before.push(...m.ids);return f}),layers=new Set(list.map(m=>m.layer)),axes=stages.flatMap(s=>[s.ax0,s.ax1,s.ay0,s.ay1]).filter(Boolean),V=window.irThreeSchemeView;
+  let sig="",img=null;const key=String(ctx.oid)+"|"+[...on].sort().join();
+  try{sig=hash(JSON.stringify([D.elements.map(calm),D.trimFixes||[],D.removedTrims||[],D.axesX,D.axesY,D.gridX,D.gridY,[...layers].sort(),R.months.map(m=>m.ids),from,axes,SHOT_W])+"|"+String(V?.render)+"|"+String(V?.monthShots))}catch{}
+  if(sig){const k=await db("readonly",st=>st.get(key));if(k&&k.sig===sig&&arr(k.img).length===frames.length)img=k.img}
+  if(!img){img=await shots(D,frames,layers,from,say,axes);if(sig)db("readwrite",st=>{st.put({sig,img,at:Date.now()},key);return null})}
+  return{months:R.months.map((m,i)=>({key:m.key,name:mName(m.key),t:m.t,pct:i===R.months.length-1?100:Math.round(m.pct*10)/10,img:img[i]})),total:R.total,none:R.none.n?R.none.t:0,today:ctx.today,w:SHOT_W,h:SHOT_H,auto}
+ }
  const DCSS=".mm-dlg{width:min(1180px,96vw);max-width:96vw;max-height:94vh;overflow:auto}.mm-dlg form{display:flex;flex-direction:column;gap:12px}.mm-works{display:flex;flex-wrap:wrap;gap:6px 18px}.mm-works label,.mm-opt label{display:flex;align-items:center;gap:7px;margin:0;font-weight:600}.mm-works input,.mm-opt input{width:auto;min-height:0;margin:0}"+
   ".mm-tw{overflow-x:auto}.mm-t{width:100%;border-collapse:collapse;font-size:13px}.mm-t th{text-align:left;font-weight:700;padding:4px;white-space:nowrap}.mm-t td{padding:3px 4px;vertical-align:middle}.mm-t input,.mm-t select{width:100%;min-width:64px;min-height:34px;margin:0;padding:4px 6px;font-size:13px}.mm-t td:first-child input{min-width:170px}.mm-t input[type=date]{min-width:126px}.mm-t .n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.mm-t button{min-width:32px;padding:4px 8px}.mm-opt button{min-height:34px;padding:6px 12px;border:1px solid #d3dde6;border-radius:8px;background:#fff;color:inherit;font:inherit;font-size:13px;font-weight:600;cursor:pointer}.mm-opt button:hover{background:#f2f6f9}"+
   ".mm-sum{display:flex;flex-wrap:wrap;gap:6px 18px;font-variant-numeric:tabular-nums}.mm-sum b{font-weight:700}.mm-sum .bad{color:#c0392b;font-weight:700}.mm-opt{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px}.mm-opt select{width:auto;min-width:80px;margin:0 0 0 6px}.mm-state{min-height:20px;font-weight:600}.mm-state.bad{color:#c0392b}";
- /* ctx: {oid, object, today, rows:[{id, label, short, unit, start, end, plan, facts}], marks:[{id, t}], metaApi, canEdit, scheduleHtml(signer, company)} */
+ /* The dialog «Участки». ctx as in prepare() and today, canEdit. */
  async function open(ctx){
   if(!document.getElementById("mmDlgCss")){const s=document.createElement("style");s.id="mmDlgCss";s.textContent=DCSS;document.head.appendChild(s)}
-  const rows=ctx.rows.filter(r=>isTon(r.unit)&&r.plan>0&&r.start!=null&&r.end!=null);
   const dlg=document.createElement("dialog");dlg.className="schedule-dialog mm-dlg";
-  dlg.innerHTML='<form method="dialog"><div class="form-heading"><div><h2>Монтаж по месяцам</h2></div><button type="button" class="dialog-x" data-x>×</button></div><div data-body></div><div class="mm-state" role="status"></div><div class="actions"><button type="button" data-x>Закрыть</button>'+(ctx.canEdit?'<button type="button" data-save hidden>Сохранить</button>':"")+'<button type="button" class="primary" data-pdf hidden>Выгрузить PDF</button></div></form>';
+  dlg.innerHTML='<form method="dialog"><div class="form-heading"><div><h2>Участки монтажа</h2><p class="form-subtitle">По ним схема в графике делится на месяцы</p></div><button type="button" class="dialog-x" data-x>×</button></div><div data-body></div><div class="mm-state" role="status"></div><div class="actions"><button type="button" data-x>Закрыть</button>'+(ctx.canEdit?'<button type="button" class="primary" data-save hidden>Сохранить</button>':"")+'</div></form>';
   document.body.appendChild(dlg);const $=q=>dlg.querySelector(q),state=$(".mm-state"),say=(t,bad)=>{state.textContent=t||"";state.classList.toggle("bad",Boolean(bad))};
-  let busy=false;const close=()=>{if(busy)return;try{dlg.close()}catch{}dlg.remove()};dlg.querySelectorAll("[data-x]").forEach(b=>b.onclick=close);dlg.addEventListener("cancel",e=>{e.preventDefault();close()});
-  dlg.querySelector("form").onsubmit=e=>e.preventDefault();dlg.showModal();
-  if(!rows.length){say("В графике нет строк монтажа в тоннах со сроками и объёмом.",true);return}
-  say("Читаю монтажную схему…");
-  let D,rec;
-  try{
-   if(typeof window.irLazy==="function")await window.irLazy("scheme");
-   if(typeof window.irSchemePage!=="function")throw Error("монтажная схема недоступна");
-   [D,rec]=await Promise.all([window.irSchemePage(ctx.oid,{exportData:true}),ctx.metaApi.list().catch(()=>[]).then(l=>arr(l).find(r=>r.record_type===META)||null)]);
-   if(!D)throw Error("на монтажной схеме нет элементов");
-   await window.irThreeSchemeView?.loadSections?.().catch?.(()=>null)
-  }catch(e){if(dlg.isConnected)say("Не удалось прочитать схему: "+String(e&&e.message||e),true);return}
+  const close=()=>{try{dlg.close()}catch{}dlg.remove()};dlg.querySelectorAll("[data-x]").forEach(b=>b.onclick=close);dlg.addEventListener("cancel",e=>{e.preventDefault();close()});
+  dlg.querySelector("form").onsubmit=e=>e.preventDefault();dlg.showModal();say("Читаю монтажную схему…");
+  let P;try{P=await prepare(ctx,null)}catch(e){if(dlg.isConnected)say("Не получилось: "+String(e&&e.message||e),true);return}
   if(!dlg.isConnected)return;
-  const have=new Set(arr(D.elements).map(e=>String(e?.work||""))),use=rows.filter(r=>have.has(String(r.id)));
-  if(!use.length){say("Элементов этих работ на монтажной схеме нет.",true);return}
-  const marks=new Map(ctx.marks.map(m=>[String(m.id),num(m.t)])),V=window.irThreeSchemeView;
-  const massOf=e=>{try{const k=num(V?.massPerMetre?.(e.profile_name||e.profile));return k*Math.hypot(num(e.x2)-num(e.x),num(e.y2)-num(e.y),num(e.z2)-num(e.z0))/1000}catch{return 0}};
-  const kept=rec?.data||{};let from=kept.from==="max"?"max":"min",stages=arr(kept.stages).map(s=>({...s}));
-  // the КМ and the КМД of one and the same steel, both in the schedule: one layer, else the tonnage would be counted twice
-  const layer=id=>{const e=D.elements.find(x=>String(x?.work||"")===String(id));return e?layerOf(e):""};
-  let on=new Set(arr(kept.works).map(String).filter(id=>use.some(r=>String(r.id)===id)));
-  if(!on.size){const km=use.filter(r=>layer(r.id)==="КМ");on=new Set((km.length?km:use).map(r=>String(r.id)))}
+  const {D,use,marks,massOf,on}=P;let {rec,from,stages}=P;
   let list=[],res=null;
   const works=()=>use.filter(r=>on.has(String(r.id))),calc=()=>{list=members(D,works(),marks,massOf).list;if(!stages.length)stages=propose(D,works(),list,from)};
   const axX=arr(D.axesX).filter(n=>D.gridX?.[n]!=null).sort((a,b)=>num(D.gridX[a])-num(D.gridX[b])),axY=arr(D.axesY).filter(n=>D.gridY?.[n]!=null).sort((a,b)=>num(D.gridY[a])-num(D.gridY[b]));
@@ -204,15 +228,14 @@
   const paint=()=>{
    res=plan(D,list,stages,ctx.today,from);
    dlg.querySelectorAll("[data-t]").forEach(c=>{const p=res.per[Number(c.dataset.t)];c.textContent=p&&p.n?tn(p.t):"нет элементов"});
-   $("[data-sum]").innerHTML='<span>Всего <b>'+esc(tn(res.total+res.none.t))+'</b></span>'+res.months.map(m=>'<span>'+esc(mName(m.key))+' <b>'+esc(tn(m.t))+'</b></span>').join("")+(res.none.n?'<span class="bad">Без участка '+esc(tn(res.none.t))+', элементов: '+res.none.n+'</span>':"");
-   $("[data-pdf]").disabled=!res.months.length
+   $("[data-sum]").innerHTML='<span>Всего <b>'+esc(tn(res.total+res.none.t))+'</b></span>'+res.months.map(m=>'<span>'+esc(mName(m.key))+' <b>'+esc(tn(m.t))+'</b></span>').join("")+(res.none.n?'<span class="bad">Без участка '+esc(tn(res.none.t))+', элементов: '+res.none.n+'</span>':"")
   };
   const draw=()=>{
    const dis=ctx.canEdit?"":" disabled",o=ctx.canEdit;
    $("[data-body]").innerHTML='<div class="mm-works">'+use.map(r=>'<label><input type="checkbox" data-w="'+esc(r.id)+'"'+(on.has(String(r.id))?" checked":"")+'>'+esc(r.label)+'</label>').join("")+'</div>'+
     '<div class="mm-tw"><table class="mm-t"><thead><tr><th>Участок</th><th>Раздел</th><th>Конструкции</th><th>Оси с</th><th>по</th><th>Ряды с</th><th>по</th><th>Начало</th><th>Окончание</th><th class="n">Тонн</th><th></th></tr></thead><tbody>'+
     stages.map((s,i)=>'<tr data-i="'+i+'"><td><input data-k="name" value="'+esc(s.name)+'"'+dis+'></td><td><select data-k="work"'+dis+'>'+opt([["","Все"],...use.map(r=>[String(r.id),r.short||r.label])],s.work)+'</select></td><td><select data-k="kind"'+dis+'>'+opt(KINDS,s.kind)+'</select></td><td><select data-k="ax0"'+dis+'>'+ax(axX,s.ax0)+'</select></td><td><select data-k="ax1"'+dis+'>'+ax(axX,s.ax1)+'</select></td><td><select data-k="ay0"'+dis+'>'+ax(axY,s.ay0)+'</select></td><td><select data-k="ay1"'+dis+'>'+ax(axY,s.ay1)+'</select></td><td><input type="date" data-k="start" value="'+esc(s.start)+'"'+dis+'></td><td><input type="date" data-k="end" value="'+esc(s.end)+'"'+dis+'></td><td class="n" data-t="'+i+'"></td><td>'+(o?'<button type="button" data-del="'+i+'" title="Удалить участок" aria-label="Удалить участок">✕</button>':"")+'</td></tr>').join("")+'</tbody></table></div>'+
-    '<div class="mm-opt">'+(o?'<button type="button" data-add>＋ Участок</button><button type="button" data-auto title="Заново разделить работы по осям; сроки — из графика">Разбить по осям</button>':"")+'<label>Начало монтажа с оси<select data-from>'+(axX.length?opt([["min",axName(axX[0])],["max",axName(axX[axX.length-1])]],from):"")+'</select></label><label><input type="checkbox" data-with>Вместе с графиком работ</label></div><div class="mm-sum" data-sum></div>';
+    '<div class="mm-opt">'+(o?'<button type="button" data-add>＋ Участок</button><button type="button" data-auto title="Заново разделить работы по осям; сроки — из графика">Разбить по осям</button>':"")+'<label>Начало монтажа с оси<select data-from>'+(axX.length?opt([["min",axName(axX[0])],["max",axName(axX[axX.length-1])]],from):"")+'</select></label></div><div class="mm-sum" data-sum></div>';
    dlg.querySelectorAll("[data-w]").forEach(b=>b.onchange=()=>{if(b.checked)on.add(b.dataset.w);else on.delete(b.dataset.w);calc();paint()});
    dlg.querySelectorAll("[data-k]").forEach(b=>b.onchange=()=>{const s=stages[Number(b.closest("tr").dataset.i)];s[b.dataset.k]=b.value;say(s.start&&s.end&&s.end<s.start?"«"+s.name+"»: окончание раньше начала":"",true);paint()});
    dlg.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{stages.splice(Number(b.dataset.del),1);draw()});
@@ -222,24 +245,7 @@
   };
   calc();draw();say("");
   const save=async()=>{const data={entity_type:META,stages,works:[...on],from},payload={record_type:META,title:"Участки монтажа",data};rec=rec?{...rec,...(await ctx.metaApi.update(rec.id,payload)||{}),data}:{...(await ctx.metaApi.create(payload)||payload),data}};
-  const sv=$("[data-save]");if(sv){sv.hidden=false;sv.onclick=async()=>{sv.disabled=true;try{await save();say("Сохранено")}catch(e){say("Не сохранилось: "+String(e&&e.message||e),true)}finally{sv.disabled=false}}}
-  const pdf=$("[data-pdf]");pdf.hidden=false;
-  pdf.onclick=async()=>{
-   if(stages.some(s=>!ready(s))){say("Проверьте сроки участков: у каждого нужны начало и окончание.",true);return}
-   const withG=$("[data-with]").checked,H=window.irScheduleHtml,signer=await H.askSigner();if(!signer)return;
-   busy=true;const all=[...dlg.querySelectorAll("button,input,select")].filter(x=>!x.disabled);all.forEach(x=>{x.disabled=true});
-   try{
-    if(ctx.canEdit)await save();say("Строю 3D-схему…");
-    const M=res.months,before=[],frames=M.map(m=>{const f={now:m.ids,before:before.slice()};before.push(...m.ids);return f}),layers=new Set(list.map(m=>m.layer));
-    const img=await shots(D,frames,layers,from,say,stages.flatMap(s=>[s.ax0,s.ax1,s.ay0,s.ay1]).filter(Boolean)),company=await H.companyLogo(ctx.object&&ctx.object.id);
-    const ends=stages.map((s,i)=>res.per[i].n?ms(s.end):null).filter(v=>v!==null),object=ctx.object||{};
-    const body=sheets({months:M.map((m,i)=>({...m,img:img[i]})),total:res.total,none:res.none.t,end:Math.max(...(ends.length?ends:[ctx.today])),today:ctx.today,signer,company,objectName:object.name||object.short_name||""});
-    say("Сохраняю PDF…");
-    const html=withG?withSchedule(ctx.scheduleHtml(signer,company),body):page(body),name=["Монтаж по месяцам",company.name,object.short_name||object.name||"Объект"].map(x=>H.fileSafe(x||"").replace(/[.\s]+$/,"")).filter(Boolean).join(". ");
-    const r=await irProject.ai.invoke("ai-documents:exec-export",{format:"pdf",name,html});say(r?"PDF сохранён":"")
-   }catch(e){say("Не удалось выгрузить: "+String(e&&e.message||e),true)}
-   finally{busy=false;all.forEach(x=>{x.disabled=false})}
-  }
+  const sv=$("[data-save]");if(sv){sv.hidden=false;sv.onclick=async()=>{if(stages.some(s=>!ready(s))){say("Проверьте сроки участков: у каждого нужны начало и окончание.",true);return}sv.disabled=true;try{await save();say("Сохранено")}catch(e){say("Не сохранилось: "+String(e&&e.message||e),true)}finally{sv.disabled=false}}}
  }
- window.irScheduleMonths={open,members,plan,propose,sheets,page,withSchedule,shots,META}
+ window.irScheduleMonths={open,build,rowsOf,markTons,members,plan,propose,META}
 })();

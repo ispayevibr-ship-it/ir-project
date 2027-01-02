@@ -1605,7 +1605,7 @@
   const nd=new Date(),today=nd.getFullYear()+"-"+String(nd.getMonth()+1).padStart(2,"0")+"-"+String(nd.getDate()).padStart(2,"0");
   let version="";try{version=String(await irProject.updater.version()||"")}catch{}
   const bctx={today,version,H,keys:o.keys,rows:o.rows,workTypes:works,reports,marks,photos:o.photos,markNames:o.markNames,fastenersAcc:o.fastenersAcc,supplyModel:o.supplyModel,supplyChartHtml,
-   schemeData:o.schemeData,hero3d:o.hero3d||"",scheme3d:o.scheme3d,scheduleRows:o.scheduleRows,trendHtml:o.trendHtml,object:o.object,exportedDate,
+   schemeData:o.schemeData,hero3d:o.hero3d||"",schemeMonths:o.schemeMonths||null,scheme3d:o.scheme3d,scheduleRows:o.scheduleRows,trendHtml:o.trendHtml,object:o.object,exportedDate,
    brand:{logo:o.companyHeader.brandLogo,name:o.companyHeader.brandName},parties:o.companyHeader.parties||[],heroImg,address,weather,resources,overview:o.overview,
    langButton:o.langButton,themeButton:o.themeButton,legacy};
   if(!o.live)return D.build(bctx);
@@ -2414,6 +2414,13 @@
    // the picture of the building in the head of the report — the 3D of the scheme itself from the general view (the
    // engineer 18.12.2026 «здесь вообще не то, что я тебе показал»: the sample has the building, not lines)
    let hero3d="";if(schemeData){await bar.step(.8,"Картинка объекта для шапки отчёта");let hp=-1;hero3d=await heroPicture(schemeData,v=>{const n=Math.round(Math.max(0,Math.min(1,v))*100);if(n!==hp&&n%5===0){hp=n;bar.step(.8+.07*n/100,"Картинка объекта для шапки отчёта — "+n+" %")}}).catch(e=>{console.warn("Object HTML: hero picture",e);return""})}
+   // the 3D scheme by months inside the chart of the schedule (the engineer, 02.01.2027: «и в выгруженном отчёте тоже»)
+   let schemeMonths=null;if(keys.includes("schedule")&&window.irScheduleMonths?.build)try{
+    const SM=window.irScheduleMonths,nd=new Date(),msRows=SM.rowsOf({schedule:rows.schedule||[],workTypes:supporting[0],marks:supporting[2],reports:supporting[1]});
+    if(msRows.length){await bar.step(.87,"График работ — схема по месяцам");
+     schemeMonths=await SM.build({oid:id,today:Date.UTC(nd.getFullYear(),nd.getMonth(),nd.getDate()),rows:msRows,marks:SM.markTons(supporting[2]),metaApi:api.section("object-meta"),data:schemeData},null,t=>bar.step(.87,"График работ — "+t.toLowerCase()));
+     schemeMonths.date=nd.getFullYear()+"-"+String(nd.getMonth()+1).padStart(2,"0")+"-"+String(nd.getDate()).padStart(2,"0")}
+   }catch(e){console.warn("Object HTML: the scheme by months",e);schemeMonths=null}
    await bar.step(.88,"Сборка страниц отчёта");
    let viewerScripts="",viewerCsp="",schemeNoModel="";
    const nonce=btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
@@ -2520,7 +2527,7 @@
    // summary and the sections; the 3D scheme stays the frame of before (#section-scheme), the other blocks of before go
    // inside its cards as they were
    const liveBox=selection.share?{}:null;
-   const design=await reportDesign({live:liveBox,id,object,keys,rows,photos,supporting,markNames,fastenersAcc,supplyModel,supplyChart,schemeData,hero3d,scheme3d:Boolean(schemePage),scheduleRows,trendHtml,companyHeader,overview:selection.overview,langButton,themeButton,schemeDetails,preview:overviewSnapshot.preview});
+   const design=await reportDesign({live:liveBox,id,object,keys,rows,photos,supporting,markNames,fastenersAcc,supplyModel,supplyChart,schemeData,hero3d,schemeMonths,scheme3d:Boolean(schemePage),scheduleRows,trendHtml,companyHeader,overview:selection.overview,langButton,themeButton,schemeDetails,preview:overviewSnapshot.preview});
    const scheme3dGroup=schemePage?renderSection("scheme",[],photos,"",{schemePage:true}):"";
    let html='<!doctype html><html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; style-src &#39;unsafe-inline&#39;; img-src data:; font-src data:'+viewerCsp+'"><title>'+esc(object.name||"IR Project")+' — отчёт объекта</title><style>html.ir-dark-wait,html.ir-dark-wait body{background:#111417!important}html.ir-dark-wait body>*{visibility:hidden!important}img[data-irimg],img[src^="irimg:"],img.ir-noimg{visibility:hidden!important}</style>'+(viewerScripts?'<script nonce="'+nonce+'">try{if(localStorage.getItem("ir-project.object-export-theme")==="dark"){document.documentElement.classList.add("ir-dark-wait");setTimeout(function(){document.documentElement.classList.remove("ir-dark-wait")},15000)}}catch(e){}</script>':'')+'<style>'+css+'</style><style>'+extraStyles+'\n'+(extras?.css||'')+'\n'+(supplyChart?window.irSupplyChart.css:'')+'\n'+activeNavStyles+'\n'+pageStyles+'</style><style id="rp-css">'+window.irReportDesign.css+'</style></head><body class="ir-object-route ir-object-overview"><main id="app">'+design.top+scheme3dGroup+design.body+'</main>'+viewerScripts+'</body></html>';
    // (the theme switch an icon of the menu itself — the engineer, 06.11.2026 «переключение режима в выгруженном отчете

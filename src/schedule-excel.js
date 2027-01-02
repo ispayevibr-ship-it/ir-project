@@ -3,6 +3,9 @@
  * «График работ» в Excel без диаграмм (инженер 01.12.2026 «сделай в экселе версию без графиков, просто монтаж и
  * изготовление сроки, количество»): один лист — шапка, раздел «Монтаж» и раздел «Изготовление» таблицей
  * (№, вид работы, организация, шифр, начало, окончание, ед., план, выполнено, остаток, %), итоги в тоннах, «Выгрузил».
+ * Схема по месяцам (инженер 02.01.2027 «хотел это встроить в график сам», «в эксель если можно»): m.months
+ * (src/schedule-months.js, build) — в разделе «Монтаж» строка тонн за месяц и строка картинок 3D-схемы, каждая под своим
+ * месяцем календаря; календарь тогда целыми месяцами.
  * Файл .xlsx собирается здесь без пакета xlsx (оформление: шрифты, рамки, заливки, форматы дат и чисел).
  * Окну отдаётся каналом ai-settings:schedule-excel (src/ai-ipc.js) — установленный preload пропускает только такие.
  */
@@ -14,7 +17,7 @@ function zip(files){
  const parts=[],dir=[];let off=0;
  const d=new Date(),dt=((d.getFullYear()-1980)<<9|(d.getMonth()+1)<<5|d.getDate())&0xffff,tm=(d.getHours()<<11|d.getMinutes()<<5|(d.getSeconds()>>1))&0xffff;
  for(const[name,text]of files){
-  const raw=Buffer.from(text,"utf8"),body=zlib.deflateRawSync(raw),nm=Buffer.from(name,"utf8"),crc=crc32(raw);
+  const raw=Buffer.isBuffer(text)?text:Buffer.from(text,"utf8"),body=zlib.deflateRawSync(raw),nm=Buffer.from(name,"utf8"),crc=crc32(raw);
   const h=Buffer.alloc(30);h.writeUInt32LE(0x04034b50,0);h.writeUInt16LE(20,4);h.writeUInt16LE(0x0800,6);h.writeUInt16LE(8,8);h.writeUInt16LE(tm,10);h.writeUInt16LE(dt,12);
   h.writeUInt32LE(crc,14);h.writeUInt32LE(body.length,18);h.writeUInt32LE(raw.length,22);h.writeUInt16LE(nm.length,26);h.writeUInt16LE(0,28);
   parts.push(h,nm,body);
@@ -66,11 +69,16 @@ const STYLES='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet
  ''+
  '<xf numFmtId="0" fontId="6" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="6" fillId="10" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="7" fillId="11" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1"></xf><xf numFmtId="0" fontId="0" fillId="5" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1"></xf><xf numFmtId="0" fontId="0" fillId="6" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1"></xf><xf numFmtId="0" fontId="0" fillId="7" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1"></xf><xf numFmtId="0" fontId="0" fillId="8" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1"></xf><xf numFmtId="0" fontId="0" fillId="9" borderId="3" xfId="0" applyFont="1" applyFill="1" applyBorder="1"></xf><xf numFmtId="0" fontId="3" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
 
+// картинки месяцев: только jpeg/png из data:; ширина ячейки дня 2,6 — 16 точек
+const DAY_PX=16,EMU=9525;
+const picsOf=m=>((m&&m.months&&m.months.months)||[]).map(q=>{const p=/^data:image\/(jpeg|png);base64,(.+)$/.exec(String(q.img||""));return p&&/^\d{4}-\d\d$/.test(String(q.key||""))?{key:q.key,name:q.name,t:q.t,pct:q.pct,ext:p[1]==="png"?"png":"jpeg",buf:Buffer.from(p[2],"base64")}:null}).filter(Boolean);
+
 const HEAD=["№","Вид работы","Организация","Шифр, договор","Дата начала","Дата окончания","Дней","Ед.","План","Выполнено","Остаток","Выполнено, %"];
 const WIDTH=[5,34,30,26,12,14,7,6,11,11,11,12];
 
 // model: {title, subtitle, sections:[{title, rows:[{n,name,org,code,start,end,unit,plan,fact,remain,pct,status}]}], signer:{fio,position}}
-function sheetXml(m){
+function sheetXml(m,places){
+ const pics=picsOf(m),ratio=num(m.months&&m.months.h)>0&&num(m.months.w)>0?m.months.h/m.months.w:.577;
  const rows=[],merges=[];let r=0;
  const cell=(c,v,s)=>{const ref=col(c)+(r+1);if(v==null||v==="")return s?'<c r="'+ref+'" s="'+s+'"/>':"";
   if(Array.isArray(v))return'<c r="'+ref+'" s="'+(s||0)+'" t="inlineStr"><is>'+v.map(q=>'<r><rPr>'+(q.b?'<b/>':'')+'<sz val="10"/><color rgb="FF18364B"/><rFont val="Calibri"/><family val="2"/></rPr><t xml:space="preserve">'+x(q.t)+'</t></r>').join("")+'</is></c>';
@@ -81,7 +89,10 @@ function sheetXml(m){
  const all=(m.sections||[]).flatMap(sc=>sc.rows||[]),ss=all.map(it=>serial(it.start)).filter(v=>v!=null),ee=all.map(it=>serial(it.end)).filter(v=>v!=null);
  const d0=ss.length?Math.min(...ss):null,d1=ee.length?Math.max(...ee):null,today=null; // текущая неделя не выделяется (инженер 01.12.2026 «везде красный … не показывай сегодня»)
   // столбцы по неделям месяца: 1–7, 8–15, 16–23, 24–конец (инженер 01.12.2026 «по неделям 1-7, 8-15 … а то длинная слишком»)
- const days=[];if(d0!=null&&d1!=null&&d1>=d0&&d1-d0<=3700){let v=d0;while(v<=d1){const d=new Date((v-25569)*864e5),y=d.getUTCFullYear(),mo=d.getUTCMonth(),dd=d.getUTCDate(),dim=new Date(Date.UTC(y,mo+1,0)).getUTCDate();
+ // со схемой по месяцам календарь — целыми месяцами: под каждым полная картинка
+ const mon0=k=>Date.UTC(+k.slice(0,4),+k.slice(5,7)-1,1)/864e5+25569,mon1=v=>{const d=new Date((v-25569)*864e5);return Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)/864e5+25569};
+ const c0=pics.length&&d0!=null?Math.min(mon0(new Date((d0-25569)*864e5).toISOString().slice(0,7)),...pics.map(q=>mon0(q.key))):d0,c1=pics.length&&d1!=null?Math.max(mon1(d1),...pics.map(q=>mon1(mon0(q.key)))):d1;
+ const days=[];if(d0!=null&&d1!=null&&d1>=d0&&c1-c0<=3700){let v=c0;while(v<=c1){const d=new Date((v-25569)*864e5),y=d.getUTCFullYear(),mo=d.getUTCMonth(),dd=d.getUTCDate(),dim=new Date(Date.UTC(y,mo+1,0)).getUTCDate();
   const lo=dd<=7?1:dd<=15?8:dd<=23?16:24,hi=lo===1?7:lo===8?15:lo===16?23:dim,a=v-(dd-lo),b=a+(hi-lo);days.push({a,b,label:lo+"–"+hi});v=b+1}}
  // внутри недели — узкие ячейки по дням (инженер 01.12.2026 «отрезки 1,2,3,4,5,6,7 небольшие ячейки»)
  const cols=[];if(days.length)for(let v=days[0].a;v<=days[days.length-1].b;v++)cols.push(v);
@@ -126,6 +137,14 @@ function sheetXml(m){
    row([cell(0,tons.n?"Итого, т":"Итого",S.totalLabel),...[1,2,3,4,5].map(i=>cell(i,"",S.totalLabel)),cell(6,secDays,S.totalLabel),cell(7,"",S.totalLabel),
     cell(8,tons.n?round(tons.plan):null,S.totalNum),cell(9,tons.n?round(tons.fact):null,S.totalNum),cell(10,tons.n?round(tons.remain):null,S.totalNum),
     cell(11,tons.n&&tons.plan>0?Math.round(tons.fact/tons.plan*1000)/10:null,S.pct)])}
+  if(pics.length&&days.length&&sec===(m.sections||[]).find(q=>q.title==="Монтаж")){
+   const at=pics.map(q=>{const a=mon0(q.key);return{q,c:C0+a-cols[0],n:mon1(a)-a+1}}),t3=v=>{const [a,b]=(Math.round(num(v)*1000)/1000).toFixed(3).split(".");return a.replace(/\B(?=(\d{3})+(?!\d))/g," ")+","+b+" т"};
+   const line=(label,st,text,h)=>{span(0,11);at.forEach(z=>merges.push(col(z.c)+(r+1)+":"+col(z.c+z.n-1)+(r+1)));row([cell(0,label,S.totalLabel),...Array.from({length:11},(_,i)=>cell(i+1,"",S.totalLabel)),...cols.map((v,i)=>{const z=at.find(y=>y.c===C0+i);return cell(C0+i,z?text(z.q):"",st)})],h)};
+   line("Монтаж за месяц, т"+(num(m.months.none)>.0005?" (без участка: "+t3(m.months.none)+")":""),S.month,q=>t3(q.t)+" · всего "+String(q.pct).replace(".",",")+"%",18);
+   const H=Math.ceil(31*DAY_PX*ratio)+8;
+   at.forEach(z=>{if(places)places.push({col:z.c,row:r,w:z.n*DAY_PX-4,h:Math.round((z.n*DAY_PX-4)*ratio),name:z.q.name,ext:z.q.ext,buf:z.q.buf})});
+   line("Схема: оранжевым — монтаж месяца, тёмным — смонтировано ранее, бледным — ещё не смонтировано",S.center,()=>"",Math.min(409,H*.75))
+  }
   r++
  }
  if((m.sections||[]).length>1&&d0!=null&&d1!=null&&d1>=d0){span(0,5);row([cell(0,"Общий срок графика, дней",S.totalLabel),...[1,2,3,4,5].map(i=>cell(i,"",S.totalLabel)),cell(6,d1-d0+1,S.totalLabel)])}
@@ -138,18 +157,24 @@ function sheetXml(m){
   (days.length?'<sheetViews><sheetView workbookViewId="0" zoomScale="90"><pane xSplit="2" topLeftCell="C1" activePane="topRight" state="frozen"/></sheetView></sheetViews>':'<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" zoomScale="100"/></sheetViews>')+'<sheetFormatPr defaultRowHeight="15"/>'+
   '<cols>'+WIDTH.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join("")+(days.length?'<col min="'+(C0+1)+'" max="'+(last+1)+'" width="2.6" customWidth="1"/>':"")+'</cols>'+
   '<sheetData>'+rows.join("")+'</sheetData>'+(merges.length?'<mergeCells count="'+merges.length+'">'+merges.map(a=>'<mergeCell ref="'+a+'"/>').join("")+'</mergeCells>':"")+
-  '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>'
+  '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>'+(places&&places.length?'<drawing r:id="rId1"/>':"")+'</worksheet>'
 }
 
 function build(m){
  const sheet=String(m.sheet||"График работ").replace(/[\\/?*[\]:]/g," ").slice(0,31);
+ const places=[],xml=sheetXml(m,places),types=[...new Set(places.map(p=>p.ext))];
  return zip([
-  ["[Content_Types].xml",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
+  ["[Content_Types].xml",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'+types.map(t=>'<Default Extension="'+t+'" ContentType="image/'+t+'"/>').join("")+(places.length?'<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>':"")+'<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
   ["_rels/.rels",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
   ["xl/workbook.xml",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="'+x(sheet)+'" sheetId="1" r:id="rId1"/></sheets></workbook>'],
   ["xl/_rels/workbook.xml.rels",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
   ["xl/styles.xml",STYLES],
-  ["xl/worksheets/sheet1.xml",sheetXml(m)]
+  ["xl/worksheets/sheet1.xml",xml],
+  ...(places.length?[
+   ["xl/worksheets/_rels/sheet1.xml.rels",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>'],
+   ["xl/drawings/drawing1.xml",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'+places.map((p,i)=>'<xdr:oneCellAnchor><xdr:from><xdr:col>'+p.col+'</xdr:col><xdr:colOff>'+2*EMU+'</xdr:colOff><xdr:row>'+p.row+'</xdr:row><xdr:rowOff>'+4*EMU+'</xdr:rowOff></xdr:from><xdr:ext cx="'+p.w*EMU+'" cy="'+p.h*EMU+'"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="'+(i+2)+'" name="'+x(p.name)+'"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="rId'+(i+1)+'"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+p.w*EMU+'" cy="'+p.h*EMU+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>').join("")+'</xdr:wsDr>'],
+   ["xl/drawings/_rels/drawing1.xml.rels",'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+places.map((p,i)=>'<Relationship Id="rId'+(i+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image'+(i+1)+'.'+p.ext+'"/>').join("")+'</Relationships>'],
+   ...places.map((p,i)=>["xl/media/image"+(i+1)+"."+p.ext,p.buf])]:[])
  ])
 }
 
