@@ -13,7 +13,7 @@ window.irThreeSchemeView=(function irThreeModule(){
  // ускорить построение схемы?» — «да»). It is raised by scripts/scheme-model-digest.js, never by hand: the script builds
  // the checked schemes with this file and raises the number when what would be kept for any of them differs from the
  // record (knowledge/quality/model-digest.json); scripts/scheme-pack.js refuses a pack made without it.
- var MODEL_BUILD=289;
+ var MODEL_BUILD=291;
  var token=0,active=null,loadPromise=null,cameraMemory={};
  // Bundled with the app (works offline); the CDN is only a fallback for an incomplete hot update.
  var sources=[
@@ -36447,10 +36447,30 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
   // members of the month orange, those mounted before slate, the rest a pale shadow behind; the axes of the grid in circles.
   // A scene of its own over the same geometry: the model, its batches and colours are not touched. frames — [{now:[id],
   // before:[id]}]; o.from "max" — looked at from the end of the longer side (the mounting goes from the last axis).
+  var monthSkip=function(m){var u=m.userData||{},c=dataById.get(String(u.memberId));return!m.isMesh||m.isInstancedMesh||!m.parent||!c||!m.geometry||!m.geometry.attributes.position||u.hole||u.footing||u.anchor||u.node||u.lod||u.edges||u.building||u.floor||u.wood||m.material===concreteMat||m.material&&m.material.visible===false||c.ft==="building"||c.ft==="slab"||c.ft==="floor"||secHidden(u.memberId)};
+  // The same steel for the window where the engineer marks the months himself (src/schedule-months-3d.js; 02.01.2027
+  // «ты можешь сделать чтобы я визуально показывало?», «в программе»): all of it in one piece of geometry — the points, the
+  // triangles, from which to which point a member goes (ids, spans), the ends of each member, the axes of the grid.
+  function monthParts(o){
+   o=o||{};steel.updateMatrixWorld(true);var list=allMeshes.filter(function(m){return!monthSkip(m)}),nv=0,ni=0;
+   list.forEach(function(m){var g=m.geometry;nv+=g.attributes.position.count;ni+=g.index?g.index.count:g.attributes.position.count});
+   var pos=new Float32Array(nv*3),idx=new Uint32Array(ni),ids=[],spans=[],ends={},v=new T.Vector3(),a=0,b=0;
+   list.forEach(function(m){var P=m.geometry.attributes.position,I=m.geometry.index,n=P.count,k,id=String(m.userData.memberId);
+    for(k=0;k<n;k++){v.fromBufferAttribute(P,k).applyMatrix4(m.matrixWorld);pos[(a+k)*3]=v.x;pos[(a+k)*3+1]=v.y;pos[(a+k)*3+2]=v.z}
+    if(I){for(k=0;k<I.count;k++)idx[b+k]=I.getX(k)+a;b+=I.count}else{for(k=0;k<n;k++)idx[b+k]=a+k;b+=n}
+    ids.push(id);spans.push([a,a+n]);a+=n;
+    if(!ends[id]){var c=dataById.get(id),col=c.geometryType==="column",A=toWorld(c.x,c.y,c.z0),B=toWorld(col||c.x2==null?c.x:c.x2,col||c.y2==null?c.y:c.y2,c.z2==null?c.z0:c.z2);ends[id]=[A.toArray(),B.toArray()]}
+    // a panel, a trim, a door: from corner to corner of what is drawn
+    var ft=dataById.get(id).ft;if(ft&&ft!=="deck"){if(!m.geometry.boundingBox)m.geometry.computeBoundingBox();var B2=m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld);if(!B2.isEmpty()){var F=ends[id];if(!F.ft){F.ft=1;F[0]=B2.min.toArray();F[1]=B2.max.toArray()}else for(k=0;k<3;k++){F[0][k]=Math.min(F[0][k],B2.min.getComponent(k));F[1][k]=Math.max(F[1][k],B2.max.getComponent(k))}}}});
+   var a0=toWorld(0,0,0),ex=toWorld(spanX,0,0).sub(a0).normalize(),ey=toWorld(0,spanY,0).sub(a0).normalize(),far=o.from==="max",pad=5000,axes=[];
+   axesX.forEach(function(n){if(gridX[n]==null)return;var x=number(gridX[n]);axes.push({name:String(n),x:true,a:toWorld(x,-pad,0).toArray(),b:toWorld(x,spanY,0).toArray()})});
+   axesY.forEach(function(n){if(gridY[n]==null)return;var y=number(gridY[n]);axes.push({name:String(n),x:false,a:toWorld(far?spanX+pad:-pad,y,0).toArray(),b:toWorld(far?0:spanX,y,0).toArray()})});
+   return{pos:pos,idx:idx,ids:ids,spans:spans,ends:ends,axes:axes,dir:ex.multiplyScalar(far?.8:-.8).add(ey.multiplyScalar(-.9)).add(new T.Vector3(0,.58,0)).normalize().toArray()}
+  }
   function monthShots(frames,o){
    o=o||{};var W=o.w||2000,H=o.h||1154,out=[],ratio=renderer.getPixelRatio(),cam=new T.PerspectiveCamera(26,W/H,1,2000),sc=new T.Scene(),made=[],
     srgb=function(m,c){m.color.setHex(c);if(T.ColorManagement&&T.ColorManagement.enabled===false&&renderer.outputColorSpace===T.SRGBColorSpace)m.color.convertSRGBToLinear();return m},mk=function(c){return srgb(new T.MeshLambertMaterial({side:T.DoubleSide}),c)},mNow=mk(0xd2600a),mWas=mk(0x6f7d8a),mGhost=srgb(new T.MeshBasicMaterial({toneMapped:false,side:T.DoubleSide}),0xe1e7ec),
-    skip=function(m){var u=m.userData||{},c=dataById.get(String(u.memberId));return!m.isMesh||m.isInstancedMesh||!m.parent||!c||!m.geometry||!m.geometry.attributes.position||u.hole||u.footing||u.anchor||u.node||u.lod||u.edges||u.building||u.floor||u.wood||m.material===concreteMat||m.material&&m.material.visible===false||c.ft==="building"||c.ft==="slab"||c.ft==="floor"||secHidden(u.memberId)};
+    skip=monthSkip;
    try{
     steel.updateMatrixWorld(true);var pts=[],bx=new T.Box3(),all=new T.Box3();
     allMeshes.forEach(function(m){if(skip(m))return;var n=new T.Mesh(m.geometry,mWas);n.matrixAutoUpdate=false;n.matrix.copy(m.matrixWorld);n.matrixWorld.copy(m.matrixWorld);n.userData.id=String(m.userData.memberId);
@@ -36507,7 +36527,7 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
    try{out.parts=e.enc(derivedParts)}catch(x){out.parts="!"}
    return JSON.stringify(out).replace(/,"id":\d+/g,"").replace(/\{"R":\d+\}/g,'"R"').replace(/\{"MT":\d+\}/g,'"MT"').replace(/\{"G":\d+\}/g,'"G"').replace(/\{"T":"[A-Za-z0-9]+","b":\d+\}/g,'"B"')
   }
-  return{host:host,key:key,root:root,bolts:boltsForCheck,monthShots:monthShots,update:update,fullRebuild:fullRebuild,metalDetail:function(){var d=[];metalOf(d);return d},setSpecs:function(r){specList=Array.isArray(r)?r:[];specAsked=true;metalRows=null;if(metalEl&&!metalEl.hidden)metalPaint()},modelText:modelText,camAt:function(){return camera.position.toArray().concat(controls.target.toArray())},formPreview:formPreview,pickInfo:pickInfo,trimFix:trimFix,setDragWhole:setDragWhole,dragWhole:function(){return dragWhole},setPanelMode:setPanelMode,panelMode:function(){return panelMode},setPairMode:setPairMode,editStart:editStart,editSave:editSave,editCancel:editCancel,editUndo:editUndo,editRedo:editRedo,moveBy:moveBy,selection:function(){return multiIds()},multiClear:function(){multiClear()},selectionAdd:function(id){multiToggle(id);return multiIds()},selectionClear:function(){multiClear();return 0},editInfo:function(){return editSess?{n:editSess.pending.length,undo:editSess.steps.length,redo:editSess.redo.length,at:editSess.steps.length?editSess.steps[editSess.steps.length-1].at:0}:{n:0,undo:0,redo:0,at:0}},editMode:function(){return editSess?editSess.kind:""},liftOver:liftOver,trimChecks:function(l){return trimChecks(l)},trimRigid:function(close){return trimRigid(close)},trimOverlap:function(){return trimOverlap()},wallTopsNext:function(){var n=wallTopsToNext(true);return{closed:wallTopsNextN,left:n,list:wallTopsNextList.slice()}},panelPlane:function(){return panelPlane2()},trimEnds:function(){return{n:(trimEndsN||[0,0,0]).slice(),list:(trimEndsList||[]).slice()}},abutOff:function(){return abutOffList.slice()},trimSeat:function(again){if(again)trimSeat(null,true);var t=trimSeatList||{};return{float:(t.float||[]).slice(),buried:(t.buried||[]).slice(),hidden:(t.hidden||[]).slice(),moved:(t.moved||[]).slice()}},trimJoins:function(){trimJoins();return trimJoinN},trimLayers:function(){return trimLayers()},rebuild:rebuildAsked,focus:focus,look:look,startCopy:startCopy,startPlacement:startPlacement,nodes:nodeList,openNode:openNode,snapshots:snapshots,modelPrint:modelPrint,heroShot:heroShot,card:card,lightPart:lightPart,
+  return{host:host,key:key,root:root,bolts:boltsForCheck,monthShots:monthShots,monthParts:monthParts,update:update,fullRebuild:fullRebuild,metalDetail:function(){var d=[];metalOf(d);return d},setSpecs:function(r){specList=Array.isArray(r)?r:[];specAsked=true;metalRows=null;if(metalEl&&!metalEl.hidden)metalPaint()},modelText:modelText,camAt:function(){return camera.position.toArray().concat(controls.target.toArray())},formPreview:formPreview,pickInfo:pickInfo,trimFix:trimFix,setDragWhole:setDragWhole,dragWhole:function(){return dragWhole},setPanelMode:setPanelMode,panelMode:function(){return panelMode},setPairMode:setPairMode,editStart:editStart,editSave:editSave,editCancel:editCancel,editUndo:editUndo,editRedo:editRedo,moveBy:moveBy,selection:function(){return multiIds()},multiClear:function(){multiClear()},selectionAdd:function(id){multiToggle(id);return multiIds()},selectionClear:function(){multiClear();return 0},editInfo:function(){return editSess?{n:editSess.pending.length,undo:editSess.steps.length,redo:editSess.redo.length,at:editSess.steps.length?editSess.steps[editSess.steps.length-1].at:0}:{n:0,undo:0,redo:0,at:0}},editMode:function(){return editSess?editSess.kind:""},liftOver:liftOver,trimChecks:function(l){return trimChecks(l)},trimRigid:function(close){return trimRigid(close)},trimOverlap:function(){return trimOverlap()},wallTopsNext:function(){var n=wallTopsToNext(true);return{closed:wallTopsNextN,left:n,list:wallTopsNextList.slice()}},panelPlane:function(){return panelPlane2()},trimEnds:function(){return{n:(trimEndsN||[0,0,0]).slice(),list:(trimEndsList||[]).slice()}},abutOff:function(){return abutOffList.slice()},trimSeat:function(again){if(again)trimSeat(null,true);var t=trimSeatList||{};return{float:(t.float||[]).slice(),buried:(t.buried||[]).slice(),hidden:(t.hidden||[]).slice(),moved:(t.moved||[]).slice()}},trimJoins:function(){trimJoins();return trimJoinN},trimLayers:function(){return trimLayers()},rebuild:rebuildAsked,focus:focus,look:look,startCopy:startCopy,startPlacement:startPlacement,nodes:nodeList,openNode:openNode,snapshots:snapshots,modelPrint:modelPrint,heroShot:heroShot,card:card,lightPart:lightPart,
    dispose:function(){
     cameraMemory[memoryKey]={position:camera.position.clone(),target:controls.target.clone(),up:camera.up.clone()};
     alive=false;clearExplode();cancelCopy();cancelPlacement();if(raf)cancelAnimationFrame(raf);if(awayTimer)clearTimeout(awayTimer);
@@ -36549,7 +36569,7 @@ X.all.forEach(function(f){var u=f.o.userData||{},c=dataById.get(f.id);if(f.o===o
   modelPrint:function(){return call("modelPrint")||null},
   fullRebuild:function(){return Boolean(call("fullRebuild"))},
   heroShot:function(w,h,o){return call("heroShot",w,h,o)||""},
-  monthShots:function(f,o){return call("monthShots",f,o)||[]},
+  monthShots:function(f,o){return call("monthShots",f,o)||[]},monthParts:function(o){return call("monthParts",o)||null},
   modelText:function(){return call("modelText")||""},
   camAt:function(){return call("camAt")||null},
   formPreview:function(p){return call("formPreview",p)},

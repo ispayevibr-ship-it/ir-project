@@ -59,7 +59,7 @@
   ".sx-g-fc{position:absolute;top:21px;height:0;border-top:2px dashed var(--bad)}.sx-g-fc i{position:absolute;right:-5px;top:-6px;width:10px;height:10px;border-radius:50%;background:var(--bad)}",
   ".sx-g-today{position:absolute;top:0;bottom:0;width:0;border-left:2px solid var(--today);z-index:2}.sx-g-today-l{position:absolute;top:23px;transform:translateX(-50%);background:var(--today);color:#fff;font-size:10px;font-weight:800;padding:1px 6px;border-radius:6px;white-space:nowrap;z-index:3}",
   ".sx-mg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 14px;margin:0 0 16px}.sx-mg figure{margin:0;min-width:0;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:#fff;color:#183b56;break-inside:avoid}.sx-mg img{display:block;width:100%;height:auto}.sx-mg figcaption{display:flex;flex-wrap:wrap;justify-content:center;gap:0 8px;padding:5px 6px 7px;border-top:1px solid #e3eaf0;font-size:12.5px;text-align:center}.sx-mg figcaption span{color:#6b8399}.sx-mg em,.sx-g-mt{font-style:normal;font-weight:800;color:#c85a08}html.ir-dark .sx-g-mt{color:#ff9d52}",
-  ".sx-ml{margin:0 0 10px}.sx-g-mt{position:absolute;top:0;bottom:0;display:flex;align-items:center;justify-content:center;font-size:11px;white-space:nowrap}",
+  ".sx-ml{margin:0 0 10px}.sx-g-mt{text-align:center;line-height:1.25;position:absolute;top:0;bottom:0;display:flex;align-items:center;justify-content:center;font-size:11px;white-space:nowrap}",
   ".sx-legend{display:flex;flex-wrap:wrap;gap:16px;margin-top:12px;color:var(--muted);font-size:11.5px}.sx-legend span{display:inline-flex;align-items:center;gap:6px}.sx-legend i{display:inline-block;width:18px;height:10px;border-radius:3px}",
   ".sx-tw{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:12px}th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}",
   "th{color:var(--muted);font-size:11px;font-weight:700;background:var(--soft);white-space:nowrap}td.n{text-align:right;white-space:nowrap}td.c{white-space:nowrap}td.cd{min-width:90px;max-width:150px;overflow-wrap:anywhere}td b{font-weight:700}td.cd strong,.sx-g-label strong{font-weight:800;color:var(--ink)}td small{display:block;color:var(--muted);font-size:11px;margin-top:2px}",
@@ -103,8 +103,8 @@
  function monthPics(M){
   if(!M||!M.months||!M.months.length)return"";
   const n=M.months.length,c=n===1?1:n===2||n===4?2:n>9?4:3;
-  return'<div class="sx-mg"'+(c===3?"":' style="grid-template-columns:repeat('+c+',minmax(0,1fr))"')+'>'+M.months.map(m=>'<figure><img src="'+esc(m.img)+'" alt="'+esc(m.name)+'"><figcaption><b>'+esc(m.name)+'</b><em>'+esc(tn3(m.t))+'</em><span>всего '+esc(pct(m.pct))+'</span></figcaption></figure>').join("")+'</div>'+
-   '<div class="sx-legend sx-ml"><span><i style="background:#d2600a"></i>Монтаж месяца</span><span><i style="background:#6f7d8a"></i>Смонтировано ранее</span><span><i style="background:#e1e7ec"></i>Ещё не смонтировано</span>'+(M.none>.0005?'<span>Без участка: '+esc(tn3(M.none))+'</span>':"")+'</div>'
+  return'<div class="sx-mg"'+(c===3?"":' style="grid-template-columns:repeat('+c+',minmax(0,1fr))"')+'>'+M.months.map(m=>'<figure><img src="'+esc(m.img)+'" alt="'+esc(m.name)+'"><figcaption><b>'+esc(m.name)+'</b><em>'+esc(m.text||tn3(m.t))+'</em><span>всего '+esc(pct(m.pct))+'</span></figcaption></figure>').join("")+'</div>'+
+   '<div class="sx-legend sx-ml"><span><i style="background:#d2600a"></i>Монтаж месяца</span><span><i style="background:#6f7d8a"></i>Смонтировано ранее</span><span><i style="background:#e1e7ec"></i>Ещё не смонтировано</span>'+(M.none>.0005||M.noneText?'<span>Не отмечено: '+esc(M.noneText||tn3(M.none))+'</span>':"")+'</div>'
  }
  // brk — in print from a new page: the pictures do not fit under what stands above
  function gantt(items,today,M,brk){
@@ -117,7 +117,7 @@
   const grid=months.slice(1).map(m=>'<div class="sx-g-grid" style="left:'+pos(m).toFixed(3)+'%"></div>').join("");
   const todayIn=today>=lo&&today<hi;
   const todayLine=todayIn?'<div class="sx-g-today" style="left:'+pos(today).toFixed(3)+'%"></div>':"";
-  const tons=M&&M.months.length?'<div class="sx-g-label"><b>Монтаж по месяцам, т</b><span>всего '+esc(tn3(M.total))+'</span></div><div class="sx-g-track">'+grid+M.months.map(m=>{const a=Date.parse(m.key+"-01T00:00:00Z"),d=new Date(a),b=Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1);return'<div class="sx-g-mt" style="left:'+pos(a).toFixed(3)+'%;width:'+(pos(b)-pos(a)).toFixed(3)+'%">'+esc(tn3(m.t).replace("\u00a0т",""))+'</div>'}).join("")+'</div>':"";
+  const tons=M&&M.months.length?'<div class="sx-g-label"><b>Монтаж по месяцам'+(M.show?' · '+esc(M.show.join(", ")):"")+'</b><span>всего '+esc(M.totalText||tn3(M.total))+'</span></div><div class="sx-g-track">'+grid+M.months.map(m=>{const a=Date.parse(m.key+"-01T00:00:00Z"),d=new Date(a),b=Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1);return'<div class="sx-g-mt" style="left:'+pos(a).toFixed(3)+'%;width:'+(pos(b)-pos(a)).toFixed(3)+'%">'+(m.text||tn3(m.t)).split(" · ").map(esc).join("<br>")+'</div>'}).join("")+'</div>':"";
   const rows=timed.map((x,i)=>{
    const a=x.a||{},l=pos(x.start),r=pos(x.end+DAY),w=Math.max(.4,r-l);
    const fill=x.service?(a.completed?100:0):num(a.factPct);

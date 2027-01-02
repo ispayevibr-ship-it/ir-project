@@ -71,7 +71,7 @@ const STYLES='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet
 
 // картинки месяцев: только jpeg/png из data:; ширина ячейки дня 2,6 — 16 точек
 const DAY_PX=16,EMU=9525;
-const picsOf=m=>((m&&m.months&&m.months.months)||[]).map(q=>{const p=/^data:image\/(jpeg|png);base64,(.+)$/.exec(String(q.img||""));return p&&/^\d{4}-\d\d$/.test(String(q.key||""))?{key:q.key,name:q.name,t:q.t,pct:q.pct,ext:p[1]==="png"?"png":"jpeg",buf:Buffer.from(p[2],"base64")}:null}).filter(Boolean);
+const picsOf=m=>((m&&m.months&&m.months.months)||[]).map(q=>{const p=/^data:image\/(jpeg|png);base64,(.+)$/.exec(String(q.img||""));return p&&/^\d{4}-\d\d$/.test(String(q.key||""))?{key:q.key,name:q.name,t:q.t,text:q.text,pct:q.pct,ext:p[1]==="png"?"png":"jpeg",buf:Buffer.from(p[2],"base64")}:null}).filter(Boolean);
 
 const HEAD=["№","Вид работы","Организация","Шифр, договор","Дата начала","Дата окончания","Дней","Ед.","План","Выполнено","Остаток","Выполнено, %"];
 const WIDTH=[5,34,30,26,12,14,7,6,11,11,11,12];
@@ -140,7 +140,7 @@ function sheetXml(m,places){
   if(pics.length&&days.length&&sec===(m.sections||[]).find(q=>q.title==="Монтаж")){
    const at=pics.map(q=>{const a=mon0(q.key);return{q,c:C0+a-cols[0],n:mon1(a)-a+1}}),t3=v=>{const [a,b]=(Math.round(num(v)*1000)/1000).toFixed(3).split(".");return a.replace(/\B(?=(\d{3})+(?!\d))/g," ")+","+b+" т"};
    const line=(label,st,text,h)=>{span(0,11);at.forEach(z=>merges.push(col(z.c)+(r+1)+":"+col(z.c+z.n-1)+(r+1)));row([cell(0,label,S.totalLabel),...Array.from({length:11},(_,i)=>cell(i+1,"",S.totalLabel)),...cols.map((v,i)=>{const z=at.find(y=>y.c===C0+i);return cell(C0+i,z?text(z.q):"",st)})],h)};
-   line("Монтаж за месяц, т"+(num(m.months.none)>.0005?" (без участка: "+t3(m.months.none)+")":""),S.month,q=>t3(q.t)+" · всего "+String(q.pct).replace(".",",")+"%",18);
+   line("Монтаж за месяц"+(m.months.show&&m.months.show.length?" · "+m.months.show.join(", "):"")+(m.months.noneText||num(m.months.none)>.0005?" (не отмечено: "+(m.months.noneText||t3(m.months.none))+")":""),S.month,q=>(q.text||t3(q.t))+" · всего "+String(q.pct).replace(".",",")+"%",18);
    const H=Math.ceil(31*DAY_PX*ratio)+8;
    at.forEach(z=>{if(places)places.push({col:z.c,row:r,w:z.n*DAY_PX-4,h:Math.round((z.n*DAY_PX-4)*ratio),name:z.q.name,ext:z.q.ext,buf:z.q.buf})});
    line("Схема: оранжевым — монтаж месяца, тёмным — смонтировано ранее, бледным — ещё не смонтировано",S.center,()=>"",Math.min(409,H*.75))
